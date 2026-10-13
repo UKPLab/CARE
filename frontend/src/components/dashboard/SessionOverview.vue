@@ -25,9 +25,9 @@
           >
             <option value="all">{{ $t('dashboard.sessionOverview.allWorkflows') }}</option>
             <option
-              v-for="workflow in workflowTypes"
-              :key="workflow.id"
-              :value="workflow.id.toString()"
+              v-for="workflow in workflowOptions"
+              :key="workflow.value"
+              :value="workflow.value.toString()"
             >
               {{ workflow.name }}
             </option>
@@ -35,56 +35,73 @@
         </div>
       </div>
     </div>
-    <BasicTable
+    <BackendTable
+      ref="sessionTable"
+      table="study_session"
       :columns="columns"
-      :data="filteredStudySessions"
+      :query-scope="sessionQueryScope"
+      :query-filter-schema="sessionFilterSchema"
+      :query-search-columns="sessionSearchColumns"
+      :enrich-row="(row) => enrichSessionRow(row)"
       :options="tableOptions"
-      :max-table-height="'70vh'"
+      :max-table-height="'55vh'"
       @action="handleAction"
     />
   </div>
 </template>
 
 <script>
-import BasicTable from "@/basic/Table.vue";
+import BackendTable from "@/basic/BackendTable.vue";
 import { translateMaybeKey } from "@/assets/utils";
+import { NUMERIC_OPERATORS_NE } from "@/basic/table/searchTokens.js";
+
+/** Max Step filter value for sessions whose furthest step no longer exists */
+const MAX_STEP_NA = "N/A";
 
 /**
  * Dashboard page showing an overview of all study sessions
  *
- * @author: Karim Ouf
+ * @author: Karim Ouf, Andrii Nikitin
  */
 export default {
   name: "SessionOverview",
-  components: { BasicTable },
-  subscribeTable: ["study_session", "study", "workflow", "user", "study_step"],
+  components: { BackendTable },
+  subscribeTable: ["workflow"],
   data() {
     return {
       filters: {
         showOpenStudies: true,
         workflowType: "all"
       },
+      // Step numbers present in the current set (DISTINCT on the server).
+      maxStepValues: [],
       tableOptions: {
         striped: true,
         hover: true,
         bordered: false,
         borderless: false,
         small: false,
-        pagination: 20,
+        pagination: {
+          serverSide: true,
+          itemsPerPage: 20,
+          total: 0,
+        },
         search: true,
+        sort: {column: "createdAt", order: "DESC"},
       },
     };
   },
 
   computed: {
+    canReadPrivateInformation() {
+      return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view.userPrivateInfo");
+    },
     columns() {
-      return [
+      const columns = [
         { name: this.$t('dashboard.sessionOverview.columns.studyName'), key: "studyName", sortable: true },
-        { name: this.$t('common.firstName'), key: "firstName", sortable: true },
-        { name: this.$t('common.lastName'), key: "lastName", sortable: true },
-        { name: this.$t('dashboard.sessionOverview.columns.maxStep'), key: "currentStep", sortable: true },
-        { name: this.$t('common.createdAt'), key: "createdAt", sortable: true },
-        { name: this.$t('common.updatedAt'), key: "updatedAt", sortable: true },
+        { name: this.$t('dashboard.sessionOverview.columns.maxStep'), key: "maxStepLabel", sortKey: "maxStep", sortable: true },
+        { name: this.$t('common.createdAt'), key: "createdAt", type: "datetime", sortable: true },
+        { name: this.$t('common.updatedAt'), key: "updatedAt", type: "datetime", sortable: true },
         { name: this.$t('dashboard.sessionOverview.columns.numberOfSteps'), key: "numSteps", sortable: true },
         {
           name: this.$t('common.status'),
@@ -103,78 +120,135 @@ export default {
           }
         },
       ];
-    },
-    workflowTypes() {
-      return (this.$store.getters["table/workflow/getAll"] || []).map((workflow) => ({
-        ...workflow,
-        name: translateMaybeKey(workflow.name),
-      }));
-    },
-    studySessions() {
-      const sessions = this.$store.getters["table/study_session/getAll"] || [];
-      const studies = this.$store.getters["table/study/getAll"] || [];
-
-      return sessions.map((session) => {
-        const study = studies.find(s => s.id === session.studyId);
-        const currentStepIndex = this.$store.getters["table/study_step/get"](session.studyStepIdMax)?.stepNumber ?? null;
-        const studySteps = this.$store.getters["table/study_step/getFiltered"](
-          (step) => step.studyId === session.studyId
+      // User names are injected only for viewers with userPrivateInfo (same gate as Studies).
+      if (this.canReadPrivateInformation) {
+        columns.splice(1, 0,
+          { name: this.$t('common.firstName'), key: "firstName", sortable: true },
+          { name: this.$t('common.lastName'), key: "lastName", sortable: true },
         );
-
-        return {
-          id: session.id,
-          studyId: session.studyId,
-          studyName: study.name,
-          firstName: this.getUserName(session.userId).firstName,
-          lastName: this.getUserName(session.userId).lastName,
-          currentStep: currentStepIndex !== null
-            ? this.$t('dashboard.sessionOverview.step', { number: currentStepIndex })
-            : this.$t('common.na'),
-          createdAt: new Date(session.createdAt).toLocaleString(),
-          updatedAt: new Date(session.updatedAt).toLocaleString(),
-          numSteps: studySteps.length,
-          status: session.end === null ? "Running" : "Finished",
-          hash: session.hash,
-        };
-      });
+      }
+      return columns;
     },
-    filteredStudySessions() {
-      return this.studySessions.filter(session => {
-        const study = this.$store.getters["table/study/get"](session.studyId);
-        if (!study) return false;
-
-        if (this.filters.showOpenStudies && study.closed !== null) {
-          return false;
-        }
-        if (!this.filters.showOpenStudies && study.closed === null) {
-          return false;
-        }
-
-        if (this.filters.workflowType !== "all" &&
-            study.workflowId.toString() !== this.filters.workflowType) {
-          return false;
-        }
-
-        return true;
-      });
+    /**
+     * Search-bar chips. Mirrors study_session.getQueryTableFilterColumns — the server drops any
+     * key it does not know, so a chip added here needs the model too.
+     */
+    sessionFilterSchema() {
+      const schema = {
+        maxStep: {
+          label: this.$t('dashboard.sessionOverview.columns.maxStep'),
+          type: "enum",
+          options: [
+            ...this.maxStepValues.map((value) => ({value, label: String(value)})),
+            {value: MAX_STEP_NA, label: this.$t('common.na')},
+          ],
+        },
+        createdAt: {label: this.$t('common.createdAt'), type: "date"},
+        updatedAt: {label: this.$t('common.updatedAt'), type: "date"},
+        numSteps: {
+          label: this.$t('dashboard.sessionOverview.columns.numberOfSteps'),
+          type: "numeric",
+          operators: NUMERIC_OPERATORS_NE,
+        },
+        status: {
+          label: this.$t('common.status'),
+          type: "enum",
+          options: [
+            {value: "Running", label: this.$t('common.running')},
+            {value: "Finished", label: this.$t('common.finished')},
+          ],
+        },
+      };
+      if (this.canReadPrivateInformation) {
+        return {
+          firstName: {label: this.$t('common.firstName'), type: "text"},
+          lastName: {label: this.$t('common.lastName'), type: "text"},
+          ...schema,
+        };
+      }
+      return schema;
+    },
+    /** Free text only on visible text columns; the model also offers owner / submission fields. */
+    sessionSearchColumns() {
+      const columns = ["studyName", "status"];
+      if (this.canReadPrivateInformation) {
+        columns.push("firstName", "lastName");
+      }
+      return columns;
+    },
+    /** Open/closed studies switch, without the Filter Workflow type value (that one narrows it). */
+    baseQueryScope() {
+      return {sessionOverview: {openStudies: this.filters.showOpenStudies}};
+    },
+    sessionQueryScope() {
+      if (this.filters.workflowType === "all") {
+        return this.baseQueryScope;
+      }
+      return {
+        sessionOverview: {
+          ...this.baseQueryScope.sessionOverview,
+          workflowId: Number(this.filters.workflowType),
+        },
+      };
+    },
+    workflowOptions() {
+      return (this.$store.getters["table/workflow/getAll"] || [])
+        .map((workflow) => ({
+          value: workflow.id,
+          name: translateMaybeKey(workflow.name),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+  },
+  watch: {
+    sessionQueryScope: {
+      handler() {
+        this.loadMaxStepOptions();
+      },
+      deep: true,
+      immediate: true,
     },
   },
   methods: {
-    getWorkflowType(workflowId) {
-      const workflow = this.$store.getters["table/workflow/get"](workflowId);
-      return workflow ? translateMaybeKey(workflow.name) : this.$t('common.unknown');
+    /**
+     * Distinct values of one column in the given scope (same row scope as the table).
+     * @param {string} column
+     * @param {Object} scope
+     * @returns {Promise<Array>}
+     */
+    loadDistinct(column, scope) {
+      return new Promise((resolve) => {
+        this.$socket.emit("queryTableDistinct", {
+          table: "study_session",
+          column,
+          scope,
+        }, (res) => {
+          if (!res?.success) {
+            console.warn("queryTableDistinct failed", res);
+            resolve([]);
+            return;
+          }
+          resolve(res.data?.values || []);
+        });
+      });
     },
-    getUserName(userId) {
-      const user = this.$store.getters["table/user/get"](userId);
-      if (user) {
-        return {
-          firstName: user.firstName,
-          lastName: user.lastName,
-        };
-      }
+    /** Step numbers of the sessions in the current set, for the Max Step chip. */
+    async loadMaxStepOptions() {
+      const scopeKey = JSON.stringify(this.sessionQueryScope);
+      const values = await this.loadDistinct("maxStep", this.sessionQueryScope);
+      if (scopeKey !== JSON.stringify(this.sessionQueryScope)) return;
+      this.maxStepValues = values;
+    },
+    enrichSessionRow(row) {
+      // Idempotent: a row that already went through here carries MAX_STEP_NA instead of null.
+      const step = row.maxStep === MAX_STEP_NA ? null : (row.maxStep ?? null);
       return {
-        firstName: this.$t('common.unknown'),
-        lastName: "",
+        ...row,
+        // Filter value (number, or N/A like the server's COALESCE); the cell shows maxStepLabel.
+        maxStep: step === null ? MAX_STEP_NA : step,
+        maxStepLabel: step === null
+          ? this.$t('common.na')
+          : this.$t('dashboard.sessionOverview.step', { number: step }),
       };
     },
     handleAction({ action, params }) {

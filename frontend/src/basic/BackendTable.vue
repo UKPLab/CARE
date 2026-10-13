@@ -73,15 +73,15 @@
               <LoadIcon
                 v-if="c.sortable"
                 :class="{
-                  'bg-success': sortColumn === c.key,
-                  'bg-opacity-50': sortColumn === c.key,
-                  'bg-opacity-10': sortColumn !== c.key,
-                  'bg-black': sortColumn !== c.key,
+                  'bg-success': sortColumn === columnSortKey(c),
+                  'bg-opacity-50': sortColumn === columnSortKey(c),
+                  'bg-opacity-10': sortColumn !== columnSortKey(c),
+                  'bg-black': sortColumn !== columnSortKey(c),
                 }"
-                :icon-name="sortColumn === c.key ? sortIcon : 'sort-down'"
+                :icon-name="sortColumn === columnSortKey(c) ? sortIcon : 'sort-down'"
                 class="me-1"
                 style="cursor: pointer"
-                @click="sort('sortKey' in c ? c.sortKey : c.key)"
+                @click="sort(columnSortKey(c))"
               />
             </span>
           </th>
@@ -1198,6 +1198,10 @@ export default {
     updateValues(data) {
       // Selection is always a row list; a consumer that binds nothing starts empty.
       return Array.isArray(data) ? data : [];
+    },
+    /** Key sent to the server for sorting: `sortKey` when the shown cell is a formatted copy. */
+    columnSortKey(column) {
+      return "sortKey" in column ? column.sortKey : column.key;
     },
     sort(column) {
       if (this.sortColumn && this.sortColumn === column) {

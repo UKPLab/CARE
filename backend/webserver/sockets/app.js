@@ -5,9 +5,15 @@ const {v4: uuidv4} = require("uuid");
 const {mergeFilter} = require("../../utils/helper/data.js");
 const {mergeInjects} = require("../../utils/helper/data");
 const {generateError} = require("../../utils/helper/generic.js");
-const {col} = require("sequelize");
+const {col, literal} = require("sequelize");
 const {makePaginateLazy} = require("sequelize-cursor-pagination");
-const {paginateJoinSort, serializeCursor, withCopiedFindAll} = require("../../utils/helper/queryTableJoinSort.js");
+const {
+    paginateJoinSort,
+    paginateExpressionSort,
+    EXPRESSION_SORT_ALIAS,
+    serializeCursor,
+    withCopiedFindAll,
+} = require("../../utils/helper/queryTableJoinSort.js");
 const TranslatableError = require("../../utils/TranslatableError");
 
 // Upper bound for one queryTable page. The infinite-scroll window asks for its whole
@@ -508,9 +514,18 @@ class AppSocket extends Socket {
         if (sortDirection !== "ASC" && sortDirection !== "DESC") {
             sortDirection = "ASC";
         }
-        const derivedSortSpec = typeof model.getQueryTableSortColumns === "function"
-            ? (model.getQueryTableSortColumns() || {})[sortColumn]
+        // Derived sort: `{field}` reads the sidecar view, `{sql}` orders by a model-owned expression.
+        const sortColumns = typeof model.getQueryTableSortColumns === "function"
+            ? (await model.getQueryTableSortColumns(scope.injectCtx)) || {}
+            : {};
+        const derivedSortSpec = sortColumn && Object.hasOwn(sortColumns, sortColumn)
+            ? sortColumns[sortColumn]
             : null;
+        // Rows whose WHERE / ORDER reads other tables must not come from the model cache: that cache
+        // is only cleared by writes to this model, so a renamed study or closed study would linger.
+        const readModel = (scope.crossTable || derivedSortSpec?.sql) && typeof model.noCache === "function"
+            ? model.noCache()
+            : model;
         // Fallback to id unless the requested key is a derived sort column, or a model attribute the
         // viewer is actually allowed to read
         const canSortByColumn = !!sortColumn
@@ -535,13 +550,29 @@ class AppSocket extends Socket {
         let total;
 
         const viewJoin = await this.applyViewJoin({
-            needed: Boolean(derivedSortSpec) || scope.needsViewJoin,
+            needed: Boolean(derivedSortSpec?.field) || scope.needsViewJoin,
             usesStateView: derivedSortSpec?.field === "stateRank" || scope.usesStateView,
         });
 
-        if (derivedSortSpec) {
+        if (derivedSortSpec?.sql) {
+            const expressionPage = await paginateExpressionSort({
+                model: readModel,
+                where: allFilter,
+                attributes: allAttributes,
+                sql: derivedSortSpec.sql,
+                sortDirection,
+                after,
+                before,
+                fromEnd,
+                offset,
+                limit: limit + 1,
+                ...(viewJoin ? {join: viewJoin.join} : {}),
+            });
+            edges = expressionPage.edges;
+            total = expressionPage.total;
+        } else if (derivedSortSpec) {
             const joinPage = await paginateJoinSort({
-                model,
+                model: readModel,
                 sortModel: viewJoin.sortModel,
                 where: allFilter,
                 attributes: allAttributes,
@@ -570,7 +601,7 @@ class AppSocket extends Socket {
                 // createCursor (the ordered field values), so the window can keep walking with
                 // after/before from a seeked position.
                 const [rows, rawTotal] = await Promise.all([
-                    model.findAll({
+                    readModel.findAll({
                         where: allFilter,
                         attributes: allAttributes,
                         order: forwardOrder,
@@ -578,7 +609,7 @@ class AppSocket extends Socket {
                         offset,
                         ...joinOptions,
                     }),
-                    model.count({where: allFilter, ...joinOptions}),
+                    readModel.count({where: allFilter, ...joinOptions}),
                 ]);
                 edges = rows.map((node) => ({
                     node,
@@ -591,7 +622,7 @@ class AppSocket extends Socket {
                 // The paginator reverses a `before` page in place. Copy first so that cached
                 // array stays in query order and the next Prev does not flip the window.
                 // omitPrimaryKeyFromOrder: we always pass an explicit, id-terminated order ourselves.
-                const paginateLazy = makePaginateLazy(withCopiedFindAll(model), {omitPrimaryKeyFromOrder: true});
+                const paginateLazy = makePaginateLazy(withCopiedFindAll(readModel), {omitPrimaryKeyFromOrder: true});
                 const connection = paginateLazy({
                     where: allFilter,
                     attributes: allAttributes,
@@ -620,6 +651,9 @@ class AppSocket extends Socket {
             const row = (node && typeof node.get === "function") ? node.get({plain: true}) : node;
             if (row && row.dashboardSort) {
                 delete row.dashboardSort;
+            }
+            if (row && Object.hasOwn(row, EXPRESSION_SORT_ALIAS)) {
+                delete row[EXPRESSION_SORT_ALIAS];
             }
             return row;
         });
@@ -685,18 +719,26 @@ class AppSocket extends Socket {
         }
 
         const scope = await this.resolveQueryTableScope({table, filter, query, scope: scopeParams});
+        // Entries are a column name, or `{key, sql}` for a value behind another table (e.g. a
+        // session's study workflow). The SQL is model-owned; a plain column must also be readable.
         const distinctColumns = typeof scope.model.getQueryTableDistinctColumns === "function"
             ? (await scope.model.getQueryTableDistinctColumns(scope.injectCtx)) || []
             : [];
-        if (!distinctColumns.includes(column) || !scope.allowedAttributeNames.includes(column)) {
+        const entry = distinctColumns
+            .map((item) => (typeof item === "string" ? {key: item, sql: null} : item))
+            .find((item) => item && item.key === column);
+        if (!entry || (!entry.sql && !scope.allowedAttributeNames.includes(column))) {
             throw new TranslatableError("errors.queryTable.columnNotDistinct", {column});
         }
+        const expression = entry.sql
+            ? literal(`(${entry.sql})`)
+            : col(`${scope.model.tableName}.${column}`);
 
         const findOptions = {
             where: scope.where,
-            attributes: [[col(`${scope.model.tableName}.${column}`), "value"]],
-            group: [col(`${scope.model.tableName}.${column}`)],
-            order: [[col(`${scope.model.tableName}.${column}`), "ASC"]],
+            attributes: [[expression, "value"]],
+            group: [expression],
+            order: [[expression, "ASC"]],
             limit: MAX_DISTINCT_VALUES,
             raw: true,
         };
@@ -708,7 +750,10 @@ class AppSocket extends Socket {
             Object.assign(findOptions, viewJoin.join);
         }
 
-        const rows = await scope.model.findAll(findOptions);
+        const readModel = (scope.crossTable || entry.sql) && typeof scope.model.noCache === "function"
+            ? scope.model.noCache()
+            : scope.model;
+        const rows = await readModel.findAll(findOptions);
         return {values: rows.map((row) => row.value).filter((value) => value !== null && value !== undefined)};
     }
 

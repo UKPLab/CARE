@@ -4,7 +4,7 @@ const SequelizeSimpleCache = require("sequelize-simple-cache");
 const TranslatableError = require("../../utils/TranslatableError");
 const {Op, literal} = require("sequelize");
 const {includesCondition} = require("../../utils/helper/queryTableSearch.js");
-const {NUMERIC_OPERATORS} = require("../../utils/helper/queryTableColumnFilters.js");
+const {NUMERIC_OPERATORS, NUMERIC_OPERATORS_NE} = require("../../utils/helper/queryTableColumnFilters.js");
 const {positiveInt} = require("../../utils/helper/positiveInt.js");
 const {workflowStepPairs} = require("../../utils/helper/workflowStepPairs.js");
 
@@ -124,8 +124,29 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
+         * Session progress columns of the Study Sessions Overview dashboard.
+         * Both read study_step only: one row by primary key, or a COUNT over one study's steps.
+         *
+         * @returns {{maxStep: string, numSteps: string}} alias → SQL expression
+         */
+        static sessionProgressSql() {
+            return {
+                // stepNumber of the furthest step reached; NULL when that step is gone (N/A).
+                maxStep: '(SELECT "maxStep"."stepNumber" FROM "study_step" AS "maxStep"'
+                    + ' WHERE "maxStep"."id" = "study_session"."studyStepIdMax"'
+                    + ' AND "maxStep"."deleted" = false)',
+                numSteps: '(SELECT COUNT(*)::int FROM "study_step" AS "countStep"'
+                    + ' WHERE "countStep"."studyId" = "study_session"."studyId"'
+                    + ' AND "countStep"."deleted" = false)',
+            };
+        }
+
+        /**
          * Rows of a scoped study_session queryTable.
          *
+         * - `scope.sessionOverview`: Study Sessions Overview dashboard. `openStudies: true` keeps
+         *   sessions of studies with `closed` empty, `false` those with `closed` set (the session's
+         *   own `end` is not read). An optional `workflowId` narrows to that study workflow.
          * - `scope.assessment`: Publish Assessment — closed studies running a configuration at
          *   picked workflow steps.
          * - `scope.inspect`: Inspect Sessions — one study, owner or admin.
@@ -137,6 +158,30 @@ module.exports = (sequelize, DataTypes) => {
          * @throws {TranslatableError} when a known scope key is present but unusable
          */
         static async getQueryTableScopeFilter(scope, ctx = {}) {
+            if (scope?.sessionOverview) {
+                const {openStudies, workflowId} = scope.sessionOverview;
+                if (typeof openStudies !== "boolean") {
+                    throw new TranslatableError("errors.queryTable.scopeInvalid");
+                }
+                let workflowSql = "";
+                if (workflowId !== undefined && workflowId !== null) {
+                    const id = positiveInt(workflowId);
+                    if (!id) {
+                        throw new TranslatableError("errors.queryTable.scopeInvalid");
+                    }
+                    workflowSql = ` AND "study"."workflowId" = ${sequelize.escape(id)}`;
+                }
+                return {
+                    studyId: {
+                        [Op.in]: sequelize.literal(
+                            '(SELECT "study"."id" FROM "study"'
+                            + ' WHERE "study"."deleted" = false'
+                            + ` AND "study"."closed" IS ${openStudies ? "" : "NOT "}NULL`
+                            + `${workflowSql})`
+                        ),
+                    },
+                };
+            }
             if (scope?.inspect) {
                 const studyId = positiveInt(scope.inspect.studyId);
                 if (!studyId) {
@@ -214,7 +259,58 @@ module.exports = (sequelize, DataTypes) => {
                 table: "study_session",
                 on: "id",
                 fields: StudySession.sessionIdentitySql(privateInfo),
+            }, {
+                type: "sql",
+                table: "study_session",
+                on: "id",
+                fields: StudySession.sessionProgressSql(),
             }];
+        }
+
+        /**
+         * queryTable ORDER BY for derived session columns, as model-owned expressions (no view).
+         * Each expression is NULL-free so the keyset cursor stays comparable.
+         * Names sort only for viewers who may read them, same gate as the inject.
+         * @param {Object} [ctx]
+         * @param {function(string): Promise<boolean>} [ctx.hasAccess]
+         * @returns {Promise<Object<string, {sql: string}>>}
+         */
+        static async getQueryTableSortColumns(ctx = {}) {
+            const privateInfo = typeof ctx.hasAccess === "function"
+                && await ctx.hasAccess("frontend.dashboard.studies.view.userPrivateInfo");
+            const identity = StudySession.sessionIdentitySql(privateInfo);
+            const progress = StudySession.sessionProgressSql();
+            const spec = {
+                // Session timestamps carry microseconds; the cursor round-trips through a JS Date
+                // (milliseconds), so the plain column keyset would skip or repeat rows. Sorting on
+                // the millisecond value keeps cursor and ORDER BY on the same precision.
+                createdAt: {sql: 'date_trunc(\'milliseconds\', "study_session"."createdAt")'},
+                updatedAt: {sql: 'date_trunc(\'milliseconds\', "study_session"."updatedAt")'},
+                studyName: {sql: `COALESCE(${identity.studyName}, '')`},
+                maxStep: {sql: `COALESCE(${progress.maxStep}, -1)`},
+                numSteps: {sql: progress.numSteps},
+                status: {sql: identity.status},
+            };
+            if (privateInfo) {
+                spec.firstName = {sql: `COALESCE(${identity.firstName}, '')`};
+                spec.lastName = {sql: `COALESCE(${identity.lastName}, '')`};
+            }
+            return spec;
+        }
+
+        /**
+         * Columns a client may ask distinct values for. Both live on other tables, so they are
+         * model SQL rather than session columns.
+         * @returns {Array<{key: string, sql: string}>}
+         */
+        static getQueryTableDistinctColumns() {
+            return [
+                {
+                    key: "workflowId",
+                    sql: '(SELECT "study"."workflowId" FROM "study" WHERE "study"."id" = "study_session"."studyId")',
+                },
+                {key: "maxStep", sql: StudySession.sessionProgressSql().maxStep},
+            ];
         }
 
         /**
@@ -255,10 +351,16 @@ module.exports = (sequelize, DataTypes) => {
             const privateInfo = typeof ctx.hasAccess === "function"
                 && await ctx.hasAccess("frontend.dashboard.studies.view.userPrivateInfo");
             const columns = StudySession.sessionIdentitySql(privateInfo);
+            const progress = StudySession.sessionProgressSql();
             const spec = {
                 id: {type: "numeric", operators: NUMERIC_OPERATORS},
                 createdAt: {type: "date"},
+                updatedAt: {type: "date"},
                 status: {type: "enum", values: ["Running", "Finished"], sql: columns.status},
+                // Step number as text, 'N/A' when the step is gone. Values are not fixed (they
+                // differ per study), so any text is accepted and bound, never interpolated.
+                maxStep: {type: "enum", sql: `COALESCE((${progress.maxStep})::text, 'N/A')`},
+                numSteps: {type: "numeric", operators: NUMERIC_OPERATORS_NE, sql: progress.numSteps},
             };
             for (const key of [
                 "userName", "ownerUserName", "completeUserName", "studyCompleteUserName",

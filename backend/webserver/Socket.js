@@ -748,7 +748,8 @@ module.exports = class Socket {
      * @param {Object} [params.scope] consumer scope a filter item cannot express (e.g. Publish
      *   Assessment's configuration + workflow-step selection); the model reads it
      * @returns {Promise<Object>} model, attributes, where, allAttributes, allowedAttributeNames,
-     *   injectCtx, filterSpec, columnFilters, search, searchColumns, needsViewJoin, usesStateView
+     *   injectCtx, filterSpec, columnFilters, search, searchColumns, needsViewJoin, usesStateView,
+     *   crossTable
      */
     async resolveQueryTableScope({table, filter = [], query = {}, scope = null}) {
         if (!table) {
@@ -794,10 +795,14 @@ module.exports = class Socket {
 
         // Rows a wizard step means but a filter item cannot name (join over other tables). The model
         // validates the request and owns the SQL; an unusable scope must throw there, not widen the list.
+        // Set once the WHERE may read other tables (scope SQL, model-SQL chips, search subqueries).
+        // Callers then read past the model cache, which only this model's own writes clear.
+        let crossTable = false;
         if (scope && typeof model.getQueryTableScopeFilter === "function") {
             const scopeWhere = await model.getQueryTableScopeFilter(scope, injectCtx);
             if (scopeWhere) {
                 allFilter = {[Op.and]: [allFilter, scopeWhere]};
+                crossTable = true;
             }
         }
 
@@ -818,6 +823,7 @@ module.exports = class Socket {
             });
             if (columnWhere) {
                 allFilter = {[Op.and]: [allFilter, columnWhere]};
+                crossTable = true;
             }
         }
 
@@ -840,6 +846,7 @@ module.exports = class Socket {
             });
             if (searchWhere) {
                 allFilter = {[Op.and]: [allFilter, searchWhere]};
+                crossTable = true;
             }
         }
 
@@ -864,6 +871,7 @@ module.exports = class Socket {
             searchColumns,
             needsViewJoin,
             usesStateView,
+            crossTable,
         };
     }
 
