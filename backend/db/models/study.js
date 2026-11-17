@@ -675,6 +675,29 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
+         * Studies still open: not closed, and either no end, an end not passed yet, or multiple
+         * submissions allowed. Same rule as `isStudyOpen` in
+         * frontend/src/components/dashboard/study/studyCardHelpers.js.
+         *
+         * @param {Date} [now]
+         * @returns {Object} WHERE fragment
+         */
+        static openFilter(now = new Date()) {
+            return {
+                [Op.and]: [
+                    {closed: null},
+                    {
+                        [Op.or]: [
+                            {end: null},
+                            {end: {[Op.gte]: now}},
+                            {multipleSubmit: true},
+                        ],
+                    },
+                ],
+            };
+        }
+
+        /**
          * Related fields to attach in queryTable / query-mode deltas.
          * @param {Object} ctx
          * @param {function(string): Promise<boolean>} ctx.hasAccess
