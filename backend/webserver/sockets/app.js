@@ -234,7 +234,17 @@ class AppSocket extends Socket {
      * @returns {Promise<void>} Resolves when data is successfully retrieved and emitted to the client.
      */
     async sendData(data, options) {
-        await this.sendTableData(data.table, (data.filter) ? data.filter : [], (data.include) ? data.include : []);
+        const model = this.models[data?.table];
+        if (!model?.autoTable) {
+            this.logger.error("appData rejected: " + data?.table);
+            throw generateError("ACCESS_DENIED", "errors.common.accessDenied");
+        }
+        // sendTableData skips accessMap table rules, so a table without userId returns every row.
+        const filter = mergeFilter(
+            [Array.isArray(data.filter) ? data.filter : []],
+            model.getAttributes()
+        );
+        await this.sendTable(data.table, filter, Array.isArray(data.include) ? data.include : []);
     }
 
     /**
@@ -492,8 +502,9 @@ class AppSocket extends Socket {
      * @param {string} [data.query.after] endCursor of previous result → next page
      * @param {string} [data.query.before] startCursor of previous result → previous page
      * @param {boolean} [data.query.fromEnd] fetch the last page (no cursor needed)
-     * @param {number} [data.query.offset] row index to start at; only for the infinite-scroll
-     *        window (scrollbar jump / window refetch). Ignored when a cursor is given.
+     * @param {number} [data.query.offset] row index to start at; used by the infinite-scroll
+     *        window (scrollbar jump / window refetch) and to reload page N after pending
+     *        changes. Ignored when a cursor is given.
      * @returns {Promise<{items: Array, meta: Object}>} meta has total, pageSize, startCursor, endCursor, hasNext, hasPrev, offset
      */
     async queryTable(data) {
@@ -550,6 +561,8 @@ class AppSocket extends Socket {
         let total;
 
         const viewJoin = await this.applyViewJoin({
+            model,
+            // `{sql}` sorts do not read the sidecar view; only `{field}` sorts do.
             needed: Boolean(derivedSortSpec?.field) || scope.needsViewJoin,
             usesStateView: derivedSortSpec?.field === "stateRank" || scope.usesStateView,
         });
@@ -572,7 +585,7 @@ class AppSocket extends Socket {
             total = expressionPage.total;
         } else if (derivedSortSpec) {
             const joinPage = await paginateJoinSort({
-                model: readModel,
+                model: viewJoin && typeof model.noCache === "function" ? model.noCache() : readModel,
                 sortModel: viewJoin.sortModel,
                 where: allFilter,
                 attributes: allAttributes,
@@ -595,13 +608,18 @@ class AppSocket extends Socket {
             const reversedOrder = forwardOrder.map(([col, dir]) => [col, dir === "ASC" ? "DESC" : "ASC"]);
 
             const joinOptions = viewJoin ? viewJoin.join : {};
+            // The view and cross-table WHERE change without a write to this model.
+            // Skip the cache, or this page keeps the old rows.
+            const pageModel = (viewJoin || readModel !== model) && typeof model.noCache === "function"
+                ? model.noCache()
+                : model;
 
             if (offset > 0) {
                 // Cursor payload here is built exactly like sequelize-cursor-pagination's
                 // createCursor (the ordered field values), so the window can keep walking with
                 // after/before from a seeked position.
                 const [rows, rawTotal] = await Promise.all([
-                    readModel.findAll({
+                    pageModel.findAll({
                         where: allFilter,
                         attributes: allAttributes,
                         order: forwardOrder,
@@ -609,7 +627,7 @@ class AppSocket extends Socket {
                         offset,
                         ...joinOptions,
                     }),
-                    readModel.count({where: allFilter, ...joinOptions}),
+                    pageModel.count({where: allFilter, ...joinOptions}),
                 ]);
                 edges = rows.map((node) => ({
                     node,
@@ -617,12 +635,9 @@ class AppSocket extends Socket {
                 }));
                 total = rawTotal;
             } else {
-                // Same simple cache as getById/findAll: identical page query (same where/order/
-                // cursor/limit) hits memory; any study write still clears the whole model cache.
-                // The paginator reverses a `before` page in place. Copy first so that cached
-                // array stays in query order and the next Prev does not flip the window.
-                // omitPrimaryKeyFromOrder: we always pass an explicit, id-terminated order ourselves.
-                const paginateLazy = makePaginateLazy(withCopiedFindAll(readModel), {omitPrimaryKeyFromOrder: true});
+                // Copy the rows first: Prev reverses them in place and must not flip a cached page.
+                // omitPrimaryKeyFromOrder: the order passed here already ends with id.
+                const paginateLazy = makePaginateLazy(withCopiedFindAll(pageModel), {omitPrimaryKeyFromOrder: true});
                 const connection = paginateLazy({
                     where: allFilter,
                     attributes: allAttributes,
@@ -743,6 +758,7 @@ class AppSocket extends Socket {
             raw: true,
         };
         const viewJoin = await this.applyViewJoin({
+            model: scope.model,
             needed: scope.needsViewJoin,
             usesStateView: scope.usesStateView,
         });
@@ -750,10 +766,11 @@ class AppSocket extends Socket {
             Object.assign(findOptions, viewJoin.join);
         }
 
-        const readModel = (scope.crossTable || entry.sql) && typeof scope.model.noCache === "function"
+        // A joined view or a value from another table changes without a write to this model.
+        const queryModel = (viewJoin || scope.crossTable || entry.sql) && typeof scope.model.noCache === "function"
             ? scope.model.noCache()
             : scope.model;
-        const rows = await readModel.findAll(findOptions);
+        const rows = await queryModel.findAll(findOptions);
         return {values: rows.map((row) => row.value).filter((value) => value !== null && value !== undefined)};
     }
 

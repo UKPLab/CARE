@@ -9,6 +9,7 @@
       @success="success"
       @submit="handleSubmit"
       @hide="dropFormData"
+      :original-data="originalDates"
   >
     <template #title>
       {{ modalTitle }}
@@ -56,13 +57,13 @@ export default {
   data() {
     return {
       studyId: 0,
-      documentId: 0,
       isSuccess: false,
       isTemplateMode: false,
       isUsingTemplate: false,
       studyRecord: null,
       formSubscriptionIds: [],
       templateWasEdited: false,
+      originalDates: null,
     }
   },
   computed: {
@@ -127,10 +128,14 @@ export default {
       }
       return Promise.all(waits);
     },
-    async open(studyId, documentId = null, loadInitialized = false, templateMode = false, copy = false, studyRow = null) {
-      if (documentId !== null) {
-        this.documentId = documentId;
-      }
+    /**
+     * @param {number} studyId 0 for a new study
+     * @param {boolean} loadInitialized show the success view right away
+     * @param {boolean} templateMode create/edit a template
+     * @param {boolean} copy start a new study/template from studyId
+     * @param {Object|null} studyRow row from the backend table; the full `study` table is not in Vuex
+     */
+    async open(studyId, loadInitialized = false, templateMode = false, copy = false, studyRow = null) {
       this.isSuccess = false;
       this.templateWasEdited = false;
       this.studyId = studyId;
@@ -138,6 +143,19 @@ export default {
       this.isUsingTemplate = copy && studyId !== 0;
       this.studyRecord = studyRow ? { ...studyRow } : null;
       this.hash = this.studyId !== 0 ? this.study.hash : this.hash;
+      this.originalDates = null;
+
+      if (studyId !== 0 && !copy) {
+        const savedStudy =
+          this.$store.getters["table/study/get"](studyId);
+
+        if (savedStudy) {
+          this.originalDates = {
+            start: savedStudy.start,
+            end: savedStudy.end,
+          };
+        }
+      }
 
       if (!loadInitialized) {
         try {
@@ -158,11 +176,11 @@ export default {
       }
       const aiOverrides = studyId !== 0 ? this.findExistingStudyCaps(studyId) : {};
       this.$refs.coordinator.open(
-        studyId,
-        {documentId: this.documentId, isTemplateMode: templateMode},
-        copy,
-        aiOverrides,
-        this.studyRecord
+          studyId,
+          {isTemplateMode: templateMode},
+          copy,
+          aiOverrides,
+          this.studyRecord
       );
     },
     findExistingStudyCaps(studyId) {
