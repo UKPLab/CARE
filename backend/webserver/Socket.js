@@ -1119,6 +1119,8 @@ module.exports = class Socket {
             userId,
             rolesUpdatedAt,
             hasAccess: (right) => this.hasAccess(right, userId, rolesUpdatedAt),
+            // Same as the scope context: injects that follow another table's ACL need it (tag counts).
+            isAdmin: () => this.isAdmin(userId, rolesUpdatedAt),
         });
     }
 
