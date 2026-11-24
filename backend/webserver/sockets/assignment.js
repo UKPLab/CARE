@@ -239,7 +239,7 @@ class AssignmentSocket extends Socket {
     }
 
     /**
-     * Resolve query-scoped session / submission / reviewer selections into the row arrays
+     * Resolve query-scoped session / submission / document / reviewer selections into the row arrays
      * @param {Object} data
      * @param {Object} [options]
      * @param {import("sequelize").Transaction} [options.transaction] set by assignmentCreateBulk; the preview socket omits it
@@ -304,6 +304,42 @@ class AssignmentSocket extends Socket {
                 userName: submission.userName || "",
                 firstName: submission.firstName || "",
                 lastName: submission.lastName || "",
+            }));
+        }
+
+        if (data.assignmentType === "document" && data.assignmentSelection) {
+            // Same rows the document picker lists; the picker rule is applied again, so a client
+            // filter cannot widen the selection beyond PDFs that are ready for review.
+            const documentIds = await this.resolveSelectionIds("document", data.assignmentSelection, transaction);
+            if (documentIds.length === 0) {
+                throw new TranslatableError("errors.assignment.selectedNotResolved", {assignmentId: "none"});
+            }
+            const documents = await this.models["document"].findAll({
+                where: {
+                    id: {[Op.in]: documentIds},
+                    deleted: false,
+                    ...this.models["document"].assignmentDocumentFilter(),
+                },
+                attributes: ["id", "userId", "name", "type"],
+                order: [["id", "ASC"]],
+                raw: true,
+                ...(transaction ? {transaction} : {}),
+            });
+            if (documents.length === 0) {
+                throw new TranslatableError("errors.assignment.selectedNotResolved", {assignmentId: "none"});
+            }
+            // Owner names for the confirmation summary and the role-mode CSV, gated like the picker
+            const enriched = await this.enrichQueryTableItems(
+                "document", documents, this.userId, this.rolesUpdatedAt, transaction
+            );
+            selectedAssignments = enriched.map((document) => ({
+                id: document.id,
+                userId: document.userId,
+                name: document.name,
+                type: document.type,
+                userName: document.userName || "",
+                firstName: document.firstName || "",
+                lastName: document.lastName || "",
             }));
         }
 

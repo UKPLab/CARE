@@ -386,6 +386,23 @@ export function getTimeDiffString(start, end) {
 }
 
 /**
+ * Whether a document belongs in the user's own document list on the dashboard.
+ * Same rule as Document.ownListedFilter on the server.
+ * @param doc document row
+ * @param userId current user
+ * @param projectId current project
+ * @returns {boolean}
+ */
+export function isOwnListedDocument(doc, userId, projectId) {
+    return doc.projectId === projectId
+        && doc.userId === userId
+        && doc.parentDocumentId === null
+        && doc.hideInFrontend === false
+        && doc.type !== 3
+        && doc.type !== 4;
+}
+
+/**
  * Downloads a document as a file.
  * @param content the written content inside of the document
  * @param fileName the name of the file

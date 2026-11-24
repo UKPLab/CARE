@@ -39,6 +39,7 @@
 
 <script>
 import FormSelect from "@/basic/form/Select.vue";
+import { resolveApiMessage } from "@/assets/utils";
 
 /**
  * Step component for mapping source workflow steps (from the template) to steps in a
@@ -54,10 +55,10 @@ const DOC_TYPE_ZIP = 4;
 export default {
   name: "WorkflowMappingStep",
   components: { FormSelect },
+  // Which assignments have PDF / ZIP documents is asked from the server
+  // (queryTableDistinct on document); submissions and documents are not loaded into Vuex.
   subscribeTable: [
     { table: "assignment" },
-    { table: "submission" },
-    { table: "document" },
   ],
   props: {
     workflowSteps: {
@@ -78,22 +79,19 @@ export default {
       targetWorkflowId: null,
       workflowMapping: {},
       newStudyOwner: 'session_owner',
+      // `<assignmentId>:<documentType>` pairs of documents behind live submissions
+      assignmentSources: [],
     };
   },
   computed: {
     assignmentSourceOptions() {
       const assignments = this.$store.getters["table/assignment/getAll"] || [];
-      const submissions = this.$store.getters["table/submission/getAll"] || [];
-      const documents = this.$store.getters["table/document/getAll"] || [];
-      const assignmentBySubmission = new Map(submissions
-          .filter(submission => !submission.deleted)
-          .map(submission => [submission.id, submission.assignmentId]));
       const typesByAssignment = new Map();
-      for (const document of documents) {
-        if (document.deleted || !assignmentBySubmission.has(document.submissionId)) continue;
-        const assignmentId = assignmentBySubmission.get(document.submissionId);
+      for (const source of this.assignmentSources) {
+        const [assignmentId, type] = String(source).split(":").map(Number);
+        if (!Number.isInteger(assignmentId) || !Number.isInteger(type)) continue;
         if (!typesByAssignment.has(assignmentId)) typesByAssignment.set(assignmentId, new Set());
-        typesByAssignment.get(assignmentId).add(document.type);
+        typesByAssignment.get(assignmentId).add(type);
       }
 
       return assignments.filter(assignment => !assignment.deleted).flatMap(assignment => {
@@ -170,8 +168,30 @@ export default {
       if (this.modalValue.newStudyOwner) this.newStudyOwner = this.modalValue.newStudyOwner;
     }
     this.$emit('update:isValid', this.isValid);
+    this.loadAssignmentSources();
   },
   methods: {
+    /**
+     * Assignments whose live submissions have PDF or ZIP documents the viewer can read
+     * (document.getQueryTableDistinctColumns, `assignmentSource`).
+     */
+    loadAssignmentSources() {
+      this.$socket.emit("queryTableDistinct", {
+        table: "document",
+        column: "assignmentSource",
+        filter: [{ key: "type", values: [DOC_TYPE_PDF, DOC_TYPE_ZIP] }],
+      }, (res) => {
+        if (!res?.success) {
+          this.assignmentSources = [];
+          this.eventBus.emit("toast", {
+            message: resolveApiMessage(res),
+            variant: "danger",
+          });
+          return;
+        }
+        this.assignmentSources = res.data?.values || [];
+      });
+    },
     getStepTypeName(stepType) {
       switch (stepType) {
         case 1: return this.$t("dashboard.study.annotator");

@@ -28,19 +28,23 @@
         :max-table-height="'50vh'"
         @selection-change="onSubmissionSelectionChange"
     />
-    <BasicTable
+    <BackendTable
         v-else
-        v-model="selectedAssignments"
+        ref="documentTable"
+        table="document"
         :columns="documentsTableColumns"
-        :data="documentsTable"
-        :options="documentTableOptions"
-        :max-table-height="400"
+        :query-scope="documentQueryScope"
+        :query-filter-schema="documentFilterSchema"
+        :query-search-columns="documentSearchColumns"
+        :enrich-row="enrichDocumentRow"
+        :options="sessionTableOptions"
+        :max-table-height="'50vh'"
+        @selection-change="onDocumentSelectionChange"
     />
   </div>
 </template>
 
 <script>
-import BasicTable from "@/basic/Table.vue";
 import BackendTable from "@/basic/BackendTable.vue";
 import {NUMERIC_OPERATORS} from "@/basic/table/searchTokens.js";
 import {
@@ -55,12 +59,12 @@ import {
  * Renders a selectable table of documents, submissions, or study sessions depending
  * on the assignment type chosen in the template step. Supports both single-select
  * (for single assignment flow) and multi-select (for bulk flow).
- * Documents stay on BasicTable. Submissions and sessions use BackendTable / queryTable
+ * Documents, submissions and sessions use BackendTable / queryTable; nothing is loaded into Vuex.
  * @author: Dennis Zyska, Alexander Bürkle, Linyin Huang, Karim Ouf
  */
 export default {
   name: "AssignmentSelectionStep",
-  components: { BasicTable, BackendTable },
+  components: { BackendTable },
   inject: {
     assignmentType: {type: String, required: false, default: "document"},
     bulk: {type: Boolean, required: false, default: true},
@@ -84,8 +88,8 @@ export default {
   ],
   data() {
     return {
-      selectedAssignments: this.modalValue ? [...this.modalValue] : [],
       sessionSelection: emptySelection(),
+      documentSelection: emptySelection(),
       submissionSelection: emptySelection(),
     };
   },
@@ -96,27 +100,14 @@ export default {
     isSubmissionType() {
       return this.assignmentType === "submission";
     },
+    isDocumentType() {
+      return !this.isSessionType && !this.isSubmissionType;
+    },
     queryScope() {
       if (!this.isSessionType || !this.targetWorkflowId) {
         return null;
       }
       return {assignmentBulk: {workflowId: this.targetWorkflowId}};
-    },
-    documentTableOptions() {
-      return {
-        striped: true,
-        hover: true,
-        bordered: false,
-        borderless: false,
-        small: false,
-        selectableRows: true,
-        scrollY: true,
-        scrollX: true,
-        onlyOneRowSelectable: !this.bulk,
-        singleSelect: !this.bulk,
-        search: true,
-        pagination: 10,
-      };
     },
     sessionTableOptions() {
       return {
@@ -137,30 +128,45 @@ export default {
         sort: {column: "id", order: "ASC"},
       };
     },
-    documents() {
-      return this.$store.getters["table/document/getFiltered"]((d) => d.readyForReview);
-    },
     assignmentOptions() {
       return this.$store.getters["table/assignment/getAll"].map((assignment) => ({
         value: assignment.id,
         label: this.$t("dashboard.study.assignmentOption", {name: assignment.name, id: assignment.id}),
       }));
     },
-    documentsTable() {
-      return this.documents.filter((d) => d.type === 0).map((d) => {
-        const newD = {...d};
-        newD.type = d.type === 0
-          ? this.$t("dashboard.study.typePdf")
-          : this.$t("dashboard.study.typeHtml");
-        newD.firstName = d.firstName || this.$t("common.unknown");
-        newD.lastName = d.lastName || this.$t("common.unknown");
-        return newD;
-      });
+    /** PDFs ready for review (Document.assignmentDocumentFilter), resolved on the server. */
+    documentQueryScope() {
+      return {assignmentDocuments: true};
+    },
+    /** Filter chips; mirrors document.getQueryTableFilterColumns (owner names need the same rights). */
+    documentFilterSchema() {
+      const schema = {
+        id: {label: this.$t("common.id"), type: "numeric", operators: NUMERIC_OPERATORS},
+      };
+      if (this.canReadPublicInformation) {
+        schema.userName = {label: this.$t("common.userName"), type: "text"};
+      }
+      if (this.canReadPrivateInformation) {
+        schema.firstName = {label: this.$t("common.firstName"), type: "text"};
+        schema.lastName = {label: this.$t("common.lastName"), type: "text"};
+      }
+      schema.createdAt = {label: this.$t("common.createdAt"), type: "date"};
+      return schema;
+    },
+    documentSearchColumns() {
+      const columns = ["id", "name"];
+      if (this.canReadPublicInformation) {
+        columns.push("userName");
+      }
+      if (this.canReadPrivateInformation) {
+        columns.push("firstName", "lastName");
+      }
+      return columns;
     },
     documentsTableColumns() {
       return [
-        {name: this.$t("common.id"), key: "id"},
-        {name: this.$t("dashboard.study.typeDocument"), key: "name"},
+        {name: this.$t("common.id"), key: "id", sortable: true},
+        {name: this.$t("dashboard.study.typeDocument"), key: "name", sortable: true},
         {name: this.$t("common.firstName"), key: "firstName"},
         {name: this.$t("common.lastName"), key: "lastName"},
       ];
@@ -282,7 +288,7 @@ export default {
       return columns;
     },
     selectedAssignmentUserIds() {
-      return this.selectedAssignments
+      return (this.documentSelection.rows || [])
           .map((assignment) => assignment.userId)
           .filter((userId) => userId != null);
     },
@@ -293,18 +299,10 @@ export default {
       if (this.isSubmissionType) {
         return this.bulk ? this.submissionSelection.count > 0 : this.submissionSelection.count === 1;
       }
-      return this.bulk ? this.selectedAssignments.length > 0 : this.selectedAssignments.length === 1;
+      return this.bulk ? this.documentSelection.count > 0 : this.documentSelection.count === 1;
     },
   },
   watch: {
-    selectedAssignments: {
-      handler(val) {
-        if (this.isSessionType || this.isSubmissionType) return;
-        this.$emit("update:modalValue", val);
-        this.$emit("update:selectedAssignmentUserIds", this.selectedAssignmentUserIds);
-      },
-      deep: true,
-    },
     isValid(val) {
       this.$emit("update:isValid", val);
     },
@@ -315,18 +313,10 @@ export default {
     },
   },
   mounted() {
-    if (!this.isSessionType && !this.isSubmissionType && this.modalValue && this.modalValue.length > 0) {
-      const ids = new Set(this.modalValue.map((item) => item.id));
-      this.selectedAssignments = this.documentsTable.filter((row) => ids.has(row.id));
-    }
     this.restoreSessionSelection();
     this.restoreSubmissionSelection();
+    this.restoreDocumentSelection();
     this.$emit("update:isValid", this.isValid);
-    // Owner ids feed the reviewer "from previous" filter on the document path only;
-    // sessions and submissions send their selection query instead (fromSessions / fromSubmissions).
-    if (!this.isSessionType && !this.isSubmissionType) {
-      this.$emit("update:selectedAssignmentUserIds", this.selectedAssignmentUserIds);
-    }
   },
   methods: {
     restoreSessionSelection() {
@@ -389,7 +379,61 @@ export default {
     onSubmissionSelectionChange() {
       this.publishSubmissionSelection(this.$refs.submissionTable?.getSelection());
     },
+    /**
+     * Display cells of a document row: owner names fall back to "unknown" as before.
+     * @param {Object} row document row
+     * @returns {Object}
+     */
+    enrichDocumentRow(row) {
+      return {
+        ...row,
+        firstName: row.firstName || this.$t("common.unknown"),
+        lastName: row.lastName || this.$t("common.unknown"),
+      };
+    },
+    /** Columns the wizard keeps for a picked document (confirmation summary, distribution). */
+    slimDocument(row) {
+      return {
+        id: row.id,
+        userId: row.userId,
+        name: row.name ?? null,
+        userName: row.userName ?? null,
+        firstName: row.firstName ?? null,
+        lastName: row.lastName ?? null,
+      };
+    },
+    publishDocumentSelection(selection) {
+      const raw = cloneSelection(selection);
+      const rows = (raw.rows || []).map((row) => this.slimDocument(row));
+      const slim = {...raw, rows};
+      this.documentSelection = slim;
+      this.$emit("update:selection", slim);
+      // Select-all has no rows on the client; the modal resolves them before Distribution.
+      this.$emit("update:modalValue", raw.allMatching ? [] : rows);
+      this.$emit("update:selectedAssignmentUserIds", this.selectedAssignmentUserIds);
+      this.$emit("update:isValid", this.isValid);
+    },
+    restoreDocumentSelection() {
+      const saved = this.initialSelection;
+      if (!this.isDocumentType || !saved) return;
+      const restore = selectionRestoreInfo(saved);
+      if (!restore) return;
+      this.$nextTick(() => {
+        const table = this.$refs.documentTable;
+        applySavedSelection(table, saved, restore);
+        this.publishDocumentSelection(table?.getSelection?.() || saved);
+      });
+    },
+    onDocumentSelectionChange() {
+      this.publishDocumentSelection(this.$refs.documentTable?.getSelection());
+    },
     getSelection() {
+      if (this.isDocumentType) {
+        const live = this.$refs.documentTable?.getSelection();
+        if (!live) return {...this.documentSelection};
+        const rows = (live.rows || []).map((row) => this.slimDocument(row));
+        return {...live, rows};
+      }
       if (this.isSubmissionType) {
         const live = this.$refs.submissionTable?.getSelection();
         if (!live) return {...this.submissionSelection};

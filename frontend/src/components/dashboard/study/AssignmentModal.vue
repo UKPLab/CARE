@@ -173,17 +173,8 @@ export default {
     DistributionStep,
     ConfirmationStep,
   },
+  // Documents come from the document picker (BackendTable / queryTable), not from Vuex.
   subscribeTable: [
-    {
-      table: "document",
-      filter: [{ key: "readyForReview", value: true }],
-      inject: [{
-        type: "parent",
-        table: "user",
-        by: "userId",
-        fields: ["firstName", "lastName", "userName"],
-      }],
-    },
     { table: "assignment" },
     { table: "study", filter: [{ key: "template", value: true }] },
     { table: "template" },
@@ -266,14 +257,15 @@ export default {
     templates() {
       return this.$store.getters["table/study/getFiltered"](item => item.template === true);
     },
+    /** Picked documents (document path) with name and owner names, for the confirmation summary. */
     documents() {
-      return this.$store.getters["table/document/getFiltered"](d => d.readyForReview);
+      return this.assignmentType === "document" ? this.assignmentModalValue : [];
     },
     roles() {
       return this.$store.getters["admin/getSystemRoles"] || [];
     },
     assignmentCount() {
-      if (this.assignmentType === 'study_session' || this.assignmentType === 'submission') {
+      if (['study_session', 'submission', 'document'].includes(this.assignmentType)) {
         return this.assignmentSelection.count || this.assignmentModalValue.length;
       }
       return this.assignmentModalValue.length;
@@ -426,7 +418,6 @@ export default {
     },
     onAssignmentSelection(selection) {
       const panel = this.stepContent[this.activeStep];
-      if (panel === "assignment-selection" && this.assignmentType !== "submission") return;
       if (panel !== "session-selection" && panel !== "assignment-selection") return;
       this.assignmentSelection = cloneSelection(selection);
     },
@@ -453,9 +444,9 @@ export default {
       }
     },
     captureLiveSelections() {
-      if (this.assignmentType === "submission") {
-        const submissions = this.$refs.assignmentSelectionStep2?.getSelection?.();
-        if (submissions) this.assignmentSelection = {...submissions};
+      if (this.assignmentType === "submission" || this.assignmentType === "document") {
+        const picked = this.$refs.assignmentSelectionStep2?.getSelection?.();
+        if (picked) this.assignmentSelection = {...picked};
       } else if (this.assignmentType === "study_session") {
         const sessions = this.$refs.assignmentSelectionStep3?.getSelection?.();
         if (sessions) this.assignmentSelection = {...sessions};
@@ -472,13 +463,13 @@ export default {
         selectedReviewer: this.selectedReviewer,
         reviewerQuerySelection: this.snapshotReviewerSelection(),
       };
-      if (this.assignmentType === "study_session" || this.assignmentType === "submission") {
+      if (["study_session", "submission", "document"].includes(this.assignmentType)) {
         payload.assignmentSelection = this.snapshotAssignmentSelection();
       }
       return payload;
     },
     snapshotAssignmentSelection() {
-      const live = this.assignmentType === "submission"
+      const live = this.assignmentType !== "study_session"
         ? this.$refs.assignmentSelectionStep2?.getSelection?.()
         : this.$refs.assignmentSelectionStep3?.getSelection?.();
       return live ? {...live} : {...this.assignmentSelection};

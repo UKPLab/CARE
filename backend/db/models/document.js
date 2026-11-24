@@ -6,6 +6,8 @@ const JSZip = require("jszip");
 const SequelizeSimpleCache = require("sequelize-simple-cache");
 const TranslatableError = require("../../utils/TranslatableError");
 const {Op} = require("sequelize");
+const {positiveInt} = require("../../utils/helper/positiveInt.js");
+const {NUMERIC_OPERATORS} = require("../../utils/helper/queryTableColumnFilters.js");
 const UPLOAD_PATH = `${__dirname}/../../../files`;
 
 
@@ -81,6 +83,129 @@ module.exports = (sequelize, DataTypes) => {
                     {[Op.or]: [{type: null}, {type: {[Op.notIn]: [3, docTypes.DOC_TYPE_ZIP]}}]},
                 ],
             };
+        }
+
+        /**
+         * Documents the Assignment wizard offers on its document path: PDFs ready for review.
+         * @returns {Object} WHERE fragment
+         */
+        static assignmentDocumentFilter() {
+            return {readyForReview: true, type: docTypes.DOC_TYPE_PDF};
+        }
+
+        /**
+         * Owner name columns a document picker may show, with the same rights as the
+         * submission picker of the Assignment wizard.
+         * @param {Object} [ctx]
+         * @param {function(string): Promise<boolean>} [ctx.hasAccess]
+         * @returns {Promise<string[]>}
+         */
+        static async ownerNameFields(ctx = {}) {
+            if (typeof ctx.hasAccess !== "function") {
+                return [];
+            }
+            const fields = [];
+            if (await ctx.hasAccess("frontend.dashboard.studies.view.userPublicInfo")) {
+                fields.push("userName");
+            }
+            if (await ctx.hasAccess("frontend.dashboard.studies.view.userPrivateInfo")) {
+                fields.push("firstName", "lastName");
+            }
+            return fields;
+        }
+
+        /**
+         * Rows of a scoped document queryTable. Narrows the read ACL, never widens it.
+         *
+         * - `ownListed: {projectId}`: the Documents dashboard, i.e. the viewer's own listed
+         *   documents of that project (ownListedFilter).
+         * - `assignmentDocuments: true`: the document path of the Assignment wizard.
+         *
+         * @param {Object} scope
+         * @param {Object} [ctx]
+         * @param {number} [ctx.userId]
+         * @returns {Promise<Object|null>} WHERE fragment, or null when no known scope is set
+         * @throws {TranslatableError} when a known scope key is present but unusable
+         */
+        static async getQueryTableScopeFilter(scope, ctx = {}) {
+            if (scope?.ownListed) {
+                const userId = positiveInt(ctx.userId);
+                if (!userId || typeof scope.ownListed !== "object") {
+                    throw new TranslatableError("errors.queryTable.scopeInvalid");
+                }
+                const projectId = positiveInt(scope.ownListed.projectId);
+                // No project selected: the client rule (`doc.projectId === projectId`) lists nothing.
+                return projectId ? Document.ownListedFilter(userId, projectId) : {id: null};
+            }
+            if (scope?.assignmentDocuments) {
+                if (scope.assignmentDocuments !== true) {
+                    throw new TranslatableError("errors.queryTable.scopeInvalid");
+                }
+                return Document.assignmentDocumentFilter();
+            }
+            return null;
+        }
+
+        /**
+         * Owner names attached to queryTable rows (Assignment wizard document picker).
+         * @param {Object} ctx
+         * @returns {Promise<Array<Object>>}
+         */
+        static async getQueryTableInjects(ctx = {}) {
+            const fields = await Document.ownerNameFields(ctx);
+            return fields.length > 0
+                ? [{type: "parent", table: "user", by: "userId", fields}]
+                : [];
+        }
+
+        /**
+         * Free-text keys: id, name and the owner names the viewer may read.
+         * @param {Object} ctx
+         * @returns {Promise<string[]>}
+         */
+        static async getQueryTableSearchColumns(ctx = {}) {
+            return ["id", "name", ...await Document.ownerNameFields(ctx)];
+        }
+
+        /**
+         * Keys the document search bars may filter on. Owner names are subqueries on user,
+         * with the same rights as the inject.
+         * @param {Object} [ctx]
+         * @returns {Promise<Object>}
+         */
+        static async getQueryTableFilterColumns(ctx = {}) {
+            const spec = {
+                id: {type: "numeric", operators: NUMERIC_OPERATORS},
+                createdAt: {type: "date"},
+                type: {
+                    type: "enum",
+                    values: [docTypes.DOC_TYPE_PDF, docTypes.DOC_TYPE_HTML, docTypes.DOC_TYPE_MODAL],
+                },
+                public: {type: "boolean"},
+            };
+            const userColumn = (column) =>
+                `(SELECT "user"."${column}" FROM "user"`
+                + ` WHERE "user"."id" = "document"."userId" AND "user"."deleted" = false)`;
+            for (const column of await Document.ownerNameFields(ctx)) {
+                spec[column] = {type: "text", sql: userColumn(column)};
+            }
+            return spec;
+        }
+
+        /**
+         * Columns a client may ask distinct values for.
+         * `assignmentSource` is `<assignmentId>:<type>` of documents that belong to a live
+         * submission, for the source options of the Assignment wizard (WorkflowMappingStep).
+         * @returns {Array<string|{key: string, sql: string}>}
+         */
+        static getQueryTableDistinctColumns() {
+            return [{
+                key: "assignmentSource",
+                sql: '(SELECT "submission"."assignmentId" FROM "submission"'
+                    + ' WHERE "submission"."id" = "document"."submissionId"'
+                    + ' AND "submission"."deleted" = false)::text'
+                    + ' || \':\' || "document"."type"::text',
+            }];
         }
 
         /**

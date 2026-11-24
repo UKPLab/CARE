@@ -611,8 +611,8 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
-         * Reviewer picker scope: optionally restrict to users behind a session or submission
-         * selection ("from previous selected") or an explicit id list (document path).
+         * Reviewer picker scope: optionally restrict to users behind a session, submission or
+         * document selection ("from previous selected") or an explicit id list.
          *
          * @param {Object} scope
          * @param {Object} [scope.assignmentReviewer]
@@ -649,6 +649,10 @@ module.exports = (sequelize, DataTypes) => {
             } else if (reviewer.fromSubmissions && typeof ctx.resolveQueryTableIds === "function") {
                 conditions.push(await User.usersBehindSelection(
                     ctx, "submission", reviewer.fromSubmissions, '"submission"."userId"'
+                ));
+            } else if (reviewer.fromDocuments && typeof ctx.resolveQueryTableIds === "function") {
+                conditions.push(await User.usersBehindSelection(
+                    ctx, "document", reviewer.fromDocuments, '"document"."userId"'
                 ));
             }
 
