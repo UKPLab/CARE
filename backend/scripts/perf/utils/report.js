@@ -30,6 +30,7 @@ function saveResults(mode, cfg, payload = {}) {
             when: new Date().toISOString(),
             config: {
                 recordings: cfg.recordings, dir: cfg.dir, files: cfg.files,
+                timingMode: cfg.timingMode,
                 concurrency: cfg.concurrency, duration: cfg.duration,
                 step: cfg.step, maxIterations: cfg.maxIterations,
                 latencyThreshold: cfg.latencyThreshold, maxFailures: cfg.maxFailures,

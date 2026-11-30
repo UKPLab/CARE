@@ -318,6 +318,7 @@ async function main() {
 
     console.log('CARE perf — configuration');
     console.log('  mode:          ' + cfg.mode);
+    console.log('  timing:        ' + cfg.timingMode);
     console.log('  recordings:    ' + (cfg.recordings.length ? cfg.recordings.join(', ') : '—'));
     if (cfg.files.length) console.log('  files:         ' + cfg.files.join(', '));
     if (cfg.dir) console.log('  dir:           ' + cfg.dir);

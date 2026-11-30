@@ -45,7 +45,7 @@ async function runRamp(cfg, ctx) {
         ack = await ctx.emitWithAck('replayRun', {
             recordingIds,
             sessions,
-            timingMode: 'fast',
+            timingMode: cfg.timingMode,
             continueOnFailure: cfg.continueOnFailure ?? false,
             maxIterations: cfg.maxIterations,
             ackTimeout: cfg.ackTimeout,

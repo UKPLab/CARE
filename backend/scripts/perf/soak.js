@@ -56,7 +56,7 @@ async function runSoak(cfg, ctx) {
                 ack = await ctx.emitWithAck('replayRun', {
                     recordingIds,
                     sessions,
-                    timingMode: 'fast',
+                    timingMode: cfg.timingMode,
                     ackTimeout: cfg.ackTimeout,
                     singleLevel: concurrency,
                     progressId,
