@@ -85,6 +85,12 @@
           />
         </div>
       </template>
+      <template v-else-if="setting.type === 'footerLinks'">
+        <FooterLinksEditor
+          :model-value="setting.value"
+          @update:model-value="$emit('update:value', $event)"
+        />
+      </template>
       <template v-else-if="isLocaleSetting">
         <select
           :id="'set-' + setting.key"
@@ -135,6 +141,7 @@ import { getContrastColor, translateMaybeKey } from "@/assets/utils";
 import BasicButton from "@/basic/Button.vue";
 import EditorModal from "@/basic/editor/Modal.vue";
 import FormHelp from "@/basic/form/Help.vue";
+import FooterLinksEditor from "./FooterLinksEditor.vue";
 import LogoSvg, { DEFAULT_RE_BG } from "@/basic/icon/LogoSvg.vue";
 import { emailTemplateTypes } from "@/assets/templateTypes";
 import { DEFAULT_LOCALE, LOCALE_SETTING_KEY, SUPPORTED_LOCALES } from "@/assets/locale.js";
@@ -147,7 +154,7 @@ const DARK_MODE_ACCENT_DEFAULT = "#e3d5a8";
  */
 export default {
   name: "SettingItem",
-  components: { BasicButton, EditorModal, FormHelp, LogoSvg },
+  components: { BasicButton, EditorModal, FooterLinksEditor, FormHelp, LogoSvg },
   subscribeTable: ["template"],
   props: {
     setting: {
