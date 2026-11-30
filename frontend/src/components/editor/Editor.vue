@@ -14,6 +14,13 @@
       />
     </div>
   </Teleport>
+  <!-- Who else has this document open (top bar); not for templates -->
+  <DocumentPresence
+    v-if="isShown && !templateId && documentId"
+    :document-id="documentId"
+    :study-session-id="studySessionId"
+    :mode="readOnlyOverwrite ? 'view' : 'edit'"
+  />
   <div class="container-fluid d-flex min-vh-100 vh-100 flex-column">
     <div class="row flex-grow-1 overflow-hidden">
       <div id="editorContainer" class="editor-container flex-grow-1">
@@ -59,6 +66,7 @@
 import EditorSidebar from "./sidebar/EditorSidebar.vue";
 import Editor from "@/components/editor/editor/Editor.vue";
 import LoadIcon from "@/basic/Icon.vue";
+import DocumentPresence from "@/components/common/DocumentPresence.vue";
 import {computed} from "vue";
 import TemplateEditor from "@/components/editor/template/TemplateEditor.vue";
 import { emailTemplateTypes } from "@/assets/templateTypes";
@@ -72,6 +80,7 @@ export default {
     LoadIcon,
     Editor,
     TemplateEditor,
+    DocumentPresence,
   },
   provide() {
     return {

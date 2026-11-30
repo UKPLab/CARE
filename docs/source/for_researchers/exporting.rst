@@ -203,12 +203,18 @@ Each interaction is associated with a type ``action`` and metadata ``data`` that
 action at a point in time ``timestamp``. Based off of these traces, you can infer higher level event sequences and
 analyze usage timings.
 
+``timestamp`` is the time the server received the event. ``data.clientTimestamp`` is the time it happened in the
+browser, in milliseconds since 1 January 1970 (Unix time). Prefer it for timing, as events sent during a short
+connection drop arrive later. Frequent actions (``mouseMove``, ``annotatorScrollActivity``, ``pdfPageVisibilityChange``,
+``pdfPageResizeChange``, ``sidebarResize``) are written in batches, so a server crash can lose the last of them. All
+other actions are saved right away.
+
 The most important action types include:
 
     * ``routeStep``: indicating the user navigated to a different route in the app, e.g. accessing a document
     * ``windowFocusChange``: indicating that the CARE window lost (``focused: false``) or regained (``focused: true``)
       focus, e.g. the user clicked into another application or browser tab. When focus returns, ``duration`` gives the
-      milliseconds spent outside the window (``null`` if the time of leaving is unknown). If no ``tabVisibilityChange``
+      milliseconds spent outside the window. If no ``tabVisibilityChange``
       with ``hidden: true`` falls in between, CARE stayed visible while the user worked in another window.
     * ``openModal``: indicating the user opened a modal of the type specified in the parameters
     * ``actionClick``: indicating the user clicked a button in a table with details of the button and table row

@@ -1,75 +1,22 @@
 <template>
   <footer class="app-footer">
     <nav
+      v-if="links.length"
       class="app-footer-icons"
       :aria-label="$t('dashboard.home.links.title')"
     >
       <a
-        v-for="link in links"
-        :key="link.key"
+        v-for="(link, index) in links"
+        :key="index + link.url"
         class="app-footer-icon"
-        :href="link.href"
-        :title="link.title"
-        :aria-label="link.title"
+        :href="link.url"
+        :title="link.label"
+        :aria-label="link.label"
         target="_blank"
         rel="noopener noreferrer"
       >
-        <!-- Own drawing (no third-party license): a page with a folded corner and a solid
-             "DOCS" label across it, like file-type icons. The letters are cut out of the label
-             (mask), so they show the footer background in light and dark theme. -->
-        <svg
-          v-if="link.key === 'docs'"
-          class="app-footer-docs"
-          width="28"
-          height="28"
-          viewBox="0 0 28 28"
-          aria-hidden="true"
-          focusable="false"
-        >
-          <defs>
-            <!-- Page outline is hidden behind the label, otherwise it would show through the letters -->
-            <mask :id="docsIds.page" maskUnits="userSpaceOnUse" x="0" y="0" width="28" height="28">
-              <rect width="28" height="28" fill="#fff" />
-              <rect x="1.5" y="10.5" width="23" height="11" rx="2.5" fill="#000" />
-            </mask>
-            <mask :id="docsIds.label" maskUnits="userSpaceOnUse" x="0" y="0" width="28" height="28">
-              <rect x="2" y="11" width="22" height="10" rx="2" fill="#fff" />
-              <text
-                x="13"
-                y="19.1"
-                text-anchor="middle"
-                textLength="17.5"
-                lengthAdjust="spacingAndGlyphs"
-                font-size="8.6"
-                font-weight="800"
-                font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif"
-                fill="#000"
-              >DOCS</text>
-            </mask>
-          </defs>
-          <g
-            :mask="`url(#${docsIds.page})`"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linejoin="round"
-          >
-            <path d="M19 2h-9a2 2 0 0 0-2 2v20a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-            <path d="M19 2v3.5A1.5 1.5 0 0 0 20.5 7H24" />
-          </g>
-          <rect
-            x="2"
-            y="11"
-            width="22"
-            height="10"
-            rx="2"
-            fill="currentColor"
-            :mask="`url(#${docsIds.label})`"
-          />
-        </svg>
-        <LoadIcon
-          v-else
-          :icon-name="link.icon"
+        <FooterLinkIcon
+          :icon="link.icon"
           :size="22"
         />
       </a>
@@ -84,43 +31,60 @@
 </template>
 
 <script>
-import LoadIcon from "@/basic/Icon.vue";
+import FooterLinkIcon from "@/basic/icon/FooterLinkIcon.vue";
+import {
+  DEFAULT_FOOTER_LINKS, isAllowedIcon, isAllowedUrl, parseFooterLinks, parseFooterSetting,
+} from "@/assets/footerLinks.js";
 
 /**
- * Quiet page footer: project links as plain icons and the copyright line
- * (setting app.config.copyright). Used under the dashboard Home panels and
- * at the bottom of the signed-out pages (AuthLayout).
+ * Quiet page footer: link icons (setting app.footer.links, up to 5) and the copyright line
+ * (setting app.config.copyright). Used under the dashboard Home panels and at the bottom
+ * of the signed-out pages (AuthLayout).
  */
 export default {
   name: "AppFooter",
-  components: { LoadIcon },
+  components: { FooterLinkIcon },
   computed: {
-    /** Unique mask ids for the docs icon, in case the footer is on the page twice. */
-    docsIds() {
-      const uid = this.$.uid;
-      return {page: `app-footer-docs-page-${uid}`, label: `app-footer-docs-label-${uid}`};
-    },
     copyright() {
       return window.config?.["app.config.copyright"] || "";
     },
+    /**
+     * Links from the setting. Signed in: from the settings store, which the server refreshes for
+     * everyone right after an admin saves, so the footer changes without a reload. Signed out
+     * (login pages): from config.js, loaded with the page. Without the setting (not migrated
+     * yet) the built-in links are shown; an empty list hides the icons. Invalid entries are
+     * left out here as well.
+     */
     links() {
-      return [
-        { key: "discord", title: "Discord", href: "https://discord.gg/pdXKucA46T", icon: "discord" },
-        { key: "github", title: "GitHub", href: "https://github.com/UKPLab/CARE", icon: "github" },
-        {
-          key: "docs",
-          title: this.$t("dashboard.home.links.docs"),
-          href: "https://txaitd.ukp.informatik.tu-darmstadt.de/docs/",
-          // Drawn inline in the template (page with "DOCS"), see .app-footer-docs
-          icon: null,
-        },
-        {
-          key: "website",
-          title: this.$t("dashboard.home.links.website"),
-          href: "https://care.ukp.informatik.tu-darmstadt.de/",
-          icon: "globe2",
-        },
-      ];
+      const live = this.$store.getters["settings/getValue"]("app.footer.links");
+      const configured = live !== undefined && live !== null
+        ? parseFooterSetting(live)?.links
+        : parseFooterLinks(window.config?.["app.footer.links"] ?? null);
+      return (configured ?? DEFAULT_FOOTER_LINKS)
+        .filter((link) => isAllowedUrl(link.url) && isAllowedIcon(link.icon))
+        .map((link) => ({...link, label: this.labelOf(link)}));
+    },
+  },
+  methods: {
+    /**
+     * Tooltip of a link. The built-in Documentation / Website links keep their translation as long as
+     * the admin has not renamed them; other titles are shown as entered.
+     */
+    labelOf(link) {
+      const title = link.title?.trim();
+      const builtIn = DEFAULT_FOOTER_LINKS.some((d) => d.url === link.url && d.title === title);
+      if (builtIn && title === "Documentation") return this.$t("dashboard.home.links.docs");
+      if (builtIn && title === "Website") return this.$t("dashboard.home.links.website");
+      return title || this.hostOf(link.url);
+    },
+    /** Tooltip for a link without a title: its host name (or the mail address) */
+    hostOf(url) {
+      try {
+        const parsed = new URL(url);
+        return parsed.protocol === "mailto:" ? parsed.pathname : parsed.hostname;
+      } catch (_error) {
+        return url;
+      }
     },
   },
 };
@@ -158,12 +122,6 @@ export default {
 .app-footer-icon:focus-visible {
   color: var(--care-primary);
   opacity: 1;
-}
-
-/* Keep the label crisp and unselectable at icon size */
-.app-footer-docs {
-  overflow: visible;
-  user-select: none;
 }
 
 .app-footer-copy {

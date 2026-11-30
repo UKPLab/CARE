@@ -197,12 +197,14 @@ export default {
           low = value.min ?? this.min;
           high = value.max ?? this.max;
         }
-        this.low = this.clamp(low);
-        this.high = Math.max(this.low, this.normalizeHigh(high));
+        // The left thumb never passes the right one: an out-of-order value caps the left side
+        this.high = this.normalizeHigh(high);
+        this.low = Math.min(this.clamp(low), this.high);
       } else {
         this.high = this.normalizeHigh(value);
       }
     },
+    /** Left thumb: stopped at the right thumb (drag and keyboard both fire "input"). */
     onLowInput(event) {
       const value = Math.min(Number(event.target.value), this.high);
       event.target.value = value;
@@ -324,7 +326,7 @@ export default {
   right: calc(100% - (var(--slider-thumb) / 2 + var(--slider-to) * (100% - var(--slider-thumb))));
   border-radius: inherit;
   background: var(--slider-fill);
-  transition: left 80ms linear, right 80ms linear;
+  /* No transition: the fill must follow the thumb on every frame of a drag */
 }
 
 /* Single slider: fill starts at the very edge of the track */
@@ -442,7 +444,6 @@ export default {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .care-slider__fill,
   .care-slider__input::-webkit-slider-thumb,
   .care-slider__input::-moz-range-thumb {
     transition: none;

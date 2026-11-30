@@ -49,7 +49,7 @@
               class="settings-nav-btn"
               :class="{ active: section.title === activeSection }"
               :text="translateMaybeKey(section.title)"
-              @click="activeSection = section.title"
+              @click="selectSection(section.title)"
             />
           </nav>
           <SettingsSection
@@ -337,6 +337,20 @@ export default {
   },
   methods: {
     translateMaybeKey,
+    /**
+     * Opens a section from the start: the page scrolls inside the dashboard container, which
+     * would otherwise keep the position of the previous section.
+     * @param {string} title - Section title
+     */
+    selectSection(title) {
+      if (title === this.activeSection) return;
+      this.activeSection = title;
+      this.$nextTick(() => {
+        for (let el = this.$el.parentElement; el; el = el.parentElement) {
+          el.scrollTop = 0;
+        }
+      });
+    },
     /**
      * Build subsections from settings grouped by displaySubsection.
      * @param {string} sectionKey - Section key (e.g. "general", "annotations")
