@@ -78,7 +78,7 @@ export default {
   bottom: 0;
   left: 0.5rem;
   height: 2px;
-  background: var(--care-accent);
+  background: var(--care-primary);
   border-radius: var(--care-radius-pill);
   transform: scaleX(0);
   transition: transform var(--care-dur-fast) var(--care-ease);
@@ -90,7 +90,7 @@ export default {
 }
 
 .care-nav-tabs :deep(.care-nav-tab.btn.active) {
-  color: var(--care-accent);
+  color: var(--care-primary);
   background: transparent;
 }
 
@@ -111,8 +111,8 @@ export default {
 }
 
 .active .care-nav-tab-count {
-  color: var(--care-accent);
-  background: color-mix(in srgb, var(--care-accent) 14%, transparent);
+  color: var(--care-primary);
+  background: var(--care-active-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {
