@@ -4,12 +4,12 @@
       {{ errorMessage }}
     </div>
 
-    <div class="composer-box border">
+    <div class="composer-box">
       <div v-if="quote" class="composer-quote">
         <BasicIcon icon-name="quote" :size="15" class="composer-quote-mark" />
         <span class="composer-quote-text">{{ quote.text }}</span>
         <BasicButton
-            class="btn btn-sm composer-quote-close"
+            class="btn-icon btn-sm composer-quote-close"
             icon="x-lg"
             :tooltip="$t('ai.chat.removeQuote')"
             @click="clearQuote"
@@ -280,14 +280,15 @@ export default {
 }
 
 .composer-box {
-  border-radius: 1rem;
-  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--care-radius-2xl);
+  transition: border-color var(--care-dur-fast) var(--care-ease), box-shadow var(--care-dur-fast) var(--care-ease);
 }
 
-/* Highlight the whole box while typing, matching the theme's focus colour. */
-.composer-box:focus-within {
-  border-color: var(--bs-primary);
-  box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.15);
+/* The whole box shows the focus of its textarea. */
+.composer-box:has(.composer-textarea:focus) {
+  border-color: var(--care-primary);
+  box-shadow: var(--care-focus-ring);
 }
 
 /* Quoted reading selection, shown above the input until sent or dismissed. */
@@ -297,8 +298,8 @@ export default {
   gap: 0.5rem;
   margin: 0.5rem 0.5rem 0;
   padding: 0.4rem 0.6rem;
-  border-left: 3px solid var(--bs-primary);
-  border-radius: 0.25rem;
+  border-left: 3px solid var(--care-primary);
+  border-radius: var(--care-radius-sm);
   background: var(--bs-secondary-bg);
 }
 
@@ -320,12 +321,6 @@ export default {
 
 .composer-quote-close {
   flex-shrink: 0;
-  padding: 0 0.25rem;
-  color: var(--bs-secondary-color);
-}
-
-.composer-quote-close:hover:not(:disabled) {
-  color: var(--bs-body-color);
 }
 
 .composer-textarea {
@@ -338,8 +333,6 @@ export default {
 .composer-textarea:focus {
   box-shadow: none;
 }
-
-
 
 .composer-button {
   display: inline-flex;
