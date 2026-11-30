@@ -245,7 +245,8 @@ export default {
   gap: 6px;
   margin-bottom: .75rem;
   padding: 6px 10px;
-  border: 1px dashed var(--bs-border-color);
+  /* Same dashed outline as the shared drop zone: visible on the light card too */
+  border: 1.5px dashed color-mix(in srgb, var(--care-primary) 40%, var(--bs-border-color));
   border-radius: var(--care-radius-pill);
   color: var(--bs-secondary-color);
 }
@@ -262,8 +263,8 @@ export default {
 
 /* A free place: a quiet plus that adds a link */
 .footer-links-preview-slot.is-free {
-  border: 1px dashed color-mix(in srgb, var(--bs-secondary-color) 45%, transparent);
-  color: var(--bs-tertiary-color);
+  border: 1.5px dashed color-mix(in srgb, var(--care-primary) 60%, var(--bs-border-color));
+  color: var(--bs-secondary-color);
   background: transparent;
 }
 
