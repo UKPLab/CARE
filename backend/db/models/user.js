@@ -478,7 +478,14 @@ module.exports = (sequelize, DataTypes) => {
             }
         }
 
-        /** Invalidate cached permissions for the affected users after their role changes commit. */
+        /**
+         * Sets rolesUpdatedAt for the given users, so their cached permissions are loaded again.
+         * The user cache is cleared after the transaction commits, or right away without a transaction.
+         *
+         * @param {number[]} userIds IDs of the users whose roles changed
+         * @param {Object} [options] Options passed on to User.update (e.g. transaction, individualHooks)
+         * @returns {Promise<void>}
+         */
         static async touchRolesUpdatedAt(userIds, options = {}) {
             await User.update({rolesUpdatedAt: new Date()}, {...options, where: {id: userIds}});
             const clearCache = () => User.cache?.clear();

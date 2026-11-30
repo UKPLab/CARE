@@ -2,6 +2,13 @@
 const MetaModel = require("../MetaModel.js");
 
 module.exports = (sequelize, DataTypes) => {
+  /**
+   * Hook helper: marks the user of a created or removed role matching as having new roles.
+   *
+   * @param {Object} userRole The user_role_matching row (uses userRole.userId)
+   * @param {Object} options Hook options (uses options.transaction)
+   * @returns {Promise<void>}
+   */
   const touchUser = (userRole, options) =>
     sequelize.models.user.touchRolesUpdatedAt([userRole.userId], {transaction: options.transaction});
 
