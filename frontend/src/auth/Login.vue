@@ -18,52 +18,25 @@
       >
         {{ errorMessage }}
       </p>
-      <div class="row">
-        <label
-            class="col-md-4 col-form-label"
-            for="username"
-        >{{ $t('auth.username') }}</label>
-        <div class="col-md-6">
-          <input
-              id="username"
-              v-model="formData.username"
-              autocomplete="username"
-              autofocus
-              class="form-control"
-              :placeholder="$t('auth.usernameOrEmail')"
-              required
-              type="text"
-              @blur="checkVal('username')"
-          >
-          <div class="feedback-invalid" :class="{invalid: validity['username'] && !validUsername}">
-            {{ $t('errors.validation.auth.provideUsername') }}
-          </div>
-        </div>
-      </div>
+      <AuthInputField
+          v-model="formData.username"
+          :label="$t('auth.username')"
+          :input="{ id: 'username', type: 'text', autocomplete: 'username', autofocus: true, required: true, placeholder: $t('auth.usernameOrEmail') }"
+          :invalid="validity['username'] && !validUsername"
+          @blur="checkVal('username')"
+      >
+        {{ $t('errors.validation.auth.provideUsername') }}
+      </AuthInputField>
 
-
-      <div class="row">
-        <label
-            class="col-md-4 col-form-label"
-            for="password"
-        >{{ $t('auth.password') }}</label>
-        <div class="col-md-6">
-          <input
-              id="password"
-              v-model="formData.password"
-              autocomplete="current-password"
-              class="form-control"
-              name="password"
-              :placeholder="$t('auth.password')"
-              required
-              type="password"
-              @blur="checkVal('password')"
-          >
-          <div class="feedback-invalid" :class="{invalid: validity['password'] && !validPassword}">
-            {{ $t('errors.validation.auth.providePassword') }}
-          </div>
-        </div>
-      </div>
+      <AuthInputField
+          v-model="formData.password"
+          :label="$t('auth.password')"
+          :input="{ id: 'password', name: 'password', type: 'password', autocomplete: 'current-password', required: true, placeholder: $t('auth.password') }"
+          :invalid="validity['password'] && !validPassword"
+          @blur="checkVal('password')"
+      >
+        {{ $t('errors.validation.auth.providePassword') }}
+      </AuthInputField>
 
       <div class="mt-4">
         <BasicButton
@@ -86,31 +59,7 @@
         </div>
       </div>
 
-      <div v-if="showExternalLoginOptions" class="mt-3">
-        <p class="auth-divider">
-          {{ $t('auth.orSignInWith') }}
-        </p>
-        <div class="d-grid gap-2">
-          <BasicButton
-            v-if="showOrcidLogin"
-            class="btn btn-outline-secondary"
-            text="ORCID"
-            @click="loginWithOrcid"
-          />
-          <BasicButton
-            v-if="showLdapLogin"
-            class="btn btn-outline-secondary"
-            text="LDAP"
-            @click="toLdapLogin"
-          />
-          <BasicButton
-            v-if="showSamlLogin"
-            class="btn btn-outline-secondary"
-            text="SSO"
-            @click="loginWithSaml"
-          />
-        </div>
-      </div>
+      <ExternalLoginOptions />
     </form>
     <template
         v-if="showVersion"
@@ -138,6 +87,8 @@
  * @author: Dennis Zyska, Nils Dycke, Carly Gettinger
  */
 import AuthLayout from "@/auth/AuthLayout.vue";
+import AuthInputField from "@/auth/AuthInputField.vue";
+import ExternalLoginOptions from "@/auth/ExternalLoginOptions.vue";
 import BasicButton from "@/basic/Button.vue";
 import ForgotPasswordModal from "@/auth/ForgotPasswordModal.vue";
 import EmailVerificationModal from "@/auth/EmailVerificationModal.vue";
@@ -148,7 +99,7 @@ import { resolveApiMessage } from "@/assets/utils";
 
 export default {
   name: "AuthLogin",
-  components: {AuthLayout, BasicButton, ForgotPasswordModal, EmailVerificationModal},
+  components: {AuthLayout, AuthInputField, ExternalLoginOptions, BasicButton, ForgotPasswordModal, EmailVerificationModal},
   data() {
     return {
       showError: false,
@@ -174,18 +125,6 @@ export default {
     },
     showRegisterButton() {
       return window.config['app.register.enabled'] === 'true';
-    },
-    showOrcidLogin() {
-      return window.config['system.auth.orcid.enabled'] === 'true';
-    },
-    showLdapLogin() {
-      return window.config['system.auth.ldap.enabled'] === 'true';
-    },
-    showSamlLogin() {
-      return window.config['system.auth.saml.enabled'] === 'true';
-    },
-    showExternalLoginOptions() {
-      return this.showOrcidLogin || this.showLdapLogin || this.showSamlLogin;
     },
     validUsername() {
       return this.formData.username !== "";
@@ -352,46 +291,12 @@ export default {
         return { completedLogin: true };
       }
     },
-    loginWithOrcid() {
-      const redirectedFrom = this.$route.query.redirectedFrom;
-      const query = redirectedFrom ? `?redirectedFrom=${encodeURIComponent(redirectedFrom)}`: "";
-      window.location.href = getServerURL() + "/auth/login/orcid" + query;
-    },
-    loginWithSaml() {
-      const redirectedFrom = this.$route.query.redirectedFrom;
-      const query = redirectedFrom ? `?redirectedFrom=${encodeURIComponent(redirectedFrom)}`: "";
-      window.location.href = getServerURL() + "/auth/login/saml" + query;
-    },
-    toLdapLogin() {
-      this.$router.push({
-        name: "login-ldap",
-        query: { redirectedFrom: this.$route.query.redirectedFrom },
-      });
-    },
     showEmailVerificationModal(email) {
       this.$refs.emailVerificationModal.open(email);
     },
     verifyEmail(token) {
       return this.$refs.emailVerificationModal.verifyEmail(token);
     },
-
   }
 }
 </script>
-
-<style scoped>
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: .75rem;
-  font-size: .8rem;
-  color: var(--bs-secondary-color);
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--bs-border-color);
-}
-</style>
