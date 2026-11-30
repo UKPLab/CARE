@@ -428,4 +428,72 @@ describe("Test Websockets - Problem reports", () => {
         expect(Buffer.from(file.data.file).equals(PNG)).toBe(true);
     });
 
+    test("only administrators can delete reports, removing both the row and stored attachment files", async () => {
+        const created = await request(guest, "problemReportSubmit", report({attachments: [{name: "remove-me.png", file: PNG}]}));
+        expect(created.success).toBe(true);
+        const reportId = created.data.id;
+        createdIds.push(reportId);
+        const stored = await server.db.models["problem_report"].getById(reportId);
+        const attachment = stored.attachments[0];
+        const filePath = path.join(ATTACHMENT_PATH, `${attachment.id}.${attachment.extension}`);
+        expect(fs.existsSync(filePath)).toBe(true);
+
+        const forbidden = await request(guest, "problemReportDelete", {id: reportId});
+        expect(forbidden.key).toBe("errors.problemReport.noAccess");
+        expect(fs.existsSync(filePath)).toBe(true);
+
+        const invalid = await request(admin, "problemReportDelete", {id: "bad"});
+        expect(invalid.key).toBe("errors.problemReport.invalidRequest");
+
+        const deleted = await request(admin, "problemReportDelete", {id: reportId});
+        expect(deleted.success).toBe(true);
+        expect(deleted.data).toEqual({id: reportId});
+        expect(await server.db.models["problem_report"].findByPk(reportId)).toBeNull();
+        expect(fs.existsSync(filePath)).toBe(false);
+
+        const repeat = await request(admin, "problemReportDelete", {id: reportId});
+        expect(repeat.key).toBe("errors.common.resourceNotFound");
+    });
+
+    test("missing attachment file on disk returns attachmentNotFound", async () => {
+        const created = await request(guest, "problemReportSubmit", report({attachments: [{name: "gone.png", file: PNG}]}));
+        expect(created.success).toBe(true);
+        createdIds.push(created.data.id);
+        const stored = await server.db.models["problem_report"].getById(created.data.id);
+        const attachment = stored.attachments[0];
+        await fs.promises.rm(path.join(ATTACHMENT_PATH, `${attachment.id}.${attachment.extension}`), {force: true});
+
+        const missing = await request(admin, "problemReportAttachmentGet", {reportId: created.data.id, attachmentId: attachment.id});
+        expect(missing.key).toBe("errors.problemReport.attachmentNotFound");
+    });
+
+    test("destroying a user cleans up attachment files for cascaded problem reports", async () => {
+        const suffix = randomUUID();
+        const email = `report-cascade-${suffix}@example.test`;
+        const password = randomUUID();
+        const tempUser = await server.db.models["user"].add({
+            userName: `report-cascade-${suffix}`, email, password,
+            firstName: "Cascade", lastName: "Test", emailVerified: true,
+            acceptTerms: true, acceptStats: true, initialPassword: false,
+        }, {});
+        const roleIds = await server.db.models["user"].getRoleIdMap();
+        await server.db.models["user_role_matching"].add({userId: tempUser.id, userRoleId: roleIds["user"]}, {});
+        const tempSocket = await connectClient(server, {email, password});
+        let filePath = null;
+        try {
+            const created = await request(tempSocket, "problemReportSubmit", report({attachments: [{name: "cascade.png", file: PNG}]}));
+            expect(created.success).toBe(true);
+            const stored = await server.db.models["problem_report"].getById(created.data.id);
+            const attachment = stored.attachments[0];
+            filePath = path.join(ATTACHMENT_PATH, `${attachment.id}.${attachment.extension}`);
+            expect(fs.existsSync(filePath)).toBe(true);
+        } finally {
+            tempSocket.disconnect();
+            await server.db.models["user_role_matching"].destroy({where: {userId: tempUser.id}});
+            await server.db.models["user"].destroyById(tempUser.id);
+        }
+        expect(await server.db.models["problem_report"].count({where: {userId: tempUser.id}})).toBe(0);
+        expect(fs.existsSync(filePath)).toBe(false);
+    });
+
 });

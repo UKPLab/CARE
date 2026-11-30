@@ -2306,11 +2306,15 @@ Read and export private reports
 .. container:: user-story
 
    :Story:
-     As an administrator, I want to inspect and export problem reports with their
-     attachments so that I can trace evidence back to the original report.
+     As an administrator, I want to inspect, export and delete problem reports
+     with their attachments so that I can trace evidence back to the original
+     report and remove personal data when no longer needed.
 
    :Acceptance:
-     Only administrators can list reports or download attachments. Export creates
+     Only administrators can list reports, download attachments or delete
+     reports. Deleting a report permanently removes the database row and its
+     stored attachment files; destroying a user also cleans up attachment files
+     for cascaded reports. Export creates
      one ZIP with one CSV and all attachments. Each CSV attachment path matches
      exactly one file in the ZIP, including duplicate original filenames. The
      download extension matches the detected type. New submissions during export

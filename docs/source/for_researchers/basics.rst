@@ -211,8 +211,9 @@ health details are stored for administrators; reporters see availability and
 capture time only. Reports can still be submitted when diagnostics or database
 health are unavailable.
 
-Administrators open **Settings > Problem Reports** to read reports and retrieve
-attachments. **Export** downloads a single ZIP containing one CSV and all
+Administrators open **Settings > Problem Reports** to read reports, retrieve
+attachments and permanently delete reports together with their stored files.
+**Export** downloads a single ZIP containing one CSV and all
 attachments. The CSV's attachment-file column lists the exact paths inside the
 ZIP. Downloads use extensions derived from detected file types. The export
 button stays busy while files are collected and shows an error if collection fails.

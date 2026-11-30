@@ -1,6 +1,12 @@
 'use strict';
+const fs = require("fs");
+const path = require("path");
 const MetaModel = require("../MetaModel.js");
 const {Op} = require("sequelize");
+
+const ATTACHMENT_PATH = path.join(__dirname, "..", "..", "..", "files", "problem_reports");
+const ATTACHMENT_ID_PATTERN = /^[0-9a-f]{32}$/;
+const ATTACHMENT_EXT_PATTERN = /^[a-z0-9]{1,10}$/;
 
 /**
  * Problem report submitted from the floating Report button.
@@ -89,6 +95,64 @@ module.exports = (sequelize, DataTypes) => {
             const page = rows.slice(0, limit);
             return {rows: page, nextCursor: rows.length > limit ? page[page.length - 1].id : null};
         }
+
+        /**
+         * Lock and permanently destroy a non-deleted report inside a transaction,
+         * returning its stored attachment metadata for post-commit file cleanup.
+         *
+         * @param {number} id Report id
+         * @param {Object} [options={}] Sequelize options (transaction)
+         * @returns {Promise<Object[]|null>} Attachment entries, or null when not found
+         */
+        static async destroyWithAttachments(id, options = {}) {
+            const queryOptions = {where: {id, deleted: false}, transaction: options.transaction};
+            if (options.transaction?.LOCK?.UPDATE) {
+                queryOptions.lock = options.transaction.LOCK.UPDATE;
+            }
+            const report = await this.findOne(queryOptions);
+            if (!report) {
+                return null;
+            }
+            const attachments = Array.isArray(report.attachments) ? report.attachments : [];
+            await report.destroy({transaction: options.transaction, skipAttachmentCleanup: true});
+            return attachments;
+        }
+
+        /**
+         * Resolve a stored attachment entry to its path under files/problem_reports.
+         *
+         * @param {Object} attachment Attachment metadata ({id, extension})
+         * @returns {string|null} Absolute file path, or null when metadata is invalid
+         */
+        static attachmentFilePath(attachment) {
+            if (!attachment || typeof attachment.id !== "string" || typeof attachment.extension !== "string") {
+                return null;
+            }
+            if (!ATTACHMENT_ID_PATTERN.test(attachment.id) || !ATTACHMENT_EXT_PATTERN.test(attachment.extension)) {
+                return null;
+            }
+            return path.join(ATTACHMENT_PATH, `${attachment.id}.${attachment.extension}`);
+        }
+
+        /**
+         * Remove stored attachment files from disk. Missing files are ignored.
+         *
+         * @param {Object[]} attachments Attachment metadata entries
+         * @param {Object|null} [logger=null] Optional logger for unexpected fs errors
+         * @returns {Promise<void>}
+         */
+        static async deleteAttachmentFiles(attachments, logger = null) {
+            const paths = (Array.isArray(attachments) ? attachments : [])
+                .map((attachment) => this.attachmentFilePath(attachment))
+                .filter(Boolean);
+            if (paths.length === 0) return;
+            const results = await Promise.allSettled(paths.map((filePath) => fs.promises.rm(filePath, {force: true})));
+            results.forEach((result, index) => {
+                if (result.status === "rejected" && logger) {
+                    logger.warn(`Failed to remove problem report attachment ${path.basename(paths[index])}: ${result.reason?.code || result.reason?.message}`);
+                }
+            });
+        }
     }
 
     ProblemReport.init({
@@ -111,6 +175,21 @@ module.exports = (sequelize, DataTypes) => {
         sequelize,
         modelName: 'problem_report',
         tableName: 'problem_report',
+        hooks: {
+            afterDestroy: async (report, options) => {
+                if (options?.skipAttachmentCleanup) return;
+                const attachments = Array.isArray(report?.attachments) ? report.attachments : [];
+                if (attachments.length === 0) return;
+                const cleanup = () => ProblemReport.deleteAttachmentFiles(attachments);
+                if (options?.transaction) {
+                    options.transaction.afterCommit(cleanup);
+                } else {
+                    await cleanup();
+                }
+            },
+        },
     });
+    ProblemReport.ATTACHMENT_PATH = ATTACHMENT_PATH;
+    ProblemReport.ATTACHMENT_ID_PATTERN = ATTACHMENT_ID_PATTERN;
     return ProblemReport;
 };

@@ -686,6 +686,9 @@ translated error keys and a correlation ``errorId`` that also appears in server 
   ``{name, mimeType, file}``. The server verifies the report and attachment ID;
   the client never supplies a filesystem path. Legacy download names are also
   normalized to their stored detected extension.
+* ``problemReportDelete({id})`` permanently deletes a report and its attachment
+  files from ``files/problem_reports`` (administrator-only). Destroying a user
+  also removes attachment files for that user's cascaded problem reports.
 
 The dashboard's **Export** action downloads one ``problem-reports.zip`` with
 ``problem-reports.csv`` and attachment files under ``attachments/report-<id>/``.

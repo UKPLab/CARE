@@ -392,6 +392,39 @@ function poolUsage(sequelize) {
 }
 
 /**
+ * Whether a single Sequelize connection pool has no free connections and is at
+ * capacity (or already has callers waiting), so starting another query would
+ * queue behind the backlog instead of answering immediately.
+ *
+ * @private
+ * @param {Object|null} pool Numeric pool fields from numericPool()
+ * @returns {boolean}
+ */
+function isSinglePoolExhausted(pool) {
+	if (!pool) return false;
+	if (Number.isFinite(pool.available) && pool.available > 0) return false;
+	if (Number.isFinite(pool.waiting) && pool.waiting > 0) return true;
+	if (Number.isFinite(pool.max) && pool.max > 0) {
+		if (Number.isFinite(pool.using) && pool.using >= pool.max) return true;
+		if (Number.isFinite(pool.size) && pool.size >= pool.max && Number.isFinite(pool.available) && pool.available <= 0) return true;
+	}
+	return false;
+}
+
+/**
+ * @private
+ * @param {Object|null} pool Output of poolUsage()
+ * @returns {boolean}
+ */
+function isPoolExhausted(pool) {
+	if (!pool) return false;
+	if ('read' in pool || 'write' in pool) {
+		return isSinglePoolExhausted(pool.write);
+	}
+	return isSinglePoolExhausted(pool);
+}
+
+/**
  * @private
  * @param {Object} row Row of CURRENT_DATABASE_HEALTH_QUERY
  * @returns {Object} Health counters
@@ -443,9 +476,11 @@ function healthFromRow(row) {
  *
  * Returns only aggregate numbers (see CURRENT_DATABASE_HEALTH_QUERY) and the
  * Sequelize pool usage, which is read from memory and is therefore included even
- * when the database does not answer (an exhausted pool is a typical reason).
- * The query runs with a statement timeout and the call resolves within
- * about timeoutMs. Never throws and never returns database error messages.
+ * when the database does not answer. When the pool is already exhausted, the
+ * query is skipped immediately (reason: "poolExhausted") so reports do not queue
+ * additional transactions onto a full pool. Otherwise the query runs with a
+ * statement timeout and the call resolves within about timeoutMs. Never throws
+ * and never returns database error messages.
  *
  * @param {import('sequelize').Sequelize} sequelize - Postgres-dialect Sequelize instance
  * @param {Object} [options]
@@ -455,6 +490,11 @@ function healthFromRow(row) {
  */
 async function currentDatabaseHealth(sequelize, { timeoutMs = 2000, logger = null } = {}) {
 	const capturedAt = new Date().toISOString();
+	const initialPool = poolUsage(sequelize);
+	if (isPoolExhausted(initialPool)) {
+		if (logger) logger.warn('Database health snapshot skipped: connection pool exhausted');
+		return { status: 'unavailable', reason: 'poolExhausted', capturedAt, pool: initialPool };
+	}
 	const timeout = Math.max(1, Math.floor(timeoutMs));
 	let timer = null;
 	const query = sequelize.transaction(async (transaction) => {

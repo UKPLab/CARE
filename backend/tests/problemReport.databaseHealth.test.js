@@ -8,10 +8,12 @@ const SECRET = "SELECT * FROM document WHERE text = 'private draft'";
  * @param {function(string, Object): Promise} query Called for every query
  * @returns {Object}
  */
-const fakeSequelize = (query) => ({
+const fakeSequelize = (query, pool = {max: 5, min: 0, size: 2, available: 1, using: 1, waiting: 3, name: "pool"}) => ({
     queries: [],
-    connectionManager: {pool: {max: 5, min: 0, size: 2, available: 1, using: 1, waiting: 3, name: "pool"}},
+    transactionCalls: 0,
+    connectionManager: {pool},
     transaction(callback) {
+        this.transactionCalls += 1;
         return Promise.resolve().then(() => callback({}));
     },
     query(sql, options) {
@@ -101,6 +103,40 @@ describe("current database health snapshot", () => {
         });
         expect((await currentDatabaseHealth(cancelled, {timeoutMs: 500})).reason).toBe("timeout");
     });
+
+    test("skips the query and returns pool numbers when the connection pool is exhausted", async () => {
+        const logged = [];
+        const logger = {warn: (message) => logged.push(message)};
+        const fullPool = {max: 5, min: 0, size: 5, available: 0, using: 5, waiting: 2};
+        const sequelize = fakeSequelize(async () => {
+            throw new Error("should not query when pool is exhausted");
+        }, fullPool);
+
+        const health = await currentDatabaseHealth(sequelize, {timeoutMs: 500, logger});
+        expect(health).toMatchObject({status: "unavailable", reason: "poolExhausted", pool: fullPool});
+        expect(sequelize.transactionCalls).toBe(0);
+        expect(sequelize.queries).toEqual([]);
+        expect(logged.join(" ")).toContain("exhausted");
+
+        // All slots in use with 0 waiters yet is also full
+        const atCapacity = fakeSequelize(async () => [[ROW]], {max: 5, min: 0, size: 5, available: 0, using: 5, waiting: 0});
+        expect((await currentDatabaseHealth(atCapacity, {timeoutMs: 500})).reason).toBe("poolExhausted");
+        expect(atCapacity.transactionCalls).toBe(0);
+
+        // Replication write pool exhausted skips the transaction too
+        const replicated = fakeSequelize(async () => [[ROW]], {
+            read: {max: 5, min: 0, size: 1, available: 1, using: 0, waiting: 0},
+            write: {max: 5, min: 0, size: 5, available: 0, using: 5, waiting: 1},
+        });
+        expect((await currentDatabaseHealth(replicated, {timeoutMs: 500})).reason).toBe("poolExhausted");
+        expect(replicated.transactionCalls).toBe(0);
+
+        // Fresh idle pool (min: 0, size: 0, available: 0) is NOT exhausted and runs normally
+        const idlePool = fakeSequelize(async (sql) => (sql.includes("set_config") ? [[{}]] : [[ROW]]),
+            {max: 5, min: 0, size: 0, available: 0, using: 0, waiting: 0});
+        expect((await currentDatabaseHealth(idlePool, {timeoutMs: 500})).status).toBe("ok");
+        expect(idlePool.transactionCalls).toBe(1);
+    });
 });
 
 describe("database health cache", () => {
@@ -159,6 +195,8 @@ describe("publicDatabaseHealth", () => {
         expect(publicDatabaseHealth(full)).toEqual({status: "ok", capturedAt: full.capturedAt, restricted: true});
         expect(publicDatabaseHealth({status: "unavailable", reason: "timeout", capturedAt: "t", pool: {max: 5}}))
             .toEqual({status: "unavailable", reason: "timeout", capturedAt: "t", restricted: true});
+        expect(publicDatabaseHealth({status: "unavailable", reason: "poolExhausted", capturedAt: "t", pool: {max: 5, using: 5, available: 0}}))
+            .toEqual({status: "unavailable", capturedAt: "t", restricted: true});
         expect(publicDatabaseHealth(null)).toBeNull();
     });
 });

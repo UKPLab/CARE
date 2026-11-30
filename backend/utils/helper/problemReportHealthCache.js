@@ -136,7 +136,8 @@ class DatabaseHealthCache {
 function publicDatabaseHealth(snapshot) {
     if (!snapshot) return null;
     const view = {status: snapshot.status, capturedAt: snapshot.capturedAt, restricted: true};
-    if (snapshot.reason) view.reason = snapshot.reason;
+    // Omit poolExhausted so reporters do not learn server pool load or capacity.
+    if (snapshot.reason && snapshot.reason !== "poolExhausted") view.reason = snapshot.reason;
     return view;
 }
 

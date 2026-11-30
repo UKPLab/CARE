@@ -35,7 +35,11 @@ export default {
           label: t('problemReport.databaseHealth.status'),
           value: health.status === "ok"
             ? t('problemReport.databaseHealth.ok')
-            : t(health.reason === "timeout" ? 'problemReport.databaseHealth.timeout' : 'problemReport.databaseHealth.unavailable'),
+            : t(health.reason === "timeout"
+              ? 'problemReport.databaseHealth.timeout'
+              : health.reason === "poolExhausted"
+                ? 'problemReport.databaseHealth.poolExhausted'
+                : 'problemReport.databaseHealth.unavailable'),
           type: "badge",
           class: health.status === "ok" ? "text-bg-success" : "text-bg-warning",
         },

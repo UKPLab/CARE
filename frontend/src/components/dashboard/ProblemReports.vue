@@ -30,6 +30,7 @@
     :report="selectedReport"
     @hide="selectedReport = null"
   />
+  <ConfirmModal ref="confirmModal" />
 </template>
 
 <script>
@@ -38,6 +39,7 @@ import FileSaver from "file-saver";
 import { collectReports, reportsArchive } from "@/assets/problemReportExport.js";
 import BasicTable from "@/basic/Table.vue";
 import Card from "@/basic/dashboard/card/Card.vue";
+import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import ProblemReportDetailModal from "@/components/dashboard/problem_reports/ProblemReportDetailModal.vue";
 import { dashboardRowAction } from "@/basic/dashboard/actions.js";
 import { choiceLabel } from "@/assets/problemReport.js";
@@ -53,12 +55,16 @@ const DESCRIPTION_PREVIEW_LENGTH = 120;
  */
 export default {
   name: "ProblemReports",
-  components: { BasicButton, Card, BasicTable, ProblemReportDetailModal },
+  components: { BasicButton, Card, BasicTable, ConfirmModal, ProblemReportDetailModal },
   data() {
     return {
       reports: [],
       exporting: false,
       selectedReport: null,
+      pagination: {
+        page: 0,
+        limit: 25,
+      },
       options: {
         striped: true,
         hover: true,
@@ -106,6 +112,10 @@ export default {
           title: this.$t('problemReport.admin.view'),
           action: "viewReport",
         }),
+        dashboardRowAction("delete", {
+          title: this.$t('problemReport.admin.delete'),
+          action: "deleteReport",
+        }),
       ];
     },
   },
@@ -148,9 +158,20 @@ export default {
      * @returns {void}
      */
     load(pagination) {
+      this.pagination = { page: pagination.page, limit: pagination.limit };
       this.$socket.emit("problemReportGetAll", { page: pagination.page, limit: pagination.limit }, (response) => {
         if (response.success) {
           this.options.pagination.total = response.data.count;
+          // If deleting emptied the current page while earlier pages exist, reload the new last page
+          // to stay aligned with BasicTable's own page clamp.
+          if (response.data.rows.length === 0 && pagination.page > 0 && response.data.count > 0) {
+            const limit = pagination.limit > 0 ? pagination.limit : this.options.pagination.itemsPerPage;
+            const lastPage = Math.max(0, Math.ceil(response.data.count / limit) - 1);
+            if (lastPage !== pagination.page) {
+              this.load({ page: lastPage, limit });
+              return;
+            }
+          }
           this.reports = response.data.rows;
         } else {
           this.eventBus.emit("toast", {
@@ -160,6 +181,40 @@ export default {
           });
         }
       });
+    },
+    /**
+     * Confirm and permanently delete a problem report and its attachments.
+     * @param {Object} report Selected table row.
+     * @returns {void}
+     */
+    deleteReport(report) {
+      this.$refs.confirmModal.open(
+        this.$t('problemReport.admin.deleteTitle'),
+        this.$t('problemReport.admin.deleteConfirm', { id: report.id }),
+        this.$t('problemReport.admin.deleteWarning'),
+        (confirmed) => {
+          if (!confirmed) return;
+          this.$socket.emit("problemReportDelete", { id: report.id }, (response) => {
+            if (response.success) {
+              if (this.selectedReport?.id === report.id) {
+                this.selectedReport = null;
+              }
+              this.eventBus.emit("toast", {
+                title: this.$t('problemReport.admin.deleted'),
+                message: this.$t('problemReport.admin.deletedText', { id: report.id }),
+                variant: "success",
+              });
+              this.load(this.pagination);
+            } else {
+              this.eventBus.emit("toast", {
+                title: this.$t('problemReport.admin.deleteFailed'),
+                message: resolveApiMessage(response),
+                variant: "danger",
+              });
+            }
+          });
+        },
+      );
     },
     /**
      * @param {boolean|null} blocked Optional answer.
@@ -176,12 +231,17 @@ export default {
     },
     /**
      * @param {Object} data Table action and row parameters.
-     * @returns {void} Opens the selected report.
+     * @returns {void} Opens or deletes the selected report.
      */
     onAction(data) {
       if (data.action === "viewReport") {
         this.selectedReport = this.reports.find((report) => report.id === data.params.id) || null;
         this.$nextTick(() => this.$refs.detailModal?.open());
+      } else if (data.action === "deleteReport") {
+        const target = this.reports.find((report) => report.id === data.params.id);
+        if (target) {
+          this.deleteReport(target);
+        }
       }
     },
   },

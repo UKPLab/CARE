@@ -5,6 +5,7 @@ const path = require("path");
 const {randomUUID} = require("crypto");
 const ProblemReportSocket = require("../webserver/sockets/problem_report");
 const {loadReportSettings} = require("../utils/helper/problemReport");
+const defineProblemReport = require("../db/models/problem_report");
 const report = (values = {}) => ({problemTypes: ["error"], description: "The page hangs", clientRequestId: randomUUID(), ...values});
 const {databaseHealthCache} = require("../utils/helper/problemReportHealthCache.js");
 
@@ -116,4 +117,94 @@ test("a retry returns the stored report even after its displayed snapshot was di
     await expect(ProblemReportSocket.prototype.submitReport.call(context, report({databaseHealthCapturedAt: "old"}), {}))
         .resolves.toEqual({id: 123, duplicate: true});
     expect(capture).not.toHaveBeenCalled();
+});
+
+test("deleteReport requires admin, validates int4 id, locks and deletes row via model and removes attachment files", async () => {
+    const {Sequelize, DataTypes} = require("sequelize");
+    const fakeSeq = new Sequelize("postgres://user:pass@localhost:5432/db", {logging: false});
+    const ProblemReportModel = defineProblemReport(fakeSeq, DataTypes);
+    const id = "a".repeat(32);
+    const filePath = ProblemReportModel.attachmentFilePath({id, extension: "png"});
+    await fs.promises.mkdir(ProblemReportModel.ATTACHMENT_PATH, {recursive: true});
+    await fs.promises.writeFile(filePath, "png-bytes");
+
+    const destroyed = [];
+    const seenFindOptions = [];
+    ProblemReportModel.findOne = async (opts) => {
+        seenFindOptions.push(opts);
+        return opts.where.id === 42 ? {
+            id: 42,
+            attachments: [{id, extension: "png"}],
+            destroy: async (destroyOpts) => { destroyed.push(destroyOpts); },
+        } : null;
+    };
+
+    const baseContext = {
+        isAdmin: async () => true,
+        logger: {info: jest.fn(), warn: jest.fn()},
+        server: {db: {sequelize: {transaction: async (cb) => cb({LOCK: {UPDATE: "UPDATE"}})}}},
+        models: {problem_report: ProblemReportModel},
+    };
+
+    try {
+        await expect(ProblemReportSocket.prototype.deleteReport.call({...baseContext, isAdmin: async () => false}, {id: 42}, {}))
+            .rejects.toMatchObject({key: "errors.problemReport.noAccess"});
+        await expect(ProblemReportSocket.prototype.deleteReport.call(baseContext, {id: -1}, {}))
+            .rejects.toMatchObject({key: "errors.problemReport.invalidRequest"});
+        await expect(ProblemReportSocket.prototype.deleteReport.call(baseContext, {id: 2147483648}, {}))
+            .rejects.toMatchObject({key: "errors.problemReport.invalidRequest"});
+        await expect(ProblemReportSocket.prototype.deleteReport.call(baseContext, {id: 999}, {}))
+            .rejects.toMatchObject({key: "errors.common.resourceNotFound"});
+        expect(fs.existsSync(filePath)).toBe(true);
+
+        const result = await ProblemReportSocket.prototype.deleteReport.call(baseContext, {id: 42}, {});
+        expect(result).toEqual({id: 42});
+        expect(seenFindOptions[seenFindOptions.length - 1].lock).toBe("UPDATE");
+        expect(destroyed).toHaveLength(1);
+        expect(destroyed[0].skipAttachmentCleanup).toBe(true);
+        expect(fs.existsSync(filePath)).toBe(false);
+        expect(ProblemReportModel.attachmentFilePath({id: "../escape", extension: "png"})).toBeNull();
+        expect(ProblemReportModel.attachmentFilePath({id, extension: "../png"})).toBeNull();
+    } finally {
+        await fs.promises.rm(filePath, {force: true});
+    }
+});
+
+test("getAttachment validates path via model, reads asynchronously and maps ENOENT to attachmentNotFound", async () => {
+    const {Sequelize, DataTypes} = require("sequelize");
+    const fakeSeq = new Sequelize("postgres://user:pass@localhost:5432/db", {logging: false});
+    const ProblemReportModel = defineProblemReport(fakeSeq, DataTypes);
+    const id = "b".repeat(32);
+    const badId = "c".repeat(32);
+    const attachmentPath = ProblemReportModel.attachmentFilePath({id, extension: "png"});
+    ProblemReportModel.getById = async () => ({
+        id: 10,
+        attachments: [
+            {id, name: "shot.png", mimeType: "image/png", extension: "png"},
+            {id: badId, name: "bad.png", mimeType: "image/png", extension: "../secret"},
+        ],
+    });
+    const context = {
+        isAdmin: async () => true,
+        models: {problem_report: ProblemReportModel},
+    };
+
+    try {
+        await fs.promises.rm(attachmentPath, {force: true});
+        await expect(ProblemReportSocket.prototype.getAttachment.call(context, {reportId: 10, attachmentId: id}, {}))
+            .rejects.toMatchObject({key: "errors.problemReport.attachmentNotFound"});
+        await expect(ProblemReportSocket.prototype.getAttachment.call(context, {reportId: 10, attachmentId: badId}, {}))
+            .rejects.toMatchObject({key: "errors.problemReport.attachmentNotFound"});
+        await expect(ProblemReportSocket.prototype.getAttachment.call(context, {reportId: 2147483648, attachmentId: id}, {}))
+            .rejects.toMatchObject({key: "errors.problemReport.attachmentNotFound"});
+
+        await fs.promises.mkdir(path.dirname(attachmentPath), {recursive: true});
+        await fs.promises.writeFile(attachmentPath, Buffer.from("hello"));
+        const res = await ProblemReportSocket.prototype.getAttachment.call(context, {reportId: 10, attachmentId: id}, {});
+        expect(res.name).toBe("shot.png");
+        expect(res.mimeType).toBe("image/png");
+        expect(res.file.toString()).toBe("hello");
+    } finally {
+        await fs.promises.rm(attachmentPath, {force: true});
+    }
 });

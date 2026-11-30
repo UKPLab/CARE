@@ -15,15 +15,15 @@ const {
 const {databaseHealthCache, publicDatabaseHealth} = require("../../utils/helper/problemReportHealthCache.js");
 const {currentDatabaseHealth} = require("../../db/stats.js");
 
-const ATTACHMENT_PATH = path.join(__dirname, "..", "..", "..", "files", "problem_reports");
-const ATTACHMENT_ID_PATTERN = /^[0-9a-f]{32}$/;
 const MAX_PAGE_SIZE = 100;
+const MAX_INT4 = 2147483647;
+const isPositiveInt4 = (value) => Number.isInteger(value) && value > 0 && value <= MAX_INT4;
 
 /**
  * Problem reports submitted from the floating Report button.
  *
  * Reports are private to CARE: every user can submit, only administrators can
- * list reports and download their attachments.
+ * list, export, delete reports and download their attachments.
  *
  * The form is a single step: when it opens, problemReportPrepare returns the
  * automatic details (context, diagnostics, activity) exactly as they will be
@@ -202,7 +202,7 @@ class ProblemReportSocket extends Socket {
                 return await this.saveReport(data, {transaction, config, clientRequestId, databaseHealth}, written);
             });
         } catch (err) {
-            written.forEach((file) => fs.rmSync(file, {force: true}));
+            await Promise.allSettled(written.map((file) => fs.promises.rm(file, {force: true})));
             throw err;
         }
         databaseHealthCache.delete(this.userId, clientRequestId);
@@ -246,21 +246,35 @@ class ProblemReportSocket extends Socket {
         const attachments = validateAttachments(data.attachments, config);
 
         if (attachments.length > 0) {
-            fs.mkdirSync(ATTACHMENT_PATH, {recursive: true});
+            await fs.promises.mkdir(model.ATTACHMENT_PATH, {recursive: true});
         }
-        const storedAttachments = attachments.map((attachment) => {
+        const pending = attachments.map((attachment) => {
             const id = crypto.randomBytes(16).toString("hex");
-            const target = path.join(ATTACHMENT_PATH, `${id}.${attachment.extension}`);
-            fs.writeFileSync(target, attachment.buffer, {flag: "wx"});
-            written.push(target);
-            return {
-                id,
-                name: attachment.name,
-                mimeType: attachment.mimeType,
-                extension: attachment.extension,
-                size: attachment.size,
-            };
+            const target = path.join(model.ATTACHMENT_PATH, `${id}.${attachment.extension}`);
+            return {attachment, id, target};
         });
+        const writeResults = await Promise.allSettled(pending.map(async ({attachment, target}) => {
+            try {
+                await fs.promises.writeFile(target, attachment.buffer, {flag: "wx"});
+                written.push(target);
+            } catch (err) {
+                if (err?.code !== "EEXIST") {
+                    written.push(target);
+                }
+                throw err;
+            }
+        }));
+        const failedWrite = writeResults.find((entry) => entry.status === "rejected");
+        if (failedWrite) {
+            throw failedWrite.reason;
+        }
+        const storedAttachments = pending.map(({attachment, id}) => ({
+            id,
+            name: attachment.name,
+            mimeType: attachment.mimeType,
+            extension: attachment.extension,
+            size: attachment.size,
+        }));
 
         const created = await model.add({
             ...report,
@@ -313,7 +327,7 @@ class ProblemReportSocket extends Socket {
             throw new TranslatableError("errors.problemReport.noAccess");
         }
         const beforeId = data?.beforeId ?? null;
-        if (beforeId !== null && (!Number.isSafeInteger(beforeId) || beforeId <= 0)) {
+        if (beforeId !== null && !isPositiveInt4(beforeId)) {
             throw new TranslatableError("errors.problemReport.invalidRequest");
         }
         const limit = Number.isInteger(data?.limit) && data.limit > 0 ? Math.min(data.limit, MAX_PAGE_SIZE) : MAX_PAGE_SIZE;
@@ -338,20 +352,58 @@ class ProblemReportSocket extends Socket {
         if (!(await this.isAdmin())) {
             throw new TranslatableError("errors.problemReport.noAccess");
         }
+        const model = this.models["problem_report"];
         const attachmentId = data?.attachmentId;
-        if (typeof attachmentId !== "string" || !ATTACHMENT_ID_PATTERN.test(attachmentId)) {
+        if (typeof attachmentId !== "string" || !model.ATTACHMENT_ID_PATTERN.test(attachmentId)) {
             throw new TranslatableError("errors.problemReport.attachmentNotFound");
         }
-        const report = Number.isInteger(data?.reportId) ? await this.models["problem_report"].getById(data.reportId) : null;
+        const report = isPositiveInt4(data?.reportId) ? await model.getById(data.reportId) : null;
         const attachment = (report?.attachments || []).find((entry) => entry.id === attachmentId);
-        if (!attachment) {
+        const filePath = model.attachmentFilePath(attachment);
+        if (!filePath) {
             throw new TranslatableError("errors.problemReport.attachmentNotFound");
         }
-        const filePath = path.join(ATTACHMENT_PATH, `${attachment.id}.${attachment.extension}`);
-        if (!fs.existsSync(filePath)) {
-            throw new TranslatableError("errors.problemReport.attachmentNotFound");
+        let file;
+        try {
+            file = await fs.promises.readFile(filePath);
+        } catch (err) {
+            if (err?.code === "ENOENT") {
+                throw new TranslatableError("errors.problemReport.attachmentNotFound");
+            }
+            throw err;
         }
-        return {name: sanitizeAttachmentName(attachment.name, attachment.extension), mimeType: attachment.mimeType, file: fs.readFileSync(filePath)};
+        return {name: sanitizeAttachmentName(attachment.name, attachment.extension), mimeType: attachment.mimeType, file};
+    }
+
+    /**
+     * Permanently delete a problem report and its stored attachment files (administrators only).
+     *
+     * @socketEvent problemReportDelete
+     * @param {Object} data
+     * @param {number} data.id Report id
+     * @param {Object} options Additional configuration parameters
+     * @returns {Promise<{id: number}>}
+     * @throws {TranslatableError} When access is denied or the report does not exist
+     */
+    async deleteReport(data, options) {
+        if (!(await this.isAdmin())) {
+            throw new TranslatableError("errors.problemReport.noAccess");
+        }
+        const reportId = data?.id;
+        if (!isPositiveInt4(reportId)) {
+            throw new TranslatableError("errors.problemReport.invalidRequest");
+        }
+        const model = this.models["problem_report"];
+        const attachments = await this.server.db.sequelize.transaction(async (transaction) => {
+            const removed = await model.destroyWithAttachments(reportId, {transaction});
+            if (removed === null) {
+                throw new TranslatableError("errors.common.resourceNotFound");
+            }
+            return removed;
+        });
+        await model.deleteAttachmentFiles(attachments, this.logger);
+        this.logger.info(`Problem report ${reportId} deleted`);
+        return {id: reportId};
     }
 
     init() {
@@ -361,6 +413,7 @@ class ProblemReportSocket extends Socket {
         this.createSocket("problemReportGetAll", this.getAllReports, {}, false);
         this.createSocket("problemReportExportPage", this.getExportPage, {}, false);
         this.createSocket("problemReportAttachmentGet", this.getAttachment, {}, false);
+        this.createSocket("problemReportDelete", this.deleteReport, {}, false);
     }
 }
 
