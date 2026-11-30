@@ -258,12 +258,12 @@ export default {
 }
 
 .text-secondary {
-  color: var(--bs-secondary-color, #6c757d) !important;
+  color: var(--bs-secondary-color) !important;
 }
 
 .short-preview {
-  background: var(--bs-tertiary-bg, #f8f9fa);
-  border: 1px solid var(--bs-border-color, #ddd);
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
   border-radius: 0.5rem;
   font-size: 14px;
 }

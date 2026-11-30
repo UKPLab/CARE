@@ -1093,7 +1093,7 @@ export default {
   border: 1px solid var(--care-primary);
   border-radius: 0.25rem;
   background: transparent;
-  font-family: var(--bs-font-monospace, monospace);
+  font-family: var(--bs-font-monospace);
   outline: none;
 }
 
@@ -1227,7 +1227,7 @@ export default {
   place-items: center;
   min-width: 1.9rem;
   padding: 0.05rem 0.35rem;
-  font-family: var(--bs-font-monospace, monospace);
+  font-family: var(--bs-font-monospace);
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--care-primary);
@@ -1239,7 +1239,7 @@ export default {
   margin-left: auto;
   font-size: 0.78rem;
   font-weight: 400;
-  color: var(--bs-secondary-color, #6c757d);
+  color: var(--bs-secondary-color);
 }
 
 /* The calendar must be fully visible: no inner scrollbar, unlike the suggestion lists */

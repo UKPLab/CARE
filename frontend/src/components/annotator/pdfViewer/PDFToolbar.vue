@@ -167,7 +167,7 @@ export default {
 }
 
 .pdf-toolbar :deep(.btn:hover) {
-  background-color: var(--bs-secondary-bg, #e9ecef);
+  background-color: var(--bs-secondary-bg);
 }
 
 .toolbar-toggle-btn {
@@ -180,21 +180,21 @@ export default {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--bs-secondary-color, #6c757d);
+  color: var(--bs-secondary-color);
   min-width: 32px;
   min-height: 32px;
 }
 
 .toolbar-toggle-btn:hover {
-  background: var(--bs-secondary-bg, #e9ecef);
+  background: var(--bs-secondary-bg);
 }
 
 .pdf-toolbar.collapsed .toolbar-toggle-btn {
   margin-left: 0;
-  color: var(--bs-body-color, #6c757d);
+  color: var(--bs-body-color);
 }
 
 .pdf-toolbar.collapsed .toolbar-toggle-btn:hover {
-  color: var(--bs-body-color, #6c757d);
+  color: var(--bs-body-color);
 }
 </style>

@@ -207,8 +207,8 @@ export default {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border: 1px solid var(--bs-border-color, #dee2e6);
-  background: var(--bs-tertiary-bg, #f2f2f2);
+  border: 1px solid var(--bs-border-color);
+  background: var(--bs-tertiary-bg);
   border-radius: 4px;
 }
 
@@ -219,7 +219,7 @@ export default {
 
 .file-info-container strong {
   margin: 0 0.5rem;
-  color: var(--bs-body-color, #333);
+  color: var(--bs-body-color);
 }
 
 .file-info-container button {

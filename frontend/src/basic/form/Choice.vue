@@ -428,7 +428,7 @@ export default {
 }
 
 .bi-gear {
-  color: var(--bs-secondary-color, #6c757d); /* Bootstrap muted color */
+  color: var(--bs-secondary-color); /* Bootstrap muted color */
   cursor: pointer;
 }
 .bi-gear:hover {

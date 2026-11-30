@@ -393,7 +393,7 @@ export default {
 }
 
 .info-panel-content p {
-  color: var(--bs-secondary-color, #6c757d);
+  color: var(--bs-secondary-color);
   line-height: 1.4;
 }
 
@@ -405,12 +405,12 @@ export default {
 }
 
 .scoring-item {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
+  background-color: var(--bs-tertiary-bg);
   transition: background-color 0.2s;
 }
 
 .scoring-item:hover {
-  background-color: var(--bs-secondary-bg, #e9ecef);
+  background-color: var(--bs-secondary-bg);
 }
 
 .badge {

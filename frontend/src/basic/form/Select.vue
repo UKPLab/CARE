@@ -579,7 +579,7 @@ export default {
 
 .searchable-select-toggle {
   width: 100%;
-  background-color: var(--bs-body-bg, #fff);
+  background-color: var(--bs-body-bg);
 }
 
 button.searchable-select-toggle {
@@ -667,7 +667,7 @@ input.searchable-select-toggle {
 
 .care-select__menu {
   overflow-y: auto;
-  font-size: var(--bs-body-font-size, 1rem);
+  font-size: var(--bs-body-font-size);
   color: var(--bs-body-color);
   scrollbar-width: thin;
   scrollbar-color: rgba(var(--bs-secondary-rgb), .35) transparent;

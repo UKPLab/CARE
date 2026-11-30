@@ -475,7 +475,7 @@ export default {
   cursor: not-allowed;
   pointer-events: initial;
   opacity: 0.5;
-  background-color: var(--bs-secondary-bg, #d8d8d8);
-  border: 1px solid var(--bs-border-color, gray);
+  background-color: var(--bs-secondary-bg);
+  border: 1px solid var(--bs-border-color);
 }
 </style>
