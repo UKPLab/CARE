@@ -1,0 +1,22 @@
+{
+  "server": "http://localhost:1234",
+  "model": "qwen2.5-coder-3b-instruct-mlx",
+  "models": [
+    "qwen2.5-coder-0.5b-instruct-mlx",
+    "qwen2.5-coder-1.5b-instruct-mlx",
+    "qwen2.5-coder-3b-instruct-mlx",
+    "qwen2.5-coder-7b-instruct-mlx"
+  ],
+  "modelFormat": "MLX, 4bit, Instruct",
+  "promptVersion": "v2-open",
+  "temperature": 0,
+  "seed": 42,
+  "maxTokens": 30,
+  "contextLines": 5,
+  "runs": 10,
+  "itemKind": "if",
+  "baselinePromptVersion": "v1",
+  "embeddingModel": "text-embedding-nomic-embed-text-v1.5",
+  "meaningThreshold": 0.9,
+  "maxTokensOpen": 120
+}
