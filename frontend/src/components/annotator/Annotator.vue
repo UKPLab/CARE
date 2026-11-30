@@ -350,9 +350,4 @@ export default {
   pointer-events: none;
 }
 
-.sidebar-highlight {
-  box-shadow: var(--care-focus-ring);
-  border-radius: var(--care-radius-lg);
-}
-
 </style>
