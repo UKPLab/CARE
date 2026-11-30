@@ -1,19 +1,19 @@
 <template>
   <FormElement v-if="'nodes' in currentData" ref="formElement" :data-table="dataTable" :options="options">
     <template #element>
-      <div class="card border-1 text-start rounded-0 w-100">
+      <div class="card text-start w-100">
         <div class="d-flex justify-content-between align-items-center p-1 card-header">
-          <span class="text-start">
+          <span class="d-flex align-items-center gap-1">
             <!-- Always visible: inspect and copy -->
             <BasicButton
-              class="btn border-0"
+              class="btn-icon"
               icon="info-circle"
               :tooltip="$t('basic.graph.inspectNode')"
               :disabled="!activateEditNode"
               @click="inspectNode(selectedNodes[0])"
             />
             <BasicButton
-              class="btn border-0"
+              class="btn-icon"
               icon="copy"
               :tooltip="$t('basic.graph.copyNode')"
               :disabled="!activateEditNode"
@@ -22,7 +22,7 @@
             <!-- Edit mode buttons -->
             <template v-if="editable">
               <BasicButton
-                class="btn border-0"
+                class="btn-icon"
                 :rotate-icon="180"
                 icon="node-plus"
                 :tooltip="$t('basic.graph.addNodeBefore')"
@@ -30,55 +30,57 @@
                 @click="addNodePrevious(selectedNodes[0])"
               />
               <BasicButton
-                class="btn border-0"
+                class="btn-icon"
                 :disabled="!activateAddNode"
                 icon="node-plus"
                 :tooltip="$t('basic.graph.addNodeAfter')"
                 @click="addNodeAfter(selectedNodes[0])"
               />
               <BasicButton
-                class="btn border-0"
+                class="btn-icon"
                 icon="dash-circle"
                 :tooltip="$t('basic.graph.removeNode')"
                 :disabled="!activateRemoveNode"
                 @click="removeNode(selectedNodes[0])"
               />
               <BasicButton
-                class="btn border-0"
+                class="btn-icon"
                 icon="pencil"
                 :tooltip="$t('basic.graph.editNode')"
                 :disabled="!activateEditNode"
                 @click="editNode(selectedNodes[0])"
               />
-              <div v-if="activatePasteNode" class="position-relative d-inline-block">
+              <BasicPopupMenu v-if="activatePasteNode" align="start">
+                <template #trigger="{ open, toggle }">
+                  <BasicButton
+                    class="btn-icon"
+                    icon="clipboard"
+                    :tooltip="$t('basic.graph.pasteCopiedNode')"
+                    aria-haspopup="menu"
+                    :aria-expanded="open"
+                    @click="toggle"
+                  />
+                </template>
                 <BasicButton
-                  class="btn border-0"
-                  :disabled="!activatePasteNode"
-                  icon="clipboard"
-                  :tooltip="$t('basic.graph.pasteCopiedNode')"
-                  @click="togglePasteOptions"
+                  class="popup-menu-item"
+                  role="menuitem"
+                  :rotate-icon="180"
+                  icon="node-plus"
+                  :text="$t('basic.graph.pasteBeforeSelectedNode')"
+                  @click="$emit('add:nodePrevious', selectedNodes[0], copiedNodeData)"
                 />
-                <!-- Paste Options Modal -->
-                <div v-if="showPasteOptions" class="paste-options-modal">
-                  <BasicButton
-                    class="btn border-0"
-                    :rotate-icon="180"
-                    icon="node-plus"
-                    :tooltip="$t('basic.graph.pasteBeforeSelectedNode')"
-                    @click="pasteNodeBefore(selectedNodes[0])"
-                  />
-                  <BasicButton
-                    class="btn border-0"
-                    icon="node-plus"
-                    :tooltip="$t('basic.graph.pasteAfterSelectedNode')"
-                    @click="pasteNodeAfter(selectedNodes[0])"
-                  />
-                </div>
-              </div>
+                <BasicButton
+                  class="popup-menu-item"
+                  role="menuitem"
+                  icon="node-plus"
+                  :text="$t('basic.graph.pasteAfterSelectedNode')"
+                  @click="$emit('add:nodeAfter', selectedNodes[0], copiedNodeData)"
+                />
+              </BasicPopupMenu>
             </template>
             <!-- Readonly indicator -->
-            <span v-else class="badge text-bg-secondary ms-1 align-middle d-inline-flex align-items-center gap-1">
-              <BasicIcon icon-name="lock-fill" :size="12" color="#fff" />
+            <span v-else class="badge bg-secondary ms-1 align-middle d-inline-flex align-items-center gap-1">
+              <BasicIcon icon-name="lock-fill" :size="12" />
               {{ $t("basic.graph.readOnly") }}
             </span>
           </span>
@@ -109,6 +111,7 @@ import { VNetworkGraph } from "v-network-graph";
 import * as vNG from "v-network-graph";
 import BasicIcon from "@/basic/Icon.vue";
 import BasicButton from "@/basic/Button.vue";
+import BasicPopupMenu from "@/basic/PopupMenu.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import dagre from "dagre";
 import deepEqual from "deep-equal";
@@ -127,7 +130,7 @@ const nodeSize = 40;
 export default {
   name: "FormGraph",
   components: {
-    BasicIcon, BasicButton, FormElement, VNetworkGraph, ConfirmModal,
+    BasicIcon, BasicButton, BasicPopupMenu, FormElement, VNetworkGraph, ConfirmModal,
   },
   inject: {
     mainModal: {
@@ -178,7 +181,6 @@ export default {
       currentEditingNodeId: null,
       currentNodeTable: null,
       editorRef: null,
-      showPasteOptions: false,
       configs: vNG.defineConfigs({
         node: {
           selectable: 1,
@@ -238,12 +240,6 @@ export default {
       },
       deep: true
     },
-    selectedNodes: {
-      handler() {
-        this.showPasteOptions = false;
-      }
-    }
-
   },
   mounted() {
     this.setCurrentData(this.modelValue);
@@ -338,17 +334,6 @@ export default {
     copyNode(id) {
       this.$emit("copy:node", id);
     },
-    togglePasteOptions() {
-      this.showPasteOptions = !this.showPasteOptions;
-    },
-    pasteNodeBefore(id) {
-      this.showPasteOptions = false;
-      this.$emit("add:nodePrevious", id, this.copiedNodeData);
-    },
-    pasteNodeAfter(id) {
-      this.showPasteOptions = false;
-      this.$emit("add:nodeAfter", id, this.copiedNodeData);
-    },  
     deleteSubNodes(nodeId) {
       const node = Number(nodeId)
       Object.entries(this.currentData['edges']).forEach(([edgeId, edge]) => {
@@ -400,25 +385,5 @@ export default {
 .graph {
   width: 100%;
   height: 300px;
-}
-
-.rotate-180 {
-  transform: scale(-1, -1);
-  
-}
-
-.paste-options-modal {
-  position: absolute;
-  top: 100%;
-  left: -75%;
-  background: var(--bs-body-bg, white);
-  border: 1px solid var(--bs-border-color, #dee2e6);
-  border-radius: 0.375rem;
-  box-shadow: 0 0.5rem 1rem rgb(var(--care-shadow-rgb) / 0.15);
-  padding: 0.5rem;
-  z-index: 1000;
-  display: flex;
-  gap: 0.25rem;
-  margin-top: 0.25rem;
 }
 </style>
