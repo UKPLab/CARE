@@ -3313,6 +3313,27 @@ Uses Type 6 templates configured in settings.</p>
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="n"><span class="pre">UserSocket</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#UserSocket" title="Link to this definition"></a></dt>
 <dd><p>Handle user through websocket</p>
 <dl class="js function">
+<dt class="sig sig-object js" id="UserSocket.assignRoleRights">
+<span class="sig-prename descclassname"><span class="n"><span class="pre">UserSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">assignRoleRights</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#UserSocket.assignRoleRights" title="Link to this definition"></a></dt>
+<dd><p>Change a role’s rights and refresh its members’ open sessions after commit.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Arguments<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<strong>Object</strong>)</p></li>
+<li><p><strong>data.roleId</strong> (<strong>number</strong>) – Role to update</p></li>
+<li><p><strong>data.newRights</strong> (<strong>Array.&lt;string&gt;</strong>) – Right names to grant</p></li>
+<li><p><strong>data.deletedRights</strong> (<strong>Array.&lt;string&gt;</strong>) – Right names to revoke</p></li>
+<li><p><strong>options</strong> (<strong>Object</strong>)</p></li>
+<li><p><strong>options.transaction</strong> (<strong>Object</strong>) – Transaction for the role and member updates</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>Promise.&lt;{newRights: Array.&lt;string&gt;, deletedRights: Array.&lt;string&gt;}&gt;</strong> – Requested changes</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="js function">
 <dt class="sig sig-object js" id="UserSocket.broadcastStats">
 <span class="sig-prename descclassname"><span class="n"><span class="pre">UserSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">broadcastStats</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">excludeSocketId=&quot;null&quot;</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#UserSocket.broadcastStats" title="Link to this definition"></a></dt>
 <dd><p>Broadcasts a fresh stats snapshot to all admins currently subscribed to the monitor room.</p>
