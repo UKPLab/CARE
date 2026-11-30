@@ -322,9 +322,12 @@ class AnnotationSocket extends Socket {
      * @returns {Promise<void>} A promise that resolves (with no value) once the annotations have been successfully fetched and sent to the client.
      */
     async getAnnotationsByDoc(data, options) {
-        this.emit("annotationRefresh",
-            await this.models['annotation'].getAllByKey("documentId", data.documentId));
-        return {annotation, comment};
+        if (!(await this.checkDocumentAccess(data.documentId))) {
+            throw new TranslatableError("errors.permission.noAnnotationChangePermission");
+        }
+        // Apply study/session visibility on top of document access, using the same rule as PDF export.
+        const {annotations} = await this.getDownloadableAnnotations(data.documentId);
+        this.emit("annotationRefresh", annotations);
     }
 
     /**

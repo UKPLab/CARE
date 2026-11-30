@@ -140,7 +140,17 @@ class CommentSocket extends Socket {
      * @throws {Error} Throws an error if the database operation to fetch the comments fails.
      */
     async getCommentsByDocument(data, options) {
-        const comments = await this.models['comment'].getAllByKey('documentId', data.documentId);
+        if (!(await this.checkDocumentAccess(data.documentId))) {
+            throw new TranslatableError("errors.permission.noCommentAccess");
+        }
+        // Apply study/session visibility on top of document access, using the same rule as PDF export.
+        const annotationSocket = this.getSocket("AnnotationSocket");
+        if (!annotationSocket) {
+            throw new TranslatableError("errors.permission.noCommentAccess");
+        }
+        const visibility = await annotationSocket.getDownloadableAnnotations(data.documentId);
+        const comments = (await this.models['comment'].getAllByKey('documentId', data.documentId))
+            .filter(comment => annotationSocket.canDownloadNote(comment, visibility));
         this.emit("commentRefresh", comments);
     }
 
