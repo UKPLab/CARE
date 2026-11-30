@@ -57,11 +57,74 @@ function saveResults(mode, cfg, payload = {}) {
             rawResults: payload.results || null,
         };
 
-        fs.writeFileSync(file, JSON.stringify(doc, null, 2), 'utf8');
+        writeJsonInPieces(file, doc);
         return file;
     } catch (err) {
         console.error('  (could not save results file: ' + err.message + ')');
         return null;
+    }
+}
+
+/**
+ * Write a value as JSON without building one string for all of it.
+ * JSON.stringify(doc) on a big run (raw results + every 1 s vitals sample)
+ * exceeds V8's maximum string length ("Invalid string length"). Each part is
+ * stringified on its own; only a part that is itself too big is split further.
+ * The output is compact JSON (no indentation) and parses the same as before.
+ * @param {string} file - path to write
+ * @param {*} value - the value to serialize
+ */
+function writeJsonInPieces(file, value) {
+    const fd = fs.openSync(file, 'w');
+    let buffer = [];
+    let buffered = 0;
+    const write = (str) => {
+        buffer.push(str);
+        buffered += str.length;
+        if (buffered > 1 << 20) flush();
+    };
+    const flush = () => {
+        if (buffer.length) fs.writeSync(fd, buffer.join(''), null, 'utf8');
+        buffer = [];
+        buffered = 0;
+    };
+    const writeValue = (v, inArray) => {
+        if (v && typeof v.toJSON === 'function') v = v.toJSON();
+        let str;
+        try {
+            str = JSON.stringify(v);
+        } catch (err) {
+            if (!(err instanceof RangeError) || v === null || typeof v !== 'object') throw err;
+        }
+        if (str !== undefined) return write(str);
+        if (v === undefined || typeof v === 'function' || typeof v === 'symbol') {
+            // Same as JSON.stringify: null inside arrays (object keys are skipped by the caller).
+            return write(inArray ? 'null' : '');
+        }
+        // Too big for one string: write it part by part.
+        if (Array.isArray(v)) {
+            write('[');
+            v.forEach((el, i) => { if (i) write(','); writeValue(el, true); });
+            write(']');
+        } else {
+            write('{');
+            let first = true;
+            for (const key of Object.keys(v)) {
+                const el = v[key];
+                if (el === undefined || typeof el === 'function' || typeof el === 'symbol') continue;
+                if (!first) write(',');
+                first = false;
+                write(JSON.stringify(key) + ':');
+                writeValue(el, false);
+            }
+            write('}');
+        }
+    };
+    try {
+        writeValue(value, false);
+        flush();
+    } finally {
+        fs.closeSync(fd);
     }
 }
 
@@ -105,4 +168,4 @@ function saveReadableReport(jsonPath, text) {
     }
 }
 
-module.exports = { saveResults, makeOutputCapture, saveReadableReport };
+module.exports = { saveResults, makeOutputCapture, saveReadableReport, writeJsonInPieces };
