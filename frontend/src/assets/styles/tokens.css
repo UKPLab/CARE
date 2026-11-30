@@ -85,6 +85,11 @@ html[data-bs-theme="dark"] {
   --bs-link-color-rgb: var(--care-accent-rgb);
   --bs-link-hover-color-rgb: var(--care-accent-hover-rgb);
 
+  /* Bootstrap derives these from its own blue in dark mode. */
+  --bs-primary-bg-subtle: var(--care-active-bg);
+  --bs-primary-text-emphasis: var(--care-primary);
+  --bs-primary-border-subtle: color-mix(in srgb, var(--care-primary) 40%, var(--bs-body-bg));
+
   /* The switch knob is a background image, so each state needs its own SVG
      (a data URL cannot contain a CSS variable). */
   --care-switch-knob: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23e3d5a8'/%3e%3c/svg%3e");
@@ -238,4 +243,14 @@ html[data-bs-theme="dark"] {
 html[data-bs-theme="dark"] {
   --care-nlp-active: #12a085;
   --care-nlp-idle: #9aa3b0;
+}
+
+/* ----- Layout -----
+   Heights of the bars at the top of the screen, for everything placed below them.
+   --care-look-back-top is the sum of both; it is read as a number in StudyPaneDivider.vue,
+   so it must stay a plain px value. */
+:root {
+  --care-top-bar-height: 55px;
+  --care-strip-height: 52px;
+  --care-look-back-top: 107px;
 }

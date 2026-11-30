@@ -38,7 +38,7 @@
         ref="menu"
         class="care-menu"
         :class="[menuClass, { 'is-up': up }]"
-        :style="{ top: pos.top + 'px', left: pos.left + 'px' }"
+        :style="{ top: pos.top + 'px', left: pos.left + 'px', maxHeight: pos.maxHeight }"
         role="menu"
         @click="onMenuClick"
         @keydown="onKeydown"
@@ -99,7 +99,8 @@ let openMenu = null;
  * Items: { key, label, icon?, danger?, disabled? }. Danger items belong at the end; a divider
  * separates them from the rest. `select` emits the clicked item, so extra fields come back too.
  * Instead of items, the default slot can hold custom menu content (kept mounted while closed,
- * and any click in it closes the menu).
+ * and any click in it closes the menu). BasicButtons in it get the entry look with the class
+ * popup-menu-item; use role="menuitemradio" and :aria-checked to mark a chosen value.
  *
  * Slot `trigger` ({ open, toggle }) replaces the default BasicButton trigger.
  *
@@ -113,6 +114,7 @@ let openMenu = null;
  * @param {String} triggerClass - Classes for the trigger next to .btn; replaces the default .btn-icon
  * @param {String} menuClass - Own class of the menu box next to the shared .care-menu; replaces the default .popup-menu look
  * @param {String} placement - Preferred side, "bottom" or "top"
+ * @param {String} align - Edge of the trigger the menu lines up with, "end" (right) or "start" (left)
  * @param {Boolean} teleport - Move the menu to <body>; off keeps it next to the trigger in the DOM
  * @emits select - The clicked item
  */
@@ -151,6 +153,12 @@ export default {
       default: "bottom",
       validator: (value) => ["bottom", "top"].includes(value),
     },
+    align: {
+      type: String,
+      required: false,
+      default: "end",
+      validator: (value) => ["end", "start"].includes(value),
+    },
     teleport: {
       type: Boolean,
       required: false,
@@ -162,7 +170,7 @@ export default {
     return {
       open: false,
       up: false,
-      pos: { top: 0, left: 0 },
+      pos: { top: 0, left: 0, maxHeight: null },
       teleportTarget: "body",
       openedByKeyboard: false,
     };
@@ -205,7 +213,12 @@ export default {
         isInside: (target) => this.$refs.root?.contains(target) || this.$refs.menu?.contains(target),
         onOutside: () => this.close(false),
         // Fixed to the viewport, so any scroll or resize would detach it from its trigger.
-        onReposition: () => this.close(false),
+        // Scrolling a long menu itself is fine.
+        onReposition: (event) => {
+          if (event.target !== this.$refs.menu) {
+            this.close(false);
+          }
+        },
       });
       this.$nextTick(() => {
         this.place();
@@ -234,7 +247,7 @@ export default {
       }
     },
     /**
-     * Position the rendered menu at the trigger's right edge, on the preferred side unless only
+     * Position the rendered menu at the trigger's right edge (left with align="start"), on the preferred side unless only
      * the other side has room. The gap to the trigger is the menu's margin (CSS).
      * Not listbox.js placePopup: that one aligns a field-wide, height-capped list to the field's left edge.
      * @returns {void}
@@ -246,6 +259,7 @@ export default {
         return;
       }
       const rect = trigger.getBoundingClientRect();
+      menu.style.maxHeight = ""; // measure the full height, not the cap from the last opening
       const width = menu.offsetWidth;
       const height = menu.offsetHeight;
       const needed = height + 2 * VIEWPORT_MARGIN;
@@ -254,9 +268,11 @@ export default {
       this.up = this.placement === "top"
         ? roomAbove >= needed || roomAbove > roomBelow
         : roomBelow < needed && roomAbove > roomBelow;
+      const maxHeight = (this.up ? roomAbove : roomBelow) - 2 * VIEWPORT_MARGIN;
       this.pos = {
-        top: this.up ? Math.max(VIEWPORT_MARGIN, rect.top - height) : rect.bottom,
-        left: Math.max(VIEWPORT_MARGIN, Math.min(rect.right - width, window.innerWidth - VIEWPORT_MARGIN - width)),
+        top: this.up ? rect.top - Math.min(height, maxHeight) : rect.bottom,
+        maxHeight: `${maxHeight}px`,
+        left: Math.max(VIEWPORT_MARGIN, Math.min(this.align === "start" ? rect.left : rect.right - width, window.innerWidth - VIEWPORT_MARGIN - width)),
       };
     },
     /**
@@ -338,6 +354,7 @@ export default {
 
 .popup-menu {
   min-width: 13rem;
+  overflow-y: auto;
   margin-top: 6px;
   padding: 0.35rem;
 }
@@ -350,81 +367,9 @@ export default {
   background: color-mix(in srgb, var(--bs-body-bg) 92%, white);
 }
 
-.popup-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  padding: 0.45rem 0.65rem;
-  font-size: 0.85rem;
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
-  color: var(--bs-body-color);
-  background: transparent;
-  border: 0;
-  border-radius: var(--care-radius-md);
-  cursor: pointer;
-  transition: background-color var(--care-dur-fast) var(--care-ease), color var(--care-dur-fast) var(--care-ease);
-}
-
-.popup-menu-item span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.popup-menu-item svg {
-  flex: 0 0 auto;
-  color: var(--bs-secondary-color);
-  transition: color var(--care-dur-fast) var(--care-ease);
-}
-
-.popup-menu-item:hover,
-.popup-menu-item:focus-visible {
-  outline: none;
-  background: var(--care-hover);
-  color: var(--bs-emphasis-color);
-}
-
-.popup-menu-item:hover svg,
-.popup-menu-item:focus-visible svg {
-  color: var(--bs-emphasis-color);
-}
-
-.popup-menu-item--danger,
-.popup-menu-item--danger svg,
-.popup-menu-item--danger:hover,
-.popup-menu-item--danger:focus-visible,
-.popup-menu-item--danger:hover svg,
-.popup-menu-item--danger:focus-visible svg {
-  color: var(--bs-danger);
-}
-
-.popup-menu-item--danger:hover,
-.popup-menu-item--danger:focus-visible {
-  background: var(--care-hover-danger);
-}
-
-.popup-menu-item:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.popup-menu-item:disabled:hover {
-  background: transparent;
-  color: var(--bs-body-color);
-}
-
 .popup-menu-divider {
   height: 1px;
   margin: 0.3rem 0.4rem;
   background: var(--bs-border-color-translucent);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .popup-menu-item,
-  .popup-menu-item svg {
-    transition: none;
-  }
 }
 </style>

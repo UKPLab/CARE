@@ -75,7 +75,7 @@
             </li>
           </ul>
           <div v-if="notificationSettings.notifySessions" class="alert alert-warning mt-3">
-            <i class="fas fa-envelope"></i> {{ $t('dashboard.study.notifyOpenSessionsAlert') }}
+            <LoadIcon icon-name="envelope" class="me-2" />{{ $t('dashboard.study.notifyOpenSessionsAlert') }}
           </div>
         </div>
 
@@ -116,6 +116,7 @@
 
 <script>
 import StepperModal from "@/basic/modal/StepperModal.vue";
+import LoadIcon from "@/basic/Icon.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import BackendTable from "@/basic/BackendTable.vue";
 import BasicForm from "@/basic/Form.vue";
@@ -188,6 +189,7 @@ export default {
     BasicForm,
     BasicFilterDropdown,
     ConfirmModal,
+    LoadIcon,
   },
   emits: ["hide"],
   data() {
@@ -538,26 +540,6 @@ export default {
 </script>
 
 <style scoped>
-/* Confirmation alerts */
-.confirmation-content .alert {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  border-radius: 0.375rem;
-  border: none;
-  font-size: 0.95rem;
-}
-
-.confirmation-content .alert-warning {
-  background-color: var(--bs-warning-bg-subtle);
-  border-color: var(--bs-warning-border-subtle);
-  color: var(--bs-warning-text-emphasis);
-}
-
-.confirmation-content .alert strong {
-  font-weight: 700;
-}
-
 /* Delete warning specific styling */
 .delete-warning-container {
   border-left-color: #dc3545 !important;
@@ -569,7 +551,7 @@ export default {
   flex-wrap: wrap;
   gap: .75rem 1.5rem;
   padding: .625rem .875rem;
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
+  background-color: var(--bs-tertiary-bg);
   border: 1px solid var(--bs-border-color-translucent);
   border-radius: var(--care-radius-lg);
 }
@@ -579,17 +561,17 @@ export default {
 }
 
 .confirmation-content {
-  background-color: var(--bs-body-bg, #ffffff);
+  background-color: var(--bs-body-bg);
   border-radius: 0.5rem;
   padding: 1.5rem;
-  border: 1px solid var(--bs-border-color, #e9ecef);
+  border: 1px solid var(--bs-border-color);
   box-shadow: 0 2px 4px rgb(var(--care-shadow-rgb) / 0.05);
 }
 
 .confirmation-content h6 {
   margin-bottom: 1.25rem;
   font-weight: 700;
-  color: var(--bs-body-color, #212529);
+  color: var(--bs-body-color);
   font-size: 1.1rem;
 }
 
@@ -601,42 +583,42 @@ export default {
 
 .confirmation-content .text-muted strong {
   font-weight: 700;
-  background-color: var(--bs-primary-bg-subtle, #e7f3ff);
+  background-color: var(--bs-primary-bg-subtle);
   padding: 0.125rem 0.5rem;
   border-radius: 0.25rem;
-  color: var(--bs-primary-text-emphasis, #0056b3);
+  color: var(--bs-primary-text-emphasis);
 }
 
 .mode-selection-container {
   padding: 1.5rem;
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
+  background-color: var(--bs-tertiary-bg);
   border-radius: 0.25rem;
   border-left: 4px solid var(--care-primary);
 }
 
 .mode-selection-container h5 {
-  color: var(--bs-body-color, #333);
+  color: var(--bs-body-color);
   font-weight: 600;
 }
 
 .selected-items-list {
   max-height: 350px;
   overflow-y: auto;
-  border: 1px solid var(--bs-border-color, #dee2e6);
+  border: 1px solid var(--bs-border-color);
   border-radius: 0.375rem;
   padding: 1rem;
-  background-color: var(--bs-body-bg, white);
+  background-color: var(--bs-body-bg);
   margin-bottom: 1.5rem;
   list-style: none;
 }
 
 .selected-items-list li {
   padding: 0.75rem 0.875rem;
-  border-bottom: 1px solid var(--bs-border-color, #f0f0f0);
+  border-bottom: 1px solid var(--bs-border-color);
   font-size: 0.95rem;
   border-left: 3px solid var(--care-primary);
   margin-bottom: 0.5rem;
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
+  background-color: var(--bs-tertiary-bg);
   border-radius: 0.25rem;
 }
 
@@ -651,15 +633,15 @@ export default {
 }
 
 .selected-items-list::-webkit-scrollbar-track {
-  background: var(--bs-tertiary-bg, #f1f1f1);
+  background: var(--bs-tertiary-bg);
 }
 
 .selected-items-list::-webkit-scrollbar-thumb {
-  background: var(--bs-secondary-color, #888);
+  background: var(--bs-secondary-color);
   border-radius: 3px;
 }
 
 .selected-items-list::-webkit-scrollbar-thumb:hover {
-  background: var(--bs-body-color, #555);
+  background: var(--bs-body-color);
 }
 </style>

@@ -97,7 +97,7 @@ export default {
 
 <style scoped>
 .dashboard-wrapper {
-  margin-top: -52.5px;
+  margin-top: calc(-1 * var(--care-top-bar-height));
 }
 
 #viewerContainer {

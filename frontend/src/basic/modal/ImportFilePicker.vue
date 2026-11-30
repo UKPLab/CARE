@@ -1,33 +1,37 @@
 <template>
-      <div class="form-field d-flex flex-column">
-        <label class="form-label w-100 text-start mb-2">
-          {{ $t('modals.importExport.import.selectFile', { extensions: acceptedExtensions.join(', ') }) }}
-        </label>
-        <div class="w-100">
-          <input
-            ref="fileInput"
-            class="form-control"
-            type="file"
-            :accept="acceptString"
-            @change="handleFileSelect"
-          />
-        </div>
-      </div>
-      <div v-if="selectedFile" class="mt-2">
-        <small class="text-muted">
-          {{ $t('modals.importExport.import.selectedFile', { file: selectedFile.name }) }}
-        </small>
-      </div>
-      <div v-if="parseError" class="mt-2 text-danger">
-        <small>{{ parseError }}</small>
-      </div>
+  <FileDropzone
+    ref="fileInput"
+    :accept="acceptString"
+    :file-name="selectedFile ? selectedFile.name : fileName"
+    @change="handleFileSelect"
+  />
+  <div v-if="parseError" class="mt-2 text-danger">
+    <small>{{ parseError }}</small>
+  </div>
 </template>
+
 <script>
-import {getSupportedImportFormats} from '@/assets/utils';
+import FileDropzone from "../form/FileDropzone.vue";
+import { getSupportedImportFormats } from "@/assets/utils";
+
+/**
+ * File step of ImportFormatModal: reads a JSON or YAML file and emits its records as a list.
+ */
 export default {
-  name:'ImportFilePicker', emits:['file-selected','parsed'],
-  data(){return {selectedFile:null,parseError:null};},
-  computed:{
+  name: "ImportFilePicker",
+  components: { FileDropzone },
+  props: {
+    // Name of the file chosen before, shown when the user comes back to this step
+    fileName: {type: String, default: ""},
+  },
+  emits: ["file-selected", "parsed"],
+  data() {
+    return {
+      selectedFile: null,
+      parseError: null,
+    };
+  },
+  computed: {
     supportedImportFormats() {
       return getSupportedImportFormats();
     },
@@ -36,16 +40,19 @@ export default {
     },
     acceptString() {
       return this.acceptedExtensions.join(",");
-    }
- },
-  methods:{
-  reset(){this.selectedFile=null;this.parseError=null;if(this.$refs.fileInput)this.$refs.fileInput.value='';},
-    handleFileSelect(event) {
-      const file = event.target.files[0];
+    },
+  },
+  methods: {
+    reset() {
+      this.selectedFile = null;
+      this.parseError = null;
+      this.$refs.fileInput?.clear();
+    },
+    handleFileSelect(file) {
       if (!file) return;
       this.selectedFile = file;
-      this.$emit('file-selected',file);
       this.parseError = null;
+      this.$emit('file-selected', file);
       this.processFile(file);
     },
     async processFile(file) {
@@ -69,7 +76,7 @@ export default {
           message: error.message,
         });
         this.selectedFile = null;
-        this.$emit('file-selected',null);
+        this.$emit('file-selected', null);
       }
     },
     readFile(file) {
@@ -79,7 +86,7 @@ export default {
         reader.onerror = () => reject(new Error(this.$t('modals.importExport.import.errors.readFileFailed')));
         reader.readAsText(file);
       });
-    }
- },
+    },
+  },
 };
 </script>

@@ -189,8 +189,8 @@ export default {
 }
 
 .json-content {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  border: 1px solid var(--bs-border-color, #dee2e6);
+  background-color: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
   border-radius: 0.375rem;
   padding: 1rem;
   margin: 0;
@@ -199,6 +199,6 @@ export default {
   line-height: 1.5;
   white-space: pre-wrap;
   word-wrap: break-word;
-  color: var(--bs-body-color, #212529);
+  color: var(--bs-body-color);
 }
 </style>

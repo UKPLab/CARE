@@ -93,7 +93,7 @@ export default {
 .information-container {
   max-height: 400px;
   overflow-y: auto;
-  background: var(--bs-tertiary-bg, #f8f9fa);
+  background: var(--bs-tertiary-bg);
   border-radius: 0.5rem;
 }
 
@@ -111,11 +111,11 @@ export default {
 }
 
 .text-secondary {
-  color: var(--bs-secondary-color, #6c757d) !important;
+  color: var(--bs-secondary-color) !important;
 }
 
 .text-muted {
-  color: var(--bs-secondary-color, #6c757d) !important;
+  color: var(--bs-secondary-color) !important;
 }
 
 .fw-bold {
@@ -131,7 +131,7 @@ export default {
 }
 
 .btn-outline-secondary:hover {
-  background-color: var(--bs-secondary-bg, #6c757d);
-  color: var(--bs-body-color, #fff);
+  background-color: var(--bs-secondary-bg);
+  color: var(--bs-body-color);
 }
 </style>

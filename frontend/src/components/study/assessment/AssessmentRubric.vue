@@ -42,7 +42,7 @@
         </span>
         <span
             class="badge d-inline-flex align-items-center gap-1"
-            :class="readOnly || isGroupSaved ? 'text-bg-success' : 'bg-secondary'"
+            :class="readOnly || isGroupSaved ? 'bg-success' : 'bg-secondary'"
             :title="$t('assessment.rubric.scoreTitle', { score: groupScore, max: groupMax })"
         >
           <LoadIcon

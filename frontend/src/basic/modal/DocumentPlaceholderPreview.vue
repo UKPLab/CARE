@@ -1,18 +1,18 @@
 <template>
     <!-- Short Preview -->
-    <div v-if="shortPreview" class="short-preview mb-4">
+    <div v-if="shortPreview" class="border rounded bg-body-tertiary p-3 mb-4">
       <h6 class="section-title">{{ $t('modals.placeholders.documentPreview') }}</h6>
       <PreviewContent :html="shortPreview" />
     </div>
 
     <!-- Placeholder Legend -->
-    <div v-if="placeholders.length" class="legend mb-4">
+    <div v-if="placeholders.length" class="border rounded bg-body-tertiary p-3 mb-4">
       <h6 class="section-title">{{ $t('modals.placeholders.placeholderLegend') }}</h6>
-      <div class="legend-items">
+      <div class="d-flex flex-wrap gap-2">
         <span
           v-for="(placeholder, index) in placeholders"
           :key="index"
-          class="legend-item"
+          class="legend-item border rounded-1"
           :style="{ color: placeholderColors[index] }"
         >
           {{ placeholder.text }} ({{ placeholder.type }})
@@ -139,38 +139,11 @@ export default {
  },
 };
 </script>
+
 <style scoped>
-.section-title {
-  color: var(--bs-body-color, #495057);
-  font-weight: 600;
-  margin-bottom: 1rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
-}
-
-.short-preview {
-  background: var(--bs-tertiary-bg, #f8f9fa);
-  border: 1px solid var(--bs-border-color, #ddd);
-  border-radius: 0.5rem;
-  padding: 1rem;
-}
-
 .preview-content {
   font-size: 14px;
   line-height: 1.5;
-}
-
-.legend {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  padding: 1rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--bs-border-color, #e9ecef);
-}
-
-.legend-items {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .legend-item {
@@ -178,7 +151,5 @@ export default {
   font-size: 12px;
   padding: 0.25rem 0.5rem;
   background-color: color-mix(in srgb, var(--bs-body-bg) 80%, transparent);
-  border-radius: 0.25rem;
-  border: 1px solid var(--bs-border-color-translucent);
 }
 </style>

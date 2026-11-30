@@ -114,14 +114,14 @@ export default {
 
 .ai-markdown :deep(code) {
   padding: 0.1rem 0.3rem;
-  border-radius: 0.25rem;
+  border-radius: var(--care-radius-sm);
   background: var(--bs-secondary-bg);
   font-size: 0.85em;
 }
 
 .ai-markdown :deep(pre) {
   padding: 0.6rem 0.75rem;
-  border-radius: 0.5rem;
+  border-radius: var(--care-radius-md);
   background: var(--bs-secondary-bg);
   overflow-x: auto;
 }

@@ -12,59 +12,24 @@
         {{ errorMessage }}
       </p>
 
-      <div class="row">
-        <label
-          class="col-md-4 col-form-label"
-          for="ldapUsername"
-        >
-          {{ $t('auth.ldap.institutionalUsername') }}
-        </label>
-        <div class="col-md-6">
-          <input
-            id="ldapUsername"
-            v-model="formData.username"
-            autocomplete="username"
-            autofocus
-            class="form-control"
-            :placeholder="$t('auth.ldap.institutionalUsernamePlaceholder')"
-            required
-            type="text"
-            @blur="checkVal('username')"
-          />
-          <div
-            class="feedback-invalid"
-            :class="{ invalid: validity['username'] && !validUsername }"
-          >
-            {{ $t('errors.validation.auth.provideInstitutionalUsername') }}
-          </div>
-        </div>
-      </div>
-      <div class="row">
-        <label
-          class="col-md-4 col-form-label"
-          for="ldapPassword"
-        >
-          {{ $t('auth.ldap.institutionalPassword') }}
-        </label>
-        <div class="col-md-6">
-          <input
-            id="ldapPassword"
-            v-model="formData.password"
-            autocomplete="current-password"
-            class="form-control"
-            :placeholder="$t('auth.ldap.institutionalPasswordPlaceholder')"
-            required
-            type="password"
-            @blur="checkVal('password')"
-          />
-          <div
-            class="feedback-invalid"
-            :class="{ invalid: validity['password'] && !validPassword }"
-          >
-            {{ $t('errors.validation.auth.provideInstitutionalPassword') }}
-          </div>
-        </div>
-      </div>
+      <AuthInputField
+          v-model="formData.username"
+          :label="$t('auth.ldap.institutionalUsername')"
+          :input="{ id: 'ldapUsername', type: 'text', autocomplete: 'username', autofocus: true, required: true, placeholder: $t('auth.ldap.institutionalUsernamePlaceholder') }"
+          :invalid="validity['username'] && !validUsername"
+          @blur="checkVal('username')"
+      >
+        {{ $t('errors.validation.auth.provideInstitutionalUsername') }}
+      </AuthInputField>
+      <AuthInputField
+          v-model="formData.password"
+          :label="$t('auth.ldap.institutionalPassword')"
+          :input="{ id: 'ldapPassword', type: 'password', autocomplete: 'current-password', required: true, placeholder: $t('auth.ldap.institutionalPasswordPlaceholder') }"
+          :invalid="validity['password'] && !validPassword"
+          @blur="checkVal('password')"
+      >
+        {{ $t('errors.validation.auth.provideInstitutionalPassword') }}
+      </AuthInputField>
       <div class="my-4">
         <BasicButton
           class="btn btn-primary w-100"
@@ -89,6 +54,7 @@
  *
  * @author: Linyin Huang
  */
+import AuthInputField from "@/auth/AuthInputField.vue";
 import AuthLayout from "@/auth/AuthLayout.vue";
 import BasicButton from "@/basic/Button.vue";
 import LoadIcon from "@/basic/Icon.vue";
@@ -98,7 +64,7 @@ import { resolveApiMessage } from "@/assets/utils";
 
 export default {
   name: "AuthLoginLdap",
-  components: { AuthLayout, BasicButton, LoadIcon },
+  components: { AuthInputField, AuthLayout, BasicButton, LoadIcon },
   data() {
     return {
       showError: false,

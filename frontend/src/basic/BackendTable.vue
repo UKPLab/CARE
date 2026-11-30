@@ -3246,17 +3246,17 @@ export default {
 /* Opaque sticky flash — transparent/rgba bg lets scrolled cells paint over Manage */
 @keyframes row-delete-flash-sticky {
   0% {
-    background-color: color-mix(in srgb, #dc3545 55%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #dc3545 55%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #dc3545;
     opacity: 1;
   }
   45% {
-    background-color: color-mix(in srgb, #dc3545 32%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #dc3545 32%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #dc3545;
     opacity: 1;
   }
   100% {
-    background-color: color-mix(in srgb, #dc3545 8%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #dc3545 8%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 transparent;
     opacity: 0;
   }
@@ -3337,15 +3337,15 @@ export default {
 
 @keyframes row-update-flash-sticky {
   0% {
-    background-color: color-mix(in srgb, #198754 50%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #198754 50%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #198754;
   }
   45% {
-    background-color: color-mix(in srgb, #198754 28%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #198754 28%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #198754;
   }
   100% {
-    background-color: var(--bs-body-bg, #fff);
+    background-color: var(--bs-body-bg);
     box-shadow: inset 0 0 0 transparent;
   }
 }
@@ -3400,11 +3400,11 @@ export default {
     box-shadow: inset 3px 0 0 var(--bs-primary);
   }
   45% {
-    background-color: color-mix(in srgb, #198754 22%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #198754 22%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #198754;
   }
   100% {
-    background-color: var(--bs-body-bg, #fff);
+    background-color: var(--bs-body-bg);
     box-shadow: inset 0 0 0 transparent;
   }
 }
@@ -3434,12 +3434,12 @@ export default {
     opacity: 0.15;
   }
   40% {
-    background-color: color-mix(in srgb, #198754 22%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #198754 22%, var(--bs-body-bg));
     box-shadow: inset 0 -3px 0 #198754;
     opacity: 1;
   }
   100% {
-    background-color: var(--bs-body-bg, #fff);
+    background-color: var(--bs-body-bg);
     box-shadow: inset 0 0 0 transparent;
     opacity: 1;
   }

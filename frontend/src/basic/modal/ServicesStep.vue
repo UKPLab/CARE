@@ -1,7 +1,7 @@
 <template>
-  <div class="services-step">
+  <div class="p-3">
     <!-- Services Configuration Content -->
-    <div v-if="hasConfigServices" class="services-config mb-4">
+    <div v-if="hasConfigServices" class="border rounded bg-body-tertiary p-3 mb-4">
       <h6 class="section-title">{{ $t('nlp.services.availableServices') }}</h6>
 
       <ServiceSlotEditor
@@ -21,7 +21,7 @@
     </div>
 
     <!-- No Services Message -->
-    <div v-else class="no-content">
+    <div v-else class="no-content d-flex justify-content-center align-items-center">
       <div class="alert alert-info" role="alert">
         {{ $t('nlp.services.noServices') }}
       </div>
@@ -265,26 +265,7 @@ export default {
 </script>
 
 <style scoped>
-.services-step {
-  padding: 1rem;
-}
-
-.services-config {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  padding: 1rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--bs-border-color, #e9ecef);
-}
-
 .no-content {
-  display: flex;
-  justify-content: center;
-  align-items: center;
   min-height: 200px;
-}
-
-.alert {
-  border: none;
-  border-radius: 0.5rem;
 }
 </style>

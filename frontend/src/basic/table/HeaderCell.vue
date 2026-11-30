@@ -212,7 +212,7 @@ th :deep(.table-sort-icon--active:hover) {
 
 .table-wrapper thead th:has(.dropdown-menu.show) {
   z-index: 5 !important;
-  background: var(--bs-body-bg, #fff);
+  background: var(--bs-body-bg);
 }
 
 .table-wrapper thead th .dropdown-menu {

@@ -102,29 +102,29 @@ export default {
 }
 
 .config-fields {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
+  background-color: var(--bs-tertiary-bg);
   padding: 1rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--bs-border-color, #e9ecef);
+  border: 1px solid var(--bs-border-color);
 }
 
 .general-settings {
-  background-color: var(--bs-body-bg, #ffffff);
+  background-color: var(--bs-body-bg);
   padding: 1rem;
   border-radius: 0.5rem;
-  border: 1px solid var(--bs-border-color, #e9ecef);
+  border: 1px solid var(--bs-border-color);
 }
 
 .setting-item {
   padding: 0.75rem;
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
+  background-color: var(--bs-tertiary-bg);
   border-radius: 0.375rem;
-  border: 1px solid var(--bs-border-color, #e9ecef);
+  border: 1px solid var(--bs-border-color);
 }
 
 .form-label {
   font-weight: 500;
-  color: var(--bs-body-color, #495057);
+  color: var(--bs-body-color);
   margin-bottom: 0.5rem;
 }
 
@@ -156,10 +156,5 @@ export default {
   justify-content: center;
   align-items: center;
   min-height: 200px;
-}
-
-.alert {
-  border: none;
-  border-radius: 0.5rem;
 }
 </style>

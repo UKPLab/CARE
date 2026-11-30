@@ -45,132 +45,60 @@
               :inert="index !== currentStep"
           >
             <template v-if="step.id === 'profile'">
-              <div v-if="config['requestName']" class="row">
-                <label
-                    class="col-md-4 col-form-label"
-                    for="firstName"
-                >{{ $t('auth.firstName') }}</label>
-                <div class="col-md-6">
-                  <input
-                      id="firstName"
-                      v-model="formData['firstName']"
-                      autocomplete="given-name"
-                      class="form-control"
-                      name="firstName"
-                      required
-                      type="text"
-                      @blur="checkVal('firstName')"
-                  >
-                  <div class="feedback-invalid" :class="{invalid: validity['firstName'] && !validFirstName}">
-                    {{ $t('errors.validation.auth.provideFirstName') }}
-                  </div>
-                </div>
-              </div>
+              <AuthInputField
+                  v-if="config['requestName']"
+                  v-model="formData['firstName']"
+                  :label="$t('auth.firstName')"
+                  :input="{ id: 'firstName', name: 'firstName', type: 'text', autocomplete: 'given-name', required: true }"
+                  :invalid="validity['firstName'] && !validFirstName"
+                  @blur="checkVal('firstName')"
+              >
+                {{ $t('errors.validation.auth.provideFirstName') }}
+              </AuthInputField>
 
-              <div v-if="config['requestName']" class="row">
-                <label
-                    class="col-md-4 col-form-label"
-                    for="lastName"
-                >{{ $t('auth.lastName') }}</label>
-                <div class="col-md-6">
-                  <input
-                      id="lastName"
-                      v-model="formData['lastName']"
-                      autocomplete="family-name"
-                      class="form-control"
-                      name="lastName"
-                      required
-                      type="text"
-                      @blur="checkVal('lastName')"
-                  >
-                  <div class="feedback-invalid" :class="{invalid: validity['lastName'] && !validLastName}">
-                    {{ $t('errors.validation.auth.provideLastName') }}
-                  </div>
-                </div>
-              </div>
+              <AuthInputField
+                  v-if="config['requestName']"
+                  v-model="formData['lastName']"
+                  :label="$t('auth.lastName')"
+                  :input="{ id: 'lastName', name: 'lastName', type: 'text', autocomplete: 'family-name', required: true }"
+                  :invalid="validity['lastName'] && !validLastName"
+                  @blur="checkVal('lastName')"
+              >
+                {{ $t('errors.validation.auth.provideLastName') }}
+              </AuthInputField>
 
-              <div class="row">
-                <label
-                    class="col-md-4 col-form-label"
-                    for="userName"
-                >{{ $t('auth.username') }}</label>
-                <div class="col-md-6">
-                  <input
-                      id="userName"
-                      v-model="formData['userName']"
-                      autocomplete="username"
-                      class="form-control"
-                      name="userName"
-                      pattern="^[a-zA-Z0-9]+$"
-                      required
-                      type="text"
-                      @blur="checkVal('userName')"
-                  >
-                  <div class="feedback-invalid" :class="{invalid: validity['userName'] && !validUsername}">
-                    {{ $t('errors.validation.auth.usernameNoSpecialChars') }}
-                  </div>
-                </div>
-              </div>
+              <AuthInputField
+                  v-model="formData['userName']"
+                  :label="$t('auth.username')"
+                  :input="{ id: 'userName', name: 'userName', type: 'text', autocomplete: 'username', pattern: '^[a-zA-Z0-9]+$', required: true }"
+                  :invalid="validity['userName'] && !validUsername"
+                  @blur="checkVal('userName')"
+              >
+                {{ $t('errors.validation.auth.usernameNoSpecialChars') }}
+              </AuthInputField>
             </template>
 
             <template v-else-if="step.id === 'credentials'">
-              <div class="row">
-                <label
-                    class="col-md-4 col-form-label"
-                    for="email"
-                >{{ $t('auth.email') }}</label>
-                <div class="col-md-6">
-                  <input
-                      id="email"
-                      v-model="formData['email']"
-                      autocomplete="email"
-                      class="form-control"
-                      name="email"
-                      required
-                      type="email"
-                      @blur="checkVal('email')"
-                  >
-                  <div class="feedback-invalid" :class="{invalid: validity['email'] && !validEmail}">
-                    {{ $t('errors.validation.auth.provideEmail') }}
-                  </div>
-                </div>
-              </div>
+              <AuthInputField
+                  v-model="formData['email']"
+                  :label="$t('auth.email')"
+                  :input="{ id: 'email', name: 'email', type: 'email', autocomplete: 'email', required: true }"
+                  :invalid="validity['email'] && !validEmail"
+                  @blur="checkVal('email')"
+              >
+                {{ $t('errors.validation.auth.provideEmail') }}
+              </AuthInputField>
 
-              <div class="row">
-                <label
-                    class="col-md-4 col-form-label"
-                    for="password"
-                >{{ $t('auth.password') }}</label>
-                <div class="col-md-6">
-                  <div class="password-field">
-                    <input
-                        id="password"
-                        v-model="formData['password']"
-                        autocomplete="new-password"
-                        class="form-control"
-                        name="password"
-                        pattern=".{8,}"
-                        required
-                        :type="showPassword ? 'text' : 'password'"
-                        @blur="checkVal('password')"
-                    >
-                    <!-- mousedown.prevent keeps the focus in the input while toggling -->
-                    <BasicButton
-                        class="btn-icon password-toggle"
-                        :aria-label="showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')"
-                        :aria-pressed="showPassword"
-                        :title="showPassword ? $t('auth.hidePassword') : $t('auth.showPassword')"
-                        @mousedown.prevent
-                        @click="showPassword = !showPassword"
-                    >
-                      <LoadIcon :icon-name="showPassword ? 'eye-slash' : 'eye'" />
-                    </BasicButton>
-                  </div>
-                  <div class="feedback-invalid" :class="{invalid: validity['password'] && !validPassword}">
-                    {{ $t('errors.validation.auth.passwordRequirements') }}
-                  </div>
-                </div>
-              </div>
+              <AuthInputField
+                  v-model="formData['password']"
+                  password-hint
+                  :label="$t('auth.password')"
+                  :input="{ id: 'password', name: 'password', autocomplete: 'new-password', pattern: '.{8,}', required: true }"
+                  :invalid="validity['password'] && !validPassword"
+                  @blur="checkVal('password')"
+              >
+                {{ $t('errors.validation.auth.passwordRequirements') }}
+              </AuthInputField>
 
               <div class="form-check mt-2">
                 <input
@@ -271,7 +199,7 @@
 import TermsModal from "./TermsModal.vue";
 import AuthLayout from "@/auth/AuthLayout.vue";
 import BasicButton from "@/basic/Button.vue";
-import LoadIcon from "@/basic/Icon.vue";
+import AuthInputField from "@/auth/AuthInputField.vue";
 import { navigateWithAuthTransition } from "@/auth/authTransition";
 import axios from "axios";
 import getServerURL from "@/assets/serverUrl";
@@ -279,7 +207,7 @@ import { resolveApiMessage } from "@/assets/utils";
 
 export default {
   name: "AuthRegister",
-  components: {AuthLayout, TermsModal, BasicButton, LoadIcon},
+  components: {AuthLayout, AuthInputField, TermsModal, BasicButton},
   data() {
     return {
       formData: {
@@ -295,7 +223,6 @@ export default {
       validity: null,
       currentStep: 0,
       isSubmitting: false,
-      showPassword: false,
     }
   },
   computed: {
@@ -495,41 +422,6 @@ export default {
 </script>
 
 <style scoped>
-/* The password hint stays visible as a plain note until it turns into an error */
-.password-field + .feedback-invalid:not(.invalid) {
-  visibility: visible;
-  color: var(--bs-secondary-color);
-}
-
-.password-field + .feedback-invalid:not(.invalid)::before {
-  content: none;
-}
-
-.password-field {
-  position: relative;
-}
-
-.password-field .form-control {
-  padding-right: 2.5rem;
-}
-
-/* The global invalid-border rule needs the input next to the message; restore it here */
-.password-field:has(+ .feedback-invalid.invalid) .form-control {
-  border-color: var(--bs-form-invalid-border-color);
-}
-
-.password-field:has(+ .feedback-invalid.invalid) .form-control:focus {
-  box-shadow: var(--care-focus-ring-invalid);
-}
-
-.password-toggle {
-  position: absolute;
-  top: 50%;
-  right: .35rem;
-  /* Centred with a margin, not a transform: .btn scales on press. */
-  margin-top: -1rem;
-}
-
 .register-progress {
   margin-bottom: .75rem;
 }

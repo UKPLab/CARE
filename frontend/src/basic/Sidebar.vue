@@ -24,119 +24,13 @@
           @drag-end="onResizeEnd"
       />
       <div id="sidepane" ref="sidepane">
-        <div id="spacer"></div>
-        <div v-if="sidebarConfigs" class="sidebar-header">
-          <h2
-            v-if="isSingleConfig"
-            class="sidebar-section-title"
-            :class="{ 'current-step': activeSlotConfig && activeSlotConfig.current }"
-            :aria-label="activeSlotConfig && activeSlotConfig.current ? $t('navigation.sidebar.currentStepTab', { title: activeSlotConfig.title }) : undefined"
-          >
-            <span
-              v-if="activeSlotConfig && activeSlotConfig.number"
-              class="fw-semibold"
-            >{{ activeSlotConfig.number }}</span>
-            <LoadIcon
-              v-if="activeSlotConfig && activeSlotConfig.icon"
-              :icon-name="activeSlotConfig.icon"
-              :size="16"
-              color="var(--bs-secondary-color)"
-            />
-            {{ activeSlotConfig && activeSlotConfig.title }}
-          </h2>
-          <ul
-            v-else
-            class="nav nav-tabs"
-          >
-            <li
-                v-for="(config, slotName) in shownTabs"
-                :key="slotName"
-                class="nav-item"
-            >
-              <TopBarButton
-                  class="nav-link align-items-center"
-                  :class="{
-                  'active': resolvedActiveSlot === slotName,
-                  'current-step': config.current,
-                }"
-                  :aria-current="resolvedActiveSlot === slotName ? 'page' : null"
-                  :title="config.title || ''"
-                  :aria-label="config.current ? $t('navigation.sidebar.currentStepTab', { title: config.title }) : (config.title || $t('navigation.sidebar.sidebarSection'))"
-                  :tabindex="isSingleConfig ? '-1' : '0'"
-                  :aria-disabled="isSingleConfig ? 'true' : 'false'"
-                  :disabled="isSingleConfig"
-                  @click="changeView(slotName)"
-              >
-                <span v-if="config.number" class="fw-semibold me-1">{{ config.number }}</span>
-                <LoadIcon
-                    v-if="config.icon"
-                    :icon-name="config.icon"
-                    :size="20"
-                    :cursor="isSingleConfig ? 'default' : 'pointer'"
-                />
-              </TopBarButton>
-            </li>
-          </ul>
-
-          <!-- Right side - action buttons (general + active slot) -->
-          <div class="sidebar-buttons ms-auto">
-            <template v-if="combinedButtons.length > 0">
-              <TopBarButton
-                  v-for="button in visibleButtons"
-                  :key="button.action"
-                  :title="button.title"
-                  class="btn btn-sm sidebar-action-button"
-                  :class="{ 'sidebar-nlp-on': button.nlpOn }"
-                  :aria-pressed="button.id === 'toggle-nlp' ? button.nlpOn : undefined"
-                  :disabled="button.disabled"
-                  @click="handleButtonAction(button.action, button)"
-              >
-                <LoadIcon
-                    v-if="button.icon"
-                    :icon-name="button.icon"
-                    :size="18"
-                    :color="button.color"
-                />
-              </TopBarButton>
-
-              <!-- Dropdown for additional buttons when more than limit -->
-              <div v-if="hiddenButtons.length > 0" class="dropdown">
-                <TopBarButton
-                    id="sidebarDropdownButton"
-                    class="btn btn-sm sidebar-action-button dropdown-toggle"
-                    data-bs-toggle="dropdown"
-                    aria-expanded="false"
-                    :title="$t('common.moreActions')"
-                >
-                  <LoadIcon
-                      icon-name="three-dots-vertical"
-                      :size="18"
-                      color="var(--bs-body-color)"
-                  />
-                </TopBarButton>
-                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="sidebarDropdownButton">
-                  <li v-for="button in hiddenButtons" :key="button.action">
-                    <TopBarButton
-                        class="dropdown-item"
-                        :title="button.title"
-                        :disabled="button.disabled"
-                        @click="handleButtonAction(button.action, button)"
-                    >
-                      <LoadIcon
-                          v-if="button.icon"
-                          :icon-name="button.icon"
-                          :size="16"
-                          :color="button.disabled ? null : button.color"
-                          class="me-2"
-                      />
-                      {{ button.title }}
-                    </TopBarButton>
-                  </li>
-                </ul>
-              </div>
-            </template>
-          </div>
-        </div>
+        <SidebarHeader
+            :tabs="shownTabs"
+            :active-slot="resolvedActiveSlot"
+            :general-buttons="sidebarConfigs.buttons"
+            @select="changeView"
+            @action="handleButtonAction"
+        />
         <!-- Panes stay mounted; SidebarContent marks the slot and logs time on screen -->
         <SidebarContent
             :slot-names="availableSlots"
@@ -155,8 +49,7 @@
 <script>
 
 import { scrollElement } from "@/assets/anchoring/scroll";
-import LoadIcon from "@/basic/Icon.vue";
-import TopBarButton from "@/basic/navigation/TopBarButton.vue";
+import SidebarHeader from "@/basic/sidebar/SidebarHeader.vue";
 import SidebarResizeHandle from "@/basic/sidebar/SidebarResizeHandle.vue";
 import SidebarToggle from "@/basic/sidebar/SidebarToggle.vue";
 import SidebarContent from "@/basic/sidebar/SidebarContent.vue";
@@ -172,7 +65,7 @@ import SidebarPeekZone from "@/basic/sidebar/SidebarPeekZone.vue";
  */
 export default {
   name: "BasicSidebar",
-  components: {LoadIcon, TopBarButton, SidebarResizeHandle, SidebarToggle, SidebarContent, SidebarPeekZone},
+  components: {SidebarHeader, SidebarResizeHandle, SidebarToggle, SidebarContent, SidebarPeekZone},
   provide() {
     return {
       showSidebarTabOf: this.showTabOf,
@@ -248,7 +141,6 @@ export default {
       isDragging: false,
       peeking: false,
       originalWidth: undefined,
-      numberOfVisibleButtons: 4, //controls how many buttons are shown before collapsing into dropdown
     };
   },
   computed: {
@@ -301,31 +193,6 @@ export default {
     },
     isSingleConfig() {
       return Object.keys(this.shownTabs).length === 1;
-    },
-    activeSlotConfig() {
-      return this.resolvedActiveSlot ? this.sidebarConfigs.tabs[this.resolvedActiveSlot] : null;
-    },
-    combinedButtons() {
-      let buttons = [];
-      if (this.sidebarConfigs && this.sidebarConfigs.buttons) {
-        buttons = buttons.concat(this.sidebarConfigs.buttons);
-      }
-      if (this.activeSlotConfig && this.activeSlotConfig.buttons) {
-        buttons = buttons.concat(this.activeSlotConfig.buttons);
-      }
-      return buttons;
-    },
-    visibleButtons() {
-      if (this.combinedButtons.length <= this.numberOfVisibleButtons) {
-        return this.combinedButtons;
-      }
-      return this.combinedButtons.slice(0, this.numberOfVisibleButtons - 1);
-    },
-    hiddenButtons() {
-      if (this.combinedButtons.length <= this.numberOfVisibleButtons) {
-        return [];
-      }
-      return this.combinedButtons.slice(this.numberOfVisibleButtons - 1);
     },
     sidebarStyle() {
       return {
@@ -470,16 +337,13 @@ export default {
 </script>
 
 <style scoped>
-/* ===== MAIN CONTAINER STYLES ===== */
+/* Also styles the root elements of SidebarContent, SidebarResizeHandle and SidebarPeekZone, so those have
+   no styles of their own. */
 .sidebar-wrapper {
   position: relative;
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  border-left: 1px solid var(--bs-border-color, #ddd);
+  background-color: var(--bs-tertiary-bg);
+  border-left: 1px solid var(--bs-border-color);
   flex-shrink: 0;
-}
-
-.sidebar-wrapper.sidebar-visible {
-  opacity: 1;
 }
 
 .sidebar-wrapper.sidebar-hidden {
@@ -488,16 +352,13 @@ export default {
 }
 
 #sidebarContainer {
-  position: relative;
   padding: 0;
-  transition: width 0.3s ease;
 }
 
 #sidebarContainer::-webkit-scrollbar {
   display: none;
 }
 
-/* ===== SIDEBAR CONTENT LAYOUT ===== */
 .sidebar {
   flex: 1;
   height: 100%;
@@ -526,174 +387,9 @@ export default {
   flex-direction: column;
 }
 
-#spacer {
-  background-color: transparent;
-}
-
-/* ===== HEADER SECTION ===== */
-.sidebar-section-title { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: var(--bs-emphasis-color); }
-.sidebar-nlp-on { background: color-mix(in srgb, var(--care-primary) 14%, transparent); }
-.nav-tabs { flex: 0 0 auto; }
-
-.sidebar-header {
-  display: flex;
-  align-items: stretch;
-  padding: 10px;
-  border-bottom: 1px solid var(--bs-border-color, #ddd);
-  background-color: var(--bs-body-bg, #ffffff);
-  flex-shrink: 0;
-}
-
-.sidebar-header .nav-tabs {
-  border-bottom: none;
-  margin-bottom: 0;
-  background: var(--bs-tertiary-bg);
-  border-radius: var(--care-radius-md);
-  padding: 3px;
-  gap: 2px;
-}
-
-.sidebar-header .nav-tabs .nav-link {
-  border: 0;
-  border-radius: var(--care-radius-sm);
-  padding: 6px 10px;
-  color: var(--bs-body-color, #495057);
-  transition: background-color var(--care-dur-fast) var(--care-ease), color var(--care-dur-fast) var(--care-ease);
-}
-
-.sidebar-header .nav-tabs .nav-link:hover {
-  border-color: transparent;
-  background-color: var(--bs-secondary-bg);
-}
-
-.sidebar-header .nav-tabs .nav-link.active {
-  color: var(--bs-primary, #0d6efd);
-  background-color: var(--bs-body-bg, #fff);
-  border-color: transparent;
-  box-shadow: 0 1px 2px rgb(var(--care-shadow-rgb) / .08);
-}
-
-[data-bs-theme="dark"] .sidebar-header .nav-tabs .nav-link.active {
-  color: var(--care-accent);
-}
-
-/* The tab of the study step the user is on keeps a ring, like that step on the workflow bar */
-.sidebar-header .nav-tabs .nav-link.current-step,
-.sidebar-section-title.current-step {
-  outline: 2px solid var(--look-back-accent, var(--bs-primary));
-  outline-offset: -2px;
-}
-
-.sidebar-header .nav-tabs .nav-link.disabled {
-  color: var(--bs-secondary-color, #6c757d);
-  background-color: transparent;
-  border-color: transparent;
-  cursor: not-allowed;
-}
-
-.sidebar-buttons {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sidebar-buttons .dropdown {
-  position: relative;
-}
-
-/* ===== BUTTON STYLES ===== */
-.sidebar-action-button {
-  position: relative;
-  border-radius: var(--care-radius-md) !important;
-  transition: background-color var(--care-dur-fast) var(--care-ease), color var(--care-dur-fast) var(--care-ease), border-color var(--care-dur-fast) var(--care-ease);
-}
-
-.sidebar-action-button:hover {
-  background-color: var(--bs-tertiary-bg, #f8f9fa) !important;
-  border-color: var(--bs-border-color, #dee2e6) !important;
-}
-
-.sidebar-action-button:active {
-  transform: scale(0.97);
-}
-
-.sidebar-action-button.disabled {
-  opacity: 0.6;
-  cursor: not-allowed !important;
-  transform: none !important;
-  box-shadow: none !important;
-}
-
-.sidebar-action-button.disabled:hover {
-  transform: none !important;
-  box-shadow: none !important;
-  background-color: inherit !important;
-  border-color: inherit !important;
-}
-
-/* ===== DROPDOWN STYLES ===== */
-.dropdown-menu {
-  box-shadow: 0 4px 12px rgb(var(--care-shadow-rgb) / 0.15);
-  border: 1px solid var(--bs-border-color, #dee2e6);
-  border-radius: 8px;
-  padding: 4px
-}
-
-.dropdown-item:hover {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-}
-
-.dropdown-toggle::after {
-  display: none;
-}
-
-#addPageNote {
-  padding-top: 1rem;
-  text-align: center;
-}
-
-#addPageNote .btn {
-  border: none;
-  color: var(--bs-secondary-color, #575757);
-}
-
-.nav-text {
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Hide text on smaller screens, show only icons */
-@media (max-width: 768px) {
-  .nav-text {
-    display: none;
-  }
-
-  .sidebar-header .nav-tabs .nav-link {
-    padding: 8px;
-  }
-}
-
-/* ===== CONTENT AREA STYLES ===== */
-
-#anno-list {
-  list-style-type: none;
-}
-
-#anno-list .list-group-i {
-  border: none;
-  background-color: transparent;
-  margin-top: 4px;
-  margin-left: 2px;
-  margin-right: 2px;
-}
-
-/* ===== DRAG & RESIZE FUNCTIONALITY ===== */
+/* ----- Resize handle and the strip that peeks a hidden sidebar ----- */
 .hot-zone {
   width: 5px;
-  background-color: transparent;
   position: absolute;
   top: 0;
   bottom: 0;
@@ -707,40 +403,8 @@ export default {
   height: 100%;
   width: 6px;
   top: 0;
-  right: 0px;
+  right: 0;
   z-index: 999;
   display: none;
 }
-
-/* ===== SIDEBAR STATES ===== */
-#sidebarContainer.is-hidden {
-  position: fixed;
-  height: 100%;
-  right: 0;
-  width: 10px;
-}
-
-#sidebarContainer.is-hidden #hoverHotZone {
-  display: block;
-}
-
-#sidebarContainer.is-dragging {
-  transition: unset;
-}
-
-#sidebarContainer.is-fixed {
-  position: fixed;
-  right: 0;
-}
-
-#sidebarContainer.is-fixed .hot-zone {
-  display: none;
-}
-
-/* ===== RESPONSIVE STYLES ===== */
-/* @media screen and (max-width: 900px) {
-  #sidebarContainer {
-    display: none;
-  }
-} */
 </style>

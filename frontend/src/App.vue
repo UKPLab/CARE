@@ -314,7 +314,7 @@ html, body {
 }
 
 .top-padding {
-  padding-top: 52.5px;
+  padding-top: var(--care-top-bar-height);
 }
 
 .overlay {

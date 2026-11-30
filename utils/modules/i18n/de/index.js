@@ -13,7 +13,6 @@ import nlp from './nlp.json'
 import navigation from './navigation.json'
 import assessment from './assessment.json'
 import editor from './editor.json'
-import tagSelector from './tagSelector.json'
 import infoPanel from './infoPanel.json'
 import report from './report.json'
 import review from './review.json'
@@ -46,7 +45,6 @@ export default {
   navigation,
   assessment,
   editor,
-  tagSelector,
   infoPanel,
   report,
   review,

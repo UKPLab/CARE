@@ -20,7 +20,7 @@
 
     <template v-else>
       <slot />
-      <BasicButton v-if="followLatest && !followingLatest" class="jump-to-latest" @click="scrollToBottom({force: true})">
+      <BasicButton v-if="followLatest && !followingLatest" class="btn-sm btn-outline-secondary jump-to-latest" @click="scrollToBottom({force: true})">
         {{ $t("ai.chat.jumpToLatest") }}
       </BasicButton>
     </template>
@@ -110,7 +110,9 @@ export default {
 </script>
 
 <style scoped>
+/* Floats over the messages, so it needs a solid background. */
 .jump-to-latest {
+  --bs-btn-bg: var(--bs-body-bg);
   position: sticky;
   bottom: 0;
   display: block;

@@ -112,7 +112,7 @@ export default {
 
 .active .care-nav-tab-count {
   color: var(--care-primary);
-  background: color-mix(in srgb, var(--care-primary) 14%, transparent);
+  background: var(--care-active-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {
