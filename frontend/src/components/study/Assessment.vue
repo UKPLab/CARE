@@ -7,7 +7,7 @@
           <span
               v-if="configuration && configuration.rubrics && configuration.rubrics.length"
               class="badge d-inline-flex align-items-center gap-1"
-              :class="(computedReadOnly || areAllCriteriaSaved) ? 'text-bg-success' : 'bg-secondary'"
+              :class="(computedReadOnly || areAllCriteriaSaved) ? 'bg-success' : 'bg-secondary'"
           >
             <LoadIcon
                 v-if="computedReadOnly || areAllCriteriaSaved"

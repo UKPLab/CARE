@@ -45,7 +45,7 @@
 
         <span
             class="badge d-inline-flex align-items-center gap-1"
-            :class="(readOnly || isSaved) ? 'text-bg-success' : 'bg-secondary'"
+            :class="(readOnly || isSaved) ? 'bg-success' : 'bg-secondary'"
         >
           <LoadIcon
               v-if="readOnly || isSaved"
@@ -453,12 +453,12 @@ export default {
 }
 
 .assessment-text strong {
-  color: var(--bs-body-color, #333);
+  color: var(--bs-body-color);
   font-weight: 600;
 }
 
 .assessment-text p {
-  color: var(--bs-secondary-color, #666);
+  color: var(--bs-secondary-color);
   margin-top: 4px;
 }
 
