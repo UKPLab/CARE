@@ -33,19 +33,31 @@ function percentile(sorted, p) {
  * requests only.
  * @param {Array<Object>} results - Session results from replayUserTraces ({total, passed, failed, noAck, latencies})
  * @param {number} durationMs - Wall-clock duration of the batch in ms
- * @returns {{sessions: number, sent: number, ok: number, failed: number, noAck: number, noAckPct: number, avg: number, p50: number, p95: number, max: number, perSec: number}} Counts, latency of answered requests in ms, and answered requests per second
+ * Sessions that needed handshake retries are counted too: connectRetried
+ * (connected after retrying), connectFailed (never connected, so every trace
+ * of the session is failed), connectRetries (total retries).
+ * @returns {{sessions: number, sent: number, ok: number, failed: number, noAck: number, noAckPct: number, avg: number, p50: number, p95: number, max: number, perSec: number, connectRetried: number, connectRetries: number, connectFailed: number}} Counts, latency of answered requests in ms, answered requests per second, and connect retries
  */
 function levelMetrics(results, durationMs) {
     let sent = 0;
     let ok = 0;
     let failed = 0;
     let noAck = 0;
+    let connectRetried = 0;
+    let connectRetries = 0;
+    let connectFailed = 0;
     const lats = [];
     for (const s of (results || [])) {
         sent += s.total || 0;
         ok += s.passed || 0;
         failed += s.failed || 0;
         noAck += s.noAck || 0;
+        connectRetries += s.connectRetries || 0;
+        if ((s.errors || []).some(e => e.action === 'connect')) {
+            connectFailed++;
+        } else if (s.connectRetries > 0) {
+            connectRetried++;
+        }
         for (const l of (s.latencies || [])) {
             lats.push(l.latency);
         }
@@ -65,6 +77,9 @@ function levelMetrics(results, durationMs) {
         p95: Math.round(percentile(lats, 95)),
         max: lats.length ? Math.round(lats[lats.length - 1]) : 0,
         perSec: durSec > 0 ? Math.round((ok + failed) / durSec) : 0,
+        connectRetried,
+        connectRetries,
+        connectFailed,
     };
 }
 
@@ -138,6 +153,9 @@ function printRequestTotals(results) {
     console.log(`    failed:    ${m.failed}  (${pct(m.failed)}%)`);
     console.log(`    no reply:  ${m.noAck}  (${pct(m.noAck)}%)  — no answer within --ack-timeout`);
     console.log(`    latency of answered requests: p50 ${m.p50}ms, p95 ${m.p95}ms, max ${m.max}ms`);
+    console.log(`  Connections (whole run, ${m.sessions} sessions)`);
+    console.log(`    connected after retrying: ${m.connectRetried}  (${m.connectRetries} retries in all; a browser would retry too)`);
+    console.log(`    never connected:          ${m.connectFailed}  — all their requests count as failed`);
 }
 
 /**

@@ -73,6 +73,18 @@ describe("levelMetrics", () => {
         const m = levelMetrics([session({ passed: 6, failed: 2, noAck: 10 }, [1, 1, 1, 1, 1, 1])], 2000);
         expect(m.perSec).toBe(4);
     });
+
+    test("counts connect retries apart from connect failures", () => {
+        const retried = { ...session({ passed: 2 }, [1, 1]), connectRetries: 2 };
+        const neverConnected = {
+            ...session({ failed: 3 }),
+            connectRetries: 2,
+            errors: [{ action: "connect", message: "Replay auth failed" }],
+        };
+        const clean = session({ passed: 1 }, [1]);
+        const m = levelMetrics([retried, neverConnected, clean], 1000);
+        expect(m).toMatchObject({ connectRetried: 1, connectFailed: 1, connectRetries: 4 });
+    });
 });
 
 describe("stopConditionsMet", () => {
