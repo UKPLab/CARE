@@ -29,7 +29,6 @@
           <label class="consent-label">
             <input
               v-model="acceptResearch"
-              class="consent-input"
               type="checkbox"
               :indeterminate="acceptStats !== acceptDataSharing"
             />
