@@ -276,7 +276,7 @@ in as admin to the system, simply access the “User Statistics” view of the d
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="s2">&quot;id&quot;</span><span class="o">:</span><span class="w"> </span><span class="mf">14</span><span class="p">,</span>
 <span class="w">    </span><span class="s2">&quot;action&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;annotatorScrollActivity&quot;</span><span class="p">,</span>
-<span class="w">    </span><span class="s2">&quot;data&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;{\&quot;documentId\&quot;:2,\&quot;scrollTop\&quot;:510,\&quot;scrollHeight\&quot;:2872,\&quot;clientHeight\&quot;:780}&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="s2">&quot;data&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;{\&quot;documentId\&quot;:2,\&quot;scrollTop\&quot;:510,\&quot;scrollHeight\&quot;:2872}&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="s2">&quot;userId&quot;</span><span class="o">:</span><span class="w"> </span><span class="mf">1</span><span class="p">,</span>
 <span class="w">    </span><span class="s2">&quot;timestamp&quot;</span><span class="o">:</span><span class="w"> </span><span class="s2">&quot;2023-02-23T15:57:51.141Z&quot;</span><span class="p">,</span>
 <span class="w">    </span><span class="s2">&quot;deleted&quot;</span><span class="o">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
@@ -320,8 +320,7 @@ with <code class="docutils literal notranslate"><span class="pre">hidden:</span>
 <li><p><code class="docutils literal notranslate"><span class="pre">pdfPageVisibilityChange</span></code>: indicating that a page particular page was rendered or underendered on the user’s screen.
 This is accompanied with a page number and the vertical offset of the page start to contextualize the next following action type.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">annotatorScrollActivity</span></code>: indicating that a user scrolled within the PDF (provided in 500ms resolution) with a relative
-offset in the PDF. This is accompanied with <code class="docutils literal notranslate"><span class="pre">scrollTop</span></code>, the total <code class="docutils literal notranslate"><span class="pre">scrollHeight</span></code> and the visible
-<code class="docutils literal notranslate"><span class="pre">clientHeight</span></code>; the visible part runs from <code class="docutils literal notranslate"><span class="pre">scrollTop</span></code> to <code class="docutils literal notranslate"><span class="pre">scrollTop</span> <span class="pre">+</span> <span class="pre">clientHeight</span></code>.</p></li>
+offset in the PDF.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">lookBackPanelVisibilityChange</span></code>: indicating that the annotations or the assessment of an earlier study step appeared in
 or disappeared from the sidebar. This is accompanied with the earlier step, the kind of content, whether it is now
 visible, and the step the user is on.</p></li>
