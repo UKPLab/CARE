@@ -2285,6 +2285,22 @@ This method saves the combined delta of the document on the disk and updates the
 </dd></dl>
 
 <dl class="js function">
+<dt class="sig sig-object js" id="DocumentSocket.saveDocumentNow">
+<span class="sig-prename descclassname"><span class="n"><span class="pre">DocumentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">saveDocumentNow</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">documentId</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#DocumentSocket.saveDocumentNow" title="Link to this definition"></a></dt>
+<dd><p>Merges the draft edits of a base document into its .delta file. Call it only through saveDocument.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Arguments<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>documentId</strong> (<strong>number</strong>) – The ID of the document to save.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>Promise.&lt;void&gt;</strong></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="js function">
 <dt class="sig sig-object js" id="DocumentSocket.sendByHash">
 <span class="sig-prename descclassname"><span class="n"><span class="pre">DocumentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">sendByHash</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#DocumentSocket.sendByHash" title="Link to this definition"></a></dt>
 <dd><p><strong>Socket Event</strong>: <cite>documentGetByHash</cite></p>
