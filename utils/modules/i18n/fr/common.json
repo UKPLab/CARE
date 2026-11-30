@@ -161,6 +161,15 @@
     "selectPlaceholder": "Sélectionner...",
     "rangeFrom": "de",
     "rangeTo": "à",
+    "presence": {
+        "title": "Également ici",
+        "viewing": "consulte",
+        "editing": "modifie",
+        "oneViewing": "{name} consulte ce document",
+        "oneEditing": "{name} modifie ce document",
+        "two": "{first} et {second} sont ici",
+        "many": "{name} et {count} autres sont ici"
+    },
     "use": "Utiliser",
     "hideReplies": "Masquer les réponses ({count})",
     "showReplies": "Afficher les réponses ({count})",

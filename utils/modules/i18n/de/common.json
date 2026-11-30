@@ -161,6 +161,15 @@
     "selectPlaceholder": "Auswählen...",
     "rangeFrom": "von",
     "rangeTo": "bis",
+    "presence": {
+        "title": "Ebenfalls hier",
+        "viewing": "sieht zu",
+        "editing": "bearbeitet",
+        "oneViewing": "{name} sieht sich das an",
+        "oneEditing": "{name} bearbeitet gerade",
+        "two": "{first} und {second} sind hier",
+        "many": "{name} und {count} weitere sind hier"
+    },
     "use": "Verwenden",
     "hideReplies": "Antworten verbergen ({count})",
     "showReplies": "Antworten anzeigen ({count})",

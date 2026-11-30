@@ -161,6 +161,15 @@
     "selectPlaceholder": "Select...",
     "rangeFrom": "from",
     "rangeTo": "to",
+    "presence": {
+        "title": "Also here",
+        "viewing": "viewing",
+        "editing": "editing",
+        "oneViewing": "{name} is viewing",
+        "oneEditing": "{name} is editing",
+        "two": "{first} and {second} are here",
+        "many": "{name} and {count} others are here"
+    },
     "use": "Use",
     "hideReplies": "Hide replies ({count})",
     "showReplies": "Show replies ({count})",
