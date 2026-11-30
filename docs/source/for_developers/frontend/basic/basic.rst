@@ -141,13 +141,19 @@ Only one popup menu is open at a time.
       - Preferred side: ``bottom`` or ``top``
       - ``bottom``
       - String
+    * - align
+      - Edge of the trigger the menu lines up with: ``end`` (right) or ``start`` (left)
+      - ``end``
+      - String
     * - teleport
       - Move the menu to ``<body>`` so a scrolling or clipping parent cannot cut it off
       - ``true``
       - Boolean
 
 The ``select`` event returns the clicked item. The ``trigger`` slot (``{ open, toggle }``) replaces the
-default button; the default slot can hold custom menu content instead of ``items``.
+default button; the default slot can hold custom menu content instead of ``items``. Give a ``BasicButton``
+in it the class ``popup-menu-item`` to get the look of the other entries, and ``role="menuitemradio"``
+with ``:aria-checked`` to mark a chosen value.
 
 .. _form-section:
 

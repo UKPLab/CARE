@@ -97,7 +97,12 @@ its open state through ``aria-expanded``, a toggle through ``aria-pressed``.
 Put the icon in the slot: given only ``icon`` and ``title``, BasicButton shows the title as text next to the icon.
 
 **Badges** — colour badges render as a light tint with darker text, and primary or secondary badges as
-a neutral grey. Use ``badge-care-primary`` for a badge in CARE's primary colour.
+a neutral grey. Use ``badge-care-primary`` for a badge in CARE's primary colour. Use the ``bg-*`` classes
+on badges, not Bootstrap's ``text-bg-*``, which keep the solid colours.
+
+**Alerts** — use Bootstrap's ``alert alert-info`` (or ``-success``, ``-warning``, ``-danger``, ``-light``) for a
+message inside a page or window. It shares its tint and border with the toasts; a ``LoadIcon`` in it takes
+the colour of the message. Do not restyle alerts in a component.
 
 **Popup menu** — for a "…" action menu, use the :doc:`PopupMenu <basic/basic>` base component instead
 of writing a menu; its box is the shared ``.care-menu`` class that every popup list uses.
