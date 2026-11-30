@@ -2911,7 +2911,8 @@ This operation is restricted to users with administrator privileges.</p>
 <dd><p><strong>Socket Event</strong>: <cite>stats</cite></p>
 <p>Adds a new statistic entry to the database for the current user.
 This function is only performed if the user has consented to statistics collection (<cite>acceptStats</cite> is true).
-Errors during the database operation are caught and logged internally.</p>
+Actions in BUFFERED_ACTIONS are buffered and written in batches. All other actions are written right away,
+and the browser’s callback (if given) is answered once the write is done.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Arguments<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

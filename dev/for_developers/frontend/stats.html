@@ -265,6 +265,8 @@ the statistics table.</p>
 <li><p>Add new event listeners to both <code class="docutils literal notranslate"><span class="pre">init()</span></code> and <code class="docutils literal notranslate"><span class="pre">destroy()</span></code> methods.</p></li>
 <li><p>Send events with <code class="docutils literal notranslate"><span class="pre">this.emit(action,</span> <span class="pre">data)</span></code>, not <code class="docutils literal notranslate"><span class="pre">this.socket.emit</span></code>, so that the study context is added.</p></li>
 <li><p>Consider performance optimizations (like debouncing) for frequent events.</p></li>
+<li><p>If an action can be sent several times per second, add it to <code class="docutils literal notranslate"><span class="pre">BUFFERED_ACTIONS</span></code> in
+<code class="docutils literal notranslate"><span class="pre">backend/webserver/sockets/statistic.js</span></code>. All other actions are written to the database right away.</p></li>
 </ol>
 </div>
 </section>

@@ -302,6 +302,11 @@ in as admin to the system, simply access the “User Statistics” view of the d
 <p>Each interaction is associated with a type <code class="docutils literal notranslate"><span class="pre">action</span></code> and metadata <code class="docutils literal notranslate"><span class="pre">data</span></code> that fully describes the performed user
 action at a point in time <code class="docutils literal notranslate"><span class="pre">timestamp</span></code>. Based off of these traces, you can infer higher level event sequences and
 analyze usage timings.</p>
+<p><code class="docutils literal notranslate"><span class="pre">timestamp</span></code> is the time the server received the event. <code class="docutils literal notranslate"><span class="pre">data.clientTimestamp</span></code> is the time it happened in the
+browser, in milliseconds since 1 January 1970 (Unix time). Prefer it for timing, as events sent during a short
+connection drop arrive later. Frequent actions (<code class="docutils literal notranslate"><span class="pre">mouseMove</span></code>, <code class="docutils literal notranslate"><span class="pre">annotatorScrollActivity</span></code>, <code class="docutils literal notranslate"><span class="pre">pdfPageVisibilityChange</span></code>,
+<code class="docutils literal notranslate"><span class="pre">pdfPageResizeChange</span></code>, <code class="docutils literal notranslate"><span class="pre">sidebarResize</span></code>) are written in batches, so a server crash can lose the last of them. All
+other actions are saved right away.</p>
 <p>The most important action types include:</p>
 <blockquote>
 <div><ul class="simple">
