@@ -343,6 +343,13 @@ export default {
   }
 }
 
+/* Positioning context of the tag menu (Adder.vue): it then scrolls with the pages
+   instead of staying where it was opened. The pages are position:relative themselves,
+   so nothing else inside changes. */
+.has-transparent-text-layer {
+  position: relative;
+}
+
 #pdfContainer {
   min-width: 800px;
   /* TODO: Would you prefer max-width here? */
