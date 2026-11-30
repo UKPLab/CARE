@@ -116,7 +116,8 @@ class StatisticSocket extends Socket {
 
         try {
             this.statsBuffer.push(entry);
-            if (this.statsBuffer.length >= this.statsBatchSize && !this.statsFlushing) {
+            // statsBatchSize is null until init() has loaded it; keep buffering until then
+            if (this.statsBatchSize !== null && this.statsBuffer.length >= this.statsBatchSize && !this.statsFlushing) {
                 await this._flushStats();
             }
         } catch (e) {
@@ -132,9 +133,10 @@ class StatisticSocket extends Socket {
      * - If buffer is empty or a flush is already running, returns immediately.
      *
      * Behavior:
+     * - Takes the current buffer as the batch and starts a new, empty buffer before the insert,
+     *   so events that arrive while the insert runs are kept for the next flush.
      * - Uses bulkCreate for efficiency (reduced round trips).
-     * - On success: clears the buffer.
-     * - On failure: logs error and still clears buffer to avoid perpetual retry / duplication.
+     * - On failure: logs the error and drops the batch to avoid perpetual retry / duplication.
      *
      * @private
      * @returns {Promise<void>}
