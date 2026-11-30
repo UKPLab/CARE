@@ -13,15 +13,12 @@
 
     <!-- Step 1: File picker -->
     <template #step-1>
-      <FileDropzone
-        ref="fileInput"
-        :accept="acceptString"
-        :file-name="selectedFile && selectedFile.name"
-        @change="handleFileSelect"
+      <ImportFilePicker
+        ref="filePicker"
+        :file-name="selectedFile ? selectedFile.name : ''"
+        @file-selected="fileSelected"
+        @parsed="fileParsed"
       />
-      <div v-if="parseError" class="mt-2 text-danger">
-        <small>{{ parseError }}</small>
-      </div>
     </template>
 
     <!-- Step 2: Item selection -->
@@ -59,8 +56,8 @@
 <script>
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import BasicTable from "@/basic/Table.vue";
-import FileDropzone from "@/basic/form/FileDropzone.vue";
-import { getSupportedImportFormats, resolveApiMessage } from "@/assets/utils";
+import ImportFilePicker from "@/basic/modal/ImportFilePicker.vue";
+import { resolveApiMessage } from "@/assets/utils";
 
 /**
  * Import Format Modal Component
@@ -74,7 +71,7 @@ import { getSupportedImportFormats, resolveApiMessage } from "@/assets/utils";
  */
 export default {
   name: "ImportFormatModal",
-  components: { StepperModal, BasicTable, FileDropzone },
+  components: { StepperModal, BasicTable, ImportFilePicker },
   props: {
     title: {
       type: String,
@@ -95,7 +92,6 @@ export default {
       selectedFile: null,
       parsedData: null,
       selectedItems: [],
-      parseError: null,
     };
   },
   computed: {
@@ -104,15 +100,6 @@ export default {
     },
     userId() {
       return this.$store.getters["auth/getUserId"];
-    },
-    supportedImportFormats() {
-      return getSupportedImportFormats();
-    },
-    acceptedExtensions() {
-      return this.supportedImportFormats.flatMap((f) => f.extensions);
-    },
-    acceptString() {
-      return this.acceptedExtensions.join(",");
     },
     itemLabel() {
       return this.table
@@ -223,49 +210,16 @@ export default {
       this.selectedFile = null;
       this.parsedData = null;
       this.selectedItems = [];
-      this.parseError = null;
-      this.$refs.fileInput?.clear();
+      this.$refs.filePicker?.reset();
     },
-    handleFileSelect(file) {
-      if (!file) return;
+    fileSelected(file) {
       this.selectedFile = file;
       this.parsedData = null;
       this.selectedItems = [];
-      this.parseError = null;
-      this.processFile(file);
     },
-    async processFile(file) {
-      try {
-        const content = await this.readFile(file);
-        const ext = "." + file.name.toLowerCase().split(".").pop();
-        const format = this.supportedImportFormats.find((f) =>
-          f.extensions.includes(ext)
-        );
-        if (!format) {
-          throw new Error(this.$t('modals.importExport.import.errors.unsupportedFileType', { ext }));
-        }
-        let parsed = format.parse(content);
-        if (parsed && !Array.isArray(parsed)) {
-          parsed = [parsed];
-        }
-        this.parsedData = parsed;
-        this.selectedItems = this.displayData.slice();
-      } catch (error) {
-        console.error("Error processing file:", error);
-        this.parseError = this.$t('modals.importExport.import.errors.parseFileFailed', {
-          message: error.message,
-        });
-        this.selectedFile = null;
-        this.parsedData = null;
-      }
-    },
-    readFile(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => resolve(e.target.result);
-        reader.onerror = () => reject(new Error(this.$t('modals.importExport.import.errors.readFileFailed')));
-        reader.readAsText(file);
-      });
+    fileParsed(parsed) {
+      this.parsedData = parsed;
+      this.selectedItems = this.displayData.slice();
     },
     socketEmit(event, data) {
       return new Promise((resolve) => {
