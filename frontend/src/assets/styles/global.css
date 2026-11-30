@@ -60,6 +60,11 @@ html .pagination {
   --bs-pagination-focus-box-shadow: var(--care-focus-ring);
 }
 
+html .progress {
+  --bs-progress-bar-bg: var(--care-primary);
+  --bs-progress-bar-color: var(--care-on-primary);
+}
+
 html .list-group {
   --bs-list-group-active-bg: var(--care-primary);
   --bs-list-group-active-border-color: var(--care-primary);
@@ -113,7 +118,8 @@ html[data-bs-theme="light"] .form-switch .form-check-input:focus:not(:checked) {
   color: var(--care-accent) !important;
 }
 
-[data-bs-theme="dark"] :is(.bg-primary, .text-bg-primary) {
+/* Badges keep their own colours (section 6). */
+[data-bs-theme="dark"] :is(.bg-primary, .text-bg-primary):not(.badge) {
   background-color: var(--care-accent) !important;
   color: var(--care-on-accent) !important;
 }
@@ -313,6 +319,10 @@ html .form-select:focus {
 fieldset:disabled .form-select {
   opacity: .55;
   cursor: not-allowed;
+}
+
+.form-switch :is(.form-check-input, .form-check-label):not(:disabled) {
+  cursor: pointer;
 }
 
 /* Validation message under a field; add .invalid to show it. */
@@ -592,6 +602,83 @@ html select.care-native-open {
   border-radius: var(--care-radius-lg);
   box-shadow: var(--care-shadow-3);
   outline: none;
+}
+
+/* Entry of a BasicPopupMenu: its items, and BasicButtons with this class in its slot. */
+.popup-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.45rem 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--bs-body-color);
+  background: transparent;
+  border: 0;
+  border-radius: var(--care-radius-md);
+  cursor: pointer;
+  transition: background-color var(--care-dur-fast) var(--care-ease), color var(--care-dur-fast) var(--care-ease);
+}
+
+.popup-menu-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.popup-menu-item svg {
+  flex: 0 0 auto;
+  color: var(--bs-secondary-color);
+  transition: color var(--care-dur-fast) var(--care-ease);
+}
+
+.popup-menu-item:hover,
+.popup-menu-item:focus-visible {
+  outline: none;
+  box-shadow: none;
+  background: var(--care-hover);
+  color: var(--bs-emphasis-color);
+}
+
+.popup-menu-item:hover svg,
+.popup-menu-item:focus-visible svg {
+  color: var(--bs-emphasis-color);
+}
+
+/* The chosen entry of a menu that picks one value (role="menuitemradio"). */
+.popup-menu-item[aria-checked="true"],
+.popup-menu-item[aria-checked="true"] svg {
+  color: var(--care-primary);
+}
+
+.popup-menu-item[aria-checked="true"]:not(:hover, :focus-visible) {
+  background: var(--care-active-bg);
+}
+
+.popup-menu-item--danger,
+.popup-menu-item--danger svg,
+.popup-menu-item--danger:hover,
+.popup-menu-item--danger:focus-visible,
+.popup-menu-item--danger:hover svg,
+.popup-menu-item--danger:focus-visible svg {
+  color: var(--bs-danger);
+}
+
+.popup-menu-item--danger:hover,
+.popup-menu-item--danger:focus-visible {
+  background: var(--care-hover-danger);
+}
+
+[data-bs-theme] .popup-menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.popup-menu-item:disabled:hover {
+  background: transparent;
+  color: var(--bs-body-color);
 }
 
 .care-native-menu {
@@ -1236,6 +1323,31 @@ html .sessions-empty-icon {
 /* ===== 10. Shared components =====
    Classes used by several components of one feature. */
 
+/* --- Messages: Bootstrap alerts in pages and windows, and toasts (basic/Toast.vue) ---
+   A faint tint and border of the message's own colour; the text keeps the body colour. */
+
+:is(.alert, .care-toast) {
+  --care-tone: var(--bs-info);
+  --care-tone-bg: color-mix(in srgb, var(--bs-body-bg) 94%, var(--care-tone) 6%);
+  --care-tone-border: color-mix(in srgb, var(--care-tone) 28%, var(--bs-border-color));
+}
+
+:is(.alert-success, .care-toast--success) { --care-tone: var(--bs-success); }
+:is(.alert-danger, .care-toast--danger) { --care-tone: var(--bs-danger); }
+:is(.alert-warning, .care-toast--warning) { --care-tone: var(--bs-warning); }
+:is(.alert-light, .alert-secondary) { --care-tone: var(--bs-secondary); }
+
+html .alert {
+  --bs-alert-color: var(--bs-body-color);
+  --bs-alert-bg: var(--care-tone-bg);
+  --bs-alert-border-color: var(--care-tone-border);
+  --bs-alert-border-radius: var(--care-radius-lg);
+}
+
+html .alert svg:not(.btn svg) {
+  color: var(--care-tone);
+}
+
 /* --- Home panels (HomeSessions, HomeDeadlines, HomeContinue, HomeGuest) --- */
 
 .home-panel {
@@ -1698,6 +1810,8 @@ html .ql-snow a {
 @media (prefers-reduced-motion: reduce) {
   html .btn,
   .care-native-menu,
+  .popup-menu-item,
+  .popup-menu-item svg,
   .home-tile,
   .home-tile::before,
   .home-tile::after {
