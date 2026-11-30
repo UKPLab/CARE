@@ -8,54 +8,17 @@
               {{ emptyMessage }}
             </td>
           </tr>
-          <tr
+          <WorkflowChoiceRow
             v-for="(choice, index) in choices"
             :key="'entry_' + index"
-          >
-            <td
-              v-for="field in fields"
-              :key="field.key"
-            >
-              <div class="choice-row d-flex align-items-center">
-                <span class="badge bg-primary me-2 flex-shrink-0">
-                  <i class="bi bi-file-earmark-text"></i> {{ choice.stepNumber }}
-                </span>
-                <div class="choice-field flex-grow-1 d-flex align-items-center">
-                  <FormSelect
-                    v-if="field.type === 'select'"
-                    :ref="'ref_' + field.key"
-                    :model-value="getFieldValue(index, field.key)"
-                    :data-table="true"
-                    :parent-value="choice"
-                    :options="{ options: field.options }"
-                    :placeholder="field.label"
-                    class="choice-select flex-grow-1"
-                    @update:model-value="(val) => updateFieldValue(index, field.key, val)"
-                  />
-                  <FormDefault
-                    v-else
-                    :ref="'ref_' + field.key"
-                    v-model="currentData[index][field.key]"
-                    :data-table="true"
-                    :options="field"
-                  />
-                  <span
-                    v-if="choice.hasConfiguration"
-                    class="ms-2 flex-shrink-0"
-                  >
-                    <ConfigurationModal
-                      :model-value="currentData[index].configuration"
-                      :study-step-id="choice.id"
-                      :step-number="choice.stepNumber"
-                      :document-id="getResolvedDocumentId(choice.id)"
-                      :workflow-steps="workflowSteps"
-                      @update:model-value="(configData) => handleConfigUpdate(configData, choice.id)"
-                    />
-                  </span>
-                </div>
-              </div>
-            </td>
-          </tr>
+            :choice="choice"
+            :fields="fields"
+            :values="currentData[index]"
+            :document-id="getResolvedDocumentId(choice.id)"
+            :workflow-steps="workflowSteps"
+            @update-field="(key, value) => updateFieldValue(index, key, value)"
+            @update-configuration="handleConfigUpdate($event, choice.id)"
+          />
         </tbody>
       </table>
     </template>
@@ -64,9 +27,7 @@
 
 <script>
 import FormElement from "@/basic/form/Element.vue";
-import FormDefault from "@/basic/form/Default.vue";
-import FormSelect from "@/basic/form/Select.vue";
-import { defineAsyncComponent } from "vue";
+import WorkflowChoiceRow from "@/basic/form/WorkflowChoiceRow.vue";
 import { translateMaybeKey } from "@/assets/utils";
 
 
@@ -77,7 +38,7 @@ import { translateMaybeKey } from "@/assets/utils";
  */
 export default {
   name: "FormChoice",
-  components: { FormElement, FormDefault, FormSelect, ConfigurationModal: defineAsyncComponent(() => import("@/basic/modal/ConfigurationModal.vue")) },
+  components: { FormElement, WorkflowChoiceRow },
   inject: {
     formData: {
       default: () => null,
@@ -317,17 +278,6 @@ export default {
         this.currentData = updatedCurrentData;
       }
     },
-    getFieldValue(index, fieldKey) {
-      const item = this.currentData[index];
-
-      // If there is a parentDocumentId in the current item, use it for select fields
-      if (item && item.parentDocumentId) {
-        return item.parentDocumentId;
-      }
-
-      // Otherwise use the current value
-      return item ? item[fieldKey] : null;
-    },
     updateFieldValue(index, fieldKey, value) {
       if (index >= 0 && index < this.currentData.length) {
         // Create a new array to trigger the watcher
@@ -413,25 +363,5 @@ export default {
 .choice-table {
   width: 100%;
   table-layout: fixed;
-}
-
-.choice-row,
-.choice-field {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.choice-select {
-  min-width: 0;
-  width: 100%;
-  max-width: 100%;
-}
-
-.bi-gear {
-  color: var(--bs-secondary-color); /* Bootstrap muted color */
-  cursor: pointer;
-}
-.bi-gear:hover {
-  color: var(--care-primary);
 }
 </style>
