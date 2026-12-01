@@ -1499,14 +1499,22 @@ export default {
      */
     matchesColumnFilter(row, key, filter) {
       const entry = this.queryFilterSchema[key] || {};
-      if (!Object.prototype.hasOwnProperty.call(row, key)) return true;
-      const value = row[key];
+      // A chip may filter another column (e.g. `from` on `timestamp`).
+      const column = entry.field || key;
+      if (!Object.prototype.hasOwnProperty.call(row, column)) return true;
+      const value = row[column];
 
       if (Array.isArray(filter)) {
         return filter.length === 0 || filter.map(String).includes(String(value));
       }
       if (!filter?.operator) return true;
 
+      if (entry.type === "datetime" && filter.operator === ".." && Array.isArray(filter.value)) {
+        const rowTime = new Date(value).getTime();
+        const [from, to] = filter.value.map((item) => new Date(item).getTime());
+        if ([rowTime, from, to].some(Number.isNaN)) return true;
+        return rowTime >= from && rowTime < to;
+      }
       if (Array.isArray(filter.value)) {
         if (entry.type === "date") {
           const days = filter.value.map((item) => String(item || "").slice(0, 10)).filter(Boolean);
@@ -1519,6 +1527,23 @@ export default {
         return matchesTokenList(value, filter.operator, filter.value);
       }
 
+      if (entry.type === "datetime") {
+        const rowTime = new Date(value).getTime();
+        const limit = new Date(filter.value).getTime();
+        if (Number.isNaN(rowTime) || Number.isNaN(limit)) return true;
+        switch (filter.operator) {
+          case ">":
+            return rowTime > limit;
+          case ">=":
+            return rowTime >= limit;
+          case "<":
+            return rowTime < limit;
+          case "<=":
+            return rowTime <= limit;
+          default:
+            return true;
+        }
+      }
       if (entry.type === "boolean") {
         const equal = Boolean(value) === Boolean(filter.value);
         return filter.operator === "!=" ? !equal : equal;

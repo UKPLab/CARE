@@ -34,6 +34,16 @@ function parseIsoDate(value) {
     return text;
 }
 
+/** Instant of a `datetime` chip: ISO with a zone (`Z` / `+01:00`), else null. */
+function parseInstant(value) {
+    const text = String(value ?? "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(text)) {
+        return null;
+    }
+    const date = new Date(text);
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
 function toBoolean(value) {
     if (typeof value === "boolean") {
         return value;
@@ -262,6 +272,26 @@ function filterExpression(entry) {
 function buildCondition({entry, operator, value}) {
     const wrap = (condition) => wrapCondition(entry, condition);
 
+    // An instant compares with <, <=, >, >= or a range `..` [from, to) on one chip.
+    if (entry.type === "datetime") {
+        if (operator === "..") {
+            if (!Array.isArray(value) || value.length !== 2) {
+                return null;
+            }
+            const [from, to] = value.map(parseInstant);
+            if (!from || !to || from >= to) {
+                return null;
+            }
+            return applyOps(entry, {[Op.gte]: from, [Op.lt]: to});
+        }
+        const instant = Array.isArray(value) ? null : parseInstant(value);
+        const op = OPERATORS[operator];
+        if (!instant || !op || operator === "=" || operator === "!=") {
+            return null;
+        }
+        return applyOps(entry, {[op]: instant});
+    }
+
     // Chip value is a list: `[1, 2]`, `[null]`, …
     if (Array.isArray(value)) {
         if (entry.type === "date") {
@@ -397,7 +427,7 @@ function buildQueryTableColumnFilters({model, columnFilters, filterSpec, allowed
             if (!spec.operators.includes(operator)) {
                 continue;
             }
-        } else if (!Object.hasOwn(OPERATORS, operator) && operator !== "~" && operator !== "%") {
+        } else if (!Object.hasOwn(OPERATORS, operator) && operator !== "~" && operator !== "%" && operator !== "..") {
             continue;
         }
 

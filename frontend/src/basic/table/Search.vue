@@ -128,12 +128,38 @@
         v-else-if="menuOpen && showDatePicker"
         class="dropdown-menu show token-suggestions token-suggestions-form-date"
       >
+        <small
+          v-if="isDateRangePicker"
+          class="text-body-secondary"
+        >{{ $t('common.rangeFrom') }}</small>
         <DatetimePicker
           :model-value="formDateValue"
           :options="formDatePickerOptions"
-          date-only
+          :date-only="!isDateTimePicker"
           @update:model-value="onFormDatePicked"
         />
+        <template v-if="isDateRangePicker">
+          <small class="text-body-secondary d-block mt-2">{{ $t('common.rangeTo') }}</small>
+          <DatetimePicker
+            :model-value="formDateValueTo"
+            :options="formDateToPickerOptions"
+            @update:model-value="formDateValueTo = $event || null"
+          />
+        </template>
+        <!-- Date and time arrive one after the other, so a datetime chip waits for Apply. -->
+        <div
+          v-if="isDateTimePicker"
+          class="d-flex justify-content-end mt-2"
+        >
+          <BasicButton
+            class="btn-primary btn-sm"
+            :title="$t('common.apply')"
+            :text="$t('common.apply')"
+            :disabled="!formDateTimeReady"
+            @mousedown.prevent
+            @click="applyFormDateTime"
+          />
+        </div>
       </div>
     </div>
     <button
@@ -161,6 +187,7 @@
 <script>
 import LoadIcon from "@/basic/Icon.vue";
 import DatetimePicker from "@/basic/form/DatetimePicker.vue";
+import BasicButton from "@/basic/Button.vue";
 import {
   OPERATOR_LABELS,
   OPERATOR_LABEL_KEYS,
@@ -174,6 +201,7 @@ import {
   optionsFor,
   parseQuery,
   parseIsoDate,
+  parseDateTime,
   parseToken,
   PENDING_TOKEN_PATTERN,
   serializeToken,
@@ -196,7 +224,7 @@ function localIsoDate(date) {
  */
 export default {
   name: "BasicTableSearch",
-  components: {LoadIcon, DatetimePicker},
+  components: {LoadIcon, DatetimePicker, BasicButton},
   props: {
     /** `{search, columnFilters}` — columnFilters maps a schema key to `{operator, value}` */
     modelValue: {
@@ -235,6 +263,8 @@ export default {
       menuLeft: 0,
       formDateValue: null,
       formDatePickerOptions: {key: "search-date"},
+      formDateValueTo: null,
+      formDateToPickerOptions: {key: "search-date-to"},
     };
   },
   computed: {
@@ -255,7 +285,10 @@ export default {
           let hint = this.$t("common.typeValueHint");
           if (type === "numeric") hint = this.$t("common.typeNumberHint");
           else if (type === "date") hint = this.$t("common.typeDateHint");
-          if (type === "date" || !listHint) return hint;
+          else if (type === "datetime") {
+            hint = this.$t(operator === ".." ? "common.typeDateTimeRangeHint" : "common.typeDateTimeHint");
+          }
+          if (type === "date" || type === "datetime" || !listHint) return hint;
           return `${hint}. ${listHint}`;
         }
       }
@@ -303,7 +336,7 @@ export default {
       if (this.stage === "operator" && this.pending.key) {
         const typed = this.draft.trim();
         const type = this.schema[this.pending.key]?.type;
-        const hints = type === "date" ? DATE_OPERATOR_HINTS : OPERATOR_HINTS;
+        const hints = type === "date" || type === "datetime" ? DATE_OPERATOR_HINTS : OPERATOR_HINTS;
         return operatorsFor(this.schema, this.pending.key)
           .filter((operator) => !typed || operator.startsWith(typed))
           .map((operator) => ({
@@ -326,7 +359,22 @@ export default {
     showDatePicker() {
       return this.stage === "value"
         && !!this.pending.key
-        && this.schema[this.pending.key]?.type === "date";
+        && ["date", "datetime"].includes(this.schema[this.pending.key]?.type);
+    },
+    /** The value is a date and a time (`datetime` chip), not a whole day. */
+    isDateTimePicker() {
+      return this.showDatePicker && this.schema[this.pending.key]?.type === "datetime";
+    },
+    /** `..` on a datetime chip: pick both ends. */
+    isDateRangePicker() {
+      if (!this.isDateTimePicker) return false;
+      return (this.pending.operator || defaultOperator(this.schema, this.pending.key)) === "..";
+    },
+    formDateTimeReady() {
+      if (!this.formDateValue) return false;
+      if (!this.isDateRangePicker) return true;
+      return !!this.formDateValueTo
+        && new Date(this.formDateValue).getTime() < new Date(this.formDateValueTo).getTime();
     },
     menuOpen() {
       return this.suggestionsOpen && (this.suggestions.length > 0 || this.showDatePicker);
@@ -378,6 +426,12 @@ export default {
     showDatePicker(open) {
       if (open) {
         this.syncMenuPosition();
+        if (this.isDateTimePicker) {
+          // A typed `YYYY-MM-DD HH:MM` pre-fills the picker.
+          this.formDateValue = parseDateTime(this.draft.trim());
+          this.formDateValueTo = null;
+          return;
+        }
         const day = parseIsoDate(this.draft.trim());
         this.formDateValue = day ? `${day}T00:00:00` : null;
       }
@@ -453,8 +507,26 @@ export default {
       this.closeSuggestions();
     },
     onFormDatePicked(iso) {
+      if (this.isDateTimePicker) {
+        // Kept until Apply: picking the day emits 00:00 before the time is chosen.
+        this.formDateValue = iso || null;
+        return;
+      }
       if (!iso) return;
       this.commitPending(localIsoDate(new Date(iso)));
+      this.highlight = -1;
+      this.hoverIndex = -1;
+      this.suggestionsOpen = true;
+      this.focusDraft("end");
+    },
+    /** Commit the picked date and time as the value of the pending `datetime` chip. */
+    applyFormDateTime() {
+      if (!this.formDateTimeReady) return;
+      const from = parseDateTime(this.formDateValue);
+      const value = this.isDateRangePicker ? [from, parseDateTime(this.formDateValueTo)] : from;
+      this.commitPending(value);
+      this.formDateValue = null;
+      this.formDateValueTo = null;
       this.highlight = -1;
       this.hoverIndex = -1;
       this.suggestionsOpen = true;

@@ -144,6 +144,10 @@
     "searchOrFilter": "Search or filter...",
     "typeNumberHint": "Type a number, then Enter",
     "typeDateHint": "Pick a date or type YYYY-MM-DD",
+    "typeDateTimeHint": "Type YYYY-MM-DD HH:MM, then Enter",
+    "typeDateTimeRangeHint": "Pick a range or type [YYYY-MM-DD HH:MM, YYYY-MM-DD HH:MM]",
+    "rangeFrom": "From",
+    "rangeTo": "To",
     "typeValueHint": "Type a value, then Enter",
     "typeExactListHint": "[1,2] exactly both; null if missing",
     "typeNoneOfHint": "[1,2,null] excludes any of these",
@@ -165,7 +169,8 @@
         "after": "after",
         "onOrAfter": "on or after",
         "before": "before",
-        "onOrBefore": "on or before"
+        "onOrBefore": "on or before",
+        "between": "between"
     },
     "description": "Description",
     "running": "Running",

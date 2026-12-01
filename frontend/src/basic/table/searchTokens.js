@@ -8,7 +8,13 @@
  *   {state: {label: "Status", type: "enum", options: ["running", "closed"]},
  *    collab: {label: "Collaborative", type: "boolean"},
  *    sessions: {label: "Sessions", type: "numeric"},
- *    createdAt: {label: "Created", type: "date"}}
+ *    createdAt: {label: "Created", type: "date"},
+ *    timestamp: {label: "Time", type: "datetime"}}
+ *
+ * `date` compares whole calendar days. `datetime` compares instants: the value is kept as an ISO
+ * string with a zone (copy / paste stays exact) and shown in the viewer's local time; typed values
+ * `YYYY-MM-DD HH:MM` are read as local time. `..` is a range on one chip: `[from, to]`, `to`
+ * exclusive (`timestamp:..[2026-12-01 14:00, 2026-12-01 15:00]`).
  *
  * Lists: `=` `[1,2]` exact set. `~` `[1,2]` has 1 and 2 (extras ok). `%` `[1,2]` has 1 or 2.
  * `!=` `[1,2,null]` none of. Mixed `[1,null]` is invalid on `=` / `~`.
@@ -25,12 +31,14 @@ export const OPERATOR_LABELS = {
   ">=": "\u2265",
   "<": "<",
   "<=": "\u2264",
+  "..": "..",
 };
 
-/** Chip text for `~` and `%` */
+/** Chip text for `~`, `%` and `..` */
 export const OPERATOR_LABEL_KEYS = {
   "~": "common.searchOp.contains",
   "%": "common.searchOp.containsAny",
+  "..": "common.searchOp.between",
 };
 
 /** Right-hand words in the operator dropdown */
@@ -51,11 +59,12 @@ export const DATE_OPERATOR_HINTS = {
   ">=": "common.searchOp.onOrAfter",
   "<": "common.searchOp.before",
   "<=": "common.searchOp.onOrBefore",
+  "..": "common.searchOp.between",
 };
 
 // Types whose value is typed rather than picked from a list — the token stays incomplete until a
 // value is entered, so `sessions:>=` never becomes a filter on its own.
-const TYPED_VALUE_TYPES = new Set(["numeric", "text", "date"]);
+const TYPED_VALUE_TYPES = new Set(["numeric", "text", "date", "datetime"]);
 
 /** Column spec only when this key was defined on the schema */
 function ownEntry(schema, key) {
@@ -76,11 +85,12 @@ const OPERATORS_BY_TYPE = {
   enum: ["=", "!=", "%"],
   numeric: NUMERIC_OPERATORS_NE,
   date: ["=", ">", ">=", "<", "<=", "%"],
+  datetime: ["..", ">=", ">", "<", "<="],
   text: ["=", "!=", "~", "%"],
 };
 
 /** Dropdown order: `=` / `!=` first, comparisons, then `~` / `%`. */
-const OPERATOR_ORDER = ["=", "!=", ">", ">=", "<", "<=", "~", "%"];
+const OPERATOR_ORDER = ["..", "=", "!=", ">", ">=", "<", "<=", "~", "%"];
 
 function orderedOperators(ops) {
   const rank = new Map(OPERATOR_ORDER.map((operator, index) => [operator, index]));
@@ -88,7 +98,7 @@ function orderedOperators(ops) {
 }
 
 // One chip as text: `key:operatorvalue`. Operator is optional (`state:running` → default `=`).
-const TOKEN_OPERATORS = "(!=|>=|<=|~|%|=|>|<)";
+const TOKEN_OPERATORS = "(\\.\\.|!=|>=|<=|~|%|=|>|<)";
 const TOKEN_PATTERN = new RegExp(`^([A-Za-z_][A-Za-z0-9_]*):${TOKEN_OPERATORS}?(.*)$`);
 /** Incomplete `key:operator` in the draft (`sessions:%`) — waiting for a value. */
 export const PENDING_TOKEN_PATTERN = new RegExp(`^([A-Za-z_][A-Za-z0-9_]*):${TOKEN_OPERATORS}$`);
@@ -286,6 +296,30 @@ export function unquote(value) {
   return text;
 }
 
+/**
+ * Instant of a `datetime` chip as an ISO string (UTC), or null.
+ * Accepts ISO with a zone (`2026-12-01T13:00:00.000Z`, `...+01:00`) as is, and
+ * `YYYY-MM-DD HH:MM` / `YYYY-MM-DDTHH:MM` as the viewer's local time.
+ * @param {*} value
+ * @returns {string|null}
+ */
+export function parseDateTime(value) {
+  const text = String(value ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(text)) {
+    const date = new Date(text);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})$/.exec(text);
+  if (!match) return null;
+  const [year, month, day, hour, minute] = match.slice(1).map(Number);
+  const date = new Date(year, month - 1, day, hour, minute);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day
+    || date.getHours() !== hour || date.getMinutes() !== minute) {
+    return null;
+  }
+  return date.toISOString();
+}
+
 /** Calendar day `YYYY-MM-DD`, or null when the text is not a real date. */
 export function parseIsoDate(value) {
   const text = String(value ?? "").trim();
@@ -322,6 +356,9 @@ function coerceScalar(schema, key, raw, t) {
   if (entry.type === "date") {
     return parseIsoDate(value);
   }
+  if (entry.type === "datetime") {
+    return parseDateTime(value);
+  }
   if (entry.type === "enum") {
     const options = optionsFor(schema, key, t);
     if (options.length === 0) return value;
@@ -344,6 +381,9 @@ export function coerceValue(schema, key, raw, t, operator = "=") {
   const value = String(raw ?? "").trim();
   if (!value) return null;
 
+  if (operator === "..") {
+    return coerceRange(schema, key, value, t);
+  }
   if (isListOperator(operator) && operatorsFor(schema, key).includes(operator)) {
     if (isMissingItem(value)) {
       return [null];
@@ -366,6 +406,20 @@ export function coerceValue(schema, key, raw, t, operator = "=") {
   return coerceScalar(schema, key, value, t);
 }
 
+/**
+ * `[from, to]` of a range chip: two values of the column, from before to; else null.
+ * @returns {Array|null}
+ */
+function coerceRange(schema, key, value, t) {
+  if (!operatorsFor(schema, key).includes("..")) return null;
+  const parsed = parseBracketList(value);
+  if (!parsed?.items || parsed.items.length !== 2 || parsed.items.includes(null)) return null;
+  const [from, to] = parsed.items.map((item) => coerceScalar(schema, key, item, t));
+  if (from === null || to === null) return null;
+  if (new Date(from).getTime() >= new Date(to).getTime()) return null;
+  return [from, to];
+}
+
 /** Chip text for one value: Yes/No, the enum label, or the word null. */
 function displayScalar(schema, key, value, t) {
   if (value === null) {
@@ -380,6 +434,14 @@ function displayScalar(schema, key, value, t) {
     const match = optionsFor(schema, key, t).find((option) => option.value === value);
     if (match) return match.label;
   }
+  if (entry && entry.type === "datetime") {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) {
+      return date.toLocaleString(undefined, {
+        day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+      });
+    }
+  }
   return String(value);
 }
 
@@ -388,6 +450,9 @@ function displayScalar(schema, key, value, t) {
  * @returns {string}
  */
 export function displayValue(schema, token, t) {
+  if (token.operator === ".." && Array.isArray(token.value)) {
+    return token.value.map((item) => displayScalar(schema, token.key, item, t)).join(" \u2013 ");
+  }
   if (Array.isArray(token.value)) {
     return `[${token.value.map((item) => displayScalar(schema, token.key, item, t)).join(", ")}]`;
   }

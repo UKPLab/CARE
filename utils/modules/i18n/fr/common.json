@@ -144,6 +144,10 @@
     "searchOrFilter": "Rechercher ou filtrer...",
     "typeNumberHint": "Saisissez un nombre, puis Entrée",
     "typeDateHint": "Choisissez une date ou saisissez AAAA-MM-JJ",
+    "typeDateTimeHint": "Saisissez AAAA-MM-JJ HH:MM, puis Entrée",
+    "typeDateTimeRangeHint": "Choisissez une période ou saisissez [AAAA-MM-JJ HH:MM, AAAA-MM-JJ HH:MM]",
+    "rangeFrom": "Du",
+    "rangeTo": "Au",
     "typeValueHint": "Saisissez une valeur, puis Entrée",
     "typeExactListHint": "[1,2] exactement les deux ; null si absent",
     "typeNoneOfHint": "[1,2,null] exclut n'importe lequel de ces éléments",
@@ -165,7 +169,8 @@
         "after": "après",
         "onOrAfter": "le ou après",
         "before": "avant",
-        "onOrBefore": "le ou avant"
+        "onOrBefore": "le ou avant",
+        "between": "entre"
     },
     "description": "Description",
     "running": "En cours",
