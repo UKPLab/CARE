@@ -210,6 +210,31 @@ function deriveUserSeed(seedInt, saltHex) {
     return hash.readUInt32BE(0); // uint32
 }
 
+/**
+ * Issue a new password token for a user and return the link to set their password.
+ * Replaces any token the user had before, so older links stop working.
+ *
+ * @param {Server} server Main server instance
+ * @param {Object} user User row; needs id
+ * @param {number} expiryHours How long the link stays valid (may be fractional for an exact expiry date)
+ * @returns {Promise<{link: string, baseUrl: string}>}
+ * @throws {Error} If storing the token fails
+ */
+async function issuePasswordLink(server, user, expiryHours) {
+    const models = server.db.models;
+    const token = generateToken(expiryHours);
+
+    // No transaction: the token must be stored before the link is shared, and a token change
+    // must not be broadcast to clients as a user-table update.
+    await models['user'].updateById(user.id, {
+        resetToken: token,
+        lastPasswordResetEmailSent: new Date(),
+    });
+
+    const baseUrl = await models['setting'].get('system.baseUrl') || 'localhost:3000';
+    return { link: `http://${baseUrl}/reset-password?token=${token}`, baseUrl };
+}
+
 module.exports = {
     genPwd,
     genSalt,
@@ -217,6 +242,7 @@ module.exports = {
     relevantFields,
     generateToken,
     decodeToken,
+    issuePasswordLink,
     findOrProvisionExternalUser,
     getFirstPresentValue,
     getProvisionedNameParts,
