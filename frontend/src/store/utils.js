@@ -3,6 +3,74 @@ import {toRaw} from "vue";
 // From this many rows on, refreshState swaps the whole table object in one assignment.
 const BULK_REFRESH_ROWS = 200;
 
+// hash -> row id of each table, keyed by the raw module state. Kept up to date by the Refresh
+// mutation (updateHashIndex) instead of being rebuilt from all rows: rebuilding it on every
+// refresh cost ~70 ms per refresh for a table of 100k studies on a normal CPU (0.5 s at 8x
+// throttling), on every single-row update. A fresh module state (registerModule) gets a fresh index.
+const hashIndexes = new WeakMap();
+const NO_HASH = Symbol("noHash");
+
+function rowHash(row) {
+    return row && 'hash' in row ? row.hash : NO_HASH;
+}
+
+/**
+ * The hash index of a table, built from its rows on first use.
+ * First match wins (lowest id), as with the previous find() over the rows.
+ * @param {Object} state Table module state
+ * @returns {Map<*, String>} hash -> id
+ */
+export function getHashIndex(state) {
+    const raw = toRaw(state);
+    let index = hashIndexes.get(raw);
+    if (!index) {
+        index = new Map();
+        for (const [id, row] of Object.entries(toRaw(raw.data))) {
+            const hash = rowHash(row);
+            if (hash !== NO_HASH && !index.has(hash)) {
+                index.set(hash, id);
+            }
+        }
+        hashIndexes.set(raw, index);
+    }
+    return index;
+}
+
+/**
+ * Applies one Refresh to the hash index of the table, if it has been built.
+ * Call before refreshState with the rows of the refresh; returns a function to call after it.
+ * Hashes are unique in practice; if two rows shared one and the indexed row changes its hash or
+ * is removed, the other row is not found by that hash any more.
+ * @param {Object} state Table module state
+ * @param {Array<Object>} data Rows of the refresh
+ * @returns {Function}
+ */
+function updateHashIndex(state, data) {
+    const index = hashIndexes.get(toRaw(state));
+    if (!index) {
+        return () => {};
+    }
+    const before = toRaw(state.data);
+    const oldHashes = data.map((entry) => rowHash(before[entry.id]));
+    return () => {
+        const after = toRaw(state.data);
+        data.forEach((entry, i) => {
+            const id = String(entry.id);
+            const oldHash = oldHashes[i];
+            const newHash = rowHash(after[id]);
+            if (oldHash === newHash) {
+                return;
+            }
+            if (oldHash !== NO_HASH && index.get(oldHash) === id) {
+                index.delete(oldHash);
+            }
+            if (newHash !== NO_HASH && !index.has(newHash)) {
+                index.set(newHash, id);
+            }
+        });
+    };
+}
+
 /**
  * Refreshes the state of a store with the given data from socket refresh event
  *
@@ -142,30 +210,13 @@ function buildTableModule(table, websocketPrefix = 'SOCKET_') {
              * @param state
              * @return {function(String): Object}
              */
-            getByHash: (state, getters) => hash => {
-                const id = getters.hashIndex.get(hash);
+            getByHash: state => hash => {
+                // Searching Object.values(state.data) made Vue track every row of the table on each
+                // call. The hash index lives outside reactivity (see getHashIndex), so depend on
+                // refreshCount, bumped by every Refresh: a row with this hash may come with any of them.
+                state.refreshCount;
+                const id = getHashIndex(state).get(hash);
                 return id === undefined ? undefined : state.data[id];
-            },
-
-            /**
-             * hash -> id for getByHash. Searching Object.values(state.data) made Vue track every
-             * row of the table on each call (seconds for the study table on a slow CPU, on every
-             * data batch). The index is built from the raw rows and depends only on refreshCount,
-             * which every change of the table bumps; getByHash then tracks just the one row.
-             * First match wins, as with the previous find().
-             *
-             * @param state
-             * @return {Map<String, String>}
-             */
-            hashIndex: state => {
-                state.refreshCount; // dependency: bumped by every Refresh of this table
-                const index = new Map();
-                for (const [id, row] of Object.entries(toRaw(state.data))) {
-                    if (row && 'hash' in row && !index.has(row.hash)) {
-                        index.set(row.hash, id);
-                    }
-                }
-                return index;
             },
 
             /**
@@ -252,8 +303,13 @@ function buildTableModule(table, websocketPrefix = 'SOCKET_') {
                         return d;
                     });
                 }
+                if (!Array.isArray(data)) {
+                    data = [data];
+                }
+                const finishHashIndex = updateHashIndex(state, data);
                 // for table tag we wont remove deleted tags - as they are needed for annotations made in documents
                 refreshState(state, data, (table.name !== 'tag'));
+                finishHashIndex();
                 state.refreshCount++;
             },
         },
