@@ -72,8 +72,9 @@ export default {
       currentStudyStep: computed(() => this.currentStep),
     };
   },
-  // TODO: Only subscribe relevant entries (like current study session and steps)
-  subscribeTable: ["study_step", "study_session", "workflow", "workflow_step", "annotation"],
+  // The study, its steps and its sessions are subscribed by study id once it is known (watch: studyId),
+  // annotations by session: unfiltered, these tables hold every row the user may read (all studies for an admin).
+  subscribeTable: ["workflow", "workflow_step"],
   props: {
     studyHash: {type: String, required: false, default: null},
     initStudySessionId: {type: Number, required: false, default: 0},
@@ -173,6 +174,24 @@ export default {
     studyStatsContext: {
       handler(context) {
         this.setStatsContext(context);
+      },
+      immediate: true,
+    },
+    studyId: {
+      handler(studyId) {
+        if (!studyId) return;
+        this.$subscribeAppData({table: "study", filter: [{key: "id", value: studyId}]});
+        this.$subscribeAppData({table: "study_step", filter: [{key: "studyId", value: studyId}]});
+        this.$subscribeAppData({table: "study_session", filter: [{key: "studyId", value: studyId}]});
+      },
+      immediate: true,
+    },
+    studySessionId: {
+      handler(studySessionId) {
+        if (!studySessionId) return;
+        // The session row first (it brings its study along), in case the study is not known yet
+        this.$subscribeAppData({table: "study_session", filter: [{key: "id", value: studySessionId}]});
+        this.$subscribeAppData({table: "annotation", filter: [{key: "studySessionId", value: studySessionId}]});
       },
       immediate: true,
     },

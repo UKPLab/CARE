@@ -60,7 +60,7 @@ import BasicButton from "@/basic/Button.vue";
  */
 export default {
   name: "AnnotationSidebar",
-  subscribeTable: ["comment", "annotation"],
+  // Comments and annotations of the document are subscribed by Annotator.vue
   components: {SidebarEditHistory, ReadOnlyNotice, AnnoCard, BasicButton},
   inject: {
     // Whether the study step this sidebar belongs to is on screen; outside a study always true
