@@ -126,7 +126,6 @@
     "documentOpenError": "Fehler beim Öffnen des Dokuments",
     "documentCloseError": "Fehler beim Schließen des Dokuments",
     "documentError": "Dokumentfehler",
-    "uploadingFailed": "Hochladen fehlgeschlagen",
     "noDocumentSelected": "Sie müssen ein Dokument auswählen.",
     "withIdNotFound": "Dokument mit ID {documentId} nicht gefunden",
     "byIdNotFound": "Dokument {documentId} nicht gefunden",

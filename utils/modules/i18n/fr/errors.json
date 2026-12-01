@@ -126,7 +126,6 @@
         "documentOpenError": "Erreur d'ouverture du document",
         "documentCloseError": "Erreur de fermeture du document",
         "documentError": "Erreur de document",
-        "uploadingFailed": "Échec de l'importation",
         "noDocumentSelected": "Vous devez sélectionner un document.",
         "withIdNotFound": "Document avec l'ID {documentId} introuvable",
         "byIdNotFound": "Document {documentId} introuvable",

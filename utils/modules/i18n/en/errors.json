@@ -126,7 +126,6 @@
         "documentOpenError": "Document Open Error",
         "documentCloseError": "Document Close Error",
         "documentError": "Document Error",
-        "uploadingFailed": "Uploading failed",
         "noDocumentSelected": "You need to select a document.",
         "withIdNotFound": "Document with id {documentId} not found",
         "byIdNotFound": "Document {documentId} not found",
