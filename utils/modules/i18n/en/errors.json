@@ -312,7 +312,17 @@
         "adminAccessRequired": "Admin access required",
         "userWithMailNotFound": "User with mail {email} not found",
         "duplicateEmail": "duplicate email",
-        "bulkCreateValidationFailed": "{message}"
+        "bulkCreateValidationFailed": "{message}",
+        "mailServiceDisabled": "The mail service is not configured, so no emails can be sent.",
+        "invalidLinkValidity": "Choose a link validity between 1 hour and 6 months (180 days).",
+        "invalidUserSelection": "Select at least one user.",
+        "userHasNoEmail": "This user has no email address.",
+        "failedToSendPasswordMail": "Failed to send the password setup email.",
+        "userHasNoExternalId": "This user has no external ID, so they are not linked to Moodle.",
+        "userHasNoInitialPassword": "No initial password is stored for this user.",
+        "failedToCreatePasswordLink": "Failed to create the password setup link.",
+        "invalidShareMode": "Choose whether to share the password or a password setup link.",
+        "invalidLinkDelivery": "Choose whether to email the link or copy it."
     },
     "submission": {
         "notFound": "Submission with id {submissionId} not found",

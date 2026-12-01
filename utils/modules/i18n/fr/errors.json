@@ -312,7 +312,17 @@
         "adminAccessRequired": "Accès administrateur requis",
         "userWithMailNotFound": "Utilisateur avec l'adresse e-mail {email} introuvable",
         "duplicateEmail": "adresse e-mail en double",
-        "bulkCreateValidationFailed": "{message}"
+        "bulkCreateValidationFailed": "{message}",
+        "mailServiceDisabled": "Le service de messagerie n'est pas configuré, aucun e-mail ne peut donc être envoyé.",
+        "invalidLinkValidity": "Choisissez une validité du lien entre 1 heure et 6 mois (180 jours).",
+        "invalidUserSelection": "Sélectionnez au moins un utilisateur.",
+        "userHasNoEmail": "Cet utilisateur n'a pas d'adresse e-mail.",
+        "failedToSendPasswordMail": "Échec de l'envoi de l'e-mail de configuration du mot de passe.",
+        "userHasNoExternalId": "Cet utilisateur n'a pas d'ID externe, il n'est donc pas lié à Moodle.",
+        "userHasNoInitialPassword": "Aucun mot de passe initial n'est enregistré pour cet utilisateur.",
+        "failedToCreatePasswordLink": "Échec de la création du lien de configuration du mot de passe.",
+        "invalidShareMode": "Choisissez de partager le mot de passe ou un lien de configuration du mot de passe.",
+        "invalidLinkDelivery": "Choisissez d'envoyer le lien par e-mail ou de le copier."
     },
     "submission": {
         "notFound": "Travail avec l'ID {submissionId} introuvable",
