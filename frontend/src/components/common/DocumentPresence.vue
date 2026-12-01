@@ -29,7 +29,7 @@
           <span class="presence-text">{{ summary }}</span>
 
           <!-- Everyone, with what they are doing; opens on hover and keyboard focus -->
-          <div class="presence-popover" aria-hidden="true">
+          <div class="presence-popover care-menu" aria-hidden="true">
             <div class="presence-popover-title">{{ $t('common.presence.title') }}</div>
             <ul class="presence-list">
               <li
@@ -185,6 +185,7 @@ export default {
 <style scoped>
 .presence {
   --presence-avatar: 24px;
+  --presence-bg: var(--bs-body-bg);
 
   position: relative;
   display: inline-flex;
@@ -195,7 +196,7 @@ export default {
   padding: 0 .75rem 0 .6rem;
   border: 1px solid var(--bs-border-color);
   border-radius: var(--care-radius-pill);
-  background: var(--bs-body-bg);
+  background: var(--presence-bg);
   color: var(--bs-body-color);
   font-size: .8125rem;
   line-height: 1;
@@ -206,7 +207,7 @@ export default {
 }
 
 [data-bs-theme="dark"] .presence {
-  background: color-mix(in srgb, var(--bs-body-bg) 88%, #ffffff 12%);
+  --presence-bg: var(--care-card-surface-raised);
 }
 
 .presence:hover,
@@ -227,7 +228,7 @@ export default {
   background: var(--bs-success);
 }
 
-/* Overlapping avatars */
+/* Avatars overlap a little, without covering the initials */
 .presence-avatars {
   display: inline-flex;
   align-items: center;
@@ -246,62 +247,49 @@ export default {
   font-size: .625rem;
   font-weight: 600;
   letter-spacing: .02em;
-  box-shadow: 0 0 0 2px var(--bs-body-bg);
+  box-shadow: 0 0 0 2px var(--presence-bg);
 }
 
-[data-bs-theme="dark"] .presence-avatar {
+[data-bs-theme="dark"] .presence-avatar:not(.presence-more) {
   background: hsl(var(--presence-hue, 220) 30% 30%);
   color: hsl(var(--presence-hue, 220) 70% 86%);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bs-body-bg) 88%, #ffffff 12%);
 }
 
 .presence-avatars .presence-avatar + .presence-avatar {
-  margin-left: -7px;
+  margin-left: -2px;
 }
 
 /* Someone typing in the editor: a ring in the primary colour */
 .presence-avatar.is-editing {
-  box-shadow: 0 0 0 2px var(--bs-body-bg), 0 0 0 3.5px var(--care-primary);
+  box-shadow: 0 0 0 2px var(--presence-bg), 0 0 0 3.5px var(--care-primary);
 }
 
 .presence-more {
-  background: var(--bs-secondary-bg);
-  color: var(--bs-secondary-color);
-}
-
-[data-bs-theme="dark"] .presence-more {
-  background: var(--bs-secondary-bg);
-  color: var(--bs-secondary-color);
+  background: var(--bs-border-color);
+  color: var(--bs-body-color);
 }
 
 .presence-text {
-  max-width: 220px;
+  max-width: 22rem;
   overflow: hidden;
+  line-height: 1.4;
   text-overflow: ellipsis;
   color: var(--bs-secondary-color);
 }
 
-/* Popover with everyone */
+/* Popover with everyone: the shared menu box, placed below the badge */
 .presence-popover {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  z-index: 1060;
   min-width: 220px;
   max-width: 300px;
   padding: .5rem;
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--care-radius-lg);
-  background: var(--bs-body-bg);
-  box-shadow: 0 12px 24px -6px rgb(var(--care-shadow-rgb) / .16), 0 4px 8px -4px rgb(var(--care-shadow-rgb) / .08);
+  background: var(--presence-bg);
   opacity: 0;
   visibility: hidden;
   transform: translateY(-4px);
-  transition: opacity 120ms ease, transform 160ms var(--care-ease), visibility 0s linear 160ms;
-}
-
-[data-bs-theme="dark"] .presence-popover {
-  background: color-mix(in srgb, var(--bs-body-bg) 90%, #ffffff 10%);
+  transition: opacity var(--care-dur-fast) var(--care-ease), transform var(--care-dur-fast) var(--care-ease), visibility 0s linear var(--care-dur-fast);
 }
 
 .presence:hover .presence-popover,
@@ -309,7 +297,7 @@ export default {
   opacity: 1;
   visibility: visible;
   transform: translateY(0);
-  transition: opacity 120ms ease, transform 160ms var(--care-ease), visibility 0s;
+  transition: opacity var(--care-dur-fast) var(--care-ease), transform var(--care-dur-fast) var(--care-ease), visibility 0s;
 }
 
 .presence-popover-title {
@@ -347,6 +335,7 @@ export default {
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  line-height: 1.4;
   text-overflow: ellipsis;
   color: var(--bs-emphasis-color);
   font-weight: 500;
@@ -360,7 +349,7 @@ export default {
 /* Appear / disappear */
 .presence-enter-active,
 .presence-leave-active {
-  transition: opacity 160ms ease, transform 200ms var(--care-ease);
+  transition: opacity var(--care-dur-fast) var(--care-ease), transform var(--care-dur-fast) var(--care-ease);
 }
 
 .presence-enter-from,
