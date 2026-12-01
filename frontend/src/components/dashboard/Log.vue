@@ -1,91 +1,95 @@
 <template>
   <Card :title="$t('components.logs.title')">
     <template #body>
-      <!-- FIXME: Long error message would lead to very wide table. Try to limit the width. -->
-      <BasicTable
+      <BackendTable
+        table="log"
         :columns="columns"
-        :data="data"
         :options="options"
+        :query-filter-schema="logFilterSchema"
+        :enrich-row="enrichLogRow"
         :max-table-height="'65vh'"
-        @pagination-update="paginationUpdate"
       />
     </template>
   </Card>
 </template>
 
 <script>
-import BasicTable from "@/basic/Table.vue";
+import BackendTable from "@/basic/BackendTable.vue";
 import Card from "@/basic/dashboard/card/Card.vue";
+
+const LEVELS = ["error", "warn", "info", "debug"];
 
 /** Show the logs stored in the DB
  *
  * This component loads the logs stored in the DB to present them to admin users.
+ * Rows come page by page from the server (queryTable on log, admins only); level, user,
+ * service and time are search chips, long messages scroll inside their cell.
  *
  * @author Dennis Zyska
  */
 export default {
   name: "DashboardLog",
-  components: {Card, BasicTable},
+  components: {Card, BackendTable},
   data() {
     return {
+      // Mutable: BackendTable writes pagination.total.
       options: {
         striped: true,
         hover: true,
         bordered: false,
         borderless: false,
         small: false,
-        totalWidth: 100,
         pagination: {
           serverSide: true,
           itemsPerPage: 10,
           itemsPerPageList: [10, 25, 50, 100],
           total: 0,
         },
+        search: true,
+        sort: {column: "timestamp", order: "DESC"},
       },
-      data: [],
     }
   },
   computed: {
     columns() {
       return [
         {name: "", key: "icon", type: "icon", width: "auto"},
-        {
-          name: this.$t('components.logs.columns.level'),
-          key: "level",
-          width: "1",
-          filter: [
-            {key: "error", name: this.$t('components.logs.levels.error')},
-            {key: "warn", name: this.$t('components.logs.levels.warn')},
-            {key: "info", name: this.$t('components.logs.levels.info')},
-            {key: "debug", name: this.$t('components.logs.levels.debug')}
-          ]
-        },
+        {name: this.$t('components.logs.columns.level'), key: "level", width: "1", sortable: true},
         {name: this.$t('components.logs.columns.time'), key: "timestamp", sortable: true, width: 2},
-        {name: this.$t('common.user'), key: "creator_name", sortable: true, sortKey: "userId", width: 1},
-        {name: this.$t('components.logs.columns.service'), key: "service", width: 1},
-        {name: this.$t('components.logs.columns.message'), key: "message", width: 8},
+        {name: this.$t('common.user'), key: "creator_name", sortable: true, width: 1},
+        {name: this.$t('components.logs.columns.service'), key: "service", sortable: true, width: 1},
+        // Fixed width: a long message scrolls inside its cell instead of widening the table.
+        {name: this.$t('components.logs.columns.message'), key: "message", width: 8, maxChars: 80},
       ];
     },
-  },
-  sockets: {
-    logAll: function (data) {
-      this.options.pagination.total = data.count;
-      this.data = data.rows.map(d => {
-        d.icon = {
-          icon: "bug",
-          color: this.getBugColor(d.level),
-        }
-        return d;
-      });
-    }
-  },
-  mounted() {
-    this.$socket.emit("logGetAll", {page: 0, limit: this.options.pagination.limit});
+    /** Filter chips; mirrors log.getQueryTableFilterColumns (the server drops other keys). */
+    logFilterSchema() {
+      return {
+        level: {
+          label: this.$t('components.logs.columns.level'),
+          type: "enum",
+          options: LEVELS.map((level) => ({value: level, label: this.$t(`components.logs.levels.${level}`)})),
+        },
+        timestamp: {label: this.$t('components.logs.columns.time'), type: "date"},
+        creator_name: {label: this.$t('common.user'), type: "text"},
+        service: {label: this.$t('components.logs.columns.service'), type: "text"},
+      };
+    },
   },
   methods: {
-    paginationUpdate(data) {
-      this.data = [];
-      this.$socket.emit("logGetAll", data);
+    /**
+     * Adds the level icon to a row.
+     * @param {Object} row log row
+     * @returns {Object}
+     */
+    enrichLogRow(row) {
+      return {
+        ...row,
+        icon: {
+          icon: "bug",
+          color: this.getBugColor(row.level),
+        },
+      };
     },
     getBugColor(level) {
       if (level === "error") {

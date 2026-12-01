@@ -1,8 +1,98 @@
 'use strict';
 const MetaModel = require("../MetaModel.js");
+const {literal} = require("sequelize");
+const TranslatableError = require("../../utils/TranslatableError");
+const {includesCondition} = require("../../utils/helper/queryTableSearch.js");
+
+const LEVELS = ["error", "warn", "info", "debug"];
+
+/**
+ * User column of the Logs dashboard, as `creator_name` (UserSocket.updateCreatorName):
+ * the user name, "System" when there is no (live) user.
+ */
+const CREATOR_NAME_SQL = 'COALESCE((SELECT "creator"."userName" FROM "user" AS "creator"'
+    + ' WHERE "creator"."id" = "log"."userId" AND "creator"."deleted" = false), \'System\')';
 
 module.exports = (sequelize, DataTypes) => {
+    /**
+     * Server log entries. An auto table only so the Logs dashboard can page it with queryTable;
+     * only admins may read it, and nobody may write it through the client API.
+     */
     class Log extends MetaModel {
+        static autoTable = true;
+
+        /**
+         * Read access for everyone who is not an admin (admins bypass this filter): no rows.
+         * Without it the default rule would show a user the log rows with their own userId.
+         * @returns {{owned: null, shared: null}}
+         */
+        static getUserFilter() {
+            return {owned: null, shared: null};
+        }
+
+        /**
+         * Logs are written by the server logger only. appDataUpdate always sets
+         * context.currentUserId; Log.createLog does not.
+         * @param {Object} [options]
+         */
+        static rejectClientWrite(options = {}) {
+            const currentUserId = Number(options?.context?.currentUserId);
+            if (Number.isInteger(currentUserId) && currentUserId > 0) {
+                throw new TranslatableError("errors.permission.noPermissionToAccesData");
+            }
+        }
+
+        /**
+         * User name attached to queryTable rows.
+         * @returns {Promise<Array<Object>>}
+         */
+        static async getQueryTableInjects() {
+            return [{type: "sql", table: "log", on: "id", fields: {creator_name: CREATOR_NAME_SQL}}];
+        }
+
+        /**
+         * ORDER BY for the user name, which is not a log column.
+         * @returns {Promise<Object<string, {sql: string}>>}
+         */
+        static async getQueryTableSortColumns() {
+            return {creator_name: {sql: CREATOR_NAME_SQL}};
+        }
+
+        /**
+         * Free-text keys of the Logs dashboard.
+         * @returns {string[]}
+         */
+        static getQueryTableSearchColumns() {
+            return ["level", "service", "message", "creator_name"];
+        }
+
+        /**
+         * Free text on the user name.
+         * @param {string} needle already lowercased and length-capped
+         * @param {Object} [ctx]
+         * @param {function(string): boolean} [ctx.canSearch]
+         * @returns {Array<Object>}
+         */
+        static getQueryTableSearchConditions(needle, ctx = {}) {
+            if (typeof ctx.canSearch === "function" && !ctx.canSearch("creator_name")) {
+                return [];
+            }
+            return [includesCondition(literal(CREATOR_NAME_SQL), needle)];
+        }
+
+        /**
+         * Keys the Logs search bar may filter on.
+         * @returns {Promise<Object>}
+         */
+        static async getQueryTableFilterColumns() {
+            return {
+                level: {type: "enum", values: LEVELS},
+                timestamp: {type: "date"},
+                service: {type: "text"},
+                creator_name: {type: "text", sql: CREATOR_NAME_SQL},
+            };
+        }
+
         /**
          * Helper method for defining associations.
          * This method is not a part of Sequelize lifecycle.
@@ -71,7 +161,15 @@ module.exports = (sequelize, DataTypes) => {
     }, {
         sequelize,
         modelName: 'log',
-        tableName: 'log'
+        tableName: 'log',
+        hooks: {
+            beforeCreate: (_row, options) => {
+                Log.rejectClientWrite(options);
+            },
+            beforeUpdate: (_row, options) => {
+                Log.rejectClientWrite(options);
+            },
+        },
     });
     return Log;
 };
