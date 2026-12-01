@@ -1,10 +1,44 @@
 'use strict';
 const MetaModel = require("../MetaModel.js");
-const {literal} = require("sequelize");
+const {literal, QueryTypes} = require("sequelize");
 const TranslatableError = require("../../utils/TranslatableError");
 const {includesCondition} = require("../../utils/helper/queryTableSearch.js");
 
 const LEVELS = ["error", "warn", "info", "debug"];
+
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/**
+ * Time ranges of the Logs statistics. `bucket` is the date_trunc unit of one chart point.
+ */
+const STATS_RANGES = Object.freeze({
+    "24h": {ms: DAY_MS, bucket: "hour"},
+    "7d": {ms: 7 * DAY_MS, bucket: "hour"},
+    "30d": {ms: 30 * DAY_MS, bucket: "day"},
+    "365d": {ms: 365 * DAY_MS, bucket: "week"},
+});
+
+
+/** Services listed one by one; the rest are summed into one "other" row. */
+const STATS_TOP_SERVICES = 8;
+
+/**
+ * IANA time zone for grouping by local hour and day, or UTC when the name is unknown.
+ * @param {*} timeZone
+ * @returns {string}
+ */
+function statsTimeZone(timeZone) {
+    if (typeof timeZone !== "string" || timeZone.length > 64) {
+        return "UTC";
+    }
+    try {
+        new Intl.DateTimeFormat("en", {timeZone});
+        return timeZone;
+    } catch (_err) {
+        return "UTC";
+    }
+}
 
 /**
  * User column of the Logs dashboard, as `creator_name` (UserSocket.updateCreatorName):
@@ -40,6 +74,122 @@ module.exports = (sequelize, DataTypes) => {
             if (Number.isInteger(currentUserId) && currentUserId > 0) {
                 throw new TranslatableError("errors.permission.noPermissionToAccesData");
             }
+        }
+
+        /**
+         * Aggregates for the Logs dashboard: error / warning counts, a time series and errors by
+         * service. Only error and warn rows are charted; totals
+         * cover every level. Reads use the (timestamp, id) index through the time window.
+         *
+         * @param {Object} [params]
+         * @param {string} [params.range] key of STATS_RANGES, default "7d"
+         * @param {string} [params.timeZone] IANA zone of the viewer, for hour and day buckets
+         * @param {Date} [now] end of the window (tests)
+         * @returns {Promise<Object>}
+         */
+        static async getStats({range = "7d", timeZone} = {}, now = new Date()) {
+            const rangeKey = Object.hasOwn(STATS_RANGES, range) ? range : "7d";
+            const {ms, bucket} = STATS_RANGES[rangeKey];
+            const tz = statsTimeZone(timeZone);
+            const to = now;
+            const from = new Date(to.getTime() - ms);
+            const previousFrom = new Date(from.getTime() - ms);
+            const select = (sql, replacements) => sequelize.query(sql, {
+                replacements: {...replacements, tz},
+                type: QueryTypes.SELECT,
+            });
+
+            const totalsSql = 'SELECT "level", COUNT(*)::int AS "count" FROM "log"'
+                + ' WHERE "deleted" = false AND "timestamp" >= :from AND "timestamp" < :to'
+                + ' GROUP BY "level"';
+            const [totalRows, previousRows, seriesRows, serviceRows] = await Promise.all([
+                select(totalsSql, {from, to}),
+                select(totalsSql, {from: previousFrom, to: from}),
+                select(`
+                    WITH "buckets" AS (
+                        SELECT generate_series(
+                            date_trunc(:bucket, CAST(:from AS timestamptz) AT TIME ZONE :tz),
+                            date_trunc(:bucket, CAST(:to AS timestamptz) AT TIME ZONE :tz),
+                            CAST(:step AS interval)
+                        ) AS "b"
+                    ), "agg" AS (
+                        SELECT date_trunc(:bucket, "timestamp" AT TIME ZONE :tz) AS "b",
+                            COUNT(*) FILTER (WHERE "level" = 'error')::int AS "error",
+                            COUNT(*) FILTER (WHERE "level" = 'warn')::int AS "warn"
+                        FROM "log"
+                        WHERE "deleted" = false AND "level" IN ('error', 'warn')
+                            AND "timestamp" >= :from AND "timestamp" < :to
+                        GROUP BY 1
+                    )
+                    SELECT to_char("buckets"."b", 'YYYY-MM-DD"T"HH24:MI') AS "t",
+                        ("buckets"."b" AT TIME ZONE :tz) AS "start",
+                        COALESCE("agg"."error", 0) AS "error",
+                        COALESCE("agg"."warn", 0) AS "warn"
+                    FROM "buckets" LEFT JOIN "agg" ON "agg"."b" = "buckets"."b"
+                    ORDER BY "buckets"."b"`, {from, to, bucket, step: `1 ${bucket}`}),
+                select(`
+                    SELECT NULLIF("service", '') AS "service",
+                        COUNT(*) FILTER (WHERE "level" = 'error')::int AS "error",
+                        COUNT(*) FILTER (WHERE "level" = 'warn')::int AS "warn"
+                    FROM "log"
+                    WHERE "deleted" = false AND "level" IN ('error', 'warn')
+                        AND "timestamp" >= :from AND "timestamp" < :to
+                    GROUP BY 1
+                    ORDER BY 2 DESC, 3 DESC`, {from, to}),
+            ]);
+
+            const byLevel = (rows) => Object.fromEntries(LEVELS.map((level) => [
+                level,
+                rows.find((row) => row.level === level)?.count || 0,
+            ]));
+            const totals = byLevel(totalRows);
+            const previous = byLevel(previousRows);
+            const services = serviceRows.slice(0, STATS_TOP_SERVICES).map((row) => ({
+                service: row.service,
+                error: row.error,
+                warn: row.warn,
+            }));
+            // Leaders over every service, not only the listed ones: the service with the most
+            // warnings can sit in "other" when the list is ordered by errors.
+            const leader = (level) => serviceRows.reduce(
+                (best, row) => (row[level] > (best?.count || 0) ? {service: row.service, count: row[level]} : best),
+                null
+            );
+            const rest = serviceRows.slice(STATS_TOP_SERVICES);
+            if (rest.length > 0) {
+                services.push({
+                    service: null,
+                    other: rest.length,
+                    error: rest.reduce((sum, row) => sum + row.error, 0),
+                    warn: rest.reduce((sum, row) => sum + row.warn, 0),
+                });
+            }
+
+            return {
+                range: rangeKey,
+                bucket,
+                timeZone: tz,
+                from: from.toISOString(),
+                to: to.toISOString(),
+                totals: {...totals, all: LEVELS.reduce((sum, level) => sum + totals[level], 0)},
+                previous: {error: previous.error, warn: previous.warn},
+                // start / end: the instants a bucket covers inside the window, so a click on a
+                // point can show exactly the rows that point counts (one `timestamp:..` chip).
+                series: seriesRows.map((row, index) => {
+                    const start = Math.max(new Date(row.start).getTime(), from.getTime());
+                    const next = seriesRows[index + 1];
+                    const end = next ? Math.min(new Date(next.start).getTime(), to.getTime()) : to.getTime();
+                    return {
+                        t: row.t,
+                        error: row.error,
+                        warn: row.warn,
+                        start: new Date(start).toISOString(),
+                        end: new Date(end).toISOString(),
+                    };
+                }),
+                services,
+                top: {error: leader("error"), warn: leader("warn")},
+            };
         }
 
         /**
@@ -87,7 +237,8 @@ module.exports = (sequelize, DataTypes) => {
         static async getQueryTableFilterColumns() {
             return {
                 level: {type: "enum", values: LEVELS},
-                timestamp: {type: "date"},
+                // Exact instants; `..` [from, to) is one chip for a chart point or a period.
+                timestamp: {type: "datetime", operators: ["..", ">=", ">", "<", "<="]},
                 service: {type: "text"},
                 creator_name: {type: "text", sql: CREATOR_NAME_SQL},
             };

@@ -1,6 +1,45 @@
 {
     "logs":{
         "title": "Protokolle",
+        "stats": {
+            "periods": {
+                "24h": "24 Stunden",
+                "7d": "7 Tagen",
+                "30d": "30 Tagen",
+                "365d": "12 Monaten"
+            },
+            "delta": "{change} ggü. den vorherigen {period}",
+            "deltaNew": "Neu: keine in den vorherigen {period}",
+            "deltaSame": "Wie in den vorherigen {period}",
+            "topWarnService": "Meiste Warnungen",
+            "topWarnServiceNote": "{count} Warnungen",
+            "noWarnings": "Keine Warnungen",
+            "periodLine": "Dieser Zeitraum: {current}, verglichen mit: {previous}",
+            "totalEntries": "{count} Protokolleinträge in diesem Zeitraum ({info} Info, {debug} Debug)",
+            "title": "Statistik",
+            "rangeLabel": "Zeitraum",
+            "ranges": {
+                "24h": "24 Stunden",
+                "7d": "7 Tage",
+                "30d": "30 Tage",
+                "365d": "12 Monate"
+            },
+            "refresh": "Aktualisieren",
+            "loadFailed": "Protokollstatistik konnte nicht geladen werden",
+            "errors": "Fehler",
+            "warnings": "Warnungen",
+            "topService": "Meiste Fehler",
+            "topServiceNote": "{count} Fehler",
+            "noErrors": "Keine Fehler",
+            "filterHint": "Klicken, um sie in der Tabelle anzuzeigen",
+            "overTime": "Fehler und Warnungen im Zeitverlauf",
+            "byService": "Fehler und Warnungen nach Dienst",
+            "noService": "(kein Dienst)",
+            "otherServices": "Weitere Dienste ({count})",
+            "empty": "Keine Fehler oder Warnungen in diesem Zeitraum",
+            "weekOf": "Woche ab {date}",
+            "chartSummary": "{errors} Fehler und {warnings} Warnungen im gewählten Zeitraum"
+        },
     "columns": {
         "level": "Stufe",
         "time": "Zeit",

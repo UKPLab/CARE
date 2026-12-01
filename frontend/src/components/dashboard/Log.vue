@@ -1,7 +1,15 @@
 <template>
-  <Card :title="$t('components.logs.title')">
+  <LogStats
+    class="mb-3"
+    @filter="applyFilter"
+  />
+  <Card
+    ref="tableCard"
+    :title="$t('components.logs.title')"
+  >
     <template #body>
       <BackendTable
+        ref="logTable"
         table="log"
         :columns="columns"
         :options="options"
@@ -16,6 +24,7 @@
 <script>
 import BackendTable from "@/basic/BackendTable.vue";
 import Card from "@/basic/dashboard/card/Card.vue";
+import LogStats from "./log_stats/LogStats.vue";
 
 const LEVELS = ["error", "warn", "info", "debug"];
 
@@ -24,12 +33,14 @@ const LEVELS = ["error", "warn", "info", "debug"];
  * This component loads the logs stored in the DB to present them to admin users.
  * Rows come page by page from the server (queryTable on log, admins only); level, user,
  * service and time are search chips, long messages scroll inside their cell.
+ * LogStats above the table shows server-side aggregates; clicking a count or a service there
+ * puts the matching chips into the table search, including an exact `Time between` chip.
  *
  * @author Dennis Zyska
  */
 export default {
   name: "DashboardLog",
-  components: {Card, BackendTable},
+  components: {Card, BackendTable, LogStats},
   data() {
     return {
       // Mutable: BackendTable writes pagination.total.
@@ -70,13 +81,24 @@ export default {
           type: "enum",
           options: LEVELS.map((level) => ({value: level, label: this.$t(`components.logs.levels.${level}`)})),
         },
-        timestamp: {label: this.$t('components.logs.columns.time'), type: "date"},
+        timestamp: {label: this.$t('components.logs.columns.time'), type: "datetime"},
         creator_name: {label: this.$t('common.user'), type: "text"},
         service: {label: this.$t('components.logs.columns.service'), type: "text"},
       };
     },
   },
   methods: {
+    /**
+     * Shows the log rows behind a statistic: replaces the table search with these chips.
+     * @param {Object} columnFilters chips from LogStats, keyed like logFilterSchema
+     */
+    applyFilter(columnFilters) {
+      this.$refs.logTable?.applySearch({search: "", columnFilters});
+      this.scrollToTable();
+    },
+    scrollToTable() {
+      this.$refs.tableCard?.$el?.scrollIntoView?.({behavior: "smooth", block: "start"});
+    },
     /**
      * Adds the level icon to a row.
      * @param {Object} row log row

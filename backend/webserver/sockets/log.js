@@ -1,4 +1,5 @@
 const Socket = require("../Socket.js");
+const TranslatableError = require("../../utils/TranslatableError");
 
 /**
  * Handle logs through websocket
@@ -50,8 +51,27 @@ class LoggerSocket extends Socket {
         }
     }
 
+    /**
+     * Statistics of the Logs dashboard (counts, time series, errors by service, weekday x hour).
+     * Restricted to administrators, like the log table itself.
+     *
+     * @socketEvent logStatsGet
+     * @param {Object} data
+     * @param {string} [data.range] "24h" | "7d" | "30d" | "365d"
+     * @param {string} [data.timeZone] IANA time zone of the viewer for hour / day buckets
+     * @returns {Promise<Object>} see Log.getStats
+     * @throws {TranslatableError} when the user is not an administrator
+     */
+    async getLogStats(data) {
+        if (!(await this.isAdmin())) {
+            throw new TranslatableError("errors.permission.noPermissionToAccesData");
+        }
+        return this.models["log"].getStats({range: data?.range, timeZone: data?.timeZone});
+    }
+
     init() {
         this.createSocket("log", this.log, {}, false);
+        this.createSocket("logStatsGet", this.getLogStats, {}, false);
         this.createSocket("logGetAll", this.getAllLogs, {}, false);
     }
 }
