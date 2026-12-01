@@ -376,6 +376,15 @@
         "failedListTitle": "Failed to create the following users:",
         "userCannotBeAdded": "User with external Id {extId} cannot be added: {message}",
         "downloadResultCsv": "Download Result CSV",
+        "roleReplacementWarning": "The existing CARE roles of these users will be replaced by the basic User role and the mapped roles selected in the previous step.",
+        "roleMappingWarning": "Re-importing an existing user replaces their current CARE roles. Each user will receive the basic User role plus the CARE roles mapped below. Selecting “No extra CARE role” does not preserve previous roles.",
+        "roleMappingSourceRole": "{source} Role",
+        "roleMappingUsers": "Users",
+        "roleMappingCareRole": "CARE Role",
+        "roleMappingSelect": "Select mapping",
+        "roleMappingNoExtraRole": "No extra CARE role",
+        "roleMappingStep": "Role Mapping",
+        "roleMappingNoRoles": "No roles were found. Imported users will receive CARE's basic user role.",
         "moodle": "Moodle",
         "preview": "Preview",
         "result": "Result",
@@ -562,7 +571,7 @@
             }
         }
     },
-  "sessionOverview": {
+    "sessionOverview": {
         "title": "Study Sessions Overview",
         "showOnlyOpenStudies": "Show only open studies",
         "filterWorkflowType": "Filter Workflow type:",
@@ -574,7 +583,5 @@
             "numberOfSteps": "Number of Steps"
         }
     },
-    "ai": {
-        "loadModels": "Load Models"
-    }
+    "ai": {}
 }

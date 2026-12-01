@@ -62,8 +62,8 @@ export default {
       required: true,
     },
   },
-  methods: { resolveApiMessage },
   emits: ["share-login", "download-csv"],
+  methods: { resolveApiMessage },
 };
 </script>
 
