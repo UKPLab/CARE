@@ -210,7 +210,9 @@ export default {
     },
     canFinish() {
       return !!(!this.readOnly && this.studySession && !this.studySessionFinished && this.lastStep &&
-          this.currentStudyStep && this.currentStudyStep.stepType !== 3 && this.studySession.studyStepId === this.lastStep.id);
+          this.currentStudyStep && this.currentStudyStep.stepType !== 3 && this.studySession.studyStepId === this.lastStep.id &&
+          // Study.vue may show a step before the server has saved it
+          this.currentStudyStepId === this.lastStep.id);
     },
     isCurrentStepReady() {
       if (this.currentStudyStepId in this.stepsReady) {
