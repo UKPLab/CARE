@@ -7,10 +7,81 @@
  * - Route changes
  * - Specific key down events (currently only cmd/ctrl + f to detect search start)
  * - Window focus and blur events (time spent outside the window, and search end)
+ * - Device hardware (deviceInfo) and measured device speed (devicePerformance), to learn which
+ *   computers users have and how fast they are
  * @author: Timo Imhof
  */
 
 import debounce from "lodash.debounce";
+import {onPerfProbe, perfSnapshot} from "./performanceMonitor.js";
+
+// A devicePerformance "summary" event is sent after this many probes (one every 30 s while the
+// tab is visible, so about every 5 minutes of use), or earlier when the tab is hidden.
+const PERF_SUMMARY_PROBES = 10;
+// Fewer probes than this are not worth a summary when the tab is hidden.
+const PERF_SUMMARY_MIN_PROBES = 3;
+
+/**
+ * GPU name as the browser reports it (e.g. "ANGLE (Intel, Intel(R) UHD Graphics 620 ...)").
+ * Creates a throw-away WebGL context once per page load; null when WebGL is unavailable.
+ * @returns {{vendor: string|null, renderer: string|null}|null}
+ */
+let gpuInfoCache;
+function getGpuInfo() {
+    if (gpuInfoCache !== undefined) return gpuInfoCache;
+    gpuInfoCache = null;
+    try {
+        const canvas = document.createElement("canvas");
+        const gl = canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
+        if (gl) {
+            // Firefox reports the real name as RENDERER and deprecates the debug extension
+            const ext = /firefox/i.test(navigator.userAgent) ? null : gl.getExtension("WEBGL_debug_renderer_info");
+            gpuInfoCache = {
+                vendor: gl.getParameter(ext ? ext.UNMASKED_VENDOR_WEBGL : gl.VENDOR) || null,
+                renderer: gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || null,
+            };
+            gl.getExtension("WEBGL_lose_context")?.loseContext();
+        }
+    } catch (_error) {
+        gpuInfoCache = null;
+    }
+    return gpuInfoCache;
+}
+
+/**
+ * Hardware and browser environment, as far as the browser exposes it. Values a browser does not
+ * expose are null (deviceMemory is Chromium only). Browser, OS and mobile are not repeated here:
+ * logDeviceInfo already sends them (user agent, deviceType).
+ * @returns {Object}
+ */
+function getHardwareInfo() {
+    const nav = navigator;
+    const connection = nav.connection;
+    return {
+        cpuCores: Number(nav.hardwareConcurrency) || null,
+        memoryGb: Number(nav.deviceMemory) || null,
+        gpu: getGpuInfo(),
+        devicePixelRatio: window.devicePixelRatio || 1,
+        viewport: {width: window.innerWidth, height: window.innerHeight},
+        touchPoints: Number(nav.maxTouchPoints) || 0,
+        connection: connection ? {
+            effectiveType: connection.effectiveType ?? null,
+            downlinkMbps: connection.downlink ?? null,
+            rttMs: connection.rtt ?? null,
+            saveData: !!connection.saveData,
+        } : null,
+    };
+}
+
+function median(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+function round2(value) {
+    return value == null ? null : Math.round(value * 100) / 100;
+}
 
 /**
  * Class designed to track and log user behavior via interpreting specific JavaScript events
@@ -50,6 +121,12 @@ class BehaviorLogger {
         this.handleKeyDown = this.handleKeyDown.bind(this);
         this.handleWindowFocus = this.handleWindowFocus.bind(this);
         this.handleWindowBlur = this.handleWindowBlur.bind(this);
+        this.handlePerfProbe = this.handlePerfProbe.bind(this);
+
+        // Device performance samples since the last devicePerformance summary
+        this.perfSamples = [];
+        this.stopPerfProbe = null;
+        this.deviceInfoIdle = null;
     }
 
     /**
@@ -64,8 +141,18 @@ class BehaviorLogger {
         window.addEventListener('focus', this.handleWindowFocus);
         window.addEventListener('blur', this.handleWindowBlur);
 
-        // Log device info on initialization
-        this.logDeviceInfo();
+        // Log device info on initialization, when the page is idle: reading the GPU name creates a
+        // WebGL context, which takes a moment on a slow machine
+        this.deviceInfoIdle = typeof window.requestIdleCallback === "function"
+            ? {idle: window.requestIdleCallback(() => this.logDeviceInfo(), {timeout: 3000})}
+            : {timer: setTimeout(() => this.logDeviceInfo(), 0)};
+
+        // Measured device speed. The first probe of the page may already be done.
+        this.stopPerfProbe = onPerfProbe(this.handlePerfProbe);
+        const snapshot = perfSnapshot();
+        if (snapshot.benchmarkMs != null || snapshot.mode !== "auto") {
+            this.logDevicePerformance("initial", snapshot);
+        }
     }
 
     /**
@@ -81,6 +168,12 @@ class BehaviorLogger {
         window.removeEventListener('blur', this.handleWindowBlur);
         // Drop a mouse move that is still waiting for the debounce, so nothing is sent after consent is withdrawn
         this.reportMouseMove.cancel();
+        if (this.deviceInfoIdle?.idle !== undefined) window.cancelIdleCallback?.(this.deviceInfoIdle.idle);
+        if (this.deviceInfoIdle?.timer !== undefined) clearTimeout(this.deviceInfoIdle.timer);
+        this.deviceInfoIdle = null;
+        this.stopPerfProbe?.();
+        this.stopPerfProbe = null;
+        this.perfSamples = [];
     }
 
     /**
@@ -101,13 +194,74 @@ class BehaviorLogger {
     }
 
     /**
+     * Handles one finished performance probe (see performanceMonitor.js): logs the first one and
+     * every tier change right away, and collects the others into a summary.
+     * @param {{first: boolean, tierChanged: boolean, snapshot: Object}} probe
+     */
+    handlePerfProbe({first, tierChanged, snapshot}) {
+        this.perfSamples.push({benchmarkMs: snapshot.benchmarkMs, longTaskRatio: snapshot.longTaskRatio});
+        if (first) {
+            this.logDevicePerformance("initial", snapshot);
+        } else if (tierChanged) {
+            this.logDevicePerformance("tierChange", snapshot);
+        }
+        if (this.perfSamples.length >= PERF_SUMMARY_PROBES) {
+            this.flushPerfSummary();
+        }
+    }
+
+    /**
+     * Sends a devicePerformance "summary" of the probes collected since the last one.
+     * @param {number} [minSamples=1] Send nothing with fewer probes than this
+     */
+    flushPerfSummary(minSamples = 1) {
+        const samples = this.perfSamples.filter((s) => s.benchmarkMs != null);
+        if (samples.length < minSamples || samples.length === 0) return;
+        this.perfSamples = [];
+        const bench = samples.map((s) => s.benchmarkMs);
+        const longTasks = samples.map((s) => s.longTaskRatio).filter((r) => r != null);
+        this.logDevicePerformance("summary", perfSnapshot(), {
+            probes: samples.length,
+            benchmarkMedianMs: round2(median(bench)),
+            benchmarkMinMs: round2(Math.min(...bench)),
+            benchmarkMaxMs: round2(Math.max(...bench)),
+            longTaskRatioAvg: longTasks.length
+                ? Math.round(longTasks.reduce((a, b) => a + b, 0) / longTasks.length * 1000) / 1000
+                : null,
+        });
+    }
+
+    /**
+     * Logs how fast this device is, as measured by performanceMonitor.js.
+     * - benchmarkMs: run time of a fixed JS workload (lower is faster; ~1 ms on a current desktop)
+     * - longTaskRatio: share of time the page was blocked by tasks over 50 ms (Chromium only)
+     * - tier: the performance tier CARE runs in (high / medium / low), mode: "auto" or forced
+     * @param {"initial"|"tierChange"|"summary"} reason Why the event is sent
+     * @param {Object} snapshot perfSnapshot()
+     * @param {Object} [extra] Additional fields (the summary values)
+     */
+    logDevicePerformance(reason, snapshot, extra = {}) {
+        this.emit("devicePerformance", {
+            reason,
+            tier: snapshot.tier,
+            mode: snapshot.mode,
+            hintTier: snapshot.hintTier,
+            benchmarkMs: snapshot.benchmarkMs,
+            longTaskRatio: snapshot.longTaskRatio,
+            ...extra,
+        });
+    }
+
+    /**
      * Extracts device information and sends it to the backend via a socket connection.
      * The information that is extracted is:
      * - Screen size
      * - Device type (mobile or desktop)
      * - Browser information
+     * - Hardware: CPU threads, memory, GPU, pixel ratio, viewport, network (see getHardwareInfo)
      */
     logDeviceInfo() {
+        this.deviceInfoIdle = null;
         const screenWidth = window.screen.width;
         const screenHeight = window.screen.height;
 
@@ -128,6 +282,7 @@ class BehaviorLogger {
             },
             deviceType: isMobile() ? 'mobile' : 'desktop',
             browserInfo: navigator.userAgent,
+            hardware: getHardwareInfo(),
         });
     }
 
@@ -266,6 +421,10 @@ class BehaviorLogger {
         this.emit("tabVisibilityChange", {
             hidden: document.hidden,
         });
+        // No probes run while hidden, and the page may not come back: send what was measured
+        if (document.hidden) {
+            this.flushPerfSummary(PERF_SUMMARY_MIN_PROBES);
+        }
     }
 
     /**

@@ -21,6 +21,10 @@
  * Hysteresis: the tier drops after 2 bad probes in a row and rises only after 3 good ones, so a
  * single GC pause or a heavy page load does not make the UI flip back and forth.
  *
+ * For users who consented to statistics, the BehaviorLogger logs the hardware hints and these
+ * measurements as "deviceInfo" / "devicePerformance" events (see onPerfProbe), so we learn which
+ * machines CARE runs on and how fast they are.
+ *
  * Manual override (also handy for testing), in the console:
  *   carePerf.set("low")     // or "medium" | "high" | "auto"  (stored in localStorage)
  *   carePerf.debug(true)    // FPS / tier overlay in the bottom-left corner
@@ -80,11 +84,12 @@ let pendingTier = null;
 let pendingCount = 0;
 let overlay = null;
 let overlayRaf = null;
+const probeListeners = new Set();
 
 function storageGet(key) {
   try {
     return localStorage.getItem(key);
-  } catch {
+  } catch (_error) {
     return null;
   }
 }
@@ -93,7 +98,7 @@ function storageSet(key, value) {
   try {
     if (value == null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
-  } catch {
+  } catch (_error) {
     // private mode / blocked storage: the setting just does not persist
   }
 }
@@ -271,8 +276,57 @@ function finishProbe(ms, first) {
     perf.longTaskRatio != null ? `long tasks ${Math.round(perf.longTaskRatio * 100)}%` : null,
     perf.hintTier !== "high" ? `hints: ${perf.hintTier}` : null,
   ].filter(Boolean).join(", ");
+  const tierBefore = perf.tier;
   proposeTier(measured, reason, first);
   updateOverlay();
+  notifyProbe({first, tierChanged: perf.tier !== tierBefore});
+}
+
+/**
+ * Tells the probe listeners (see onPerfProbe) about a finished probe. A failing listener
+ * does not stop the others or the monitor.
+ * @param {{first: boolean, tierChanged: boolean}} info
+ */
+function notifyProbe(info) {
+  if (probeListeners.size === 0) return;
+  const snapshot = perfSnapshot();
+  for (const listener of probeListeners) {
+    try {
+      listener({...info, snapshot});
+    } catch (_error) {
+      console.warn("perf probe listener failed", _error);
+    }
+  }
+}
+
+/**
+ * Calls `listener` after every benchmark probe (every 30 s while the tab is visible, in "auto"
+ * mode only) with `{first, tierChanged, snapshot}`; `snapshot` is perfSnapshot().
+ * Used by the BehaviorLogger to log the performance of users who consented to statistics.
+ * @param {Function} listener
+ * @returns {Function} Call it to stop listening
+ */
+export function onPerfProbe(listener) {
+  probeListeners.add(listener);
+  return () => probeListeners.delete(listener);
+}
+
+/**
+ * Plain copy of the current measurements (no Vue proxy), for logging.
+ * @returns {Object}
+ */
+export function perfSnapshot() {
+  return {
+    tier: perf.tier,
+    mode: perf.mode,
+    hintTier: perf.hintTier,
+    cores: perf.cores,
+    memoryGb: perf.memoryGb,
+    saveData: perf.saveData,
+    reducedMotion: perf.reducedMotion,
+    benchmarkMs: perf.benchmarkMs,
+    longTaskRatio: perf.longTaskRatio == null ? null : Math.round(perf.longTaskRatio * 1000) / 1000,
+  };
 }
 
 function startLongTaskObserver() {
@@ -284,7 +338,7 @@ function startLongTaskObserver() {
     });
     longTaskObserver.observe({type: "longtask"});
     longTaskSince = performance.now();
-  } catch {
+  } catch (_error) {
     longTaskObserver = null;
   }
 }
