@@ -21,29 +21,12 @@
         </ul>
       </div>
     </div>
-    <div
-      v-if="importType === 'moodle'"
-      class="moodle-publish-intro"
-    >
-      <h3>Send login credentials to Moodle</h3>
-      <p>
-        CARE generated usernames and initial passwords for the imported users.
-        Select the Moodle assignment where these credentials should be posted as feedback,
-        or download them as a CSV file.
-      </p>
-    </div>
-    <MoodleOptions
-      v-if="importType === 'moodle'"
-      :model-value="moodleOptions"
-      with-assignment-id
-      @update:model-value="$emit('update:moodleOptions', $event)"
-    />
     <div class="link-container">
       <BasicButton
         v-if="importType === 'moodle'"
         class="btn btn-outline-info"
-        :title="$t('dashboard.users.uploadToMoodle')"
-        @click="$emit('upload-to-moodle')"
+        :title="$t('users.shareLogin.button')"
+        @click="$emit('share-login')"
       />
       <BasicButton
         class="btn btn-outline-primary"
@@ -57,21 +40,17 @@
 <script>
 import { resolveApiMessage } from "@/assets/utils.js";
 import BasicButton from "@/basic/Button.vue";
-import MoodleOptions from "@/basic/form/MoodleOptions.vue";
 
 /**
- * Show bulk import results and the available credential export actions.
+ * Show bulk import results and the available credential actions:
+ * for Moodle imports, open Share Login for the new users; for all imports, download the result as CSV.
  */
 export default {
   name: "ImportResultStep",
-  components: { BasicButton, MoodleOptions },
+  components: { BasicButton },
   props: {
     importType: {
       type: String,
-      required: true,
-    },
-    moodleOptions: {
-      type: Object,
       required: true,
     },
     updatedUserCount: {
@@ -84,7 +63,7 @@ export default {
     },
   },
   methods: { resolveApiMessage },
-  emits: ["update:moodleOptions", "upload-to-moodle", "download-csv"],
+  emits: ["share-login", "download-csv"],
 };
 </script>
 
@@ -116,27 +95,6 @@ export default {
   font-weight: 600;
 }
 
-.moodle-publish-intro {
-  width: 100%;
-  max-width: 500px;
-  margin-top: 1.25rem;
-  margin-bottom: 0.75rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--bs-border-color);
-  text-align: left;
-}
-
-.moodle-publish-intro h3 {
-  margin-bottom: 0.35rem;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.moodle-publish-intro p {
-  margin-bottom: 0;
-  color: var(--bs-secondary-color);
-  font-size: 0.925rem;
-}
 
 .error-container {
   margin: 0.25rem auto 0.5rem;
