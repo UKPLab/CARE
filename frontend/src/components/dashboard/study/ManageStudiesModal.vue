@@ -5,7 +5,6 @@
     :validation="stepValid"
     size="xl"
     @submit="handleSubmit"
-    @step-change="onStepChange"
     @hide="onHide">
 
     <template #title>
@@ -28,87 +27,21 @@
     </template>
 
     <template #step-2>
-      <div class="filters-container mb-3">
-        <BasicFilterDropdown
-          v-model="workflowFilter"
-          :label="$t('dashboard.study.filterWorkflows')"
-          icon="diagram-3"
-          :options="workflowFilterOptions"
-        />
-      </div>
-      <BackendTable
-        ref="studyTable"
-        table="study"
-        :columns="columns"
-        :query-filter="studyQueryFilter"
-        :query-filter-schema="studyFilterSchema"
-        :query-search-columns="studySearchColumns"
-        :enrich-row="(row) => enrichStudyRow(row)"
-        :options="tableOptions"
-        :max-table-height="'50vh'"
-        @selection-change="onSelectionChange"
+      <ManageStudiesSelectStep
+        v-model="selection"
+        v-model:workflow-filter="workflowFilter"
+        :mode="selectedMode.mode"
       />
     </template>
 
     <!-- Confirmation step -->
     <template #step-3>
-      <div class="confirmation-container">
-
-        <!-- Mode-specific confirmation content -->
-        <BasicForm
-          v-if="selectedMode.mode === 'bulkClose'"
-          v-model="notificationSettings"
-          :fields="notificationFields"
-          class="mt-4"
-        />
-        <div v-if="selectedMode.mode === 'bulkClose'" class="confirmation-content">
-          <h6>{{ $t('dashboard.study.studiesToClose') }}</h6>
-          <p class="text-muted">{{ $t('dashboard.study.aboutToClose', { count: selectedCount }) }}</p>
-          <p v-if="selection.allMatching" class="text-muted">{{ selectionSummary }}</p>
-          <ul v-else class="selected-items-list">
-            <li v-for="study in selection.rows" :key="study.id">
-              {{ $t('dashboard.study.studyListItem', {
-                name: study.name,
-                workflow: study.workflowName,
-                owner: study.ownerName,
-              }) }}
-            </li>
-          </ul>
-          <div v-if="notificationSettings.notifySessions" class="alert alert-warning mt-3">
-            <LoadIcon icon-name="envelope" class="me-2" />{{ $t('dashboard.study.notifyOpenSessionsAlert') }}
-          </div>
-        </div>
-
-        <div v-else-if="selectedMode.mode === 'bulkOpen'" class="confirmation-content">
-          <h6>{{ $t('dashboard.study.studiesToOpen') }}</h6>
-          <p class="text-muted">{{ $t('dashboard.study.aboutToOpen', { count: selectedCount }) }}</p>
-          <p v-if="selection.allMatching" class="text-muted">{{ selectionSummary }}</p>
-          <ul v-else class="selected-items-list">
-            <li v-for="study in selection.rows" :key="study.id">
-              {{ $t('dashboard.study.studyListItem', {
-                name: study.name,
-                workflow: study.workflowName,
-                owner: study.ownerName,
-              }) }}
-            </li>
-          </ul>
-        </div>
-
-        <div v-else-if="selectedMode.mode === 'bulkDelete'" class="confirmation-content delete-warning-container">
-          <h6>{{ $t('dashboard.study.studiesToDelete') }}</h6>
-          <p class="text-muted">{{ $t('dashboard.study.aboutToDelete', { count: selectedCount }) }}</p>
-          <p v-if="selection.allMatching" class="text-muted">{{ selectionSummary }}</p>
-          <ul v-else class="selected-items-list">
-            <li v-for="study in selection.rows" :key="study.id">
-              {{ $t('dashboard.study.studyListItem', {
-                name: study.name,
-                workflow: study.workflowName,
-                owner: study.ownerName,
-              }) }}
-            </li>
-          </ul>
-        </div>
-      </div>
+      <ManageStudiesConfirmStep
+        v-model:notification-settings="notificationSettings"
+        :mode="selectedMode.mode"
+        :selection="selection"
+        :workflow-filter="workflowFilter"
+      />
     </template>
   </StepperModal>
   <ConfirmModal ref="deleteConf"/>
@@ -116,19 +49,12 @@
 
 <script>
 import StepperModal from "@/basic/modal/StepperModal.vue";
-import LoadIcon from "@/basic/Icon.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
-import BackendTable from "@/basic/BackendTable.vue";
 import BasicForm from "@/basic/Form.vue";
-import BasicFilterDropdown from "@/basic/FilterDropdown.vue";
+import ManageStudiesSelectStep from "./ManageStudiesSelectStep.vue";
+import ManageStudiesConfirmStep from "./ManageStudiesConfirmStep.vue";
 import { resolveApiMessage } from "@/assets/utils";
-import {NUMERIC_OPERATORS} from "@/basic/table/searchTokens.js";
-import {
-  applySavedSelection,
-  cloneSelection,
-  emptySelection,
-  selectionRestoreInfo,
-} from "@/basic/table/emptySelection.js";
+import { emptySelection } from "@/basic/table/emptySelection.js";
 
 /**
  * One bulk action per mode. Everything that differs between close / open / delete is a string,
@@ -185,11 +111,10 @@ export default {
   subscribeTable: ["workflow"],
   components: {
     StepperModal,
-    BackendTable,
     BasicForm,
-    BasicFilterDropdown,
+    ManageStudiesSelectStep,
+    ManageStudiesConfirmStep,
     ConfirmModal,
-    LoadIcon,
   },
   emits: ["hide"],
   data() {
@@ -197,25 +122,7 @@ export default {
       selectedMode: { mode: null },
       selection: emptySelection(),
       notificationSettings: { notifySessions: false },
-      studyStepLive: false,
       workflowFilter: "all",
-      // Workflow ids present in the current mode's studies (DISTINCT on the server).
-      workflowIds: [],
-      tableOptions: {
-        striped: true,
-        hover: true,
-        bordered: false,
-        borderless: false,
-        small: false,
-        pagination: {
-          serverSide: true,
-          itemsPerPage: 10,
-          total: 0,
-        },
-        search: true,
-        selectableRows: true,
-        sort: {column: "name", order: "ASC"},
-      },
     };
   },
   computed: {
@@ -231,16 +138,6 @@ export default {
             { value: "bulkOpen", label: this.$t("dashboard.study.openStudies") },
             { value: "bulkDelete", label: this.$t("dashboard.study.deleteStudies") },
           ],
-        },
-      ];
-    },
-    notificationFields() {
-      return [
-        {
-          key: "notifySessions",
-          label: this.$t("dashboard.study.notifyActiveSessions"),
-          type: "switch",
-          required: false,
         },
       ];
     },
@@ -266,107 +163,8 @@ export default {
         true, // Step 3 - confirm delete if applicable
       ];
     },
-    projectId() {
-      return this.$store.getters["settings/getValueAsInt"]("projects.default");
-    },
-    canReadPrivateInformation() {
-      return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view.userPrivateInfo");
-    },
-    /** Project scope + mode, without the Filter Workflows value (that one narrows it further). */
-    baseQueryFilter() {
-      const filter = [
-        {key: "projectId", value: this.projectId},
-        {key: "template", value: false},
-      ];
-      if (this.selectedMode.mode === "bulkClose") {
-        filter.push({key: "closed", value: null});
-      } else if (this.selectedMode.mode === "bulkOpen") {
-        filter.push({key: "closed", value: null, type: "not"});
-      }
-      return filter;
-    },
-    studyQueryFilter() {
-      if (this.workflowFilter === "all") {
-        return this.baseQueryFilter;
-      }
-      return [...this.baseQueryFilter, {key: "workflowId", value: Number(this.workflowFilter)}];
-    },
-    /**
-     * Filter tokens for the columns this table shows. Study name is free text only; Workflow and
-     * User replace the header funnels the client-side table used to have.
-     */
-    studyFilterSchema() {
-      const schema = {
-        id: {label: this.$t("common.id"), type: "numeric", operators: NUMERIC_OPERATORS},
-        workflowName: {label: this.$t("dashboard.study.workflowCol"), type: "text"},
-        createdAt: {label: this.$t("dashboard.study.createdCol"), type: "date"},
-      };
-      if (this.canReadPrivateInformation) {
-        schema.ownerName = {label: this.$t("dashboard.study.userCol"), type: "text"};
-      }
-      return schema;
-    },
-    /** Free text must not reach dashboard-only fields (state / sessions) that are not shown here. */
-    studySearchColumns() {
-      const columns = ["id", "name", "workflowName"];
-      if (this.canReadPrivateInformation) {
-        columns.push("firstName", "lastName");
-      }
-      return columns;
-    },
-    workflowOptions() {
-      return this.workflowIds
-        .map((id) => {
-          const wf = this.$store.getters["table/workflow/get"](id);
-          return {
-            value: id,
-            name: wf?.name || this.$t("dashboard.study.workflowFallback", { id }),
-          };
-        })
-        .sort((a, b) => a.name.localeCompare(b.name));
-    },
-    /** Options for the workflow filter dropdown; values stay strings like the old <select>. */
-    workflowFilterOptions() {
-      return [
-        { value: "all", label: this.$t("dashboard.sessionOverview.allWorkflows") },
-        ...this.workflowOptions.map((wf) => ({ value: wf.value.toString(), label: wf.name })),
-      ];
-    },
-    columns() {
-      return [
-        { name: this.$t("common.id"), key: "id", sortable: true, width: 1 },
-        { name: this.$t("studies.study"), key: "name", sortable: true, multiline: true, width: 3 },
-        // Workflow / User are not study columns — server-side sorting would silently sort by
-        // something else, so they stay unsortable (filter them through the search bar instead).
-        { name: this.$t("dashboard.study.workflowCol"), key: "workflowName", sortable: false, multiline: true, width: 3 },
-        { name: this.$t("dashboard.study.userCol"), key: "ownerName", sortable: false, width: 2 },
-        { name: this.$t("dashboard.study.createdCol"), key: "createdAt", type: "datetime", sortable: true, width: 2 },
-      ];
-    },
     selectedCount() {
       return this.selection.count;
-    },
-    /** Shown instead of a row list when the selection is "everything this query matches". */
-    selectionSummary() {
-      const parts = [];
-      if (this.selectedMode.mode === "bulkClose") {
-        parts.push(this.$t("dashboard.study.allOpenStudies"));
-      } else if (this.selectedMode.mode === "bulkOpen") {
-        parts.push(this.$t("dashboard.study.allClosedStudies"));
-      } else {
-        parts.push(this.$t("dashboard.study.allStudies"));
-      }
-      const workflow = this.workflowOptions.find((o) => o.value.toString() === this.workflowFilter);
-      parts.push(workflow
-        ? this.$t("dashboard.study.workflowNamed", { name: workflow.name })
-        : this.$t("dashboard.study.allWorkflowsInFilter"));
-      if (this.selection.query?.search) {
-        parts.push(this.$t("dashboard.study.searchQuoted", { search: this.selection.query.search }));
-      }
-      if (this.selection.excludeIds.length > 0) {
-        parts.push(this.$t("dashboard.study.unselectedCount", { count: this.selection.excludeIds.length }));
-      }
-      return this.$t("dashboard.study.matchingFilter", { parts: parts.join(", ") });
     },
   },
   watch: {
@@ -380,7 +178,6 @@ export default {
       this.selectedMode = { mode: null };
       this.selection = emptySelection();
       this.workflowFilter = "all";
-      this.workflowIds = [];
       this.notificationSettings = { notifySessions: false };
       this.$refs.manageStudiesModal.open();
     },
@@ -389,66 +186,6 @@ export default {
       // subscribed to study deltas while hidden.
       this.$refs.manageStudiesModal?.reset();
       this.$emit("hide");
-    },
-    onStepChange(step) {
-      if (this.studyStepLive) {
-        const live = this.$refs.studyTable?.getSelection?.();
-        if (live) this.selection = {...live};
-      }
-      this.studyStepLive = false;
-      if (step !== 1) return;
-      this.loadWorkflowOptions();
-      this.$nextTick(() => {
-        this.restoreStudySelection();
-        this.studyStepLive = true;
-      });
-    },
-    restoreStudySelection() {
-      const saved = this.selection;
-      const restore = selectionRestoreInfo(saved);
-      if (!restore) return;
-      applySavedSelection(this.$refs.studyTable, saved, restore);
-    },
-    onSelectionChange() {
-      if (!this.studyStepLive) return;
-      // Snapshot while the table exists: the stepper unmounts it before the confirm step.
-      this.selection = cloneSelection(this.$refs.studyTable?.getSelection());
-    },
-    /**
-     * Workflows that actually occur in the current mode's studies — the same list the client-side
-     * table derived from the Vuex dump, now a DISTINCT next to the list query.
-     */
-    loadWorkflowOptions() {
-      if (!this.selectedMode.mode) {
-        this.workflowIds = [];
-        return;
-      }
-      this.$socket.emit("queryTableDistinct", {
-        table: "study",
-        column: "workflowId",
-        filter: this.baseQueryFilter,
-      }, (res) => {
-        if (!res?.success) {
-          this.workflowIds = [];
-          this.eventBus.emit("toast", {
-            message: resolveApiMessage(res),
-            variant: "danger",
-          });
-          return;
-        }
-        this.workflowIds = res.data?.values || [];
-      });
-    },
-    enrichStudyRow(row) {
-      const workflow = this.$store.getters["table/workflow/get"](row.workflowId);
-      // firstName / lastName are injected by queryTable only for viewers with userPrivateInfo.
-      const ownerParts = [row.firstName, row.lastName].filter(Boolean);
-      return {
-        ...row,
-        name: row.name || this.$t("dashboard.study.studyFallback", { id: row.id }),
-        workflowName: workflow?.name || this.$t("dashboard.study.workflowFallback", { id: row.workflowId ?? "-" }),
-        ownerName: ownerParts.length ? ownerParts.join(" ") : this.$t("dashboard.study.userFallback", { id: row.userId }),
-      };
     },
     /**
      * What the server should act on: either the ids the user ticked, or the query itself plus the
@@ -540,55 +277,6 @@ export default {
 </script>
 
 <style scoped>
-/* Delete warning specific styling */
-.delete-warning-container {
-  border-left-color: #dc3545 !important;
-}
-
-.filters-container {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .75rem 1.5rem;
-  padding: .625rem .875rem;
-  background-color: var(--bs-tertiary-bg);
-  border: 1px solid var(--bs-border-color-translucent);
-  border-radius: var(--care-radius-lg);
-}
-
-.confirmation-container {
-  padding: 1.5rem;
-}
-
-.confirmation-content {
-  background-color: var(--bs-body-bg);
-  border-radius: 0.5rem;
-  padding: 1.5rem;
-  border: 1px solid var(--bs-border-color);
-  box-shadow: 0 2px 4px rgb(var(--care-shadow-rgb) / 0.05);
-}
-
-.confirmation-content h6 {
-  margin-bottom: 1.25rem;
-  font-weight: 700;
-  color: var(--bs-body-color);
-  font-size: 1.1rem;
-}
-
-.confirmation-content .text-muted {
-  margin-bottom: 1.25rem;
-  font-size: 0.95rem;
-  line-height: 1.5;
-}
-
-.confirmation-content .text-muted strong {
-  font-weight: 700;
-  background-color: var(--bs-primary-bg-subtle);
-  padding: 0.125rem 0.5rem;
-  border-radius: 0.25rem;
-  color: var(--bs-primary-text-emphasis);
-}
-
 .mode-selection-container {
   padding: 1.5rem;
   background-color: var(--bs-tertiary-bg);
@@ -599,49 +287,5 @@ export default {
 .mode-selection-container h5 {
   color: var(--bs-body-color);
   font-weight: 600;
-}
-
-.selected-items-list {
-  max-height: 350px;
-  overflow-y: auto;
-  border: 1px solid var(--bs-border-color);
-  border-radius: 0.375rem;
-  padding: 1rem;
-  background-color: var(--bs-body-bg);
-  margin-bottom: 1.5rem;
-  list-style: none;
-}
-
-.selected-items-list li {
-  padding: 0.75rem 0.875rem;
-  border-bottom: 1px solid var(--bs-border-color);
-  font-size: 0.95rem;
-  border-left: 3px solid var(--care-primary);
-  margin-bottom: 0.5rem;
-  background-color: var(--bs-tertiary-bg);
-  border-radius: 0.25rem;
-}
-
-.selected-items-list li:last-child {
-  border-bottom: none;
-  margin-bottom: 0;
-}
-
-/* Scrollbar styling */
-.selected-items-list::-webkit-scrollbar {
-  width: 6px;
-}
-
-.selected-items-list::-webkit-scrollbar-track {
-  background: var(--bs-tertiary-bg);
-}
-
-.selected-items-list::-webkit-scrollbar-thumb {
-  background: var(--bs-secondary-color);
-  border-radius: 3px;
-}
-
-.selected-items-list::-webkit-scrollbar-thumb:hover {
-  background: var(--bs-body-color);
 }
 </style>
