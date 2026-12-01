@@ -3,6 +3,7 @@
     <!-- Preview as in the footer: one slot per possible link, free slots add a link -->
     <div
       class="footer-links-preview"
+      role="group"
       :aria-label="$t('settings.footerLinks.preview')"
     >
       <span
@@ -61,33 +62,36 @@
           >
           <div class="footer-link-actions">
             <BasicButton
-              class="footer-link-action"
-              text=""
-              icon="arrow-up"
-              :title="$t('settings.footerLinks.moveUp')"
+              class="btn-icon btn-sm"
+              :title="$t('ai.actions.moveUp')"
+              :aria-label="$t('ai.actions.moveUp')"
               :disabled="index === 0"
               @click="move(index, -1)"
-            />
+            >
+              <LoadIcon icon-name="arrow-up" />
+            </BasicButton>
             <BasicButton
-              class="footer-link-action"
-              text=""
-              icon="arrow-down"
-              :title="$t('settings.footerLinks.moveDown')"
+              class="btn-icon btn-sm"
+              :title="$t('ai.actions.moveDown')"
+              :aria-label="$t('ai.actions.moveDown')"
               :disabled="index === links.length - 1"
               @click="move(index, 1)"
-            />
+            >
+              <LoadIcon icon-name="arrow-down" />
+            </BasicButton>
             <BasicButton
-              class="footer-link-action is-danger"
-              text=""
-              icon="trash"
+              class="btn-icon btn-icon-danger btn-sm"
               :title="$t('settings.footerLinks.remove')"
+              :aria-label="$t('settings.footerLinks.remove')"
               @click="remove(index)"
-            />
+            >
+              <LoadIcon icon-name="trash" />
+            </BasicButton>
           </div>
         </div>
         <div
           v-if="errorsOf(index).length"
-          class="invalid-feedback d-block"
+          class="feedback-invalid invalid"
         >
           {{ errorsOf(index).map(errorText).join(' ') }}
         </div>
@@ -124,6 +128,7 @@
 
 <script>
 import BasicButton from "@/basic/Button.vue";
+import LoadIcon from "@/basic/Icon.vue";
 import FooterLinkIcon from "@/basic/icon/FooterLinkIcon.vue";
 import FooterIconPicker from "./FooterIconPicker.vue";
 import {
@@ -139,7 +144,7 @@ import {
  */
 export default {
   name: "FooterLinksEditor",
-  components: { BasicButton, FooterLinkIcon, FooterIconPicker },
+  components: { BasicButton, LoadIcon, FooterLinkIcon, FooterIconPicker },
   props: {
     modelValue: { type: String, default: "" },
   },
@@ -320,12 +325,12 @@ export default {
 }
 
 .footer-link-title {
-  flex: 0 1 11rem;
+  flex: 2 1 0;
   min-width: 0;
 }
 
 .footer-link-url {
-  flex: 1 1 auto;
+  flex: 3 1 0;
   min-width: 0;
 }
 
@@ -335,43 +340,12 @@ export default {
   gap: 2px;
 }
 
-/* Plain icon buttons without a frame */
-.footer-link-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--care-radius-sm);
-  color: var(--bs-secondary-color);
-  background: transparent;
-}
-
-.footer-link-action:hover:not(:disabled) {
-  color: var(--bs-body-color);
-  background: var(--bs-secondary-bg);
-}
-
-.footer-link-action.is-danger:hover:not(:disabled) {
-  color: var(--bs-danger);
-}
-
-/* Not possible right now (first / last link): a faded icon, nothing that invites a click */
-.footer-link-action:disabled {
-  border: 0;
-  background: transparent;
-  color: var(--bs-secondary-color);
-  opacity: .25;
-}
-
 .footer-links-footer {
   display: flex;
   gap: .5rem;
 }
 
-/* Narrow settings column: title and address get their own line */
+/* Narrow settings column: title and address get their own line below the buttons */
 @media (max-width: 575.98px) {
   .footer-link-fields {
     flex-wrap: wrap;
@@ -379,7 +353,12 @@ export default {
 
   .footer-link-title,
   .footer-link-url {
+    order: 1;
     flex: 1 1 100%;
+  }
+
+  .footer-link-actions {
+    margin-left: auto;
   }
 }
 </style>

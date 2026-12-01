@@ -3,10 +3,10 @@
  * - links: up to 5 `{title, url, icon}`, shown in the footer
  * - icons: the admin's uploaded images ("My icons"), up to 20, kept for reuse
  * A plain array (first version of the setting) is read as `{links: array, icons: []}`.
- * *
+ *
  * icon is one of
  * - `bi:<name>`   a Bootstrap icon
- * - `care:docs`   CARE's own "DOCS" page icon (drawn in AppFooter.vue)
+ * - `care:docs`   CARE's own "DOCS" page icon (drawn in FooterLinkIcon.vue)
  * - `data:image/(png|jpeg|webp|svg+xml);base64,...`  an uploaded image
  *
  * Same rules as backend/utils/helper/footerLinks.js, which checks them again on save
