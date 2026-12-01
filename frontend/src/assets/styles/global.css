@@ -250,6 +250,8 @@ html .btn-icon {
   --bs-btn-active-color: var(--bs-emphasis-color);
   --bs-btn-active-bg: var(--care-hover);
   --bs-btn-active-border-color: transparent;
+  --bs-btn-disabled-color: var(--bs-tertiary-color);
+  --bs-btn-disabled-border-color: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
