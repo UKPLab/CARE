@@ -20,8 +20,10 @@ The search bar does two things at the same time:
 contains it (upper/lower case does not matter). The text is matched as one piece:
 ``final review`` finds *"Final Review 2025"*, but not *"review (final)"*.
 
-**Filters.** A filter is shown as a small grey chip, e.g. ``Status = Running`` or
-``Sessions ≥ 3``. Each filter checks one column.
+**Filters.** A filter is shown as a small grey chip that reads like a sentence, e.g.
+*Status is Running*, *Service is not empty* or *Sessions ≥ 3*. Each filter checks one column.
+Hover a chip to see the same filter as text (``state:=running``), which is what you can type
+or copy.
 
 Free text and all filters are combined: a row is shown only if it matches **all** of them.
 
@@ -37,6 +39,8 @@ Adding a filter with the mouse
 
 The chip appears and the table updates.
 
+- **Add another value** to a filter: pick the same column again (it says *add another value*)
+  and choose a second value. The two are combined into one chip, see below.
 - **Change** a filter: click on the chip. It turns into text you can edit; press :kbd:`Enter`.
 - **Remove** a filter: click the **×** on the chip, or press :kbd:`Backspace` in an empty search bar.
 - **Remove everything**: click the **×** button on the right of the search bar.
@@ -89,9 +93,9 @@ Filter operators
      - Text: the cell contains this text (``name:~draft`` finds *"Draft 2"* and *"old draft"*).
        List: the cell contains all items of the list.
    * - ``%``
-     - contains any
-     - The cell contains **at least one** of the listed values. Use this to select several
-       values at once.
+     - is any of
+     - The cell has **at least one** of the values. Use this to select several values at once:
+       pick *is any of* and type the values separated by commas (``running, closed``).
 
 Which operators are offered depends on the column:
 
@@ -125,7 +129,31 @@ has ``%``.
 Several values at once: lists
 -----------------------------
 
-Write several values in square brackets, separated by commas:
+The easiest way: add the same column again. Picking *Status = running* and then
+*Status = closed* gives **one** chip, *Status is Running or Closed*, which shows rows with
+either value. The same works when you type ``state:=running state:=closed``.
+
+.. list-table:: Adding a second value to a column that already has a chip
+   :header-rows: 1
+   :widths: 30 30 40
+
+   * - Chip
+     - Added
+     - Result
+   * - ``= A``
+     - ``= B``
+     - ``% [A, B]``: A **or** B
+   * - ``% [A, B]``
+     - ``= C``
+     - ``% [A, B, C]``
+   * - ``!= A``
+     - ``!= B``
+     - ``!= [A, B]``: neither A nor B
+   * - anything else (e.g. ``≥ 3`` and then ``< 10``, or *contains*)
+     -
+     - the new filter replaces the old one
+
+You can also write several values in square brackets, separated by commas:
 
 .. code-block:: text
 
@@ -138,9 +166,9 @@ Write several values in square brackets, separated by commas:
     When you type the whole filter at once (``column:operator value``), write the list
     **without spaces**, or put it in quotes when a value contains a space:
     ``state:%"[running, not started]"``. After picking the column and operator with the mouse,
-    you only type the value, and spaces after the commas are fine: ``[running, closed]``.
+    you only type the value, and spaces after the commas are fine: ``running, closed``.
 
-**For selecting several values you almost always want** ``%`` (*contains any*):
+**For selecting several values you almost always want** ``%`` (*is any of*):
 ``state:%[running,closed]`` shows the studies that are running **or** closed.
 
 A list works with ``=``, ``!=``, ``~`` and ``%``, and each of them reads the list differently:
