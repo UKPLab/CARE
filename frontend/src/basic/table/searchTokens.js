@@ -226,12 +226,6 @@ export function parseBracketList(text) {
   };
 }
 
-function operatorDisplay(operator, t) {
-  const key = OPERATOR_LABEL_KEYS[operator];
-  if (key) return t(key);
-  return OPERATOR_LABELS[operator] || operator;
-}
-
 function yesNoLabels(t) {
   return {yes: t("common.yes"), no: t("common.no")};
 }
@@ -388,7 +382,11 @@ export function coerceValue(schema, key, raw, t, operator = "=") {
     if (isMissingItem(value)) {
       return [null];
     }
-    const parsed = parseBracketList(value);
+    // "is any of": `warn, error` is the same as `[warn, error]`.
+    const listText = operator === "%" && value.includes(",") && !value.startsWith("[")
+      ? `[${value}]`
+      : value;
+    const parsed = parseBracketList(listText);
     if (parsed?.invalid) {
       return null;
     }
@@ -404,6 +402,61 @@ export function coerceValue(schema, key, raw, t, operator = "=") {
     }
   }
   return coerceScalar(schema, key, value, t);
+}
+
+// A second value for a column that already has a chip: these operators merge into one list chip.
+// `=` and `%` become "any of" (`%`), `!=` stays "none of". Anything else replaces the old chip.
+const MERGE_INTO = {"=": "%", "%": "%", "!=": "!="};
+
+/** Items of a chip value for merging: a scalar, or a list (`=` only when it holds one item). */
+function mergeItems(token) {
+  if (!Array.isArray(token.value)) return [token.value];
+  // `=` with a list is "exactly this set"; only a one-item list (`=null`) reads as one value.
+  if (token.operator === "=" && token.value.length !== 1) return null;
+  return token.value;
+}
+
+/**
+ * Whether another value for this chip's column would be merged into it.
+ * @param {Object} schema
+ * @param {{key: string, operator: string, value: *}} token
+ * @returns {boolean}
+ */
+export function canMergeInto(schema, token) {
+  const target = MERGE_INTO[token?.operator];
+  return !!target && operatorsFor(schema, token.key).includes(target) && mergeItems(token) !== null;
+}
+
+/**
+ * One chip for two chips of the same column: `level:=warn` + `level:=error` →
+ * `level:%[warn,error]` (any of), `x:!=a` + `x:!=b` → `x:!=[a,b]` (none of). Values are
+ * kept in order without duplicates.
+ * @returns {{key, operator, value}|null} the merged chip, or null when the new chip should
+ *   replace the old one (other operators, e.g. `>=` then `<`, or `~` text)
+ */
+export function mergeTokens(schema, existing, incoming) {
+  if (!existing || !incoming || existing.key !== incoming.key) return null;
+  if (!canMergeInto(schema, existing)) return null;
+  const target = MERGE_INTO[existing.operator];
+  if (MERGE_INTO[incoming.operator] !== target) return null;
+  const added = mergeItems(incoming);
+  if (added === null) return null;
+  const seen = new Set();
+  const value = [...mergeItems(existing), ...added].filter((item) => {
+    const id = item === null ? "\u0000null" : String(item);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+  // The same value again: keep the chip as it was.
+  if (value.length === 1) return {key: existing.key, operator: existing.operator, value: existing.value};
+  return {key: existing.key, operator: target, value};
+}
+
+/** Values already in a mergeable chip, to leave out of its value dropdown. */
+export function mergedValues(schema, token) {
+  if (!canMergeInto(schema, token)) return [];
+  return mergeItems(token);
 }
 
 /**
@@ -459,13 +512,61 @@ export function displayValue(schema, token, t) {
   return displayScalar(schema, token.key, token.value, t);
 }
 
+const CHIP_LABELS = "common.searchChip";
+
+/** "A, B or C" (`disjunction`) / "A, B and C" (`conjunction`) in the given language. */
+function joinList(items, locale, type) {
+  if (items.length < 2) return items[0] ?? "";
+  try {
+    return new Intl.ListFormat(locale || undefined, {style: "long", type}).format(items);
+  } catch (_error) {
+    return items.join(", ");
+  }
+}
+
 /**
- * Label drawn on the chip: column name, operator, and the display value.
+ * Label drawn on the chip, as a short phrase: "Level is Warning or Error", "Service is not
+ * empty", "Time from 1 Dec, 14:00 to 1 Dec, 15:00", "Sessions ≥ 3". The copyable / editable text
+ * of the chip stays `serializeToken` (`level:%[warn,error]`).
+ * @param {Object} schema
+ * @param {{key: string, operator: string, value: *}} token
+ * @param {Function} t vue-i18n translate
+ * @param {string} [locale] current language, for joining lists
  * @returns {string}
  */
-export function tokenLabel(schema, token, t) {
-  const operator = operatorDisplay(token.operator, t);
-  return `${keyLabel(schema, token.key)} ${operator} ${displayValue(schema, token, t)}`;
+export function tokenLabel(schema, token, t, locale) {
+  const key = keyLabel(schema, token.key);
+  const type = ownEntry(schema, token.key)?.type;
+  const isDate = type === "date" || type === "datetime";
+  const values = Array.isArray(token.value) ? token.value : [token.value];
+  // `null` reads as "empty", lists as "A, B or C" / "A, B and C" in the current language.
+  const shown = values.map((item) => (
+    item === null ? t(`${CHIP_LABELS}.empty`) : displayScalar(schema, token.key, item, t)
+  ));
+  const anyOf = joinList(shown, locale, "disjunction");
+  const allOf = joinList(shown, locale, "conjunction");
+  const label = (name, params) => t(`${CHIP_LABELS}.${name}`, {key, ...params});
+  const compare = (operator) => label("compare", {
+    operator: isDate ? t(DATE_OPERATOR_HINTS[operator]) : (OPERATOR_LABELS[operator] || operator),
+    value: anyOf,
+  });
+
+  switch (token.operator) {
+    case "..":
+      return label("range", {from: shown[0], to: shown[1]});
+    case "=":
+      if (isDate) return compare("=");
+      // `=` with several items: the cell holds exactly these (multi-value cells such as roles).
+      return values.length > 1 ? label("isExactly", {value: allOf}) : label("is", {value: anyOf});
+    case "%":
+      return isDate ? compare("=") : label("is", {value: anyOf});
+    case "!=":
+      return label("isNot", {value: anyOf});
+    case "~":
+      return values.length > 1 ? label("has", {value: allOf}) : label("contains", {value: anyOf});
+    default:
+      return compare(token.operator);
+  }
 }
 
 /** Canonical text for one value in the copied query. Booleans stay yes/no, not Ja/Nein. */

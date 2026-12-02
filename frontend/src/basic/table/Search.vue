@@ -42,6 +42,7 @@
         <span
           v-else
           class="badge rounded-pill token-chip d-inline-flex align-items-center gap-1"
+          :title="chipTitle(token)"
           @click.stop="expandToken(index, 'end')"
         >
           {{ chipLabel(token) }}
@@ -116,7 +117,7 @@
             @mousedown.prevent="pickSuggestion(suggestion)"
             @mouseenter="onSuggestionHover(index)"
           >
-            <span :class="{'token-suggestion-symbol': !!suggestion.hint}">{{ suggestion.label }}</span>
+            <span :class="{'token-suggestion-symbol': suggestion.type === 'operator'}">{{ suggestion.label }}</span>
             <span
               v-if="suggestion.hint"
               class="token-suggestion-hint"
@@ -190,7 +191,6 @@ import DatetimePicker from "@/basic/form/DatetimePicker.vue";
 import BasicButton from "@/basic/Button.vue";
 import {
   OPERATOR_LABELS,
-  OPERATOR_LABEL_KEYS,
   OPERATOR_HINTS,
   DATE_OPERATOR_HINTS,
   coerceValue,
@@ -202,6 +202,9 @@ import {
   parseQuery,
   parseIsoDate,
   parseDateTime,
+  canMergeInto,
+  mergeTokens,
+  mergedValues,
   parseToken,
   PENDING_TOKEN_PATTERN,
   serializeToken,
@@ -273,24 +276,19 @@ export default {
     },
     inputPlaceholder() {
       // A picked operator on a typed-value key (Sessions ≥ …) is not a filter until a value arrives.
-      if (this.stage === "value" && this.pending.key) {
+      // Plain words for what to type; no list syntax ([1,2], null). Several values: "is any of"
+      // with commas, or add the column again.
+      if (this.stage === "value" && this.pending.key && needsTypedValue(this.schema, this.pending.key)) {
         const operator = this.pending.operator || defaultOperator(this.schema, this.pending.key);
-        let listHint = "";
-        if (operator === "=") listHint = this.$t("common.typeExactListHint");
-        else if (operator === "!=") listHint = this.$t("common.typeNoneOfHint");
-        else if (operator === "~") listHint = this.$t("common.typeContainsListHint");
-        else if (operator === "%") listHint = this.$t("common.typeContainsAnyListHint");
-        if (needsTypedValue(this.schema, this.pending.key)) {
-          const type = this.schema[this.pending.key].type;
-          let hint = this.$t("common.typeValueHint");
-          if (type === "numeric") hint = this.$t("common.typeNumberHint");
-          else if (type === "date") hint = this.$t("common.typeDateHint");
-          else if (type === "datetime") {
-            hint = this.$t(operator === ".." ? "common.typeDateTimeRangeHint" : "common.typeDateTimeHint");
-          }
-          if (type === "date" || type === "datetime" || !listHint) return hint;
-          return `${hint}. ${listHint}`;
+        const type = this.schema[this.pending.key].type;
+        if (type === "date") return this.$t("common.typeDateHint");
+        if (type === "datetime") {
+          return this.$t(operator === ".." ? "common.typeDateTimeRangeHint" : "common.typeDateTimeHint");
         }
+        if (operator === "%") return this.$t("common.typeAnyOfHint");
+        if (operator === "!=") return this.$t("common.typeExcludeHint");
+        if (operator === "~") return this.$t("common.typeContainsHint");
+        return this.$t(type === "numeric" ? "common.typeNumberHint" : "common.typeValueHint");
       }
       if (this.tokens.length > 0 || this.pending.key) return "";
       return this.hasSchema ? this.$t("common.searchOrFilter") : (this.placeholder || this.$t("common.typeToFilter"));
@@ -324,10 +322,12 @@ export default {
     },
     pendingLabel() {
       if (!this.pending.key) return "";
-      const operator = this.pending.operator
-        ? (OPERATOR_LABEL_KEYS[this.pending.operator]
-          ? this.$t(OPERATOR_LABEL_KEYS[this.pending.operator])
-          : (OPERATOR_LABELS[this.pending.operator] || this.pending.operator))
+      // Words, like the chip it becomes: "Level is", "Created on or after", "Time between".
+      const type = this.schema[this.pending.key]?.type;
+      const hints = type === "date" || type === "datetime" ? DATE_OPERATOR_HINTS : OPERATOR_HINTS;
+      const op = this.pending.operator;
+      const operator = op
+        ? (hints[op] ? this.$t(hints[op]) : (OPERATOR_LABELS[op] || op))
         : "";
       return `${keyLabel(this.schema, this.pending.key)} ${operator}`.trim();
     },
@@ -347,14 +347,25 @@ export default {
           }));
       }
       if (this.stage === "value" && this.pending.key) {
+        // Values the column's chip already has are not offered again.
+        const existing = this.tokens.find((token) => token.key === this.pending.key);
+        const taken = existing ? mergedValues(this.schema, existing).map((item) => String(item)) : [];
         return optionsFor(this.schema, this.pending.key, this.$t.bind(this))
+          .filter((option) => !taken.includes(String(option.value)))
           .filter((option) => this.matchesDraft(option.label))
           .map((option) => ({type: "value", value: option.value, label: option.label}));
       }
+      // A column with a chip comes back when another value would be merged into that chip.
       return Object.keys(this.schema)
-        .filter((key) => !this.tokens.some((token) => token.key === key))
-        .filter((key) => this.matchesDraft(keyLabel(this.schema, key)) || this.matchesDraft(key))
-        .map((key) => ({type: "key", value: key, label: keyLabel(this.schema, key)}));
+        .map((key) => ({key, token: this.tokens.find((token) => token.key === key)}))
+        .filter(({token}) => !token || canMergeInto(this.schema, token))
+        .filter(({key}) => this.matchesDraft(keyLabel(this.schema, key)) || this.matchesDraft(key))
+        .map(({key, token}) => ({
+          type: "key",
+          value: key,
+          label: keyLabel(this.schema, key),
+          hint: token ? this.$t("common.searchAddValue") : "",
+        }));
     },
     showDatePicker() {
       return this.stage === "value"
@@ -448,8 +459,12 @@ export default {
     clearTimeout(this.copiedTimer);
   },
   methods: {
+    /** Copyable text of a chip (`level:%[warn,error]`), shown on hover next to the readable label. */
+    chipTitle(token) {
+      return serializeToken(this.schema, token);
+    },
     chipLabel(token) {
-      return tokenLabel(this.schema, token, this.$t.bind(this));
+      return tokenLabel(this.schema, token, this.$t.bind(this), this.$i18n?.locale);
     },
     matchesDraft(label) {
       const needle = this.draft.trim().toLowerCase();
@@ -1007,13 +1022,17 @@ export default {
       tokens.forEach((token) => this.addToken(token));
       this.draft = text.length > 0 ? `${text.join(" ")} ` : "";
     },
-    /** One token per key in this version — a second pick replaces the first. */
+    /**
+     * One chip per column. A second value is merged into it when it can be (`=` + `=` → any of,
+     * `!=` + `!=` → none of, see mergeTokens); otherwise it replaces the chip.
+     */
     addToken(token) {
       const index = this.tokens.findIndex((existing) => existing.key === token.key);
       if (index === -1) {
         this.tokens.push({...token, uid: this.nextUid()});
       } else {
-        this.tokens.splice(index, 1, {...token, uid: this.tokens[index].uid});
+        const merged = mergeTokens(this.schema, this.tokens[index], token);
+        this.tokens.splice(index, 1, {...(merged || token), uid: this.tokens[index].uid});
       }
       this.emitUpdate();
     },
