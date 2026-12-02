@@ -84,21 +84,21 @@ function resolveLinkExpiry({ expiryHours, expiresAt } = {}, now = Date.now()) {
 }
 
 /**
- * Issue a new password token for a user and email them a link to set their password.
- * Replaces any token the user had before, so older links stop working.
+ * Email a user an existing link to set their password.
  *
  * @param {Server} server Main server instance
  * @param {Object} user User row; needs id, email and userName
  * @param {Object} mail
+ * @param {string} mail.link Link to set the password
+ * @param {string} mail.baseUrl Base URL of the app, for templates
  * @param {number} mail.expiryHours How long the link stays valid
  * @param {string} mail.settingKey Template setting key, e.g. "email.template.passwordReset"
  * @param {string} mail.fallbackKey Fallback file name in files/email-fallbacks, e.g. "passwordReset"
  * @param {Object} [mail.context] Extra template/fallback values
  * @returns {Promise<void>}
- * @throws {Error} If storing the token or sending the mail fails
+ * @throws {Error} If sending the mail fails
  */
-async function sendPasswordLinkMail(server, user, { expiryHours, settingKey, fallbackKey, context = {} }) {
-    const { link, baseUrl } = await issuePasswordLink(server, user, expiryHours);
+async function mailPasswordLink(server, user, { link, baseUrl, expiryHours, settingKey, fallbackKey, context = {} }) {
     const content = await getEmailContent(settingKey, fallbackKey, {
         userId: user.id,
         userName: user.userName,
@@ -109,6 +109,21 @@ async function sendPasswordLinkMail(server, user, { expiryHours, settingKey, fal
     }, server.db.models, server.logger);
 
     await server.sendMail(user.email, content.subject, content.body, { isHtml: content.isHtml });
+}
+
+/**
+ * Issue a new password token for a user and email them a link to set their password.
+ * Replaces any token the user had before, so older links stop working.
+ *
+ * @param {Server} server Main server instance
+ * @param {Object} user User row; needs id, email and userName
+ * @param {Object} mail Same as mailPasswordLink, without link and baseUrl
+ * @returns {Promise<void>}
+ * @throws {Error} If storing the token or sending the mail fails
+ */
+async function sendPasswordLinkMail(server, user, mail) {
+    const { link, baseUrl } = await issuePasswordLink(server, user, mail.expiryHours);
+    await mailPasswordLink(server, user, { ...mail, link, baseUrl });
 }
 
 /**
@@ -199,6 +214,7 @@ module.exports = {
     formatExpiryDate,
     formatLinkValidity,
     isValidSetupLinkHours,
+    mailPasswordLink,
     normalizeUserIds,
     resolveLinkExpiry,
     sendInitialPasswordMail,

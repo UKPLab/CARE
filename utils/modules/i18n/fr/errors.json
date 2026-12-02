@@ -320,7 +320,7 @@
         "userHasNoInitialPassword": "Aucun mot de passe initial n'est enregistré pour cet utilisateur.",
         "failedToCreatePasswordLink": "Échec de la création du lien de configuration du mot de passe.",
         "invalidShareMode": "Choisissez de partager le mot de passe ou un lien de configuration du mot de passe.",
-        "invalidLinkDelivery": "Choisissez d'envoyer le lien par e-mail ou de le copier."
+        "passwordLinkExpired": "Ce lien a expiré ou a été remplacé. Générez-en un nouveau."
     },
     "submission": {
         "notFound": "Travail avec l'ID {submissionId} introuvable",

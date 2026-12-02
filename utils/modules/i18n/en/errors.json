@@ -320,7 +320,7 @@
         "userHasNoInitialPassword": "No initial password is stored for this user.",
         "failedToCreatePasswordLink": "Failed to create the password setup link.",
         "invalidShareMode": "Choose whether to share the password or a password setup link.",
-        "invalidLinkDelivery": "Choose whether to email the link or copy it."
+        "passwordLinkExpired": "This link has expired or was replaced. Generate a new one."
     },
     "submission": {
         "notFound": "Submission with id {submissionId} not found",

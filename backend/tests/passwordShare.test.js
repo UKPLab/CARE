@@ -1,4 +1,4 @@
-const { decodeToken } = require("../webserver/auth/utils.js");
+const { decodeToken, generateToken } = require("../webserver/auth/utils.js");
 const {
     formatExpiryDate,
     formatLinkValidity,
@@ -50,12 +50,14 @@ function createSocket(server, { admin = true } = {}) {
         logger: server.logger,
         socket: { emit: jest.fn() },
         isAdmin: jest.fn(async () => admin),
+        getLinkUser: UserSocket.prototype.getLinkUser,
     };
 }
 
 const sendPasswordMail = (ctx, data) => UserSocket.prototype.sendPasswordMail.call(ctx, data, {});
 const shareLoginMoodle = (ctx, data) => UserSocket.prototype.shareLoginMoodle.call(ctx, data, {});
 const createPasswordLink = (ctx, data) => UserSocket.prototype.createPasswordLink.call(ctx, data, {});
+const sendPasswordLink = (ctx, data) => UserSocket.prototype.sendPasswordLink.call(ctx, data, {});
 
 describe("passwordShare helpers", () => {
     test("accepts whole hours from 1 hour to 180 days only", () => {
@@ -333,14 +335,11 @@ describe("exact expiry dates in the socket events", () => {
 });
 
 describe("UserSocket.createPasswordLink", () => {
-    const users = [
-        { id: 1, email: "one@example.com", userName: "one" },
-        { id: 2, email: null, userName: "two" },
-    ];
+    const users = [{ id: 1, email: "one@example.com", userName: "one" }];
 
-    test("copy returns a working link for the admin to pass on, no mail", async () => {
+    test("returns a working link for the admin to copy or send, no mail", async () => {
         const server = createServer(users);
-        const result = await createPasswordLink(createSocket(server), { userId: 1, delivery: "copy", expiryHours: 48 });
+        const result = await createPasswordLink(createSocket(server), { userId: 1, expiryHours: 48 });
 
         const token = server.calls.find((c) => c[0] === "updateById")[2].resetToken;
         expect(result).toEqual({ link: `http://care.test/reset-password?token=${token}`, validity: "for 2 days" });
@@ -348,35 +347,52 @@ describe("UserSocket.createPasswordLink", () => {
         expect(server.sendMail).not.toHaveBeenCalled();
     });
 
-    test("email sends the admin reset text and does not return the link", async () => {
-        const server = createServer(users);
-        const result = await createPasswordLink(createSocket(server), { userId: 1, delivery: "email", expiryHours: 24 });
-
-        expect(result).toEqual({ validity: "for 1 day" });
-        const [, to, subject, body] = server.calls.find((c) => c[0] === "sendMail");
-        expect(to).toBe("one@example.com");
-        expect(subject).toBe("CARE - Set a new password");
-        expect(body).toContain("An administrator created a link");
-        expect(body).toContain("This link is valid for 1 day.");
-        expect(body).not.toMatch(/\{\{\w+\}\}/);
-    });
-
     test.each([
-        [{ admin: false }, { userId: 1, delivery: "copy", expiryHours: 48 }, "errors.users.adminAccessRequired"],
-        [{}, { userId: 1, delivery: "sms", expiryHours: 48 }, "errors.users.invalidLinkDelivery"],
-        [{}, { userId: 1, delivery: "copy" }, "errors.users.invalidLinkValidity"],
-        [{}, { userId: 99, delivery: "copy", expiryHours: 48 }, "errors.users.userNotFound"],
-        [{}, { userId: 2, delivery: "email", expiryHours: 48 }, "errors.users.userHasNoEmail"],
+        [{ admin: false }, { userId: 1, expiryHours: 48 }, "errors.users.adminAccessRequired"],
+        [{}, { userId: 1 }, "errors.users.invalidLinkValidity"],
+        [{}, { userId: 99, expiryHours: 48 }, "errors.users.userNotFound"],
     ])("rejects %j %j", async (socketOpts, data, key) => {
         const server = createServer(users);
         await expect(createPasswordLink(createSocket(server, socketOpts), data)).rejects.toMatchObject({ message: key });
         expect(server.calls).toHaveLength(0);
     });
+});
 
-    test("email refuses without a mail service, before creating a link", async () => {
-        const server = createServer(users);
+describe("UserSocket.sendPasswordLink", () => {
+    const linkFor = (hours) => ({ id: 1, email: "one@example.com", userName: "one", resetToken: generateToken(hours) });
+
+    test("emails the link already created, without replacing it", async () => {
+        const user = linkFor(24);
+        const server = createServer([user]);
+        const result = await sendPasswordLink(createSocket(server), { userId: 1 });
+
+        const validity = `until ${formatExpiryDate(decodeToken(user.resetToken).expiryTime)}`;
+        expect(result).toEqual({ validity });
+        expect(server.calls.filter((c) => c[0] === "updateById")).toHaveLength(0);
+        const [, to, subject, body] = server.calls.find((c) => c[0] === "sendMail");
+        expect(to).toBe("one@example.com");
+        expect(subject).toBe("CARE - Set a new password");
+        expect(body).toContain(`http://care.test/reset-password?token=${user.resetToken}`);
+        expect(body).toContain(`This link is valid ${validity}.`);
+        expect(body).not.toMatch(/\{\{\w+\}\}/);
+    });
+
+    test.each([
+        [{ admin: false }, linkFor(24), "errors.users.adminAccessRequired"],
+        [{}, { ...linkFor(24), id: 2 }, "errors.users.userNotFound"],
+        [{}, { ...linkFor(24), email: null }, "errors.users.userHasNoEmail"],
+        [{}, { ...linkFor(24), resetToken: null }, "errors.users.passwordLinkExpired"],
+        [{}, linkFor(-1), "errors.users.passwordLinkExpired"],
+    ])("rejects %j %j", async (socketOpts, user, key) => {
+        const server = createServer([user]);
+        await expect(sendPasswordLink(createSocket(server, socketOpts), { userId: 1 })).rejects.toMatchObject({ message: key });
+        expect(server.calls).toHaveLength(0);
+    });
+
+    test("refuses without a mail service", async () => {
+        const server = createServer([linkFor(24)]);
         server.mailer = null;
-        await expect(createPasswordLink(createSocket(server), { userId: 1, delivery: "email", expiryHours: 48 }))
+        await expect(sendPasswordLink(createSocket(server), { userId: 1 }))
             .rejects.toMatchObject({ message: "errors.users.mailServiceDisabled" });
         expect(server.calls).toHaveLength(0);
     });

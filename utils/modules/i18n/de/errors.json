@@ -320,7 +320,7 @@
     "userHasNoInitialPassword": "Für diese Person ist kein Initialpasswort gespeichert.",
     "failedToCreatePasswordLink": "Der Link zum Einrichten des Passworts konnte nicht erstellt werden.",
     "invalidShareMode": "Bitte wählen Sie, ob das Passwort oder ein Link zum Einrichten des Passworts geteilt werden soll.",
-    "invalidLinkDelivery": "Bitte wählen Sie, ob der Link per E-Mail gesendet oder kopiert werden soll."
+    "passwordLinkExpired": "Dieser Link ist abgelaufen oder wurde ersetzt. Bitte erzeugen Sie einen neuen."
   },
   "submission": {
     "notFound": "Einreichung mit ID {submissionId} nicht gefunden",

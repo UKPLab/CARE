@@ -4,9 +4,10 @@ const {v4: uuidv4} = require("uuid");
 const {inject} = require("../../utils/helper/generic");
 const _ = require("lodash");
 const {Op} = require("sequelize");
-const { genPwdHash, genSalt, issuePasswordLink } = require("../auth/utils.js");
+const { decodeToken, genPwdHash, genSalt, issuePasswordLink, passwordLink } = require("../auth/utils.js");
 const {
-    SHARE_MODES, buildMoodleLoginFeedback, normalizeUserIds, resolveLinkExpiry, sendInitialPasswordMail, sendPasswordLinkMail,
+    SHARE_MODES, buildMoodleLoginFeedback, formatExpiryDate, mailPasswordLink, normalizeUserIds, resolveLinkExpiry,
+    sendInitialPasswordMail, sendPasswordLinkMail,
 } = require("../utils/passwordShare.js");
 
 const MONITOR_USERS_ROOM = "room:monitor:users";
@@ -272,41 +273,47 @@ class UserSocket extends Socket {
 
     /**
      * Creates a link for one user to set a new password, as an alternative to the admin typing a password.
-     * The link is either emailed to the user or returned so the admin can pass it on themselves.
+     * The admin can copy it or email it with userSendPasswordLink.
      * Replaces any earlier link; the user's current password keeps working until they use the link.
      *
      * @socketEvent userCreatePasswordLink
      * @param {Object} data
      * @param {number} data.userId User the link is for
-     * @param {'email'|'copy'} data.delivery Email the link to the user, or return it to the admin
      * @param {number} [data.expiryHours] Preset link validity in hours
      * @param {string} [data.expiresAt] Exact link expiry date, ISO string; used instead of expiryHours
      * @param {Object} options
-     * @returns {Promise<{link?: string, validity: string}>} The link (only for delivery "copy") and its validity as text
-     * @throws {TranslatableError} If the requester is not an admin, the input is invalid, the user is not found,
-     *   or for email: the user has no email address or no mail service is configured
+     * @returns {Promise<{link: string, validity: string}>} The link and its validity as text
+     * @throws {TranslatableError} If the requester is not an admin, the validity is invalid or the user is not found
      */
     async createPasswordLink(data, options) {
         if (!(await this.isAdmin())) {
             throw new TranslatableError("errors.users.adminAccessRequired");
         }
-        if (!["email", "copy"].includes(data?.delivery)) {
-            throw new TranslatableError("errors.users.invalidLinkDelivery");
-        }
         const expiry = resolveLinkExpiry(data);
         if (!expiry) {
             throw new TranslatableError("errors.users.invalidLinkValidity");
         }
-        const user = Number.isInteger(data.userId) ? await this.models["user"].getById(data.userId) : null;
-        if (!user) {
-            throw new TranslatableError("errors.users.userNotFound");
-        }
+        const user = await this.getLinkUser(data);
+        const { link } = await issuePasswordLink(this.server, user, expiry.hours);
+        return { link, validity: expiry.validity };
+    }
 
-        if (data.delivery === "copy") {
-            const { link } = await issuePasswordLink(this.server, user, expiry.hours);
-            return { link, validity: expiry.validity };
+    /**
+     * Emails a user the link to set a password that was last created for them, without replacing it.
+     *
+     * @socketEvent userSendPasswordLink
+     * @param {Object} data
+     * @param {number} data.userId User to email
+     * @param {Object} options
+     * @returns {Promise<{validity: string}>} The link's validity as text, "until yyyy/mm/dd HH:mm (zone)"
+     * @throws {TranslatableError} If the requester is not an admin, the user is not found, has no email address
+     *   or no unexpired link, or no mail service is configured
+     */
+    async sendPasswordLink(data, options) {
+        if (!(await this.isAdmin())) {
+            throw new TranslatableError("errors.users.adminAccessRequired");
         }
-
+        const user = await this.getLinkUser(data);
         if (!user.email) {
             throw new TranslatableError("errors.users.userHasNoEmail");
         }
@@ -314,13 +321,35 @@ class UserSocket extends Socket {
         if (!this.server.mailer) {
             throw new TranslatableError("errors.users.mailServiceDisabled");
         }
-        await sendPasswordLinkMail(this.server, user, {
-            expiryHours: expiry.hours,
+        const token = user.resetToken ? decodeToken(user.resetToken) : null;
+        if (!token?.isValid || token.expired) {
+            throw new TranslatableError("errors.users.passwordLinkExpired");
+        }
+
+        const validity = `until ${formatExpiryDate(token.expiryTime)}`;
+        const { link, baseUrl } = await passwordLink(this.server, user.resetToken);
+        await mailPasswordLink(this.server, user, {
+            link,
+            baseUrl,
+            expiryHours: (token.expiryTime - Date.now()) / 3600000,
             settingKey: "email.template.passwordReset",
             fallbackKey: "adminPasswordReset",
-            context: { validity: expiry.validity },
+            context: { validity },
         });
-        return { validity: expiry.validity };
+        return { validity };
+    }
+
+    /**
+     * @param {{userId: number}} data
+     * @returns {Promise<Object>} The user a password link is for
+     * @throws {TranslatableError} If the user is not found
+     */
+    async getLinkUser(data) {
+        const user = Number.isInteger(data?.userId) ? await this.models["user"].getById(data.userId) : null;
+        if (!user) {
+            throw new TranslatableError("errors.users.userNotFound");
+        }
+        return user;
     }
 
     /**
@@ -815,6 +844,7 @@ class UserSocket extends Socket {
         this.createSocket("userSendPasswordMail", this.sendPasswordMail, {}, false);
         this.createSocket("userShareLoginMoodle", this.shareLoginMoodle, {}, false);
         this.createSocket("userCreatePasswordLink", this.createPasswordLink, {}, false);
+        this.createSocket("userSendPasswordLink", this.sendPasswordLink, {}, false);
         this.createSocket("userGetRoleBasedRights", this.getRoleRights, {}, false);
         this.createSocket("userGetAllRights", this.getAllRights, {}, false);
         this.createSocket("userAssignRoleRights", this.assignRoleRights, {}, true);

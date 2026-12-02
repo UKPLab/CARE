@@ -34,15 +34,10 @@
         :fields="passwordFields"
       />
 
-      <template v-else-if="!result">
-        <LinkValidityInput v-model="expiry" />
-        <p
-          v-if="emailUnavailableReason"
-          class="text-muted small mt-2 mb-0"
-        >
-          {{ emailUnavailableReason }}
-        </p>
-      </template>
+      <LinkValidityInput
+        v-else-if="!result"
+        v-model="expiry"
+      />
 
       <div v-else-if="result.link">
         <h5 class="fw-bold mb-2">{{ $t('users.resetLink.linkReady') }}</h5>
@@ -63,7 +58,13 @@
           />
         </div>
         <p class="text-muted small mt-2 mb-0">
-          {{ $t('users.resetLink.copyHint', { validity: result.validity }) }}
+          {{ $t('users.resetLink.linkHint', { validity: result.validity }) }}
+        </p>
+        <p
+          v-if="emailUnavailableReason"
+          class="text-muted small mt-2 mb-0"
+        >
+          {{ emailUnavailableReason }}
         </p>
       </div>
     </template>
@@ -80,22 +81,22 @@
           class="btn btn-primary"
           @click="setPassword"
         />
-        <template v-else-if="!result">
-          <BasicButton
-            :title="$t('users.resetLink.copyLink')"
-            class="btn btn-outline-primary"
-            :disabled="!linkValid || !!sending"
-            :loading="sending === 'copy'"
-            @click="createLink('copy')"
-          />
-          <BasicButton
-            :title="$t('users.resetLink.sendEmail')"
-            class="btn btn-primary"
-            :disabled="!linkValid || !!emailUnavailableReason || !!sending"
-            :loading="sending === 'email'"
-            @click="createLink('email')"
-          />
-        </template>
+        <BasicButton
+          v-else-if="!result"
+          :title="$t('users.resetLink.generateLink')"
+          class="btn btn-primary"
+          :disabled="!linkValid || sending"
+          :loading="sending"
+          @click="createLink"
+        />
+        <BasicButton
+          v-else
+          :title="$t('users.resetLink.sendEmail')"
+          class="btn btn-primary"
+          :disabled="!!emailUnavailableReason || sending"
+          :loading="sending"
+          @click="sendLink"
+        />
       </div>
     </template>
   </BasicModal>
@@ -112,7 +113,7 @@ import { DEFAULT_LINK_EXPIRY, isValidLinkExpiry, linkExpiryPayload } from "./sha
 
 /**
  * Reset another user's password from the Users dashboard: either type a new password,
- * or create a link for the user to set one themselves, sent by email or copied by the admin.
+ * or generate a link for the user to set one themselves, then copy it or send it by email.
  *
  * @author: Mélissa Loew
  */
@@ -125,8 +126,9 @@ export default {
       mode: "password",
       passwordData: {},
       expiry: { ...DEFAULT_LINK_EXPIRY },
-      // Delivery being created ("email" or "copy"), or null
-      sending: null,
+      // Waiting for the server to generate or email the link
+      sending: false,
+      // Generated link: {link, validity}
       result: null,
     };
   },
@@ -149,7 +151,7 @@ export default {
     linkValid() {
       return isValidLinkExpiry(this.expiry);
     },
-    /** Why "Send by E-Mail" can't be used for this user, or null */
+    /** Why the link can't be sent by email to this user, or null */
     emailUnavailableReason() {
       if (!this.user?.email) {
         return this.$t('users.resetLink.noEmail');
@@ -202,31 +204,31 @@ export default {
         }
       });
     },
-    /**
-     * @param {'email'|'copy'} delivery
-     */
-    createLink(delivery) {
-      this.sending = delivery;
-      this.$socket.emit("userCreatePasswordLink", {
-        userId: this.user.id,
-        delivery,
-        ...linkExpiryPayload(this.expiry),
-      }, (res) => {
-        this.sending = null;
-        if (!res.success) {
-          this.toastError(this.$t('users.resetLink.failed'), res);
-          return;
-        }
-        if (delivery === "copy") {
+    createLink() {
+      this.sending = true;
+      this.$socket.emit("userCreatePasswordLink", { userId: this.user.id, ...linkExpiryPayload(this.expiry) }, (res) => {
+        this.sending = false;
+        if (res.success) {
           this.result = res.data;
         } else {
-          this.$refs.modal.close();
-          this.eventBus.emit("toast", {
-            title: this.$t('users.resetLink.sentTitle'),
-            message: this.$t('users.resetLink.sentMessage', { email: this.user.email, validity: res.data.validity }),
-            variant: "success",
-          });
+          this.toastError(this.$t('users.resetLink.failed'), res);
         }
+      });
+    },
+    sendLink() {
+      this.sending = true;
+      this.$socket.emit("userSendPasswordLink", { userId: this.user.id }, (res) => {
+        this.sending = false;
+        if (!res.success) {
+          this.toastError(this.$t('users.resetLink.sendFailed'), res);
+          return;
+        }
+        this.$refs.modal.close();
+        this.eventBus.emit("toast", {
+          title: this.$t('users.resetLink.sentTitle'),
+          message: this.$t('users.resetLink.sentMessage', { email: this.user.email, validity: res.data.validity }),
+          variant: "success",
+        });
       });
     },
     async copyLink() {

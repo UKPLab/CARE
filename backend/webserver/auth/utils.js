@@ -211,6 +211,18 @@ function deriveUserSeed(seedInt, saltHex) {
 }
 
 /**
+ * Build the link to set a password from a stored reset token.
+ *
+ * @param {Server} server Main server instance
+ * @param {string} token Reset token from generateToken()
+ * @returns {Promise<{link: string, baseUrl: string}>}
+ */
+async function passwordLink(server, token) {
+    const baseUrl = await server.db.models['setting'].get('system.baseUrl') || 'localhost:3000';
+    return { link: `http://${baseUrl}/reset-password?token=${token}`, baseUrl };
+}
+
+/**
  * Issue a new password token for a user and return the link to set their password.
  * Replaces any token the user had before, so older links stop working.
  *
@@ -231,8 +243,7 @@ async function issuePasswordLink(server, user, expiryHours) {
         lastPasswordResetEmailSent: new Date(),
     });
 
-    const baseUrl = await models['setting'].get('system.baseUrl') || 'localhost:3000';
-    return { link: `http://${baseUrl}/reset-password?token=${token}`, baseUrl };
+    return passwordLink(server, token);
 }
 
 module.exports = {
@@ -243,6 +254,7 @@ module.exports = {
     generateToken,
     decodeToken,
     issuePasswordLink,
+    passwordLink,
     findOrProvisionExternalUser,
     getFirstPresentValue,
     getProvisionedNameParts,
