@@ -27,6 +27,19 @@ export function isValidLinkExpiry(expiry, now = Date.now()) {
 }
 
 /**
+ * When a preset would end if the links were shared now, to the minute like the date picker.
+ *
+ * @param {number} hours
+ * @param {number} [now] Current time in ms, for tests
+ * @returns {string} ISO date
+ */
+export function presetExpiryDate(hours, now = Date.now()) {
+  const date = new Date(now + hours * HOUR_MS);
+  date.setSeconds(0, 0);
+  return date.toISOString();
+}
+
+/**
  * Fields to send to the backend for this expiry.
  *
  * @param {{hours: ?number, expiresAt: ?string}} expiry

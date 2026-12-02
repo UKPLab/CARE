@@ -15,6 +15,7 @@ import {
   linkExpiryLabel,
   linkExpiryPayload,
   linkValidityLabel,
+  presetExpiryDate,
 } from '../src/components/dashboard/users/sharelogin/linkValidity.js'
 
 const t = (key, values) => `${key.split('.').pop()}${values ? `:${values.count ?? values.date}` : ''}`
@@ -43,6 +44,11 @@ test('a picked date must be 1 hour to 180 days away', () => {
 
 test('nothing chosen is invalid', () => {
   assert.equal(isValidLinkExpiry({hours: null, expiresAt: null}, now), false)
+})
+
+test('a preset ends that many hours from now, to the minute like the picker', () => {
+  assert.equal(presetExpiryDate(48, now + 25_000), at(48 * HOUR))
+  assert.equal(isValidLinkExpiry({hours: null, expiresAt: presetExpiryDate(MAX_LINK_VALIDITY_HOURS, now)}, now), true)
 })
 
 test('sends either the preset hours or the picked date', () => {

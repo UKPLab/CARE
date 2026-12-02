@@ -12,7 +12,7 @@
     </div>
     <!-- Through BasicForm: a picker with disablePast needs the form's date check -->
     <BasicForm
-      :model-value="{ expiresAt: modelValue.expiresAt }"
+      :model-value="{ expiresAt: pickerValue }"
       :fields="pickerFields"
       @update:model-value="onDatePicked($event.expiresAt)"
     />
@@ -28,11 +28,12 @@
 <script>
 import BasicButton from "@/basic/Button.vue";
 import BasicForm from "@/basic/Form.vue";
-import { LINK_VALIDITY_PRESETS, isValidLinkExpiry, linkValidityLabel } from "./linkValidity.js";
+import { LINK_VALIDITY_PRESETS, isValidLinkExpiry, linkValidityLabel, presetExpiryDate } from "./linkValidity.js";
 
 /**
  * When a password setup link expires: a preset duration, or an exact date and time from the picker.
  * Choosing one clears the other. v-model is {hours, expiresAt}, with only one of them set.
+ * The picker also shows when a chosen preset ends if shared now; the preset itself still counts from sending.
  *
  * @author: Mélissa Loew
  */
@@ -46,6 +47,12 @@ export default {
     },
   },
   emits: ["update:modelValue"],
+  data() {
+    return {
+      // Date shown in the picker: the picked date, or when the chosen preset ends
+      pickerValue: null,
+    };
+  },
   computed: {
     presets() {
       return LINK_VALIDITY_PRESETS.map((hours) => ({
@@ -67,18 +74,26 @@ export default {
       return isValidLinkExpiry(this.modelValue);
     },
   },
+  watch: {
+    modelValue: {
+      handler({ hours, expiresAt }) {
+        this.pickerValue = expiresAt || (hours ? presetExpiryDate(hours) : null);
+      },
+      immediate: true,
+      deep: true,
+    },
+  },
   methods: {
     /**
      * @param {?string} value ISO date from the picker, or null when it is cleared
      */
     onDatePicked(value) {
-      if (value) {
-        this.$emit("update:modelValue", { hours: null, expiresAt: value });
-      } else if (this.modelValue.expiresAt) {
-        // The admin cleared the picked date: nothing is chosen until they pick a preset or a new date
-        this.$emit("update:modelValue", { hours: null, expiresAt: null });
+      // The picker echoes back what it was given (e.g. a preset's end date): nothing changed
+      if (value === this.pickerValue) {
+        return;
       }
-      // A null while a preset is chosen is the picker clearing itself after the preset click
+      // A new date picks that date; Reset clears the choice until a preset or a new date is chosen
+      this.$emit("update:modelValue", { hours: null, expiresAt: value || null });
     },
   },
 };
