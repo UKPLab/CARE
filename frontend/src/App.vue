@@ -242,6 +242,7 @@ export default {
       }
     },
     resetAppLoadState() {
+      this.$store.commit("settings/resetSettings");
       this.loaded = {
         users: false,
         tables: false,

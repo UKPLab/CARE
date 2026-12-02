@@ -23,6 +23,11 @@
       :study-session-id="studySessionId"
       :show-time-up="timeUp"
       @finish="finalFinish({ studySessionId: studySessionId })"
+      @hide="onFinishModalHide"
+  />
+  <GitHubStarModal
+      v-if="!studyError"
+      ref="githubStarModal"
   />
   <ReadOnlyBadge :show="readOnlyComputed"/>
   <StudyWorkspace
@@ -53,6 +58,7 @@
  */
 import StudyModal from "@/components/study/StudyModal.vue";
 import FinishModal from "./study/FinishModal.vue";
+import GitHubStarModal, { GITHUB_STAR_PROMPT_DISMISSED_KEY } from "./study/GitHubStarModal.vue";
 import StudyInstructions from "@/components/study/StudyInstructions.vue";
 import StudyErrorPage from "@/components/study/StudyErrorPage.vue";
 import ReadOnlyBadge from "@/components/study/ReadOnlyBadge.vue";
@@ -62,7 +68,7 @@ import { resolveApiMessage } from "@/assets/utils";
 
 export default {
   name: "StudyRoute",
-  components: {FinishModal, StudyModal, StudyInstructions, StudyErrorPage, ReadOnlyBadge, StudyWorkspace},
+  components: {FinishModal, GitHubStarModal, StudyModal, StudyInstructions, StudyErrorPage, ReadOnlyBadge, StudyWorkspace},
   inject: ["setStatsContext"],
   provide() {
     return {
@@ -86,6 +92,9 @@ export default {
       timerInterval: null,
       localStudyStepId: 0,
       studyError: null,
+      finishModalOpen: false,
+      pendingStarPrompt: false,
+      isUnmounted: false,
     };
   },
   computed: {
@@ -168,6 +177,9 @@ export default {
       }
       return !!(this.studySession && this.studySession.end && !this.study.multipleSubmit);
     },
+    isGitHubStarPromptDismissed() {
+      return this.$store.getters["settings/getValue"](GITHUB_STAR_PROMPT_DISMISSED_KEY) === "true";
+    },
   },
   watch: {
     studyStatsContext: {
@@ -196,6 +208,8 @@ export default {
     this.getStudyData();
   },
   beforeUnmount() {
+    this.isUnmounted = true;
+    this.pendingStarPrompt = false;
     this.setStatsContext({studySessionId: null, currentStudyStepId: null});
     if (this.timerInterval) {
       clearInterval(this.timerInterval);
@@ -253,6 +267,7 @@ export default {
       }
     },
     finalFinish(data) {
+      const fromFinishModal = this.finishModalOpen;
       this.$socket.emit("studySessionFinish", {studySessionId: data.studySessionId},
           (result) => {
             if (result.success) {
@@ -261,6 +276,7 @@ export default {
                 message: this.$t('studies.messages.sessionFinishedMessage'),
                 variant: "success",
               });
+              this.maybeShowGitHubStarPrompt(fromFinishModal);
             } else {
               this.eventBus.emit("toast", {
                 title: this.$t('errors.studies.sessionNotFinished'),
@@ -270,7 +286,28 @@ export default {
             }
           }
       );
-      this.$refs.studyFinishModal.close();
+      if (this.finishModalOpen) {
+        this.$refs.studyFinishModal?.close();
+      }
+    },
+    maybeShowGitHubStarPrompt(fromFinishModal) {
+      if (this.isUnmounted || !fromFinishModal || this.isGitHubStarPromptDismissed) {
+        return;
+      }
+      if (this.finishModalOpen) {
+        this.pendingStarPrompt = true;
+      } else {
+        this.$refs.githubStarModal?.open();
+      }
+    },
+    onFinishModalHide() {
+      this.finishModalOpen = false;
+      if (this.pendingStarPrompt) {
+        this.pendingStarPrompt = false;
+        if (!this.isUnmounted && !this.isGitHubStarPromptDismissed) {
+          this.$refs.githubStarModal?.open();
+        }
+      }
     },
     finish() {
       if (this.studySessionFinished) {
@@ -285,6 +322,7 @@ export default {
         });
         return;
       }
+      this.finishModalOpen = true;
       this.$refs.studyFinishModal.open();
     },
     updateStep(step) {
