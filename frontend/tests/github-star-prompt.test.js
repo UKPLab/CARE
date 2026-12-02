@@ -245,6 +245,7 @@ function createStudyStore({initialSettings = {}, studySessionOverrides = {}} = {
                         namespaced: true,
                         getters: {
                             get: () => () => session,
+                            getByKey: () => () => [session],
                         },
                     },
                     study_step: {
@@ -261,8 +262,8 @@ function createStudyStore({initialSettings = {}, studySessionOverrides = {}} = {
     return {store, session}
 }
 
-function mountStudy({initialSettings = {}, finishDialogTransitionMs = 0} = {}) {
-    const {store, session} = createStudyStore({initialSettings})
+function mountStudy({initialSettings = {}, finishDialogTransitionMs = 0, picker = false} = {}) {
+    const {store, session} = createStudyStore({initialSettings, studySessionOverrides: picker ? {start: null} : {}})
     const socketEmits = []
     const toasts = []
 
@@ -271,7 +272,10 @@ function mountStudy({initialSettings = {}, finishDialogTransitionMs = 0} = {}) {
         BasicModal,
         BasicButton: BasicButtonStub,
         LoadIcon: LoadIconStub,
-        StudyModal: EmptyStub,
+        StudyModal: picker ? loadComponent('components/study/StudyModal.vue', {
+            Modal: BasicModal, StudyParticipationDetails: EmptyStub, StudySessionPicker: EmptyStub,
+            BasicButton: BasicButtonStub, Loader: EmptyStub,
+        }) : EmptyStub,
         StudyInstructions: EmptyStub,
         StudyErrorPage: EmptyStub,
         ReadOnlyBadge: EmptyStub,
@@ -285,6 +289,10 @@ function mountStudy({initialSettings = {}, finishDialogTransitionMs = 0} = {}) {
         provides: {setStatsContext: () => {}},
         globals: {
             $socket: {
+                id: 'session-one',
+                connected: true,
+                get volatile() { return this },
+                timeout() { return this },
                 emit: (event, payload, ack) => {
                     socketEmits.push({event, payload, ack})
                 },
@@ -475,10 +483,12 @@ test('Checking "Do not show again" persists dismissal and suppresses future stud
     starModal.$refs.Modal.querySelector('.btn-secondary').click()
     await waitFor(() => !starModal.isShown, 'GitHubStarModal to hide')
 
-    assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), 'true')
+    assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), undefined)
     const setEmits = socketEmits.filter(e => e.event === 'appSettingSet')
     assert.equal(setEmits.length, 1)
     assert.deepEqual(setEmits[0].payload, {key: GITHUB_STAR_PROMPT_DISMISSED_KEY, value: 'true'})
+    setEmits[0].ack(null, {success: true})
+    assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), 'true')
 
     // A later study finish must not show the star modal again.
     vm.finish()
@@ -516,10 +526,12 @@ test('Clicking "Star on GitHub" persists dismissal once and closes the modal', a
     starLink.click()
     await waitFor(() => !starModal.isShown, 'GitHubStarModal to close on Star click')
 
-    assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), 'true')
+    assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), undefined)
     const setEmits = socketEmits.filter(e => e.event === 'appSettingSet')
     assert.equal(setEmits.length, 1)
     assert.deepEqual(setEmits[0].payload, {key: GITHUB_STAR_PROMPT_DISMISSED_KEY, value: 'true'})
+    setEmits[0].ack(null, {success: true})
+    assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), 'true')
 })
 
 test('settings/resetSettings clears per-user dismissal flag on session reset', () => {
@@ -534,4 +546,63 @@ test('settings/resetSettings clears per-user dismissal flag on session reset', (
     store.commit('settings/resetSettings')
     assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), undefined)
     assert.deepEqual(store.getters['settings/getSettings'], {})
+})
+
+test('finishing from the picker shows the prompt and restores the picker on dismissal', async () => {
+    const {vm, socketEmits} = mountStudy({picker: true})
+    const picker = vm.$refs.studyModal
+    await waitFor(() => picker.isShown(), 'session picker to open')
+    picker.showSessions = true
+    picker.sessionAction({action: 'finishSession', params: {id: 42}})
+    assert.deepEqual(socketEmits[0].payload, {studySessionId: 42})
+    socketEmits[0].ack({success: true})
+    const prompt = vm.$refs.githubStarModal
+    await waitFor(() => prompt.$refs.modal.isShown, 'prompt to open')
+    assert.equal(picker.isShown(), false)
+    prompt.close()
+    await waitFor(() => picker.isShown(), 'session picker to resume')
+    assert.equal(picker.showSessions, true)
+})
+
+test('rejected dismissal leaves the preference retryable', async () => {
+    const {vm, store, socketEmits, toasts} = mountStudy()
+    const prompt = vm.$refs.githubStarModal
+    prompt.open()
+    await waitFor(() => prompt.$refs.modal.isShown, 'prompt to open')
+    prompt.onStarClick()
+    await waitFor(() => socketEmits.length === 1, 'save to be sent')
+    socketEmits[0].ack(null, {success: false})
+    assert.equal(toasts.at(-1).variant, 'danger')
+    assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), undefined)
+    prompt.open()
+    await waitFor(() => prompt.$refs.modal.isShown, 'prompt to reopen')
+    prompt.onStarClick()
+    await waitFor(() => socketEmits.length === 2, 'retry to be sent')
+    socketEmits[1].ack(null, {success: true})
+    assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), 'true')
+})
+
+test('unmounting a checked prompt on logout emits no preference write', async () => {
+    const {vm, socketEmits} = mountStudy()
+    const prompt = vm.$refs.githubStarModal
+    prompt.open()
+    await waitFor(() => prompt.$refs.modal.isShown, 'prompt to open')
+    prompt.doNotShowAgain = true
+    vm.$socket.connected = false
+    cleanups.pop()()
+    await wait(SETTLE_MS)
+    assert.equal(socketEmits.length, 0)
+})
+
+test('a late save acknowledgement cannot update the next session', async () => {
+    const {vm, store, socketEmits} = mountStudy()
+    const prompt = vm.$refs.githubStarModal
+    prompt.open()
+    await waitFor(() => prompt.$refs.modal.isShown, 'prompt to open')
+    prompt.onStarClick()
+    await waitFor(() => socketEmits.length === 1, 'save to be sent')
+    vm.$socket.id = 'session-two'
+    store.commit('settings/resetSettings')
+    socketEmits[0].ack(null, {success: true})
+    assert.equal(store.getters['settings/getValue'](GITHUB_STAR_PROMPT_DISMISSED_KEY), undefined)
 })

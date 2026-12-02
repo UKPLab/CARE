@@ -7,7 +7,8 @@
       :study-id="studyId"
       :study-closed="studyClosed"
       :study-session-id="studySessionId"
-      @finish="finalFinish"
+      @finish="finalFinish($event, true)"
+      @hide="onPickerHide"
       @start="start"
   />
   <StudyInstructions
@@ -28,6 +29,7 @@
   <GitHubStarModal
       v-if="!studyError"
       ref="githubStarModal"
+      @hide="restorePicker"
   />
   <ReadOnlyBadge :show="readOnlyComputed"/>
   <StudyWorkspace
@@ -94,6 +96,7 @@ export default {
       studyError: null,
       finishModalOpen: false,
       pendingStarPrompt: false,
+      returnToPicker: false,
       isUnmounted: false,
     };
   },
@@ -266,8 +269,7 @@ export default {
         }
       }
     },
-    finalFinish(data) {
-      const fromFinishModal = this.finishModalOpen;
+    finalFinish(data, fromPicker = false) {
       this.$socket.emit("studySessionFinish", {studySessionId: data.studySessionId},
           (result) => {
             if (result.success) {
@@ -276,7 +278,7 @@ export default {
                 message: this.$t('studies.messages.sessionFinishedMessage'),
                 variant: "success",
               });
-              this.maybeShowGitHubStarPrompt(fromFinishModal);
+              this.maybeShowGitHubStarPrompt(fromPicker);
             } else {
               this.eventBus.emit("toast", {
                 title: this.$t('errors.studies.sessionNotFinished'),
@@ -290,14 +292,32 @@ export default {
         this.$refs.studyFinishModal?.close();
       }
     },
-    maybeShowGitHubStarPrompt(fromFinishModal) {
-      if (this.isUnmounted || !fromFinishModal || this.isGitHubStarPromptDismissed) {
+    maybeShowGitHubStarPrompt(fromPicker) {
+      if (this.isUnmounted || this.isGitHubStarPromptDismissed) {
         return;
       }
-      if (this.finishModalOpen) {
+      if (fromPicker && this.$refs.studyModal?.isShown()) {
+        this.returnToPicker = true;
+        this.$refs.studyModal.close();
+      } else if (this.finishModalOpen) {
         this.pendingStarPrompt = true;
       } else {
         this.$refs.githubStarModal?.open();
+      }
+    },
+    onPickerHide() {
+      if (this.returnToPicker) {
+        if (this.isGitHubStarPromptDismissed) {
+          this.restorePicker();
+        } else {
+          this.$refs.githubStarModal?.open();
+        }
+      }
+    },
+    restorePicker() {
+      if (this.returnToPicker) {
+        this.returnToPicker = false;
+        this.$refs.studyModal?.open();
       }
     },
     onFinishModalHide() {

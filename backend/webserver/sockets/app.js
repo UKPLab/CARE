@@ -28,10 +28,9 @@ class AppSocket extends Socket {
     /**
      * Fetches and merges global application settings with user-specific settings, then sends the complete list to the client via a socket event.
      * 
-     * @param {boolean} sendToAll [sendToAll=false] - If true, the settings are broadcast to all connected clients. If false, they are sent only to the client that initiated the request.
      * @return {Promise<void>} A promise that resolves (with no value) once the settings have been sent or an error has been caught and logged.
      */
-    async sendSettings(sendToAll = false) {
+    async sendSettings() {
         try {
             let returnSettings = {};
 
@@ -44,11 +43,7 @@ class AppSocket extends Socket {
             );
             userSettings.forEach((s) => (returnSettings[s.key] = s.value));
 
-            if (sendToAll) {
-                this.io.emit("appSettings", returnSettings);
-            } else {
-                this.socket.emit("appSettings", returnSettings);
-            }
+            this.socket.emit("appSettings", returnSettings);
         } catch (err) {
             this.logger.error(err);
         }

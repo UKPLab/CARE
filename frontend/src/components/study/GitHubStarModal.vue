@@ -76,52 +76,60 @@ export const GITHUB_STAR_PROMPT_DISMISSED_KEY = "github.starPrompt.dismissed";
 export default {
   name: "GitHubStarModal",
   components: { BasicModal, BasicButton, LoadIcon },
+  emits: ["hide"],
   data() {
     return {
       githubRepoUrl: GITHUB_REPO_URL,
       doNotShowAgain: false,
-      isOpen: false,
-      hasPersistedDismissal: false,
+      saveOnClose: false,
+      openingSocketId: null,
     };
-  },
-  beforeUnmount() {
-    if (this.isOpen && this.doNotShowAgain) {
-      this.persistDismissal();
-    }
   },
   methods: {
     open() {
       this.doNotShowAgain = false;
-      this.hasPersistedDismissal = false;
-      this.isOpen = true;
+      this.saveOnClose = false;
+      this.openingSocketId = this.$socket.id;
       this.$refs.modal?.open();
     },
     close() {
       this.$refs.modal?.close();
     },
-    persistDismissal() {
-      if (this.hasPersistedDismissal) {
-        return;
-      }
-      this.hasPersistedDismissal = true;
-      this.$store.commit("settings/set", {
-        key: GITHUB_STAR_PROMPT_DISMISSED_KEY,
-        value: "true",
-      });
-      this.$socket.emit("appSettingSet", {
-        key: GITHUB_STAR_PROMPT_DISMISSED_KEY,
-        value: "true",
-      });
-    },
     onStarClick() {
-      this.persistDismissal();
+      this.saveOnClose = true;
       this.close();
     },
     onHide() {
-      this.isOpen = false;
-      if (this.doNotShowAgain) {
-        this.persistDismissal();
+      if (this.saveOnClose || this.doNotShowAgain) {
+        this.saveDismissal();
       }
+      this.$emit("hide");
+    },
+    saveDismissal() {
+      const socket = this.$socket;
+      const {eventBus, $store} = this;
+      const failure = {
+        title: this.$t("common.error"),
+        message: this.$t("studies.githubStarModal.saveFailed"),
+        variant: "danger",
+      };
+      if (!socket.connected || socket.id !== this.openingSocketId) {
+        eventBus.emit("toast", failure);
+        return;
+      }
+      const id = socket.id;
+      const setting = {
+        key: GITHUB_STAR_PROMPT_DISMISSED_KEY,
+        value: "true",
+      };
+      socket.volatile.timeout(10000).emit("appSettingSet", setting, (error, result) => {
+        if (socket.id !== id) return;
+        if (error || !result?.success) {
+          eventBus.emit("toast", failure);
+        } else {
+          $store.commit("settings/set", setting);
+        }
+      });
     },
   },
 };

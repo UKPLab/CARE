@@ -68,7 +68,10 @@ class SettingSocket extends Socket {
             if (touchesMailService) {
                 await this.server.initMailServer();
             }
-            await this.getSocket("AppSocket").sendSettings(true); // Notify all clients of new settings
+            // Each connected client receives its own user overrides.
+            await Promise.all(Object.values(this.server.availSockets).map(
+                ({AppSocket}) => AppSocket?.sendSettings()
+            ));
             this.emit("settingData", await this.getDashboardSettingsPayload()); // Refresh settings on this socket
         });
 

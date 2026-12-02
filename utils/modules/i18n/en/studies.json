@@ -266,6 +266,7 @@
     "unlimited": "unlimited"
   },
   "githubStarModal": {
+    "saveFailed": "Your preference could not be saved. You can try again after your next study.",
     "title": "Support CARE on GitHub",
     "message": "Thank you for completing the study! If you like our work, please consider supporting CARE by giving us a star on GitHub.",
     "doNotShowAgain": "Do not show again",
