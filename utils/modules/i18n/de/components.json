@@ -15,6 +15,10 @@
             "topWarnServiceNote": "{count} Warnungen",
             "noWarnings": "Keine Warnungen",
             "periodLine": "Dieser Zeitraum: {current}, verglichen mit: {previous}",
+            "periodOnly": "Zeitraum: {current}",
+            "deltaAny": "{change} ggü. dem vorherigen Zeitraum",
+            "deltaNewAny": "Neu: keine im vorherigen Zeitraum",
+            "deltaSameAny": "Wie im vorherigen Zeitraum",
             "totalEntries": "{count} Protokolleinträge in diesem Zeitraum ({info} Info, {debug} Debug)",
             "title": "Statistik",
             "rangeLabel": "Zeitraum",
@@ -22,7 +26,9 @@
                 "24h": "24 Stunden",
                 "7d": "7 Tage",
                 "30d": "30 Tage",
-                "365d": "12 Monate"
+                "365d": "12 Monate",
+                "all": "Gesamter Zeitraum",
+                "custom": "Benutzerdefiniert"
             },
             "refresh": "Aktualisieren",
             "loadFailed": "Protokollstatistik konnte nicht geladen werden",

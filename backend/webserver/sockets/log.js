@@ -52,12 +52,13 @@ class LoggerSocket extends Socket {
     }
 
     /**
-     * Statistics of the Logs dashboard (counts, time series, errors by service, weekday x hour).
-     * Restricted to administrators, like the log table itself.
+     * Statistics of the Logs dashboard for the rows its table shows: the same search chips and
+     * free text. A closed `timestamp` range (`..`) also gets the previous period of the same
+     * length, for the change shown on the counts. Restricted to administrators, like the log table.
      *
      * @socketEvent logStatsGet
      * @param {Object} data
-     * @param {string} [data.range] "24h" | "7d" | "30d" | "365d"
+     * @param {Object} [data.query] the table query: { search, columnFilters }
      * @param {string} [data.timeZone] IANA time zone of the viewer for hour / day buckets
      * @returns {Promise<Object>} see Log.getStats
      * @throws {TranslatableError} when the user is not an administrator
@@ -66,7 +67,39 @@ class LoggerSocket extends Socket {
         if (!(await this.isAdmin())) {
             throw new TranslatableError("errors.permission.noPermissionToAccesData");
         }
-        return this.models["log"].getStats({range: data?.range, timeZone: data?.timeZone});
+        const raw = data?.query && typeof data.query === "object" ? data.query : {};
+        const columnFilters = raw.columnFilters && typeof raw.columnFilters === "object" && !Array.isArray(raw.columnFilters)
+            ? raw.columnFilters
+            : {};
+        const query = {
+            search: typeof raw.search === "string" ? raw.search : "",
+            columnFilters,
+        };
+        const Log = this.models["log"];
+        const scope = await this.resolveQueryTableScope({table: "log", query});
+        const window = Log.statsWindow(columnFilters.timestamp);
+
+        let previousWhere = null;
+        if (window.closed) {
+            const length = window.to.getTime() - window.from.getTime();
+            const previousFrom = new Date(window.from.getTime() - length);
+            const previousQuery = {
+                ...query,
+                columnFilters: {
+                    ...columnFilters,
+                    timestamp: {operator: "..", value: [previousFrom.toISOString(), window.from.toISOString()]},
+                },
+            };
+            previousWhere = (await this.resolveQueryTableScope({table: "log", query: previousQuery})).where;
+        }
+
+        return Log.getStats({
+            where: scope.where,
+            previousWhere,
+            from: window.from,
+            to: window.to,
+            timeZone: data?.timeZone,
+        });
     }
 
     init() {

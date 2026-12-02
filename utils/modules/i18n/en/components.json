@@ -15,6 +15,10 @@
             "topWarnServiceNote": "{count} warnings",
             "noWarnings": "No warnings",
             "periodLine": "This period: {current}, compared with: {previous}",
+            "periodOnly": "Period: {current}",
+            "deltaAny": "{change} vs. previous period",
+            "deltaNewAny": "New: none in the previous period",
+            "deltaSameAny": "Same as previous period",
             "totalEntries": "{count} log entries in this period ({info} info, {debug} debug)",
             "title": "Statistics",
             "rangeLabel": "Time range",
@@ -22,7 +26,9 @@
                 "24h": "24 hours",
                 "7d": "7 days",
                 "30d": "30 days",
-                "365d": "12 months"
+                "365d": "12 months",
+                "all": "All time",
+                "custom": "Custom"
             },
             "refresh": "Refresh",
             "loadFailed": "Could not load log statistics",

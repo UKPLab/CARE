@@ -425,7 +425,7 @@ export default {
       default: null,
     },
   },
-  emits: ["action", "update:modelValue", "selectionChange"],
+  emits: ["action", "update:modelValue", "selectionChange", "searchChange"],
   data: function () {
     return {
       // tableLayout.js
@@ -835,6 +835,7 @@ export default {
           this.resetSelection();
           this.currentPage = 1;
           this.fetchQueryPage({nav: {}});
+          this.emitSearchChange();
         }, 300);
       },
       deep: true,
@@ -989,6 +990,17 @@ export default {
       this.searchQuery = next;
       this.currentPage = 1;
       this.fetchQueryPage({nav: {}});
+      this.emitSearchChange();
+    },
+    /**
+     * Tell the parent which search the rows now follow (typed, chips, or applySearch), e.g. so
+     * statistics next to the table can use the same query.
+     */
+    emitSearchChange() {
+      this.$emit("searchChange", {
+        search: (this.search || "").trim(),
+        columnFilters: {...this.activeColumnFilters},
+      });
     },
     /**
      * Selection as the server takes it: either explicit ids, or the current query plus the rows

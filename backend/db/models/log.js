@@ -1,8 +1,9 @@
 'use strict';
 const MetaModel = require("../MetaModel.js");
-const {literal, QueryTypes} = require("sequelize");
+const {literal, Op, QueryTypes} = require("sequelize");
 const TranslatableError = require("../../utils/TranslatableError");
 const {includesCondition} = require("../../utils/helper/queryTableSearch.js");
+const {parseInstant} = require("../../utils/helper/queryTableColumnFilters.js");
 
 const LEVELS = ["error", "warn", "info", "debug"];
 
@@ -10,15 +11,17 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 /**
- * Time ranges of the Logs statistics. `bucket` is the date_trunc unit of one chart point.
+ * Chart point size for a statistics window: hours up to a week (and a bit), days up to three
+ * months, weeks up to three years, months beyond.
+ * @param {number} spanMs
+ * @returns {"hour"|"day"|"week"|"month"}
  */
-const STATS_RANGES = Object.freeze({
-    "24h": {ms: DAY_MS, bucket: "hour"},
-    "7d": {ms: 7 * DAY_MS, bucket: "hour"},
-    "30d": {ms: 30 * DAY_MS, bucket: "day"},
-    "365d": {ms: 365 * DAY_MS, bucket: "week"},
-});
-
+function statsBucket(spanMs) {
+    if (spanMs <= 8 * DAY_MS) return "hour";
+    if (spanMs <= 92 * DAY_MS) return "day";
+    if (spanMs <= 3 * 365 * DAY_MS) return "week";
+    return "month";
+}
 
 /** Services listed one by one; the rest are summed into one "other" row. */
 const STATS_TOP_SERVICES = 8;
@@ -77,85 +80,114 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
-         * Aggregates for the Logs dashboard: error / warning counts, a time series and errors by
-         * service. Only error and warn rows are charted; totals
-         * cover every level. Reads use the (timestamp, id) index through the time window.
+         * Aggregates for the Logs dashboard over the rows the table shows: error / warning counts,
+         * a time series, errors by service. `where` is the table's row scope (ACL + search chips +
+         * free text, Socket#resolveQueryTableScope), so the statistics follow every chip.
+         * Only error and warn rows are charted; totals cover every level.
          *
-         * @param {Object} [params]
-         * @param {string} [params.range] key of STATS_RANGES, default "7d"
+         * @param {Object} params
+         * @param {Object} params.where WHERE of the table query
+         * @param {Object|null} [params.previousWhere] same query for the previous period, or null
+         * @param {Date|null} [params.from] start of the window; null = first matching row
+         * @param {Date|null} [params.to] end of the window (exclusive); null = now
          * @param {string} [params.timeZone] IANA zone of the viewer, for hour and day buckets
-         * @param {Date} [now] end of the window (tests)
+         * @param {Date} [now]
          * @returns {Promise<Object>}
          */
-        static async getStats({range = "7d", timeZone} = {}, now = new Date()) {
-            const rangeKey = Object.hasOwn(STATS_RANGES, range) ? range : "7d";
-            const {ms, bucket} = STATS_RANGES[rangeKey];
+        static async getStats({where, previousWhere = null, from = null, to = null, timeZone} = {}, now = new Date()) {
             const tz = statsTimeZone(timeZone);
-            const to = now;
-            const from = new Date(to.getTime() - ms);
-            const previousFrom = new Date(from.getTime() - ms);
-            const select = (sql, replacements) => sequelize.query(sql, {
-                replacements: {...replacements, tz},
-                type: QueryTypes.SELECT,
-            });
+            // Rows are written all the time; never answer from a model cache.
+            const model = typeof Log.noCache === "function" ? Log.noCache() : Log;
+            const levelCounts = async (scope) => {
+                const rows = await model.findAll({
+                    where: scope,
+                    attributes: ["level", [literal("COUNT(*)::int"), "count"]],
+                    group: ["level"],
+                    raw: true,
+                });
+                return Object.fromEntries(LEVELS.map((level) => [
+                    level,
+                    Number(rows.find((row) => row.level === level)?.count) || 0,
+                ]));
+            };
+            const charted = {[Op.and]: [where, {level: {[Op.in]: ["error", "warn"]}}]};
+            const countSql = (level) => literal(`COUNT(*) FILTER (WHERE "log"."level" = '${level}')::int`);
 
-            const totalsSql = 'SELECT "level", COUNT(*)::int AS "count" FROM "log"'
-                + ' WHERE "deleted" = false AND "timestamp" >= :from AND "timestamp" < :to'
-                + ' GROUP BY "level"';
-            const [totalRows, previousRows, seriesRows, serviceRows] = await Promise.all([
-                select(totalsSql, {from, to}),
-                select(totalsSql, {from: previousFrom, to: from}),
-                select(`
-                    WITH "buckets" AS (
-                        SELECT generate_series(
-                            date_trunc(:bucket, CAST(:from AS timestamptz) AT TIME ZONE :tz),
-                            date_trunc(:bucket, CAST(:to AS timestamptz) AT TIME ZONE :tz),
+            // Window of the chart: the time chip, else every matching row up to now.
+            const end = to || now;
+            let start = from;
+            if (!start) {
+                const first = await model.min("timestamp", {where});
+                start = first ? new Date(first) : end;
+            }
+            const bucket = statsBucket(end.getTime() - start.getTime());
+            const bucketSql = `date_trunc(${sequelize.escape(bucket)}, "log"."timestamp" AT TIME ZONE ${sequelize.escape(tz)})`;
+
+            const [totals, previous, buckets, bucketRows, serviceRows] = await Promise.all([
+                levelCounts(where),
+                previousWhere ? levelCounts(previousWhere) : null,
+                start < end
+                    ? sequelize.query(`
+                        SELECT to_char("b", 'YYYY-MM-DD"T"HH24:MI') AS "t", ("b" AT TIME ZONE :tz) AS "start"
+                        FROM generate_series(
+                            date_trunc(:bucket, CAST(:start AS timestamptz) AT TIME ZONE :tz),
+                            date_trunc(:bucket, CAST(:end AS timestamptz) AT TIME ZONE :tz),
                             CAST(:step AS interval)
                         ) AS "b"
-                    ), "agg" AS (
-                        SELECT date_trunc(:bucket, "timestamp" AT TIME ZONE :tz) AS "b",
-                            COUNT(*) FILTER (WHERE "level" = 'error')::int AS "error",
-                            COUNT(*) FILTER (WHERE "level" = 'warn')::int AS "warn"
-                        FROM "log"
-                        WHERE "deleted" = false AND "level" IN ('error', 'warn')
-                            AND "timestamp" >= :from AND "timestamp" < :to
-                        GROUP BY 1
-                    )
-                    SELECT to_char("buckets"."b", 'YYYY-MM-DD"T"HH24:MI') AS "t",
-                        ("buckets"."b" AT TIME ZONE :tz) AS "start",
-                        COALESCE("agg"."error", 0) AS "error",
-                        COALESCE("agg"."warn", 0) AS "warn"
-                    FROM "buckets" LEFT JOIN "agg" ON "agg"."b" = "buckets"."b"
-                    ORDER BY "buckets"."b"`, {from, to, bucket, step: `1 ${bucket}`}),
-                select(`
-                    SELECT NULLIF("service", '') AS "service",
-                        COUNT(*) FILTER (WHERE "level" = 'error')::int AS "error",
-                        COUNT(*) FILTER (WHERE "level" = 'warn')::int AS "warn"
-                    FROM "log"
-                    WHERE "deleted" = false AND "level" IN ('error', 'warn')
-                        AND "timestamp" >= :from AND "timestamp" < :to
-                    GROUP BY 1
-                    ORDER BY 2 DESC, 3 DESC`, {from, to}),
+                        ORDER BY "b"`, {
+                        replacements: {start, end, tz, bucket, step: `1 ${bucket}`},
+                        type: QueryTypes.SELECT,
+                    })
+                    : [],
+                model.findAll({
+                    where: charted,
+                    attributes: [
+                        [literal(`to_char(${bucketSql}, 'YYYY-MM-DD"T"HH24:MI')`), "t"],
+                        [countSql("error"), "error"],
+                        [countSql("warn"), "warn"],
+                    ],
+                    group: [literal(bucketSql)],
+                    raw: true,
+                }),
+                model.findAll({
+                    where: charted,
+                    attributes: [
+                        [literal('NULLIF("log"."service", \'\')'), "service"],
+                        [countSql("error"), "error"],
+                        [countSql("warn"), "warn"],
+                    ],
+                    group: [literal('NULLIF("log"."service", \'\')')],
+                    raw: true,
+                }),
             ]);
 
-            const byLevel = (rows) => Object.fromEntries(LEVELS.map((level) => [
-                level,
-                rows.find((row) => row.level === level)?.count || 0,
-            ]));
-            const totals = byLevel(totalRows);
-            const previous = byLevel(previousRows);
-            const services = serviceRows.slice(0, STATS_TOP_SERVICES).map((row) => ({
-                service: row.service,
-                error: row.error,
-                warn: row.warn,
-            }));
+            const byBucket = new Map(bucketRows.map((row) => [row.t, row]));
+            const series = buckets.map((row, index) => {
+                // Instants the point covers inside the window, for its `Time between` chip.
+                const pointStart = Math.max(new Date(row.start).getTime(), start.getTime());
+                const next = buckets[index + 1];
+                const pointEnd = next ? Math.min(new Date(next.start).getTime(), end.getTime()) : end.getTime();
+                const counts = byBucket.get(row.t);
+                return {
+                    t: row.t,
+                    error: Number(counts?.error) || 0,
+                    warn: Number(counts?.warn) || 0,
+                    start: new Date(pointStart).toISOString(),
+                    end: new Date(pointEnd).toISOString(),
+                };
+            });
+
+            const sortedServices = serviceRows
+                .map((row) => ({service: row.service, error: Number(row.error) || 0, warn: Number(row.warn) || 0}))
+                .sort((left, right) => right.error - left.error || right.warn - left.warn);
+            const services = sortedServices.slice(0, STATS_TOP_SERVICES);
             // Leaders over every service, not only the listed ones: the service with the most
             // warnings can sit in "other" when the list is ordered by errors.
-            const leader = (level) => serviceRows.reduce(
+            const leader = (level) => sortedServices.reduce(
                 (best, row) => (row[level] > (best?.count || 0) ? {service: row.service, count: row[level]} : best),
                 null
             );
-            const rest = serviceRows.slice(STATS_TOP_SERVICES);
+            const rest = sortedServices.slice(STATS_TOP_SERVICES);
             if (rest.length > 0) {
                 services.push({
                     service: null,
@@ -166,30 +198,45 @@ module.exports = (sequelize, DataTypes) => {
             }
 
             return {
-                range: rangeKey,
                 bucket,
                 timeZone: tz,
-                from: from.toISOString(),
-                to: to.toISOString(),
+                from: start.toISOString(),
+                to: end.toISOString(),
                 totals: {...totals, all: LEVELS.reduce((sum, level) => sum + totals[level], 0)},
-                previous: {error: previous.error, warn: previous.warn},
-                // start / end: the instants a bucket covers inside the window, so a click on a
-                // point can show exactly the rows that point counts (one `timestamp:..` chip).
-                series: seriesRows.map((row, index) => {
-                    const start = Math.max(new Date(row.start).getTime(), from.getTime());
-                    const next = seriesRows[index + 1];
-                    const end = next ? Math.min(new Date(next.start).getTime(), to.getTime()) : to.getTime();
-                    return {
-                        t: row.t,
-                        error: row.error,
-                        warn: row.warn,
-                        start: new Date(start).toISOString(),
-                        end: new Date(end).toISOString(),
-                    };
-                }),
+                previous: previous ? {error: previous.error, warn: previous.warn} : null,
+                series,
                 services,
                 top: {error: leader("error"), warn: leader("warn")},
             };
+        }
+
+        /**
+         * Window of a `timestamp` search chip: `..` [from, to) is a closed period (it has a
+         * previous period of the same length), `>=` / `>` and `<` / `<=` are open at one end.
+         * @param {Object|undefined} filter `{operator, value}` of the chip
+         * @returns {{from: Date|null, to: Date|null, closed: boolean}}
+         */
+        static statsWindow(filter) {
+            const open = {from: null, to: null, closed: false};
+            if (!filter || typeof filter !== "object") {
+                return open;
+            }
+            const {operator, value} = filter;
+            if (operator === "..") {
+                const [from, to] = Array.isArray(value) ? value.map(parseInstant) : [];
+                return from && to && from < to ? {from, to, closed: true} : open;
+            }
+            const instant = Array.isArray(value) ? null : parseInstant(value);
+            if (!instant) {
+                return open;
+            }
+            if (operator === ">=" || operator === ">") {
+                return {...open, from: instant};
+            }
+            if (operator === "<" || operator === "<=") {
+                return {...open, to: instant};
+            }
+            return open;
         }
 
         /**

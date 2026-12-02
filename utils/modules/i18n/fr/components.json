@@ -15,6 +15,10 @@
             "topWarnServiceNote": "{count} avertissements",
             "noWarnings": "Aucun avertissement",
             "periodLine": "Cette période : {current}, comparée à : {previous}",
+            "periodOnly": "Période : {current}",
+            "deltaAny": "{change} par rapport à la période précédente",
+            "deltaNewAny": "Nouveau : aucun sur la période précédente",
+            "deltaSameAny": "Comme la période précédente",
             "totalEntries": "{count} entrées de rapport sur cette période ({info} info, {debug} débogage)",
             "title": "Statistiques",
             "rangeLabel": "Période",
@@ -22,7 +26,9 @@
                 "24h": "24 heures",
                 "7d": "7 jours",
                 "30d": "30 jours",
-                "365d": "12 mois"
+                "365d": "12 mois",
+                "all": "Toute la période",
+                "custom": "Personnalisé"
             },
             "refresh": "Actualiser",
             "loadFailed": "Impossible de charger les statistiques des rapports",

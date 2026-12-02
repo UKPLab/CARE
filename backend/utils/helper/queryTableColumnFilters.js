@@ -461,4 +461,5 @@ module.exports = {
     NUMERIC_OPERATORS_NE,
     buildQueryTableColumnFilters,
     columnFiltersNeedViewJoin,
+    parseInstant,
 };

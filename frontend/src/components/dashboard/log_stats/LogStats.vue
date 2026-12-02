@@ -4,7 +4,7 @@
     collapsable
   >
     <template #headerElements>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex flex-wrap align-items-center gap-2">
         <div
           class="btn-group btn-group-sm"
           role="group"
@@ -17,7 +17,7 @@
             :title="$t(`components.logs.stats.ranges.${key}`)"
             :text="$t(`components.logs.stats.ranges.${key}`)"
             :aria-pressed="String(range === key)"
-            @click="setRange(key)"
+            @click="onRangeClick(key)"
           />
         </div>
         <BasicButton
@@ -25,11 +25,49 @@
           icon="arrow-clockwise"
           :title="$t('components.logs.stats.refresh')"
           :disabled="loading"
-          @click="load"
+          @click="$emit('refresh')"
         />
       </div>
     </template>
     <template #body>
+      <div
+        v-if="customOpen"
+        class="log-stats-custom"
+      >
+        <div class="row g-3 align-items-end">
+          <div class="col-12 col-md-5">
+            <small class="text-body-secondary">{{ $t('common.rangeFrom') }}</small>
+            <DatetimePicker
+              :model-value="customFrom"
+              :options="{key: 'log-stats-from'}"
+              @update:model-value="customFrom = $event || null"
+            />
+          </div>
+          <div class="col-12 col-md-5">
+            <small class="text-body-secondary">{{ $t('common.rangeTo') }}</small>
+            <DatetimePicker
+              :model-value="customTo"
+              :options="{key: 'log-stats-to'}"
+              @update:model-value="customTo = $event || null"
+            />
+          </div>
+          <div class="col-12 col-md-2 d-flex gap-2 justify-content-md-end">
+            <BasicButton
+              class="btn-outline-secondary btn-sm"
+              :title="$t('common.cancel')"
+              :text="$t('common.cancel')"
+              @click="customOpen = false"
+            />
+            <BasicButton
+              class="btn-primary btn-sm"
+              :title="$t('common.apply')"
+              :text="$t('common.apply')"
+              :disabled="!customValid"
+              @click="applyCustom"
+            />
+          </div>
+        </div>
+      </div>
       <Loading
         v-if="loading && !stats"
         :text="$t('common.loading')"
@@ -86,14 +124,9 @@
             icon-name="calendar3"
             :size="12"
           />
-          {{ $t('components.logs.stats.periodLine', periodRanges) }}
+          {{ periodText }}
           <span aria-hidden="true">·</span>
-          <BasicButton
-            class="btn-link btn-sm p-0 align-baseline log-stats-total"
-            :title="$t('components.logs.stats.filterHint')"
-            :text="totalEntriesText"
-            @click="$emit('filter', chips({}))"
-          />
+          {{ totalEntriesText }}
         </p>
         <div class="row g-4">
           <div class="col-12 col-xl-7">
@@ -131,81 +164,109 @@ import Card from "@/basic/dashboard/card/Card.vue";
 import BasicButton from "@/basic/Button.vue";
 import LoadIcon from "@/basic/Icon.vue";
 import Loading from "@/basic/Loading.vue";
+import DatetimePicker from "@/basic/form/DatetimePicker.vue";
 import LineChart from "@/basic/chart/LineChart.vue";
 import BarList from "@/basic/chart/BarList.vue";
 import { resolveApiMessage } from "@/assets/utils";
 
-const RANGE_KEYS = ["24h", "7d", "30d", "365d"];
+const PRESET_KEYS = ["24h", "7d", "30d", "365d"];
+const RANGE_KEYS = [...PRESET_KEYS, "all", "custom"];
 const ERROR_COLOR = "var(--chart-error)";
 const WARN_COLOR = "var(--chart-warn)";
+const ERROR_OR_WARN = {operator: "%", value: ["error", "warn"]};
 
 /**
- * Statistics above the log table: error and warning counts against the previous period, the
- * trend over time and errors by service.
+ * Statistics of the log table, for exactly the rows its search matches (free text + chips):
+ * error and warning counts, the change against the previous period of the same length, the
+ * trend over time and errors by service. Aggregated on the server (logStatsGet, Log.getStats).
  *
- * Everything is aggregated on the server (logStatsGet, Log.getStats), so this works on a large
- * log table. Clicking a count, a service or a point of the chart emits `filter` with search chips
- * for the log table, limited to the exact time they count (one `timestamp` range chip).
+ * The table search is the only state; Log.vue owns it. The period buttons ask Log.vue to set or
+ * remove the time chip (`range`, `custom-range`), and clicking a count, a service or a chart point
+ * asks it to add chips (`filter`). Any change of the search reloads the statistics.
  *
  * @author Andrii Nikitin
  */
 export default {
   name: "LogStats",
-  components: {Card, BasicButton, LoadIcon, Loading, LineChart, BarList},
-  emits: ["filter"],
+  components: {Card, BasicButton, LoadIcon, Loading, DatetimePicker, LineChart, BarList},
+  props: {
+    /** Search of the log table: `{search, columnFilters}`. */
+    query: {
+      type: Object,
+      required: true,
+    },
+    /** Highlighted period button: a preset key, "all" or "custom". */
+    range: {
+      type: String,
+      required: true,
+    },
+  },
+  emits: ["filter", "range", "custom-range", "refresh"],
   data() {
     return {
       rangeKeys: RANGE_KEYS,
-      range: "7d",
       stats: null,
       loading: false,
       loadError: "",
       requestId: 0,
+      customOpen: false,
+      customFrom: null,
+      customTo: null,
     };
   },
   computed: {
     locale() {
       return this.$i18n?.locale || undefined;
     },
+    queryKey() {
+      return JSON.stringify(this.query || {});
+    },
+    customValid() {
+      return !!this.customFrom && !!this.customTo
+        && new Date(this.customFrom).getTime() < new Date(this.customTo).getTime();
+    },
     tiles() {
-      const {totals, previous, top} = this.stats;
+      const {totals, top} = this.stats;
       return [
         {
           key: "error",
           label: this.$t('components.logs.stats.errors'),
           color: ERROR_COLOR,
           value: this.formatNumber(totals.error),
-          ...this.deltaNote(totals.error, previous.error),
-          filter: this.chips({level: {operator: "=", value: "error"}}),
+          ...this.deltaNote("error"),
+          filter: {level: {operator: "=", value: "error"}},
         },
         {
           key: "warn",
           label: this.$t('components.logs.stats.warnings'),
           color: WARN_COLOR,
           value: this.formatNumber(totals.warn),
-          ...this.deltaNote(totals.warn, previous.warn),
-          filter: this.chips({level: {operator: "=", value: "warn"}}),
+          ...this.deltaNote("warn"),
+          filter: {level: {operator: "=", value: "warn"}},
         },
         this.leaderTile("error", top?.error),
         this.leaderTile("warn", top?.warn),
       ];
     },
-    /** `{ current, previous }` of the period as readable ranges ("24 Nov, 11:48 – 1 Dec, 11:48"). */
-    periodRanges() {
+    dateOptions() {
+      return this.stats.bucket === "hour"
+        ? {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"}
+        : {day: "numeric", month: "short", year: "numeric"};
+    },
+    /** "This period: … , compared with: …"; without a closed period only the first part. */
+    periodText() {
       const from = new Date(this.stats.from);
       const to = new Date(this.stats.to);
+      const format = (date) => date.toLocaleString(this.locale, this.dateOptions);
+      const current = `${format(from)} – ${format(to)}`;
+      if (!this.stats.previous) {
+        return this.$t('components.logs.stats.periodOnly', {current});
+      }
       const previousFrom = new Date(from.getTime() - (to.getTime() - from.getTime()));
-      const options = {
-        "24h": {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"},
-        "7d": {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"},
-        "30d": {day: "numeric", month: "short"},
-        "365d": {day: "numeric", month: "short", year: "numeric"},
-      }[this.stats.range];
-      const format = (date) => date.toLocaleString(this.locale, options);
-      return {
-        current: `${format(from)} – ${format(to)}`,
+      return this.$t('components.logs.stats.periodLine', {
+        current,
         previous: `${format(previousFrom)} – ${format(from)}`,
-      };
+      });
     },
     totalEntriesText() {
       const {totals} = this.stats;
@@ -219,30 +280,34 @@ export default {
       return this.stats.series.map((point) => this.parseLocal(point.t));
     },
     bucketLabels() {
-      const bucket = this.stats.bucket;
       return this.bucketDates.map((date) => {
-        if (bucket === "week") {
-          return this.$t('components.logs.stats.weekOf', {
-            date: date.toLocaleDateString(this.locale, {day: "numeric", month: "short", year: "numeric"}),
-          });
+        switch (this.stats.bucket) {
+          case "month":
+            return date.toLocaleDateString(this.locale, {month: "long", year: "numeric"});
+          case "week":
+            return this.$t('components.logs.stats.weekOf', {
+              date: date.toLocaleDateString(this.locale, {day: "numeric", month: "short", year: "numeric"}),
+            });
+          case "day":
+            return date.toLocaleDateString(this.locale, {weekday: "short", day: "numeric", month: "short"});
+          default:
+            return date.toLocaleString(this.locale, {
+              weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+            });
         }
-        if (bucket === "day") {
-          return date.toLocaleDateString(this.locale, {weekday: "short", day: "numeric", month: "short"});
-        }
-        return date.toLocaleString(this.locale, {
-          weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-        });
       });
     },
     bucketAxisLabels() {
-      const options = this.range === "24h"
-        ? {hour: "2-digit", minute: "2-digit"}
-        : this.range === "365d"
-          ? {month: "short", year: "numeric"}
-          : {day: "numeric", month: "short"};
-      return this.bucketDates.map((date) => (this.range === "24h"
-        ? date.toLocaleTimeString(this.locale, options)
-        : date.toLocaleDateString(this.locale, options)));
+      const span = new Date(this.stats.to).getTime() - new Date(this.stats.from).getTime();
+      return this.bucketDates.map((date) => {
+        if (this.stats.bucket === "hour" && span <= 26 * 60 * 60 * 1000) {
+          return date.toLocaleTimeString(this.locale, {hour: "2-digit", minute: "2-digit"});
+        }
+        if (this.stats.bucket === "month" || this.stats.bucket === "week") {
+          return date.toLocaleDateString(this.locale, {month: "short", year: "numeric"});
+        }
+        return date.toLocaleDateString(this.locale, {day: "numeric", month: "short"});
+      });
     },
     lineSeries() {
       return [
@@ -286,22 +351,23 @@ export default {
       }));
     },
   },
+  watch: {
+    // Every change of the table search (chips, text, period) reloads the statistics.
+    queryKey() {
+      this.load();
+    },
+  },
   mounted() {
     this.load();
   },
   methods: {
-    setRange(key) {
-      if (this.range === key) return;
-      this.range = key;
-      this.load();
-    },
     load() {
       const requestId = ++this.requestId;
       this.loading = true;
       this.loadError = "";
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      this.$socket.emit("logStatsGet", {range: this.range, timeZone}, (res) => {
-        // A newer range was asked for meanwhile; drop this answer.
+      this.$socket.emit("logStatsGet", {query: this.query, timeZone}, (res) => {
+        // A newer search was asked for meanwhile; drop this answer.
         if (requestId !== this.requestId) return;
         this.loading = false;
         if (!res?.success) {
@@ -316,38 +382,46 @@ export default {
         this.stats = res.data;
       });
     },
-    /** Search chips for the log table, limited to the exact period of the statistics. */
-    chips(columnFilters) {
-      return {...columnFilters, ...this.timeChips(this.stats.from, this.stats.to)};
+    onRangeClick(key) {
+      if (key === "custom") {
+        // Start from the period on screen.
+        this.customFrom = this.stats?.from || null;
+        this.customTo = this.stats?.to || null;
+        this.customOpen = !this.customOpen;
+        return;
+      }
+      this.customOpen = false;
+      this.$emit("range", key);
     },
-    /** `Time between` chip (Log.vue schema) for an exact time window, `to` exclusive. */
-    timeChips(from, to) {
-      return {timestamp: {operator: "..", value: [from, to]}};
-    },
-    serviceChips(service, level = null) {
-      return this.chips({
-        // `null` in a list matches rows without a service.
-        service: service === null ? {operator: "=", value: [null]} : {operator: "=", value: service},
-        level: level ? {operator: "=", value: level} : {operator: "%", value: ["error", "warn"]},
+    applyCustom() {
+      if (!this.customValid) return;
+      this.customOpen = false;
+      this.$emit("custom-range", {
+        from: new Date(this.customFrom).toISOString(),
+        to: new Date(this.customTo).toISOString(),
       });
     },
-    /** Point of the time chart: its errors and warnings, limited to the time it covers. */
+    serviceChips(service, level = null) {
+      return {
+        // `null` in a list matches rows without a service.
+        service: service === null ? {operator: "=", value: [null]} : {operator: "=", value: service},
+        level: level ? {operator: "=", value: level} : ERROR_OR_WARN,
+      };
+    },
+    /** Point of the time chart: its errors and warnings, the time chip narrowed to that point. */
     onPointSelect(index) {
       const point = this.stats.series[index];
       if (!point) return;
       this.$emit("filter", {
-        level: {operator: "%", value: ["error", "warn"]},
-        ...this.timeChips(point.start, point.end),
+        level: ERROR_OR_WARN,
+        timestamp: {operator: "..", value: [point.start, point.end]},
       });
     },
     onServiceSelect(row) {
       if (row.other) {
         // "Other services" = none of the listed ones: `!=` with the list (`null` = no service).
         const listed = this.stats.services.filter((entry) => !entry.other).map((entry) => entry.service);
-        this.$emit("filter", this.chips({
-          service: {operator: "!=", value: listed},
-          level: {operator: "%", value: ["error", "warn"]},
-        }));
+        this.$emit("filter", {service: {operator: "!=", value: listed}, level: ERROR_OR_WARN});
         return;
       }
       this.$emit("filter", this.serviceChips(row.service));
@@ -356,26 +430,33 @@ export default {
       return service || this.$t('components.logs.stats.noService');
     },
     /**
-     * Change against the previous period of the same length.
+     * Change against the previous period of the same length; nothing without a closed period
+     * ("all time", or a time chip open at one end).
+     * @param {"error"|"warn"} level
      * @returns {{note: string, noteIcon: string|null}}
      */
-    deltaNote(current, previous) {
-      const period = this.$t(`components.logs.stats.periods.${this.stats.range}`);
+    deltaNote(level) {
+      if (!this.stats.previous) return {note: "", noteIcon: null};
+      const current = this.stats.totals[level];
+      const previous = this.stats.previous[level];
+      const preset = PRESET_KEYS.includes(this.range);
+      const period = preset ? this.$t(`components.logs.stats.periods.${this.range}`) : "";
+      const key = (name) => `components.logs.stats.${name}${preset ? "" : "Any"}`;
       if (current === previous) {
-        return {note: this.$t('components.logs.stats.deltaSame', {period}), noteIcon: "dash"};
+        return {note: this.$t(key("deltaSame"), {period}), noteIcon: "dash"};
       }
       if (previous === 0) {
-        return {note: this.$t('components.logs.stats.deltaNew', {period}), noteIcon: "arrow-up-right"};
+        return {note: this.$t(key("deltaNew"), {period}), noteIcon: "arrow-up-right"};
       }
       const percent = Math.round(((current - previous) / previous) * 100);
       const change = `${percent > 0 ? "+" : ""}${percent.toLocaleString(this.locale)}%`;
       return {
-        note: this.$t('components.logs.stats.delta', {change, period}),
+        note: this.$t(key("delta"), {change, period}),
         noteIcon: percent > 0 ? "arrow-up-right" : "arrow-down-right",
       };
     },
     /**
-     * Tile of the service with the most errors or warnings; a click shows its rows of that level.
+     * Tile of the service with the most errors or warnings; a click narrows the table to it.
      * @param {"error"|"warn"} level
      * @param {{service: string|null, count: number}|null} leader from the server (all services)
      */
@@ -472,8 +553,12 @@ export default {
   font-size: 0.8125rem;
 }
 
-.log-stats-total {
-  font-size: inherit;
+.log-stats-custom {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--bs-border-radius);
+  background: var(--bs-tertiary-bg);
 }
 
 .log-stats-heading {
