@@ -113,5 +113,11 @@
       "displayName": "Database health validity (minutes)",
       "description": "The snapshot shown in the form is saved when the report is submitted within this time; otherwise the details are refreshed first (at most 240)."
     }
+  },
+  "githubStarPrompt": {
+    "enabled": {
+      "displayName": "Show GitHub star prompt after a study",
+      "description": "After finishing a study, ask participants to support CARE with a star on GitHub. Users can still hide the prompt for themselves with \"Do not show again\"."
+    }
   }
 }
