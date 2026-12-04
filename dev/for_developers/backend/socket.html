@@ -102,6 +102,10 @@
 <li class="toctree-l4"><a class="reference internal" href="#user-socket-functions-user-js">User Socket Functions (<cite>user.js</cite>)</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="#problem-report-sockets">Problem report sockets</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#consent-and-limits">Consent and limits</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="socket_profiler.html">Socket Profiler</a></li>
@@ -117,6 +121,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/basics.html">Basics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/basics.html#nlp-model-debugging">NLP Model Debugging</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../for_researchers/basics.html#problem-reporting">Problem reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/interface_language.html">Interface Language</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/ai_features.html">Using AI Features</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/triggers.html">Using Triggers</a></li>
@@ -3706,6 +3711,60 @@ Restricted to adminis.</p>
 
 </dd></dl>
 
+</section>
+</section>
+<section id="problem-report-sockets">
+<h2>Problem report sockets<a class="headerlink" href="#problem-report-sockets" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ProblemReportSocket</span></code> stores private support reports in <code class="docutils literal notranslate"><span class="pre">problem_report</span></code>.
+It is deliberately not an autoTable: authenticated users can submit reports,
+but only administrators can list reports, export them or retrieve attachments.
+All events use the normal <code class="docutils literal notranslate"><span class="pre">{success,</span> <span class="pre">data}</span></code> acknowledgement. Errors contain
+translated error keys and a correlation <code class="docutils literal notranslate"><span class="pre">errorId</span></code> that also appears in server logs.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">problemReportConfig({})</span></code> returns the effective form options and bounded
+attachment, diagnostics and activity limits. A disabled feature rejects the request.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">problemReportPrepare({clientRequestId,</span> <span class="pre">context,</span> <span class="pre">diagnostics,</span> <span class="pre">activity})</span></code>
+sanitizes the browser snapshot and returns <code class="docutils literal notranslate"><span class="pre">context</span></code>, <code class="docutils literal notranslate"><span class="pre">diagnostics</span></code>,
+<code class="docutils literal notranslate"><span class="pre">activity</span></code>, <code class="docutils literal notranslate"><span class="pre">databaseHealth</span></code> and <code class="docutils literal notranslate"><span class="pre">databaseHealthExpiresInMs</span></code>. Database
+counters stay server-side; the reporter receives only status and capture time.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">problemReportSubmit({clientRequestId,</span> <span class="pre">problemTypes,</span> <span class="pre">description,</span> <span class="pre">blocked,</span>
+<span class="pre">frequency,</span> <span class="pre">context,</span> <span class="pre">diagnostics,</span> <span class="pre">activity,</span> <span class="pre">databaseHealthCapturedAt,</span> <span class="pre">attachments})</span></code>
+validates the report and returns <code class="docutils literal notranslate"><span class="pre">{id,</span> <span class="pre">duplicate}</span></code>. Optional fields can be
+omitted. Attachments are <code class="docutils literal notranslate"><span class="pre">{name,</span> <span class="pre">file}</span></code> objects with binary content. The
+server detects permitted image/video types and replaces the filename extension
+with the detected format. Reusing a form’s request ID returns the existing
+report. Rate limiting and duplicate checks share a transaction and reporter
+row lock. Failed transactions remove any files written by that submission.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">problemReportGetAll({page,</span> <span class="pre">limit})</span></code> returns administrator-only <code class="docutils literal notranslate"><span class="pre">{rows,</span> <span class="pre">count}</span></code>.
+Dashboard pages are zero-based and limited to 100 rows. Retry IDs are excluded.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">problemReportExportPage({beforeId,</span> <span class="pre">limit})</span></code> returns administrator-only
+<code class="docutils literal notranslate"><span class="pre">{rows,</span> <span class="pre">nextCursor}</span></code>, ordered by decreasing ID. Start with a null cursor and
+pass <code class="docutils literal notranslate"><span class="pre">nextCursor</span></code> as the next <code class="docutils literal notranslate"><span class="pre">beforeId</span></code> until it is null. The exclusive
+cursor prevents new submissions from shifting later pages. This traversal is
+not a database snapshot of rows concurrently deleted by maintenance.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">problemReportAttachmentGet({reportId,</span> <span class="pre">attachmentId})</span></code> returns administrator-only
+<code class="docutils literal notranslate"><span class="pre">{name,</span> <span class="pre">mimeType,</span> <span class="pre">file}</span></code>. The server verifies the report and attachment ID;
+the client never supplies a filesystem path. Legacy download names are also
+normalized to their stored detected extension.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">problemReportDelete({id})</span></code> permanently deletes a report and its attachment
+files from <code class="docutils literal notranslate"><span class="pre">files/problem_reports</span></code> (administrator-only). Destroying a user
+also removes attachment files for that user’s cascaded problem reports.</p></li>
+</ul>
+<p>The dashboard’s <strong>Export</strong> action downloads one <code class="docutils literal notranslate"><span class="pre">problem-reports.zip</span></code> with
+<code class="docutils literal notranslate"><span class="pre">problem-reports.csv</span></code> and attachment files under <code class="docutils literal notranslate"><span class="pre">attachments/report-&lt;id&gt;/</span></code>.
+The CSV includes full descriptions and the exact relative paths of the ZIP
+entries. Position prefixes keep attachments with identical names distinct.
+A failed page or attachment request aborts the download rather than producing
+an incomplete archive.</p>
+<section id="consent-and-limits">
+<h3>Consent and limits<a class="headerlink" href="#consent-and-limits" title="Link to this heading"></a></h3>
+<p>Activity is included only when current server-side usage-statistics consent
+permits it. Browser events contain structural metadata, not text, typed values,
+IDs or CSS classes. Diagnostic payloads omit request data; sanitization removes
+secrets and limits stored fields, count, age and length. Aggregate database
+snapshots are cached with per-user and total limits and expiry. Administrators
+can disable the feature or individual collection types through settings.
+See <a class="reference internal" href="../../for_researchers/basics.html"><span class="doc">Basics</span></a> for the setting keys and user workflow.</p>
 </section>
 </section>
 </section>

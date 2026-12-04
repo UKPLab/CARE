@@ -199,6 +199,11 @@
 <li class="toctree-l4"><a class="reference internal" href="#debug-nlp-skills">Debug NLP Skills</a></li>
 </ul>
 </li>
+<li class="toctree-l3"><a class="reference internal" href="#problem-reporting">Problem reporting</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#submit-a-private-problem-report">Submit a private problem report</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#read-and-export-private-reports">Read and export private reports</a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>
@@ -214,6 +219,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/basics.html">Basics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/basics.html#nlp-model-debugging">NLP Model Debugging</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../for_researchers/basics.html#problem-reporting">Problem reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/interface_language.html">Interface Language</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/ai_features.html">Using AI Features</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/triggers.html">Using Triggers</a></li>
@@ -2788,6 +2794,57 @@ visible.</p></li>
   }
 }
 </style></section>
+</section>
+<section id="problem-reporting">
+<h2>Problem reporting<a class="headerlink" href="#problem-reporting" title="Link to this heading"></a></h2>
+<section id="submit-a-private-problem-report">
+<h3>Submit a private problem report<a class="headerlink" href="#submit-a-private-problem-report" title="Link to this heading"></a></h3>
+<div class="user-story docutils container">
+<dl class="field-list simple">
+<dt class="field-odd">Story<span class="colon">:</span></dt>
+<dd class="field-odd"><p>As a participant, I want to describe a problem and attach evidence so that
+administrators can investigate it with the relevant technical context.</p>
+</dd>
+<dt class="field-even">Acceptance<span class="colon">:</span></dt>
+<dd class="field-even"><p>When reporting is enabled, a floating bottom-right button, shown on every
+signed-in page, opens an accessible translated form. Problem type and description are required. Blocked status, frequency
+and image/video attachments are optional. The reporter can inspect captured
+details and edit answers before submitting. Unsupported or oversized files
+are rejected. Failed submissions keep the draft, retries do not duplicate
+reports, and disabling the feature hides the action and rejects submissions.
+Activity requires statistics consent; passwords, tokens and document content
+are excluded from automatically collected details.</p>
+</dd>
+<dt class="field-odd">Settings<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">problemReport.enabled</span></code> and the form, attachment, diagnostic and activity
+settings documented in <a class="reference internal" href="../../for_researchers/basics.html"><span class="doc">Basics</span></a>.</p>
+</dd>
+</dl>
+</div>
+</section>
+<section id="read-and-export-private-reports">
+<h3>Read and export private reports<a class="headerlink" href="#read-and-export-private-reports" title="Link to this heading"></a></h3>
+<div class="user-story docutils container">
+<dl class="field-list simple">
+<dt class="field-odd">Story<span class="colon">:</span></dt>
+<dd class="field-odd"><p>As an administrator, I want to inspect, export and delete problem reports
+with their attachments so that I can trace evidence back to the original
+report and remove personal data when no longer needed.</p>
+</dd>
+<dt class="field-even">Acceptance<span class="colon">:</span></dt>
+<dd class="field-even"><p>Only administrators can list reports, download attachments or delete
+reports. Deleting a report permanently removes the database row and its
+stored attachment files; destroying a user also cleans up attachment files
+for cascaded reports. Export creates
+one ZIP with one CSV and all attachments. Each CSV attachment path matches
+exactly one file in the ZIP, including duplicate original filenames. The
+download extension matches the detected type. New submissions during export
+do not shift pages or omit older reports. Any failed attachment download
+prevents an incomplete archive from being saved.</p>
+</dd>
+</dl>
+</div>
+</section>
 </section>
 </section>
 

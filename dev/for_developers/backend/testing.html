@@ -66,7 +66,10 @@
 <li class="toctree-l2"><a class="reference internal" href="service.html">Services</a></li>
 <li class="toctree-l2"><a class="reference internal" href="socket.html">Sockets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="socket_profiler.html">Socket Profiler</a></li>
-<li class="toctree-l2 current"><a class="current reference internal" href="#">Backend integration tests</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Backend integration tests</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#problem-report-coverage">Problem report coverage</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="validation.html">Validation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rpcs/moodle.html">Moodle API</a></li>
 </ul>
@@ -78,6 +81,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/basics.html">Basics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/basics.html#nlp-model-debugging">NLP Model Debugging</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../for_researchers/basics.html#problem-reporting">Problem reporting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/interface_language.html">Interface Language</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/ai_features.html">Using AI Features</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../for_researchers/triggers.html">Using Triggers</a></li>
@@ -138,6 +142,22 @@ reset, because <code class="docutils literal notranslate"><span class="pre">igno
 <p>Tests run sequentially. Authentication and socket tests start server instances;
 database-only tests use the database directly. Server instances must use different
 ports.</p>
+<section id="problem-report-coverage">
+<h2>Problem report coverage<a class="headerlink" href="#problem-report-coverage" title="Link to this heading"></a></h2>
+<p>Report backend tests follow the existing <code class="docutils literal notranslate"><span class="pre">*.test.js</span></code> convention and are
+selected by <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">test</span></code>. Socket tests create and clean up their own user and
+administrator fixtures instead of relying on the first-time setup wizard.
+They exercise real database operations; UUID generation is substituted with
+Node’s random UUID generator, and the unrelated HTTP export router is isolated
+from the socket suite to avoid unrelated ESM-loader requirements.</p>
+<p>Frontend report tests also use <code class="docutils literal notranslate"><span class="pre">*.test.js</span></code> and run through the existing
+<code class="docutils literal notranslate"><span class="pre">npm</span> <span class="pre">run</span> <span class="pre">test:unit</span></code> command in <code class="docutils literal notranslate"><span class="pre">frontend</span></code>. The backend’s <code class="docutils literal notranslate"><span class="pre">frontend.test.js</span></code>
+adapter discovers all frontend <code class="docutils literal notranslate"><span class="pre">.test.js</span></code> and <code class="docutils literal notranslate"><span class="pre">.test.mjs</span></code> suites and runs them
+with Node’s native test runner, so <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">test</span></code> includes them as well. They cover fixed snapshots,
+consent changes, retries, cursor export under concurrent submissions and
+CSV-to-ZIP attachment linkage. CI configuration and existing package scripts
+are unchanged; a build/lint job does not itself execute these behavior suites.</p>
+</section>
 </section>
 
 

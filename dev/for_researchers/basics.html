@@ -76,6 +76,10 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="#nlp-model-debugging">NLP Model Debugging</a></li>
+<li class="toctree-l1"><a class="reference internal" href="#problem-reporting">Problem reporting</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#problem-report-settings">Problem report settings</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="interface_language.html">Interface Language</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai_features.html">Using AI Features</a></li>
 <li class="toctree-l1"><a class="reference internal" href="triggers.html">Using Triggers</a></li>
@@ -305,6 +309,59 @@ timed out. If this is the case, your model might not run properly anymore.</p>
 <p>An easy-to-use plugin feature for the frontend is currently under development to make modifying the frontend
 for integrating new UI elements for an NLP model as easy as writing a simply configuration file.</p>
 </div>
+</section>
+<section id="problem-reporting">
+<h1>Problem reporting<a class="headerlink" href="#problem-reporting" title="Link to this heading"></a></h1>
+<p>When enabled, a floating bug button in the bottom-right corner of every page
+opens <strong>Report a problem</strong>. The reporter selects at least one problem type and
+enters a description. Whether
+the problem blocks progress and how often it occurs are optional answers.
+Images and videos can be attached, previewed and removed before submission.
+The expandable details show the automatic snapshot captured when Report was
+clicked. The reporter can review it while editing the answers. Only CARE
+administrators can read submitted reports.</p>
+<p>A failed submission retains its draft for retry. Repeated submission of the
+same form does not create duplicate reports. Activity is included only with
+usage-statistics consent and when activity collection is enabled. Database
+health details are stored for administrators; reporters see availability and
+capture time only. Reports can still be submitted when diagnostics or database
+health are unavailable.</p>
+<p>Administrators open <strong>Settings &gt; Problem Reports</strong> to read reports, retrieve
+attachments and permanently delete reports together with their stored files.
+<strong>Export</strong> downloads a single ZIP containing one CSV and all
+attachments. The CSV’s attachment-file column lists the exact paths inside the
+ZIP. Downloads use extensions derived from detected file types. The export
+button stays busy while files are collected and shows an error if collection fails.</p>
+<section id="problem-report-settings">
+<h2>Problem report settings<a class="headerlink" href="#problem-report-settings" title="Link to this heading"></a></h2>
+<p>All keys below begin with <code class="docutils literal notranslate"><span class="pre">problemReport.</span></code>. Administrators configure them in
+the Problem Report settings group. The server applies fixed safety caps even
+if a configured value is larger. An empty allowed-type list disables attachments.</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">enabled</span></code> enables the report button and submissions.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">problemTypes</span></code> configures the selectable problem types.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">askBlocked</span></code> controls the optional blocked question.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">frequencies</span></code> configures frequency choices; an empty list hides that question.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">description.maxLength</span></code> limits description length.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">reportsPerHour</span></code> limits submissions per reporter.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">attachments.allowedTypes</span></code> narrows the permitted image and video MIME types.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">attachments.maxCount</span></code> limits files per report.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">attachments.maxFileSizeMb</span></code> and <code class="docutils literal notranslate"><span class="pre">attachments.maxTotalSizeMb</span></code> limit attachment size.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">diagnostics.maxEntries</span></code>, <code class="docutils literal notranslate"><span class="pre">diagnostics.maxAgeMinutes</span></code> and
+<code class="docutils literal notranslate"><span class="pre">diagnostics.maxMessageLength</span></code> bound recent diagnostic details.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">activity.enabled</span></code> controls activity collection in addition to consent.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">activity.maxEntries</span></code> and <code class="docutils literal notranslate"><span class="pre">activity.maxAgeMinutes</span></code> bound the activity trail.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">activity.mouseSampleMs</span></code> sets the minimum interval for sampled mouse and scroll events.</p>
+<p>By default a report keeps the last 3 minutes of diagnostics (up to 50 entries)
+and activity (up to 500 entries).</p>
+</li>
+<li><p><code class="docutils literal notranslate"><span class="pre">databaseHealth.enabled</span></code> controls server-side database snapshots.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">databaseHealth.timeoutMs</span></code> bounds the wait for database health.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">databaseHealth.maxAgeMinutes</span></code> limits how long a prepared snapshot can be submitted.</p></li>
+</ul>
+<p>The database-health settings are administrator-only. Other form settings are
+readable by signed-in users so client validation can match server limits.</p>
+</section>
 </section>
 
 
