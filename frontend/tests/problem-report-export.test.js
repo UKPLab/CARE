@@ -60,11 +60,13 @@ test('archive attachment paths exactly match CSV, including duplicate and unsafe
         { id: 43, attachments: [{ id: 'c', name: '../../screenshot.png' }] },
     ];
     const calls = [];
-    const archive = await reportsArchive(reports, (key) => key, async (request) => {
+    const { archive, missing } = await reportsArchive(reports, (key) => key, async (request) => {
         calls.push(request);
         return { file: new TextEncoder().encode(request.attachmentId) };
     });
+    assert.deepEqual(missing, []);
     const zip = await JSZip.loadAsync(archive);
+    assert.equal(zip.file('missing_attachments.txt'), null);
     const csv = await zip.file('problem-reports.csv').async('string');
     const rows = Papa.parse(csv, { header: true }).data;
     const paths = rows.flatMap((row) => row['problemReport.admin.attachmentFiles'].split('\n'));
@@ -79,7 +81,10 @@ test('archive attachment paths exactly match CSV, including duplicate and unsafe
     ]);
 });
 
-test('attachment failures reject the archive instead of silently omitting a file', async () => {
-    await assert.rejects(reportsArchive([{ id: 1, attachments: [{ id: 'a', name: 'x.png' }] }],
-        (key) => key, async () => { throw new Error('Attachment missing'); }), /Attachment missing/);
+test('attachment failures are skipped and reported instead of cancelling the archive', async () => {
+    const { archive, missing } = await reportsArchive([{ id: 1, attachments: [{ id: 'a', name: 'x.png' }] }],
+        (key) => key, async () => { throw new Error('Attachment missing'); });
+    assert.deepEqual(missing.map((entry) => entry.reason), ['Attachment missing']);
+    const zip = await JSZip.loadAsync(archive);
+    assert.match(await zip.file('missing_attachments.txt').async('string'), /Attachment missing/);
 });

@@ -36,7 +36,7 @@
 <script>
 import BasicButton from "@/basic/Button.vue";
 import FileSaver from "file-saver";
-import { collectReports, reportsArchive } from "@/assets/problemReportExport.js";
+import { collectReports, reportsArchive, MISSING_ATTACHMENTS_FILE } from "@/assets/problemReportExport.js";
 import BasicTable from "@/basic/Table.vue";
 import Card from "@/basic/dashboard/card/Card.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
@@ -125,6 +125,7 @@ export default {
   methods: {
     /**
      * Download all reports and their attachments as one ZIP.
+     * Attachments that cannot be downloaded are skipped; a warning toast reports how many.
      * @returns {Promise<void>} Resolves after saving or showing the failure toast.
      */
     async exportCsv() {
@@ -139,9 +140,16 @@ export default {
           });
         });
         const reports = await collectReports((pagination) => request("problemReportExportPage", pagination));
-        const archive = await reportsArchive(reports, this.$t,
+        const { archive, missing } = await reportsArchive(reports, this.$t,
           (attachment) => request("problemReportAttachmentGet", attachment));
         FileSaver.saveAs(new Blob([archive], { type: "application/zip" }), "problem-reports.zip");
+        if (missing.length > 0) {
+          this.eventBus.emit("toast", {
+            title: this.$t('problemReport.admin.exportIncomplete'),
+            message: this.$t('problemReport.admin.exportIncompleteText', { count: missing.length, file: MISSING_ATTACHMENTS_FILE }),
+            variant: "warning",
+          });
+        }
       } catch (error) {
         this.eventBus.emit("toast", {
           title: this.$t('problemReport.admin.exportFailed'),

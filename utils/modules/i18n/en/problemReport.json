@@ -84,6 +84,8 @@
         "exportCsv": "Export",
         "attachmentFiles": "Attachment files",
         "exportFailed": "Reports not exported",
+        "exportIncomplete": "Export incomplete",
+        "exportIncompleteText": "Attachments left out because they could not be downloaded: {count}. They are listed in {file} in the archive.",
         "title": "Problem Reports",
         "description": "Reports submitted with the bug button in the bottom-right corner. Only administrators can see them.",
         "columns": {

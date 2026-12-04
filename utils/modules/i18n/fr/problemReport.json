@@ -84,6 +84,8 @@
         "exportCsv": "Exporter",
         "attachmentFiles": "Fichiers joints",
         "exportFailed": "Rapports non exportés",
+        "exportIncomplete": "Export incomplet",
+        "exportIncompleteText": "Pièces jointes omises car elles n'ont pas pu être téléchargées : {count}. Elles sont listées dans {file} dans l'archive.",
         "title": "Signalements de problème",
         "description": "Signalements envoyés avec le bouton de bogue en bas à droite. Seuls les administrateurs peuvent les voir.",
         "columns": {

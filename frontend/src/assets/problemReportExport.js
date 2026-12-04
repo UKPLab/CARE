@@ -31,33 +31,65 @@ function attachmentPath(report, attachment, index) {
     return `attachments/report-${report.id}/${index + 1}-${name}`;
 }
 
+/** Name of the archive entry listing attachments that could not be downloaded. */
+export const MISSING_ATTACHMENTS_FILE = "missing_attachments.txt";
+
+/**
+ * List the attachments left out of the archive, one tab-separated line each.
+ * @param {Object[]} missing Entries with reportId, attachmentId, path and reason.
+ * @returns {string} Plain-text listing with a header line.
+ */
+function missingAttachmentsText(missing) {
+    const clean = (value) => String(value ?? "").replace(/[\t\r\n]+/g, " ");
+    const lines = missing.map((entry) => [entry.reportId, entry.attachmentId, entry.path, entry.reason].map(clean).join("\t"));
+    return ["reportId\tattachmentId\tpath\treason", ...lines].join("\n") + "\n";
+}
+
 /**
  * Keep the CSV and its referenced attachments together in one archive.
+ * Attachments are fetched one at a time; one that cannot be downloaded is
+ * skipped and listed in missing_attachments.txt instead of cancelling the export.
+ * Its path is left out of the CSV so every listed path exists in the ZIP.
  * @param {Object[]} reports Reports to export.
  * @param {Function} t Translation function.
  * @param {Function} fetchAttachment Fetches binary file data by report/attachment ID.
- * @returns {Promise<Uint8Array>} ZIP bytes.
- * @throws {Error} When an attachment cannot be downloaded or archived.
+ * @returns {Promise<{archive: Uint8Array, missing: Object[]}>} ZIP bytes and the skipped
+ *   attachments ({reportId, attachmentId, path, reason}).
+ * @throws {Error} When the archive itself cannot be generated.
  */
 export async function reportsArchive(reports, t, fetchAttachment) {
     const zip = new JSZip();
-    zip.file("problem-reports.csv", "\uFEFF" + reportsCsv(reports, t));
+    const missing = [];
     for (const report of reports) {
         for (const [index, attachment] of (report.attachments || []).entries()) {
-            const data = await fetchAttachment({ reportId: report.id, attachmentId: attachment.id });
-            zip.file(attachmentPath(report, attachment, index), data.file);
+            const path = attachmentPath(report, attachment, index);
+            try {
+                const data = await fetchAttachment({ reportId: report.id, attachmentId: attachment.id });
+                if (data?.file === undefined || data?.file === null) {
+                    throw new Error("Empty attachment response");
+                }
+                zip.file(path, data.file);
+            } catch (error) {
+                missing.push({ reportId: report.id, attachmentId: attachment.id, path, reason: error?.message || String(error) });
+            }
         }
     }
-    return zip.generateAsync({ type: "uint8array" });
+    zip.file("problem-reports.csv", "\uFEFF" + reportsCsv(reports, t, new Set(missing.map((entry) => entry.path))));
+    if (missing.length > 0) {
+        zip.file(MISSING_ATTACHMENTS_FILE, missingAttachmentsText(missing));
+    }
+    return { archive: await zip.generateAsync({ type: "uint8array" }), missing };
 }
 
 /**
  * Export list fields with full descriptions and spreadsheet-safe CSV quoting.
  * @param {Object[]} reports Reports to export.
  * @param {Function} t Translation function.
+ * @param {Set<string>} [missingPaths] Archive paths of attachments that were not downloaded;
+ *   they are left out of the attachment files column (the attachment count stays the stored total).
  * @returns {string} CSV with headers, including attachment paths.
  */
-export function reportsCsv(reports, t) {
+export function reportsCsv(reports, t, missingPaths = new Set()) {
     const fields = [
         t('problemReport.admin.columns.id'), t('problemReport.summary.reportedAt'),
         t('problemReport.summary.submittedAt'), t('problemReport.admin.columns.reporter'),
@@ -73,7 +105,8 @@ export function reportsCsv(reports, t) {
         report.blocked === null || report.blocked === undefined ? "" : t(report.blocked ? 'problemReport.form.yes' : 'problemReport.form.no'),
         report.frequency ? choiceLabel(t, "frequencies", report.frequency) : "",
         report.context?.page || "", report.description, (report.attachments || []).length,
-        (report.attachments || []).map((attachment, index) => attachmentPath(report, attachment, index)).join("\n"),
+        (report.attachments || []).map((attachment, index) => attachmentPath(report, attachment, index))
+            .filter((path) => !missingPaths.has(path)).join("\n"),
     ]);
     return Papa.unparse({ fields, data }, { escapeFormulae: true });
 }

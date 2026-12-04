@@ -84,6 +84,8 @@
         "exportCsv": "Exportieren",
         "attachmentFiles": "Anhangdateien",
         "exportFailed": "Berichte nicht exportiert",
+        "exportIncomplete": "Export unvollständig",
+        "exportIncompleteText": "Nicht heruntergeladene und daher ausgelassene Anhänge: {count}. Sie finden diese in der Datei {file} im Archiv.",
         "title": "Problemberichte",
         "description": "Berichte, die über die Fehler-Schaltfläche unten rechts gesendet wurden. Nur Administratoren können sie sehen.",
         "columns": {
