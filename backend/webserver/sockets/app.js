@@ -27,15 +27,16 @@ const MAX_DISTINCT_VALUES = 500;
 class AppSocket extends Socket {
     /**
      * Fetches and merges global application settings with user-specific settings, then sends the complete list to the client via a socket event.
-     * 
-     * @param {boolean} sendToAll [sendToAll=false] - If true, the settings are broadcast to all connected clients. If false, they are sent only to the client that initiated the request.
+     *
+     * @param {Array<{key: string, value: string}>} [globalSettings] Global settings already loaded with `setting.getAll()` (without admin-only settings),
+     *  e.g. when refreshing many sockets at once. If omitted, they are loaded from the database.
      * @return {Promise<void>} A promise that resolves (with no value) once the settings have been sent or an error has been caught and logged.
      */
-    async sendSettings(sendToAll = false) {
+    async sendSettings(globalSettings = null) {
         try {
             let returnSettings = {};
 
-            const settings = await this.models["setting"].getAll();
+            const settings = globalSettings ?? await this.models["setting"].getAll();
             settings.forEach((s) => (returnSettings[s.key] = s.value));
 
             const userSettings = await this.models["user_setting"].getAllByKey(
@@ -44,11 +45,7 @@ class AppSocket extends Socket {
             );
             userSettings.forEach((s) => (returnSettings[s.key] = s.value));
 
-            if (sendToAll) {
-                this.io.emit("appSettings", returnSettings);
-            } else {
-                this.socket.emit("appSettings", returnSettings);
-            }
+            this.socket.emit("appSettings", returnSettings);
         } catch (err) {
             this.logger.error(err);
         }

@@ -25,5 +25,11 @@
             "displayName": "Intervalle de vérification de la file des déclencheurs (minutes)",
             "description": "Fréquence, en minutes, à laquelle le service de la file des déclencheurs recherche des tâches en attente. Les nouvelles tâches démarrent quand même immédiatement lorsqu'un événement se produit. Nécessite un redémarrage du serveur."
         }
+    },
+    "githubStarPrompt": {
+        "enabled": {
+            "displayName": "Afficher l'invitation à mettre une étoile sur GitHub après une étude",
+            "description": "Après avoir terminé une étude, les participants sont invités à soutenir CARE en lui donnant une étoile sur GitHub. Chaque utilisateur peut toujours masquer l'invitation avec « Ne plus afficher »."
+        }
     }
 }
