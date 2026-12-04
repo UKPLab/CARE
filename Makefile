@@ -62,9 +62,9 @@ UTILS_MODULES_UPTODATE := \
 	utils/modules/placeholder-tokens/node_modules/.uptodate
 
 .PHONY: test
-# Reset the test DB explicitly: ignore-scripts=true in backend/.npmrc skips the "pretest" hook.
+# Run the "pretest" hook (test DB reset) by name: ignore-scripts=true in .npmrc stops npm from running it automatically.
 test: backend/node_modules/.uptodate $(UTILS_MODULES_UPTODATE)
-	cd backend && NODE_ENV=test npm run db_migrate:reset && npm run test
+	cd backend && npm run pretest && npm run test
 
 .PHONY: test-rpc
 test-rpc: backend/node_modules/.uptodate $(UTILS_MODULES_UPTODATE)
