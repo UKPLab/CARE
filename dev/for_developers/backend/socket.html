@@ -1062,12 +1062,12 @@ by emitting the complete set of user settings to the client.</p>
 
 <dl class="js function">
 <dt class="sig sig-object js" id="AppSocket.sendSettings">
-<span class="sig-prename descclassname"><span class="n"><span class="pre">AppSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">sendSettings</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sendToAll=false</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#AppSocket.sendSettings" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="n"><span class="pre">AppSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">sendSettings</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">globalSettings=null</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#AppSocket.sendSettings" title="Link to this definition"></a></dt>
 <dd><p>Fetches and merges global application settings with user-specific settings, then sends the complete list to the client via a socket event.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Arguments<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>sendToAll</strong> (<strong>boolean</strong>) – [sendToAll=false] - If true, the settings are broadcast to all connected clients. If false, they are sent only to the client that initiated the request.</p></li>
+<li><p><strong>globalSettings</strong> (<strong>Array.&lt;{key: string, value: string}&gt;</strong>) – Global settings already loaded with <cite>setting.getAll()</cite> (without admin-only settings), e.g. when refreshing many sockets at once. If omitted, they are loaded from the database.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
