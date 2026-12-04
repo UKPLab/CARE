@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tests &mdash; CARE  documentation</title>
+  <title>Backend integration tests &mdash; CARE  documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/sphinx_js.css" />
@@ -54,6 +54,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../before_you_start.html">Before You Start</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../basics/basics.html">Basics</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../i18n.html">Internationalization (i18n)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../testing.html">Testing</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../frontend/frontend.html">Frontend Development</a></li>
 <li class="toctree-l1 current"><a class="reference internal" href="backend.html">Backend Development</a><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="anonymize_dump.html">Anonymized Database Dump</a></li>
@@ -65,10 +66,7 @@
 <li class="toctree-l2"><a class="reference internal" href="service.html">Services</a></li>
 <li class="toctree-l2"><a class="reference internal" href="socket.html">Sockets</a></li>
 <li class="toctree-l2"><a class="reference internal" href="socket_profiler.html">Socket Profiler</a></li>
-<li class="toctree-l2 current"><a class="current reference internal" href="#">Tests</a><ul>
-<li class="toctree-l3"><a class="reference internal" href="#structure">Structure</a></li>
-</ul>
-</li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Backend integration tests</a></li>
 <li class="toctree-l2"><a class="reference internal" href="validation.html">Validation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="rpcs/moodle.html">Moodle API</a></li>
 </ul>
@@ -112,7 +110,7 @@
   <ul class="wy-breadcrumbs">
       <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
           <li class="breadcrumb-item"><a href="backend.html">Backend Development</a></li>
-      <li class="breadcrumb-item active">Tests</li>
+      <li class="breadcrumb-item active">Backend integration tests</li>
       <li class="wy-breadcrumbs-aside">
             <a href="../../_sources/for_developers/backend/testing.rst.txt" rel="nofollow"> View page source</a>
       </li>
@@ -122,26 +120,22 @@
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
              
-  <section id="tests">
-<h1>Tests<a class="headerlink" href="#tests" title="Link to this heading"></a></h1>
-<p>We provide a number of tests for the backend, including authentication and websocket tests.
-The tests are located in the <code class="docutils literal notranslate"><span class="pre">backend/tests</span></code> directory.</p>
-<p>You can run the tests with the following command:</p>
+  <section id="backend-integration-tests">
+<h1>Backend integration tests<a class="headerlink" href="#backend-integration-tests" title="Link to this heading"></a></h1>
+<p>For fast frontend, backend, and shared-module checks, see
+<a class="reference internal" href="../testing.html"><span class="doc">the shared testing workflow</span></a>.</p>
+<p>The legacy Jest suite includes authentication, socket, and database tests under
+<code class="docutils literal notranslate"><span class="pre">backend/tests</span></code>. Run it from the repository root:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span><span class="nb">test</span>
 </pre></div>
 </div>
-<p>The tests are using the <a class="reference external" href="https://jestjs.io/">Jest</a> testing framework.</p>
-<section id="structure">
-<h2>Structure<a class="headerlink" href="#structure" title="Link to this heading"></a></h2>
-<p>Before the test environment is set up, a special test instance of the database is recreated including all migrations available.
-Afterwards, the test environment is set up and the tests are executed in a sequential order.
-Each test file starts his own server instance, each test connects separately to the server instance with a new user instance.
-The test environment is torn down after all tests are executed.</p>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p>Please make sure that each server instance use another port.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>This command recreates the test database and applies its migrations.</p>
 </div>
-</section>
+<p>Tests run sequentially. Authentication and socket tests start server instances;
+database-only tests use the database directly. Server instances must use different
+ports.</p>
 </section>
 
 
