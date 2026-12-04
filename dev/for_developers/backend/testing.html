@@ -131,7 +131,9 @@
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>This command recreates the test database and applies its migrations.</p>
+<p>This command recreates the test database and applies its migrations.
+Use <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">test</span></code>: running <code class="docutils literal notranslate"><span class="pre">npm</span> <span class="pre">run</span> <span class="pre">test</span></code> directly in <code class="docutils literal notranslate"><span class="pre">backend/</span></code> skips the
+reset, because <code class="docutils literal notranslate"><span class="pre">ignore-scripts=true</span></code> in <code class="docutils literal notranslate"><span class="pre">.npmrc</span></code> stops the <code class="docutils literal notranslate"><span class="pre">pretest</span></code> hook.</p>
 </div>
 <p>Tests run sequentially. Authentication and socket tests start server instances;
 database-only tests use the database directly. Server instances must use different
