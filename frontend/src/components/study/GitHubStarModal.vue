@@ -46,8 +46,6 @@
           :href="githubRepoUrl"
           target="_blank"
           rel="noopener noreferrer"
-          :title="$t('studies.githubStarModal.starOnGitHubAria')"
-          :aria-label="$t('studies.githubStarModal.starOnGitHubAria')"
           @click="onStarClick"
         >
           <LoadIcon
@@ -56,6 +54,7 @@
             aria-hidden="true"
           />
           <span>{{ $t('studies.githubStarModal.starOnGitHub') }}</span>
+          <span class="visually-hidden">{{ $t('studies.githubStarModal.opensInNewTab') }}</span>
         </a>
       </div>
     </template>
@@ -69,6 +68,7 @@ import LoadIcon from "@/basic/Icon.vue";
 
 export const GITHUB_REPO_URL = "https://github.com/UKPLab/CARE";
 export const GITHUB_STAR_PROMPT_DISMISSED_KEY = "github.starPrompt.dismissed";
+export const GITHUB_STAR_PROMPT_ENABLED_KEY = "app.study.githubStarPrompt.enabled";
 
 /**
  * Modal shown after finishing a study to invite users to star CARE on GitHub.
@@ -86,25 +86,44 @@ export default {
     };
   },
   methods: {
+    /**
+     * Opens the prompt with a reset "Do not show again" checkbox and remembers
+     * the current socket id, so a dismissal is only saved for this connection.
+     */
     open() {
       this.doNotShowAgain = false;
       this.saveOnClose = false;
       this.openingSocketId = this.$socket.id;
       this.$refs.modal?.open();
     },
+    /**
+     * Closes the prompt; the dismissal is handled in onHide.
+     */
     close() {
       this.$refs.modal?.close();
     },
+    /**
+     * The user opened the GitHub link: save the dismissal when the prompt hides and close it.
+     */
     onStarClick() {
       this.saveOnClose = true;
       this.close();
     },
+    /**
+     * Called when the modal has hidden. Saves the dismissal if the user clicked
+     * "Star on GitHub" or checked "Do not show again", then emits `hide`.
+     */
     onHide() {
       if (this.saveOnClose || this.doNotShowAgain) {
         this.saveDismissal();
       }
       this.$emit("hide");
     },
+    /**
+     * Stores the dismissal as user setting (appSettingSet) and updates the store on success.
+     * Shows an error toast if the socket is disconnected or changed since the prompt opened,
+     * or if the save fails or times out. A late acknowledgement for an old socket is ignored.
+     */
     saveDismissal() {
       const socket = this.$socket;
       const {eventBus, $store} = this;
@@ -122,7 +141,7 @@ export default {
         key: GITHUB_STAR_PROMPT_DISMISSED_KEY,
         value: "true",
       };
-      socket.volatile.timeout(10000).emit("appSettingSet", setting, (error, result) => {
+      socket.timeout(10000).emit("appSettingSet", setting, (error, result) => {
         if (socket.id !== id) return;
         if (error || !result?.success) {
           eventBus.emit("toast", failure);

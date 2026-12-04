@@ -60,7 +60,7 @@
  */
 import StudyModal from "@/components/study/StudyModal.vue";
 import FinishModal from "./study/FinishModal.vue";
-import GitHubStarModal, { GITHUB_STAR_PROMPT_DISMISSED_KEY } from "./study/GitHubStarModal.vue";
+import GitHubStarModal, { GITHUB_STAR_PROMPT_DISMISSED_KEY, GITHUB_STAR_PROMPT_ENABLED_KEY } from "./study/GitHubStarModal.vue";
 import StudyInstructions from "@/components/study/StudyInstructions.vue";
 import StudyErrorPage from "@/components/study/StudyErrorPage.vue";
 import ReadOnlyBadge from "@/components/study/ReadOnlyBadge.vue";
@@ -183,6 +183,14 @@ export default {
     isGitHubStarPromptDismissed() {
       return this.$store.getters["settings/getValue"](GITHUB_STAR_PROMPT_DISMISSED_KEY) === "true";
     },
+    /** Admin switch for the prompt; a missing value counts as enabled. */
+    isGitHubStarPromptEnabled() {
+      return this.$store.getters["settings/getValue"](GITHUB_STAR_PROMPT_ENABLED_KEY) !== "false";
+    },
+    /** True if the prompt is enabled by the admin and not dismissed by the user. */
+    canShowGitHubStarPrompt() {
+      return this.isGitHubStarPromptEnabled && !this.isGitHubStarPromptDismissed;
+    },
   },
   watch: {
     studyStatsContext: {
@@ -292,8 +300,20 @@ export default {
         this.$refs.studyFinishModal?.close();
       }
     },
+    /**
+     * Shows the GitHub star prompt after a study session was finished successfully,
+     * unless the admin disabled it or the user dismissed it.
+     *
+     * Only one modal is shown at a time:
+     * - finished from the session picker: close the picker first, the prompt opens in onPickerHide
+     *   and the picker is restored when the prompt hides (restorePicker);
+     * - FinishModal still open or hiding: defer the prompt until onFinishModalHide;
+     * - otherwise: open the prompt directly.
+     *
+     * @param {boolean} fromPicker True if the session was finished from the session picker (StudyModal)
+     */
     maybeShowGitHubStarPrompt(fromPicker) {
-      if (this.isUnmounted || this.isGitHubStarPromptDismissed) {
+      if (this.isUnmounted || !this.canShowGitHubStarPrompt) {
         return;
       }
       if (fromPicker && this.$refs.studyModal?.isShown()) {
@@ -305,26 +325,38 @@ export default {
         this.$refs.githubStarModal?.open();
       }
     },
+    /**
+     * Called when the session picker (StudyModal) has hidden. If it was closed to show the
+     * GitHub star prompt, open the prompt now, or restore the picker if the prompt may no longer be shown.
+     */
     onPickerHide() {
       if (this.returnToPicker) {
-        if (this.isGitHubStarPromptDismissed) {
+        if (!this.canShowGitHubStarPrompt) {
           this.restorePicker();
         } else {
           this.$refs.githubStarModal?.open();
         }
       }
     },
+    /**
+     * Re-opens the session picker after the GitHub star prompt has hidden,
+     * if the picker was closed for the prompt.
+     */
     restorePicker() {
       if (this.returnToPicker) {
         this.returnToPicker = false;
         this.$refs.studyModal?.open();
       }
     },
+    /**
+     * Called when the FinishModal has fully hidden. Opens a GitHub star prompt
+     * that was deferred while the FinishModal was still open.
+     */
     onFinishModalHide() {
       this.finishModalOpen = false;
       if (this.pendingStarPrompt) {
         this.pendingStarPrompt = false;
-        if (!this.isUnmounted && !this.isGitHubStarPromptDismissed) {
+        if (!this.isUnmounted && this.canShowGitHubStarPrompt) {
           this.$refs.githubStarModal?.open();
         }
       }

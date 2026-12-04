@@ -266,12 +266,12 @@
     "unlimited": "unbegrenzt"
   },
   "githubStarModal": {
-    "saveFailed": "Deine Einstellung konnte nicht gespeichert werden. Du kannst es nach deiner nächsten Studie erneut versuchen.",
+    "saveFailed": "Ihre Einstellung konnte nicht gespeichert werden. Sie können es nach Ihrer nächsten Studie erneut versuchen.",
     "title": "CARE auf GitHub unterstützen",
     "message": "Vielen Dank für den Abschluss der Studie! Wenn Ihnen unsere Arbeit gefällt, unterstützen Sie CARE gerne mit einem Stern auf GitHub.",
     "doNotShowAgain": "Nicht mehr anzeigen",
     "starOnGitHub": "Auf GitHub einen Stern geben",
-    "starOnGitHubAria": "CARE auf GitHub einen Stern geben (öffnet einen neuen Tab)",
+    "opensInNewTab": "(öffnet einen neuen Tab)",
     "maybeLater": "Vielleicht später"
   }
 }

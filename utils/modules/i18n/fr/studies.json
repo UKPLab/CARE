@@ -263,12 +263,12 @@
         "unlimited": "illimité"
     },
     "githubStarModal": {
-    "saveFailed": "Votre préférence n’a pas pu être enregistrée. Vous pourrez réessayer après votre prochaine étude.",
         "title": "Soutenir CARE sur GitHub",
         "message": "Merci d'avoir terminé l'étude ! Si vous appréciez notre travail, n'hésitez pas à soutenir CARE en nous donnant une étoile sur GitHub.",
         "doNotShowAgain": "Ne plus afficher",
         "starOnGitHub": "Donner une étoile sur GitHub",
-        "starOnGitHubAria": "Donner une étoile à CARE sur GitHub (ouvre un nouvel onglet)",
-        "maybeLater": "Plus tard"
+        "opensInNewTab": "(ouvre un nouvel onglet)",
+        "maybeLater": "Plus tard",
+        "saveFailed": "Votre préférence n'a pas pu être enregistrée. Vous pourrez réessayer après votre prochaine étude."
     }
 }

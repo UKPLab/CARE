@@ -271,7 +271,7 @@
     "message": "Thank you for completing the study! If you like our work, please consider supporting CARE by giving us a star on GitHub.",
     "doNotShowAgain": "Do not show again",
     "starOnGitHub": "Star on GitHub",
-    "starOnGitHubAria": "Star CARE on GitHub (opens in a new tab)",
+    "opensInNewTab": "(opens in a new tab)",
     "maybeLater": "Maybe later"
   }
 }

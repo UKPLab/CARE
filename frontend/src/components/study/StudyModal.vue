@@ -203,6 +203,11 @@ export default {
     },
   },
   methods: {
+    /**
+     * Whether the modal is currently shown.
+     *
+     * @returns {boolean}
+     */
     isShown() {
       return this.$refs.modal?.isShown;
     },

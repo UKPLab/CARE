@@ -68,11 +68,20 @@ class SettingSocket extends Socket {
             if (touchesMailService) {
                 await this.server.initMailServer();
             }
-            // Each connected client receives its own user overrides.
-            await Promise.all(Object.values(this.server.availSockets).map(
-                ({AppSocket}) => AppSocket?.sendSettings()
-            ));
             this.emit("settingData", await this.getDashboardSettingsPayload()); // Refresh settings on this socket
+
+            // Each live client receives the global settings merged with only its own user overrides.
+            // Iterate live sockets, availSockets may still hold entries of disconnected sockets.
+            const globalSettings = await this.models["setting"].getAll();
+            const refreshes = [];
+            for (const socketId of this.io.sockets.sockets.keys()) {
+                const app = this.server.availSockets[socketId]?.AppSocket;
+                if (app) {
+                    refreshes.push(app.sendSettings(globalSettings));
+                }
+            }
+            // One failing socket must not stop the refresh of the others.
+            await Promise.allSettled(refreshes);
         });
 
         return "settings.messages.settingsSavedSuccessfully";

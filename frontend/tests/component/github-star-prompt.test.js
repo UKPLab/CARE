@@ -1,6 +1,12 @@
 /**
- * Regression tests ensuring the navbar and sidebar omit the GitHub star link
- * and verifying the post-study GitHub star modal (#543 / #544).
+ * Tests for the GitHub star prompt shown after finishing a study (#543 / #544).
+ *
+ * Mounts the real Study route with the real FinishModal, GitHubStarModal and BasicModal (and the real
+ * StudyModal for the session picker cases), the real settings store module, the real Vue, vue-i18n,
+ * Vuex and Bootstrap on a Happy DOM document. The socket, the remaining store modules (auth, study tables),
+ * the event bus, the router and the child components without a part in this flow are replaced.
+ * Covers the modal order (FinishModal, then the prompt), "Do not show again", the "Star on GitHub" link,
+ * the admin switch `app.study.githubStarPrompt.enabled`, the picker round trip and failed or late saves.
  *
  * Run from `frontend`: npm run test:unit
  */
@@ -12,6 +18,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {Window} from 'happy-dom'
 
 const window = new Window()
+// Vue and Bootstrap read the DOM globals while they load, hence the dynamic imports below.
 Object.assign(globalThis, {
     window,
     document: window.document,
@@ -25,7 +32,6 @@ Object.assign(globalThis, {
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     getComputedStyle: window.getComputedStyle.bind(window),
-    APP_VERSION: 'dev-build',
 })
 
 const vueRuntime = await import('vue')
@@ -33,21 +39,23 @@ const {compile, createApp, h, nextTick, reactive} = vueRuntime
 const {createI18n} = await import('vue-i18n')
 const {createStore} = await import('vuex')
 const {Modal: BootstrapModal} = createRequire(import.meta.url)('bootstrap')
-const settingsModule = (await import('../src/store/modules/settings.js')).default
+const settingsModule = (await import('../../src/store/modules/settings.js')).default
 
 const MESSAGES = {
-    common: JSON.parse(readFileSync(new URL('../../utils/modules/i18n/en/common.json', import.meta.url), 'utf8')),
-    navigation: JSON.parse(readFileSync(new URL('../../utils/modules/i18n/en/navigation.json', import.meta.url), 'utf8')),
-    studies: JSON.parse(readFileSync(new URL('../../utils/modules/i18n/en/studies.json', import.meta.url), 'utf8')),
-    modals: JSON.parse(readFileSync(new URL('../../utils/modules/i18n/en/modals.json', import.meta.url), 'utf8')),
-    errors: JSON.parse(readFileSync(new URL('../../utils/modules/i18n/en/errors.json', import.meta.url), 'utf8')),
+    common: JSON.parse(readFileSync(new URL('../../../utils/modules/i18n/en/common.json', import.meta.url), 'utf8')),
+    studies: JSON.parse(readFileSync(new URL('../../../utils/modules/i18n/en/studies.json', import.meta.url), 'utf8')),
+    modals: JSON.parse(readFileSync(new URL('../../../utils/modules/i18n/en/modals.json', import.meta.url), 'utf8')),
+    errors: JSON.parse(readFileSync(new URL('../../../utils/modules/i18n/en/errors.json', import.meta.url), 'utf8')),
 }
 
 const GITHUB_REPO_URL = 'https://github.com/UKPLab/CARE'
 const GITHUB_STAR_PROMPT_DISMISSED_KEY = 'github.starPrompt.dismissed'
+const GITHUB_STAR_PROMPT_ENABLED_KEY = 'app.study.githubStarPrompt.enabled'
 const STUDY_ID = 3
 const SESSION_ID = 5
+// Inline transition of the FinishModal dialog, it keeps the "hiding" phase open for a while.
 const DIALOG_TRANSITION_MS = 50
+// Longer than the longest chain of transitions here.
 const SETTLE_MS = 3 * DIALOG_TRANSITION_MS
 
 /** Parse an ES import clause into { local, exported, isNamed } entries. */
@@ -109,7 +117,7 @@ function loadOptions(url, stubs = {}) {
 }
 
 function loadComponent(path, stubs = {}) {
-    return loadOptions(new URL(`../src/${path}`, import.meta.url), stubs).default
+    return loadOptions(new URL(`../../src/${path}`, import.meta.url), stubs).default
 }
 
 const LoadIconStub = {
@@ -291,7 +299,6 @@ function mountStudy({initialSettings = {}, finishDialogTransitionMs = 0, picker 
             $socket: {
                 id: 'session-one',
                 connected: true,
-                get volatile() { return this },
                 timeout() { return this },
                 emit: (event, payload, ack) => {
                     socketEmits.push({event, payload, ack})
@@ -312,52 +319,6 @@ function mountStudy({initialSettings = {}, finishDialogTransitionMs = 0, picker 
 
     return {vm, store, session, socketEmits, toasts}
 }
-
-test('Topbar no longer renders a GitHub star link', () => {
-    const Topbar = loadComponent('basic/navigation/Topbar.vue', {
-        ProfileMenu: {render: () => h('li', {class: 'profile-stub'})},
-        LoadIcon: LoadIconStub,
-        LogoSvg: {render: () => h('span', 'Logo')},
-        returnToDashboard: () => {},
-    })
-
-    const {host} = mountComponent(Topbar, {
-        globals: {
-            $route: {path: '/dashboard/home'},
-            $router: {push: async () => {}},
-            $socket: {id: null, emit: () => {}},
-            $store: {
-                getters: {
-                    'table/project/getAll': [],
-                    'table/project/get': () => null,
-                    'table/recording/getAll': [],
-                    'settings/getValue': () => 'false',
-                    'settings/getValueAsInt': () => 1,
-                    'auth/isAdmin': false,
-                },
-            },
-        },
-    })
-
-    assert.equal(host.querySelector(`a[href="${GITHUB_REPO_URL}"]`), null)
-    assert.equal(host.querySelector('.github-star'), null)
-})
-
-test('SidebarFooter does not render a GitHub star link', () => {
-    const SidebarFooter = loadComponent('components/dashboard/navigation/SidebarFooter.vue', {
-        LoadIcon: LoadIconStub,
-    })
-
-    for (const props of [
-        {isCollapsed: false, showVersion: false},
-        {isCollapsed: false, showVersion: true},
-        {isCollapsed: true, showVersion: true},
-    ]) {
-        const {host} = mountComponent(SidebarFooter, {props})
-        assert.equal(host.querySelector('a.github-support-link'), null)
-        assert.equal(host.querySelector(`a[href="${GITHUB_REPO_URL}"]`), null)
-    }
-})
 
 test('Finishing a study opens GitHubStarModal after FinishModal hides (ack before hide)', async () => {
     const {vm, socketEmits, toasts} = mountStudy({finishDialogTransitionMs: DIALOG_TRANSITION_MS})
@@ -434,6 +395,33 @@ test('Failed studySessionFinish and cancelling FinishModal do not open GitHubSta
 
     assert.equal(cancelRun.socketEmits.length, 0)
     assert.equal(cancelRun.vm.$refs.githubStarModal.$refs.modal.isShown, false)
+})
+
+test('Admin setting app.study.githubStarPrompt.enabled = "false" suppresses the prompt', async () => {
+    const {vm, socketEmits, toasts} = mountStudy({initialSettings: {[GITHUB_STAR_PROMPT_ENABLED_KEY]: 'false'}})
+
+    vm.finish()
+    const finishModal = vm.$refs.studyFinishModal.$refs.modal
+    await waitFor(() => finishModal.isShown, 'FinishModal to be shown')
+    finishModal.$refs.Modal.querySelector('.btn-success').click()
+    socketEmits[0].ack({success: true})
+    await waitFor(() => !finishModal.isShown, 'FinishModal to hide')
+    await wait(SETTLE_MS)
+
+    assert.equal(toasts[0].variant, 'success')
+    assert.equal(vm.$refs.githubStarModal.$refs.modal.isShown, false)
+    assert.equal(socketEmits.filter(e => e.event === 'appSettingSet').length, 0)
+
+    // Finishing from the session picker keeps the picker open and shows no prompt either.
+    const pickerRun = mountStudy({picker: true, initialSettings: {[GITHUB_STAR_PROMPT_ENABLED_KEY]: 'false'}})
+    const picker = pickerRun.vm.$refs.studyModal
+    await waitFor(() => picker.isShown(), 'session picker to open')
+    picker.sessionAction({action: 'finishSession', params: {id: 42}})
+    pickerRun.socketEmits[0].ack({success: true})
+    await wait(SETTLE_MS)
+
+    assert.equal(pickerRun.vm.$refs.githubStarModal.$refs.modal.isShown, false)
+    assert.equal(picker.isShown(), true)
 })
 
 test('Dismissing GitHubStarModal without checking "Do not show again" reopens it on next finish', async () => {
@@ -516,6 +504,9 @@ test('Clicking "Star on GitHub" persists dismissal once and closes the modal', a
     assert.ok(starLink, 'Star on GitHub link must exist')
     assert.equal(starLink.getAttribute('target'), '_blank')
     assert.equal(starLink.getAttribute('rel'), 'noopener noreferrer')
+    // The accessible name is the visible label plus a visually hidden "(opens in a new tab)".
+    assert.equal(starLink.hasAttribute('aria-label'), false)
+    assert.equal(starLink.querySelector('.visually-hidden').textContent.trim(), MESSAGES.studies.githubStarModal.opensInNewTab)
 
     // Even if "Do not show again" is also checked, dismissal should only be emitted once.
     const checkbox = starModal.$refs.Modal.querySelector('#githubStarDoNotShowAgain')

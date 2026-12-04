@@ -25,5 +25,11 @@
       "displayName": "Abfrageintervall der Trigger-Warteschlange (Minuten)",
       "description": "Legt fest, wie oft der Trigger-Warteschlangenprozess nach ausstehenden Aufträgen sucht. Neue Aufträge starten weiterhin sofort, wenn ein Ereignis ausgelöst wird. Erfordert einen Serverneustart."
     }
+  },
+  "githubStarPrompt": {
+    "enabled": {
+      "displayName": "GitHub-Stern-Hinweis nach einer Studie anzeigen",
+      "description": "Bittet Teilnehmende nach Abschluss einer Studie, CARE mit einem Stern auf GitHub zu unterstützen. Benutzer können den Hinweis weiterhin mit „Nicht mehr anzeigen“ für sich ausblenden."
+    }
   }
 }
