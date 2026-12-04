@@ -25,5 +25,11 @@
       "displayName": "Trigger queue poll interval (minutes)",
       "description": "How often the trigger queue worker looks for pending jobs, in minutes. New jobs still start immediately when an event fires. Requires a server restart."
     }
+  },
+  "githubStarPrompt": {
+    "enabled": {
+      "displayName": "Show GitHub star prompt after a study",
+      "description": "After finishing a study, ask participants to support CARE with a star on GitHub. Users can still hide the prompt for themselves with \"Do not show again\"."
+    }
   }
 }
