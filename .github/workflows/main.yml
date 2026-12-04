@@ -25,20 +25,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
+      - name: Pin npm version
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
       - name: Install unit test dependencies
         run: |
           for package in utils/modules/editor-delta-conversion utils/modules/assessment-score utils/modules/placeholder-tokens frontend backend; do
-            npm install --prefix "$package" --ignore-scripts --no-audit --no-fund
+            npm ci --prefix "$package" --ignore-scripts --no-audit --no-fund
           done
       - name: Run unit tests
         if: always()
         run: |
+          # Run every suite even if an earlier one fails, then fail the step at the end.
+          status=0
           for module in editor-delta-conversion assessment-score placeholder-tokens; do
-            npm run test:module --prefix "utils/modules/$module" -- --ci --json --outputFile=coverage/test-results.json
+            npm run test:module --prefix "utils/modules/$module" -- --ci --json --outputFile=coverage/test-results.json || status=1
           done
-          npm run test:unit:ci --prefix frontend
-          npm run test:unit:ci --prefix backend
+          npm run test:unit:ci --prefix frontend || status=1
+          npm run test:unit:ci --prefix backend || status=1
+          exit $status
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4
