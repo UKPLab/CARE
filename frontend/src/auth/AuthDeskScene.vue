@@ -135,8 +135,6 @@ export default {
   height: 104px;
   border-radius: var(--care-radius-sm) var(--care-radius-sm) 22px var(--care-radius-sm);
   transform: rotate(7deg);
-  background: color-mix(in srgb, #ffd966 70%, #fff);
-  box-shadow: 0 16px 28px -10px rgba(204, 160, 30, .4), 0 4px 10px -4px rgb(var(--care-shadow-rgb) / .16);
 }
 
 .auth-blob--note::before {
@@ -147,10 +145,10 @@ export default {
   right: 18px;
   height: 6px;
   border-radius: 2px;
-  background: color-mix(in srgb, #c9a227 45%, #fff);
+  background: color-mix(in srgb, var(--bs-primary) 48%, #fff);
   box-shadow:
-    0 16px 0 color-mix(in srgb, #c9a227 45%, #fff),
-    0 32px 0 color-mix(in srgb, #c9a227 45%, #fff);
+    0 16px 0 color-mix(in srgb, var(--bs-primary) 48%, #fff),
+    0 32px 0 color-mix(in srgb, var(--bs-primary) 48%, #fff);
 }
 
 .auth-blob--note::after {
@@ -161,7 +159,7 @@ export default {
   width: 22px;
   height: 22px;
   border-radius: var(--care-radius-sm) 0 22px 0;
-  background: color-mix(in srgb, #c9a227 40%, #fff);
+  background: color-mix(in srgb, var(--bs-primary) 48%, #fff);
 }
 
 /* Four-point sparkles */
