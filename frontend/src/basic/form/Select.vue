@@ -5,63 +5,15 @@
     :options="options"
   >
     <template #element="{ blur }">
-      <div
+      <SearchableSelect
         v-if="options.search"
-        ref="searchSelect"
-        class="searchable-select w-100"
-      >
-        <input
-          v-if="isOpen"
-          ref="searchInput"
-          v-model="searchQuery"
-          type="text"
-          class="form-select searchable-select-toggle"
-          :class="selectClass"
-          :disabled="isDisabled"
-          :placeholder="options.placeholder || $t('common.search')"
-          :aria-label="$t('common.searchOptions')"
-          @keydown.escape.prevent="isOpen = false"
-        >
-        <button
-          v-else
-          type="button"
-          class="form-select text-start searchable-select-toggle"
-          :class="selectClass"
-          :disabled="isDisabled"
-          @click="isOpen = true"
-        >
-          <span
-            class="searchable-select-label"
-            :class="{ 'text-muted': !hasSelection }"
-          >
-            {{ selectedLabel }}
-          </span>
-        </button>
-        <div
-          v-if="isOpen"
-          class="dropdown-menu show searchable-select-menu w-100"
-        >
-          <div class="searchable-select-options">
-            <button
-              v-for="option in filteredSelectOptions"
-              :key="option.value"
-              type="button"
-              class="dropdown-item"
-              :class="[option.class, { active: currentData === option.value }]"
-              :disabled="option.disabled"
-              @mousedown.prevent="selectOption(option, blur)"
-            >
-              {{ translateMaybeKey(option.name) }}
-            </button>
-            <div
-              v-if="filteredSelectOptions.length === 0"
-              class="dropdown-item text-muted disabled"
-            >
-              {{ $t('common.noMatches') }}
-            </div>
-          </div>
-        </div>
-      </div>
+        v-model="currentData"
+        :options="options"
+        :select-options="selectOptions"
+        :select-class="selectClass"
+        :is-disabled="isDisabled"
+        @blur="blur"
+      />
       <!-- Custom listbox instead of a native <select>: the browser popup (Firefox) cannot be
            styled and highlights only part of the row. -->
       <div
@@ -149,6 +101,7 @@
 
 <script>
 import FormElement from "@/basic/form/Element.vue";
+import SearchableSelect from "@/basic/form/SearchableSelect.vue";
 import LoadIcon from "@/basic/Icon.vue";
 import { translateMaybeKey } from "@/assets/utils";
 import {
@@ -162,7 +115,7 @@ import {
 
 export default {
   name: "FormSelect",
-  components: { FormElement, LoadIcon },
+  components: { FormElement, SearchableSelect, LoadIcon },
   inject: {
     formData: {
       default: () => null,
@@ -199,8 +152,6 @@ export default {
   data() {
     return {
       currentData: null,
-      isOpen: false,
-      searchQuery: "",
       // Custom listbox (non-search mode)
       listOpen: false,
       activeIndex: -1,
@@ -330,25 +281,6 @@ export default {
 
       return baseOptions;
     },
-    filteredSelectOptions() {
-      const query = this.searchQuery.trim().toLowerCase();
-      if (!query) {
-        return this.selectOptions;
-      }
-      return this.selectOptions.filter((option) =>
-        String(option.name).toLowerCase().includes(query)
-      );
-    },
-    hasSelection() {
-      return this.currentData !== null
-        && this.currentData !== undefined
-        && this.currentData !== -1
-        && this.currentData !== "";
-    },
-    selectedLabel() {
-      const selected = this.selectOptions.find((option) => option.value === this.currentData);
-      return selected?.name || this.options.placeholder || this.$t("common.selectPlaceholder");
-    },
     /**
      * Options for the custom listbox in one shape. Array options use value/name; table options
      * use the configured keys (options.options.value / options.options.name).
@@ -388,14 +320,6 @@ export default {
       if (next === this.currentData && newVal !== -1) return;
       this.updateData();
     },
-    isOpen(open) {
-      if (open) {
-        this.searchQuery = "";
-        this.$nextTick(() => this.$refs.searchInput?.focus());
-      } else {
-        this.searchQuery = "";
-      }
-    },
   },
   created() {
     this.typeahead = createTypeahead();
@@ -403,10 +327,8 @@ export default {
   mounted() {
     this.updateData();
     this.teleportTarget = popupTeleportTarget(this.$el);
-    document.addEventListener("mousedown", this.onDocumentClick);
   },
   beforeUnmount() {
-    document.removeEventListener("mousedown", this.onDocumentClick);
     this.unbindList?.();
   },
   methods: {
@@ -443,18 +365,6 @@ export default {
         }
       } else {
         this.currentData = this.resolveCurrent(this.modelValue);
-      }
-    },
-    selectOption(option, blur) {
-      if (option.disabled) return;
-      this.currentData = option.value;
-      this.isOpen = false;
-      blur(this.currentData !== -1);
-    },
-    onDocumentClick(event) {
-      if (!this.isOpen) return;
-      if (!this.$refs.searchSelect?.contains(event.target)) {
-        this.isOpen = false;
       }
     },
     validate() {
@@ -573,65 +483,6 @@ export default {
 </script>
 
 <style scoped>
-.searchable-select {
-  position: relative;
-}
-
-.searchable-select-toggle {
-  width: 100%;
-  background-color: var(--bs-body-bg);
-}
-
-button.searchable-select-toggle {
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  cursor: pointer;
-}
-
-input.searchable-select-toggle {
-  cursor: text;
-}
-
-.searchable-select-toggle:disabled {
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-
-.searchable-select-label {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.searchable-select-menu {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 1050;
-  max-height: 16rem;
-  display: flex;
-  flex-direction: column;
-  padding: 0.25rem 0;
-  margin-top: 0.125rem;
-}
-
-.searchable-select-options {
-  overflow-y: auto;
-  max-height: 16rem;
-}
-
-/* Searchable variant: same row look as the listbox below */
-.searchable-select-menu {
-  padding: .25rem;
-  border-radius: var(--care-radius-lg);
-}
-
-.searchable-select-options .dropdown-item {
-  border-radius: var(--care-radius-sm);
-}
-
 /* ---------- Custom listbox ---------- */
 .care-select {
   position: relative;
