@@ -238,11 +238,11 @@ async function buildDialogueCopy(service, studySession, studyStep, options = {})
     if (!conversation) {
         return null;
     }
-    const plan = await loadDialoguePlan(models, studyStep);
+    const plan = await loadDialoguePlan(models, studyStep).catch(() => null);
     const messages = await models["ai_message"].getVisibleMessages(conversation.id, studyStep.id, options);
     return {
         messages,
-        plan: summarizePlan(plan),
+        plan: plan ? summarizePlan(plan) : {},
         complete: isDialogueComplete(messages),
     };
 }

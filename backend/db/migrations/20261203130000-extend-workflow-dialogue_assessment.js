@@ -56,7 +56,7 @@ const workflows = [
                 },
             },
             {
-                name: "Dialogue Assessment",
+                name: "Dialogue",
                 stepType: 4,
                 allowBackward: true,
                 workflowStepDocument: 1,

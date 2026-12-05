@@ -273,7 +273,8 @@ export default {
           return this.buildPayloadFromStudyData(spec);
         case 'dialogue':
           // Only offered for the request's own Dialogue step, so its loaded data holds the copy
-          return buildDialogueAnswers(this.documentData?.[DIALOGUE_CONVERSATION_KEY]?.messages);
+          return this.documentData?.[DIALOGUE_CONVERSATION_KEY]
+            ? buildDialogueAnswers(this.documentData[DIALOGUE_CONVERSATION_KEY].messages) : null;
         default:
           return null;
       }

@@ -9,6 +9,7 @@
         />
 
         <div v-if="errorMessage" class="alert alert-danger py-2">{{ errorMessage }}</div>
+        <div v-if="hasAssessment && !copiedDialogue" class="alert alert-info py-2">{{ $t("ai.dialogue.notStarted") }}</div>
 
         <DialogueConversationBody
             ref="body"
