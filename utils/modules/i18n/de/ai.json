@@ -341,6 +341,7 @@
     "followUpQuestion": "Nachfrage",
     "questionNumber": "F{number}",
     "question": "Frage",
+    "notStarted": "Die Person hat diesen Dialog nicht begonnen.",
     "errors": {
       "requestFailed": "Dialoganfrage fehlgeschlagen",
       "abortFailed": "Dialoganfrage konnte nicht gestoppt werden",
