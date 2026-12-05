@@ -618,7 +618,7 @@ export default {
    - Page shell: .dashboard-page in global.css.
    - Sections and empty state: "Sectioned card dashboards" in global.css.
    - Study cards, grid and footer buttons: StatusCard.vue.
-   - Colours, shadows, radius: the --care-card-* tokens in global.css.
+   - Colours, shadows, radius: the --care-card-* tokens in tokens.css.
    ====================================================================== */
 
 /* toggle() keeps the clicked card in place itself; the browser's own scroll

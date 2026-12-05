@@ -117,7 +117,7 @@ const TONES = ["neutral", "primary", "success", "warning", "danger", "violet"];
  * live-update states and the loading skeleton (StatusCardSkeleton).
  * Pages only map their own status to a `tone` and fill the slots.
  *
- * Colours, shadows and radius come from the --care-card-* tokens in global.css, so both
+ * Colours, shadows and radius come from the --care-card-* tokens in tokens.css, so both
  * themes follow. Change the card here, not in the pages.
  *
  * Footer building blocks for the `footer` slot (styled by this file):
