@@ -234,7 +234,6 @@
         },
         "upload": {
             "help": "Importez un fichier de métadonnées au format `.json` ou `.csv`. CARE en extrait les champs disponibles pour que vous puissiez définir la cible et les mappages aux étapes suivantes.",
-            "loadedFile": "Fichier chargé :",
             "parsedSummary": "{rows} ligne(s) analysée(s) avec {fields} champ(s).",
             "errors": {
                 "unsupportedFormat": "Format de fichier non pris en charge. Veuillez importer un fichier .json ou .csv.",

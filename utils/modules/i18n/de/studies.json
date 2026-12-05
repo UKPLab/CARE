@@ -138,10 +138,7 @@
       "title": "Geschlossene Studiensitzungen",
       "noSessions": "Sie haben keine geschlossenen Studiensitzungen."
     },
-    "studyTitle": "Studie: {name}",
-    "studyTitleWithAuthor": "Studie: {name} (von {author})",
     "noName": "<kein Name>",
-    "noDueDate": "keine Frist",
     "title": "Meine Sitzungen",
     "showSessions": "Sitzungen anzeigen",
     "hideSessions": "Sitzungen ausblenden",

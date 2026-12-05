@@ -138,10 +138,7 @@
       "title": "Closed Study Sessions",
       "noSessions": "You have no closed study sessions."
     },
-    "studyTitle": "Study: {name}",
-    "studyTitleWithAuthor": "Study: {name} (from {author})",
     "noName": "<no name>",
-    "noDueDate": "no due date",
     "title": "My Sessions",
     "showSessions": "Show sessions",
     "hideSessions": "Hide sessions",

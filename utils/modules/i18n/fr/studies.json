@@ -135,10 +135,7 @@
             "title": "Sessions d'étude clôturées",
             "noSessions": "Vous n'avez aucune session d'étude clôturée."
         },
-        "studyTitle": "Étude : {name}",
-        "studyTitleWithAuthor": "Étude : {name} (de {author})",
         "noName": "<sans nom>",
-        "noDueDate": "pas de date limite",
         "title": "Mes sessions",
         "showSessions": "Afficher les sessions",
         "hideSessions": "Masquer les sessions",
