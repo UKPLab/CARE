@@ -286,6 +286,7 @@
     "tableView": "Table view",
     "open": "Open",
     "perUser": "Max. {limit} session per participant | Max. {limit} sessions per participant",
+    "perUserUnlimited": "No limit per participant",
     "emails": "Emails",
     "closesOn": "Closes {date}",
     "opensOn": "Opens {date}",

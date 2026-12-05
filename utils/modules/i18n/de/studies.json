@@ -286,6 +286,7 @@
     "tableView": "Tabellenansicht",
     "open": "Öffnen",
     "perUser": "Max. {limit} Sitzung pro Teilnehmer | Max. {limit} Sitzungen pro Teilnehmer",
+    "perUserUnlimited": "Keine Begrenzung pro Teilnehmer",
     "emails": "E-Mails",
     "closesOn": "Endet am {date}",
     "opensOn": "Beginnt am {date}",

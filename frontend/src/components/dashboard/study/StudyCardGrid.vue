@@ -76,10 +76,7 @@
           </span>
         </template>
 
-        <template
-          v-if="Number(row.limitSessionsPerUser) > 0"
-          #progress-hint
-        >
+        <template #progress-hint>
           <div
             class="status-card-hint"
             :title="$t('studies.fields.limitSessionsPerUser.help')"
@@ -88,7 +85,9 @@
               icon-name="person"
               :size="11"
             />
-            {{ $t('studies.cards.perUser', { limit: row.limitSessionsPerUser }, Number(row.limitSessionsPerUser)) }}
+            {{ Number(row.limitSessionsPerUser) > 0
+              ? $t('studies.cards.perUser', { limit: row.limitSessionsPerUser }, Number(row.limitSessionsPerUser))
+              : $t('studies.cards.perUserUnlimited') }}
           </div>
         </template>
 
