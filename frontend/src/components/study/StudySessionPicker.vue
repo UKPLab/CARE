@@ -23,7 +23,9 @@ export default {
     studyClosed: {type: Boolean, required: true},
   },
   emits: ['action'],
-  data() { return {sessionTableOptions: {
+  data() {
+    return {
+      sessionTableOptions: {
         striped: true,
         hover: true,
         bordered: false,
@@ -31,9 +33,11 @@ export default {
         small: false,
         pagination: 10,
         search: true
-      }}; },
+      }
+    };
+  },
   computed: {
-sessionTableColumns() {
+    sessionTableColumns() {
       return [
         {name: this.$t('studies.columns.started'), key: "startParsed"},
         {
@@ -56,7 +60,7 @@ sessionTableColumns() {
         }
       ];
     },
-buttons() {
+    buttons() {
       return [
         {
           icon: "box-arrow-in-right",
@@ -111,16 +115,17 @@ buttons() {
         }
       ]
     },
-    rows() { return this.sessions.map(s => {
-              let session = {...s}
-              session.resumable = this.study.resumable;
-              session.startParsed = session.start ? formatLocalizedDateTime(session.start) : this.$t('studies.sessionNotStarted');
-              session.finished = session.end !== null
-              session.showResumeButton = session.resumable && session.start && !this.studyClosed;
-              session.showStartButton = !session.start && !this.studyClosed;
-
-              return session;
-            }); },
+    rows() {
+      return this.sessions.map(s => {
+        const session = {...s};
+        session.resumable = this.study.resumable;
+        session.startParsed = session.start ? formatLocalizedDateTime(session.start) : this.$t('studies.sessionNotStarted');
+        session.finished = session.end !== null;
+        session.showResumeButton = session.resumable && session.start && !this.studyClosed;
+        session.showStartButton = !session.start && !this.studyClosed;
+        return session;
+      });
+    },
   },
 };
 </script>
