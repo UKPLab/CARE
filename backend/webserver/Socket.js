@@ -1305,7 +1305,7 @@ module.exports = class Socket {
                     attributes: {exclude: excludedAttributes},
                 });
 
-                this.emit(fTable.table + "Refresh", fdata, true);
+                await this.emit(fTable.table + "Refresh", fdata, true);
 
                 // recurse into foreign table’s related tables
                 if (fdata.length > 0) {
@@ -1340,7 +1340,7 @@ module.exports = class Socket {
                     attributes: {exclude: excludedAttributes},
                 });
 
-                this.emit(pTable.table + "Refresh", pdata, true);
+                await this.emit(pTable.table + "Refresh", pdata, true);
 
                 // recurse into parent table’s related tables
                 if (pdata.length > 0) {
@@ -1402,7 +1402,9 @@ module.exports = class Socket {
         // send additional data if needed
         await this.sendRelatedTablesRecursive(tableName, data, defaultExcludes);
 
-        this.emit(tableName + "Refresh", data, true);
+        // Awaited: emit() looks up creator names first, so without it the subscription ack
+        // reaches the client before the rows (the study edit window then built empty steps).
+        await this.emit(tableName + "Refresh", data, true);
         return data;
 
     }
