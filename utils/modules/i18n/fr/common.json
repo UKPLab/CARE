@@ -35,7 +35,6 @@
     "reload": "Recharger",
     "loading": "Chargement...",
     "appVersion": "Version de l'application",
-    "noData": "Aucune donnée",
     "emptyState": {
       "searchTitle": "Rien ne correspond à",
       "filterTitle": "Rien ne correspond à ces filtres",

@@ -35,7 +35,6 @@
     "reload": "Reload",
     "loading": "Loading...",
     "appVersion": "App Version",
-    "noData": "No data",
     "emptyState": {
       "searchTitle": "Nothing matches",
       "filterTitle": "Nothing matches these filters",
