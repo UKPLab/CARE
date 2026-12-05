@@ -18,6 +18,8 @@ import SearchField from "./search/SearchField.vue";
 import QueryActions from "./search/QueryActions.vue";
 import LoadIcon from "@/basic/Icon.vue";
 import { defaultOperator, operatorsFor, serializeToken } from "./searchTokens.js";
+// Search bar styles, also used by the small table search (Table.vue, see the note there)
+import "./searchBar.css";
 
 /**
  * Interactive table search bar with GitLab-style filter tokens.
@@ -218,6 +220,3 @@ export default {
   },
 };
 </script>
-
-<!-- Bar, field and button look shared with BasicTable's search (Table.vue) -->
-<style src="./searchBar.css"></style>

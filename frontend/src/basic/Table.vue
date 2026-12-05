@@ -154,6 +154,9 @@ import { tableRowInteractionsData, tableRowInteractionsComputed, tableRowInterac
 import { tableProgressiveRenderingData, tableProgressiveRenderingMethods } from "@/basic/table/helpers/tableProgressiveRendering.js";
 import { tableCellHelpersMethods } from "@/basic/table/helpers/tableCellHelpers.js";
 import { tableScrollHintsData, tableScrollHintsMethods, tableScrollHintsWatch } from "@/basic/table/helpers/tableScrollHints.js";
+// Search bar styles, also used by the big table search (table/Search.vue).
+// Plain import on purpose: two <style src> blocks with the same file break the build.
+import "@/basic/table/searchBar.css";
 
 /**
  * generic table with feature-rich API
@@ -405,6 +408,3 @@ export default {
 </script>
 
 <style scoped src="./table/table.css"></style>
-
-<!-- Search bar look shared with BackendTable's search (table/Search.vue) -->
-<style src="./table/searchBar.css"></style>
