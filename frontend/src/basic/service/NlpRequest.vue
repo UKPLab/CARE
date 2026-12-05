@@ -11,8 +11,10 @@ import {
   buildHookResultKey,
   buildServiceSkillKey,
   buildSkillResultKey,
+  DIALOGUE_CONVERSATION_KEY,
   getHookResultKeyCandidates,
 } from "@/assets/serviceDocumentDataKeys";
+import {buildDialogueAnswers} from "@/components/dialogue/dialogueMessages.js";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -269,6 +271,9 @@ export default {
         case 'annotator':
         case 'editor':
           return this.buildPayloadFromStudyData(spec);
+        case 'dialogue':
+          // Only offered for the request's own Dialogue step, so its loaded data holds the copy
+          return buildDialogueAnswers(this.documentData?.[DIALOGUE_CONVERSATION_KEY]?.messages);
         default:
           return null;
       }
