@@ -49,7 +49,7 @@
           v-for="button in visibleButtons"
           :key="button.action"
           :title="button.title"
-          class="btn-icon btn-sm"
+          class="btn-icon btn-sm sidebar-action-button"
           :aria-pressed="button.id === 'toggle-nlp' ? button.nlpOn : undefined"
           :disabled="button.disabled"
           @click="$emit('action', button.action, button)"
@@ -66,7 +66,7 @@
       <BasicPopupMenu v-if="hiddenButtons.length > 0">
         <template #trigger="{ open, toggle }">
           <TopBarButton
-              class="btn-icon btn-sm"
+              class="btn-icon btn-sm sidebar-action-button"
               aria-haspopup="menu"
               :aria-expanded="open"
               :title="$t('common.moreActions')"
