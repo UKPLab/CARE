@@ -127,115 +127,22 @@
       </button>
     </div>
 
-    <div
+    <CalendarTimeRow
       v-if="showTime"
-      class="care-cal__time"
-      :class="{ 'is-disabled': !selected }"
-    >
-      <LoadIcon class="care-cal__time-icon" icon-name="clock" :size="15" />
-      <div class="care-cal__time-fields" role="group" :aria-label="$t('common.datePicker.time')">
-        <input
-          v-model="hourText"
-          class="care-cal__time-input"
-          type="text"
-          inputmode="numeric"
-          maxlength="2"
-          autocomplete="off"
-          :disabled="!selected"
-          :aria-label="$t('common.datePicker.hour')"
-          @keydown.up.prevent="stepTime(1, 0)"
-          @keydown.down.prevent="stepTime(-1, 0)"
-          @focus="$event.target.select()"
-          @change="commitTime"
-          @blur="commitTime"
-        >
-        <span class="care-cal__time-sep" aria-hidden="true">:</span>
-        <input
-          v-model="minuteText"
-          class="care-cal__time-input"
-          type="text"
-          inputmode="numeric"
-          maxlength="2"
-          autocomplete="off"
-          :disabled="!selected"
-          :aria-label="$t('common.datePicker.minute')"
-          @keydown.up.prevent="stepTime(0, 5)"
-          @keydown.down.prevent="stepTime(0, -5)"
-          @focus="$event.target.select()"
-          @change="commitTime"
-          @blur="commitTime"
-        >
-      </div>
-      <div class="care-cal__chips">
-        <button
-          v-for="preset in presets"
-          :key="preset"
-          type="button"
-          class="care-cal__chip"
-          :class="{ 'is-active': preset === time }"
-          :disabled="!selected"
-          @click="$emit('update:time', preset)"
-        >
-          {{ preset }}
-        </button>
-        <button
-          ref="editPresets"
-          type="button"
-          class="care-cal__chip care-cal__chip--edit"
-          :title="$t('common.datePicker.presets.edit')"
-          :aria-label="$t('common.datePicker.presets.edit')"
-          @click="openView('presets')"
-        >
-          <LoadIcon icon-name="pencil" :size="11" />
-        </button>
-      </div>
-    </div>
+      ref="timeRow"
+      :time="time"
+      :presets="presets"
+      :disabled="!selected"
+      @update:time="$emit('update:time', $event)"
+      @edit-presets="openView('presets')"
+    />
 
-    <div v-if="showTime && zone" class="care-cal__zone-wrap">
-      <button
-        ref="zoneButton"
-        type="button"
-        class="care-cal__zone"
-        :class="{ 'is-custom': !zone.isDevice }"
-        :title="$t('common.datePicker.zones.change')"
-        :aria-label="`${$t('common.datePicker.zones.change')}: ${[zone.name, zone.label, zone.offset].filter(Boolean).join(', ')}`"
-        @click="openView('zones')"
-      >
-        <LoadIcon class="care-cal__zone-icon" icon-name="globe2" :size="15" />
-        <span class="care-cal__zone-text">
-          <span class="care-cal__zone-name">{{ zone.name || zone.label }}</span>
-          <span class="care-cal__zone-meta">
-            {{ [
-              zone.name ? zone.label : '',
-              zone.observesDst ? (zone.isDst ? $t('common.datePicker.summerTime') : $t('common.datePicker.winterTime')) : '',
-              zone.isDevice ? '' : $t('common.datePicker.zones.custom'),
-            ].filter(Boolean).join(' · ') }}
-          </span>
-        </span>
-        <span
-          class="care-cal__zone-offset"
-          :class="{ 'is-summer': zone.observesDst && zone.isDst, 'is-winter': zone.observesDst && !zone.isDst }"
-        >
-          <LoadIcon
-            v-if="zone.observesDst"
-            class="care-cal__season-icon"
-            :icon-name="zone.isDst ? 'sun' : 'snow'"
-            :size="11"
-          />
-          {{ zone.offset }}
-          <LoadIcon class="care-cal__zone-caret" icon-name="chevron-expand" :size="10" />
-        </span>
-      </button>
-
-      <div
-        v-if="zone.notice"
-        class="care-cal__zone-note"
-        role="status"
-      >
-        <LoadIcon class="care-cal__zone-note-icon" icon-name="arrow-repeat" :size="11" />
-        <span>{{ zone.notice }}</span>
-      </div>
-    </div>
+    <CalendarZoneButton
+      v-if="showTime && zone"
+      ref="zoneRow"
+      :zone="zone"
+      @open="openView('zones')"
+    />
 
     <div v-if="showToday || $slots.footer" class="care-cal__foot">
       <button
@@ -255,7 +162,7 @@
       v-else-if="view === 'presets'"
       :model-value="presets"
       @update:model-value="$emit('update:presets', $event)"
-      @back="closeView('editPresets')"
+      @back="closeView('timeRow')"
     />
 
     <TimeZoneSelect
@@ -263,7 +170,7 @@
       :model-value="zone.isDevice ? null : zone.id"
       :at="zone.at"
       @update:model-value="$emit('update:zone', $event)"
-      @back="closeView('zoneButton')"
+      @back="closeView('zoneRow')"
     />
   </div>
 </template>
@@ -273,6 +180,8 @@ import LoadIcon from "@/basic/Icon.vue";
 import BasicButton from "@/basic/Button.vue";
 import TimePresetsEditor from "@/basic/form/TimePresetsEditor.vue";
 import TimeZoneSelect from "@/basic/form/TimeZoneSelect.vue";
+import CalendarTimeRow from "@/basic/form/CalendarTimeRow.vue";
+import CalendarZoneButton from "@/basic/form/CalendarZoneButton.vue";
 import {DEFAULT_TIME_PRESETS} from "@/basic/form/datetimePrefs";
 import {zonedParts} from "@/basic/form/timeZone";
 
@@ -281,8 +190,9 @@ import {zonedParts} from "@/basic/form/timeZone";
  * (table search) or inside a popup (forms). It only edits two plain strings and holds no value:
  * `selected` is "YYYY-MM-DD", `time` is "HH:MM" (wall clock in `zone`).
  *
- * The pencil after the quick times opens their editor, the zone row opens the zone list. Both
- * replace the calendar in place and only emit; the parent stores the result.
+ * The time row (CalendarTimeRow) has a pencil that opens the quick-time editor, the zone row
+ * (CalendarZoneButton) opens the zone list. Both replace the calendar in place and only emit;
+ * the parent stores the result.
  */
 const pad = (n) => String(n).padStart(2, "0");
 const toYmd = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -293,7 +203,7 @@ const fromYmd = (ymd) => {
 
 export default {
   name: "CalendarPanel",
-  components: {LoadIcon, BasicButton, TimePresetsEditor, TimeZoneSelect},
+  components: {LoadIcon, BasicButton, TimePresetsEditor, TimeZoneSelect, CalendarTimeRow, CalendarZoneButton},
   props: {
     /** Selected day "YYYY-MM-DD" or null. */
     selected: {type: String, required: false, default: null},
@@ -323,8 +233,6 @@ export default {
       viewMonth: base.getMonth(),
       mode: "days", // "days" | "months" | "years"
       yearPageStart: base.getFullYear() - 4,
-      hourText: "",
-      minuteText: "",
       view: "calendar", // "calendar" | "presets" | "zones"
     };
   },
@@ -431,14 +339,6 @@ export default {
       this.viewMonth = date.getMonth();
       this.mode = "days";
     },
-    time: {
-      immediate: true,
-      handler(value) {
-        const [h, m] = (value || "").split(":");
-        this.hourText = h ?? "";
-        this.minuteText = m ?? "";
-      },
-    },
   },
   methods: {
     openView(view) {
@@ -516,26 +416,6 @@ export default {
       this.$nextTick(() => {
         this.$refs.grid?.querySelector(`[data-ymd="${target}"]`)?.focus();
       });
-    },
-    /**
-     * Write the hour and minute fields back onto the selected day.
-     * @returns {void}
-     */
-    commitTime() {
-      if (!this.selected) return;
-      const hours = Math.min(23, Math.max(0, parseInt(this.hourText, 10) || 0));
-      const minutes = Math.min(59, Math.max(0, parseInt(this.minuteText, 10) || 0));
-      const value = `${pad(hours)}:${pad(minutes)}`;
-      this.hourText = pad(hours);
-      this.minuteText = pad(minutes);
-      if (value !== this.time) this.$emit("update:time", value);
-    },
-    stepTime(hourDelta, minuteDelta) {
-      if (!this.selected) return;
-      const [h, m] = (this.time || "00:00").split(":").map(Number);
-      let total = h * 60 + m + hourDelta * 60 + minuteDelta;
-      total = ((total % 1440) + 1440) % 1440;
-      this.$emit("update:time", `${pad(Math.floor(total / 60))}:${pad(total % 60)}`);
     },
   },
 };
@@ -714,229 +594,9 @@ export default {
 }
 
 .care-cal__day:focus-visible,
-.care-cal__chip:focus-visible,
 .care-cal__link:focus-visible {
   outline: none;
   box-shadow: var(--care-focus-ring);
-}
-
-/* ---------- Time ---------- */
-.care-cal__time {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: .5rem .75rem;
-  margin-top: .75rem;
-  padding-top: .75rem;
-  border-top: 1px solid var(--bs-border-color-translucent);
-  transition: opacity 150ms ease;
-}
-
-.care-cal__time.is-disabled {
-  opacity: .5;
-}
-
-.care-cal__time-icon {
-  color: var(--bs-secondary-color);
-}
-
-.care-cal__time-fields {
-  display: inline-flex;
-  align-items: center;
-  gap: .15rem;
-  padding: 0 .35rem;
-  background: var(--bs-body-bg);
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--care-radius-md);
-}
-
-.care-cal__time-fields:focus-within {
-  border-color: var(--care-primary);
-  box-shadow: var(--care-focus-ring);
-}
-
-.care-cal__time-input {
-  width: 2rem;
-  padding: .3rem 0;
-  text-align: center;
-  font-size: .95rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--bs-body-color);
-  background: transparent;
-  border: 0;
-  outline: none;
-}
-
-.care-cal__time-sep {
-  font-weight: 600;
-  color: var(--bs-secondary-color);
-}
-
-.care-cal__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .25rem;
-}
-
-.care-cal__chip {
-  padding: .15rem .5rem;
-  font-size: .75rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--bs-secondary-color);
-  background: transparent;
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--care-radius-pill);
-  cursor: pointer;
-  transition: background-color var(--care-dur-fast) var(--care-ease), color var(--care-dur-fast) var(--care-ease);
-}
-
-.care-cal__chip:hover:not(:disabled) {
-  color: var(--bs-body-color);
-  background: var(--bs-tertiary-bg);
-}
-
-.care-cal__chip.is-active {
-  color: var(--care-primary);
-  border-color: var(--care-primary);
-}
-
-.care-cal__chip:disabled {
-  cursor: not-allowed;
-}
-
-.care-cal__chip--edit {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.9rem;
-  padding: .15rem 0;
-  border-style: dashed;
-}
-
-.care-cal__chip--edit:hover {
-  color: var(--care-primary);
-  border-color: var(--care-primary);
-  border-style: solid;
-}
-
-/* ---------- Time zone ---------- */
-.care-cal__zone-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: .4rem;
-  margin-top: .6rem;
-}
-
-.care-cal__zone {
-  display: flex;
-  align-items: center;
-  gap: .6rem;
-  width: 100%;
-  min-width: 0;
-  padding: .45rem .6rem;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  background: var(--bs-tertiary-bg);
-  border: 1px solid transparent;
-  border-radius: var(--care-radius-md);
-  cursor: pointer;
-  transition: background-color var(--care-dur-fast) var(--care-ease), border-color var(--care-dur-fast) var(--care-ease);
-}
-
-.care-cal__zone:hover {
-  border-color: var(--bs-border-color);
-}
-
-.care-cal__zone:hover .care-cal__zone-offset,
-.care-cal__zone.is-custom .care-cal__zone-offset {
-  color: var(--care-primary);
-  border-color: var(--care-primary);
-}
-
-.care-cal__zone:focus-visible {
-  outline: none;
-  box-shadow: var(--care-focus-ring);
-}
-
-.care-cal__zone-caret {
-  margin-left: -.1rem;
-  opacity: .7;
-}
-
-.care-cal__zone-icon {
-  flex: 0 0 auto;
-  color: var(--bs-secondary-color);
-}
-
-.care-cal__zone-text {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-width: 0;
-  line-height: 1.25;
-}
-
-.care-cal__zone-name,
-.care-cal__zone-meta {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.care-cal__zone-name {
-  font-size: .8rem;
-  font-weight: 600;
-  color: var(--bs-body-color);
-}
-
-.care-cal__zone-meta {
-  font-size: .7rem;
-  color: var(--bs-secondary-color);
-}
-
-.care-cal__zone-offset {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: .3rem;
-  padding: .15rem .5rem;
-  font-size: .75rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  color: var(--bs-body-color);
-  background: var(--bs-body-bg);
-  border: 1px solid var(--bs-border-color);
-  border-radius: var(--care-radius-pill);
-}
-
-.care-cal__zone-offset.is-summer .care-cal__season-icon {
-  color: #e8a10c;
-}
-
-.care-cal__zone-offset.is-winter .care-cal__season-icon {
-  color: #3a8bd6;
-}
-
-.care-cal__zone-note {
-  display: flex;
-  align-items: flex-start;
-  gap: .45rem;
-  padding: .4rem .6rem;
-  font-size: .75rem;
-  line-height: 1.35;
-  color: var(--bs-body-color);
-  background: color-mix(in srgb, var(--bs-warning) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--bs-warning) 40%, transparent);
-  border-radius: var(--care-radius-md);
-}
-
-.care-cal__zone-note-icon {
-  flex: 0 0 auto;
-  margin-top: .2rem;
-  color: var(--bs-warning-text-emphasis);
 }
 
 /* ---------- Footer ---------- */
@@ -971,10 +631,7 @@ export default {
 @media (prefers-reduced-motion: reduce) {
   .care-cal__title-btn,
   .care-cal__pick-item,
-  .care-cal__day,
-  .care-cal__chip,
-  .care-cal__time,
-  .care-cal__zone {
+  .care-cal__day {
     transition: none;
   }
 }
