@@ -81,7 +81,7 @@ export const tableScrollHintsMethods = {
       wrapper.addEventListener("scroll", schedule, { passive: true });
       let observer = null;
       if (window.ResizeObserver) {
-        observer = new ResizeObserver(schedule);
+        observer = new window.ResizeObserver(schedule);
         observer.observe(wrapper);
         if (elements(this).tableElement) observer.observe(elements(this).tableElement);
       } else {
