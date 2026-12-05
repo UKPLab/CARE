@@ -1686,51 +1686,157 @@ class DocumentSocket extends Socket {
 
 
     /**
+     * Parse and validate document, optional study session, and optional study step identifiers for document_data handlers.
+     *
+     * @param {Object} data Incoming socket payload.
+     * @param {number} data.documentId The ID of the associated document.
+     * @param {number|null} [data.studySessionId] Optional ID of the associated study session.
+     * @param {number|null} [data.studyStepId] Optional ID of the associated study step.
+     * @returns {{documentId: number, studySessionId: number|null, studyStepId: number|null}} Normalized identifiers.
+     * @throws {TranslatableError} When `documentId` is missing/invalid or optional IDs are not positive integers.
+     */
+    parseDocumentDataContext(data) {
+        const documentId = positiveInt(data?.documentId);
+        if (!documentId) {
+            throw new TranslatableError("errors.documents.idRequired");
+        }
+
+        const hasStudySessionId = data?.studySessionId !== null && data?.studySessionId !== undefined;
+        const studySessionId = hasStudySessionId ? positiveInt(data.studySessionId) : null;
+        if (hasStudySessionId && !studySessionId) {
+            throw new TranslatableError("errors.studies.studySession.notFound");
+        }
+
+        const hasStudyStepId = data?.studyStepId !== null && data?.studyStepId !== undefined;
+        const studyStepId = hasStudyStepId ? positiveInt(data.studyStepId) : null;
+        if (hasStudyStepId && !studyStepId) {
+            throw new TranslatableError("errors.templates.resolveContextStudyStepNotFound");
+        }
+
+        return {documentId, studySessionId, studyStepId};
+    }
+
+    /**
+     * Validate step existence, step-document match, and session-study consistency for document_data access.
+     *
+     * @param {Object} params Validation parameters.
+     * @param {number} params.documentId Normalized document ID.
+     * @param {Object|null} params.studySession Loaded study session record, or null.
+     * @param {number|null} params.studyStepId Normalized study step ID, or null.
+     * @param {boolean} [params.allowUnsteppedAnyDoc=false] Whether privileged callers may omit `studyStepId` for any accessible document.
+     * @param {Object} [params.queryOptions={}] Sequelize query options (e.g. transaction).
+     * @returns {Promise<void>} Resolves when the step/document/session relationship is valid.
+     * @throws {TranslatableError|Error} When the step is missing/deleted, mismatches the document or session study, or an unstepped session query targets an unrelated document.
+     */
+    async validateDocumentDataStep({documentId, studySession, studyStepId, allowUnsteppedAnyDoc = false, queryOptions = {}}) {
+        if (studyStepId !== null) {
+            const studyStep = await this.models["study_step"].getById(studyStepId, queryOptions);
+            if (!studyStep || studyStep.deleted) {
+                throw new TranslatableError("errors.templates.resolveContextStudyStepNotFound");
+            }
+            if (Number(studyStep.documentId) !== documentId) {
+                throw new TranslatableError("errors.templates.resolveContextStepDocumentMismatch");
+            }
+            if (studySession && Number(studyStep.studyId) !== Number(studySession.studyId)) {
+                throw new TranslatableError("errors.templates.resolveContextSessionStepMismatch");
+            }
+        } else if (studySession && !allowUnsteppedAnyDoc) {
+            const matchingStep = await this.models["study_step"].findByStudyAndDocument(
+                studySession.studyId,
+                documentId,
+                queryOptions
+            );
+            if (!matchingStep) {
+                throw generateError("ACCESS_DENIED", "errors.documents.noAccess");
+            }
+        }
+    }
+
+    /**
      * Retrieve document data for a particular document/study_session/study_step from the document_data table.
+     *
+     * Validates document access, session read permission (owner, study creator, assignment owner after
+     * study closure or session finish, full-study-access reviewer, or admin), and step-document-session consistency.
      *
      * @param {Object} data The data payload containing the retrieval parameters.
      * @param {number} data.documentId The ID of the associated document.
-     * @param {number} data.studySessionId The ID of the associated study session.
-     * @param {number} data.studyStepId The ID of the associated study step.
-     * @param {string} data.key The key for the data being retrieved (e.g., 'assessment_results').
-     * @param {Object} options Additional configuration for the operation.
-     * @param {Object} options.transaction A Sequelize DB transaction object to ensure atomicity.
-     * @returns {Promise<Object>} A promise that resolves with the retrieved `document_data` record object from the database.
+     * @param {number|null} [data.studySessionId] The ID of the associated study session.
+     * @param {number|null} [data.studyStepId] The ID of the associated study step.
+     * @param {string|null} [data.key] Optional key filter for the data being retrieved (e.g., 'assessment_results').
+     * @param {boolean} [data.partialMatch=false] Whether to match `key` by prefix.
+     * @param {Object} [options={}] Additional configuration for the operation.
+     * @param {Object} [options.transaction] A Sequelize DB transaction object to ensure atomicity.
+     * @returns {Promise<Object>} A promise that resolves with a key/value map of matching `document_data` rows.
+     * @throws {TranslatableError|Error} When input fields are invalid, referenced entities or files are missing, or the caller lacks read access.
      */
-    async getDocumentData(data, options) {
-        const docuemt = await this.validateDocument(data.documentId, 'id', true);
+    async getDocumentData(data, options = {}) {
+        const {documentId, studySessionId, studyStepId} = this.parseDocumentDataContext(data);
 
-        const whereClause = {
-            documentId: data.documentId,
-            deleted: false,
-            [Op.or]: [
-                {
-                    studySessionId: data.studySessionId,
-                    studyStepId: data.studyStepId
-                },
-                {
-                    studySessionId: null,
-                    studyStepId: null
-                }
-            ],
-        };
-
-        if (data.key) {
-            whereClause.key = data.partialMatch ? {[Op.like]: `${data.key}%`} : data.key;
+        if (data?.key !== undefined && data?.key !== null && data?.key !== "" && typeof data.key !== "string") {
+            throw new TranslatableError("errors.validation.requiredFieldMissing", {fieldKey: "key"}, "VALIDATION_ERROR");
         }
 
-        const documentData = await this.models['document_data'].findAll({
-            where: whereClause,
-            order: [['updatedAt', 'DESC']],
-            raw: true,
-            transaction: options && options.transaction
+        await this.validateDocument(documentId, "id", true);
+
+        const isAdmin = await this.isAdmin();
+        const hasFullStudyAccess = isAdmin || await this.hasAccess("frontend.dashboard.studies.fullAccess");
+        const queryOptions = options.transaction ? {transaction: options.transaction} : {};
+
+        let studySession = null;
+        if (studySessionId !== null) {
+            studySession = await this.models["study_session"].getById(studySessionId, queryOptions);
+            if (!studySession || studySession.deleted) {
+                throw new TranslatableError("errors.studies.studySession.notFound");
+            }
+            const isSessionOwner = Number(studySession.userId) === Number(this.userId);
+            if (!isSessionOwner && !hasFullStudyAccess) {
+                const study = await this.models["study"].getById(studySession.studyId, queryOptions);
+                const isStudyCreator = Boolean(
+                    study &&
+                    !study.deleted &&
+                    (study.createdByUserId != null
+                        ? Number(study.createdByUserId) === Number(this.userId)
+                        : Number(study.userId) === Number(this.userId))
+                );
+                // Assignment owners (students) may read TA session reviews only after closure or session finish.
+                const isAssignmentOwnerAfterReview = Boolean(
+                    study &&
+                    !study.deleted &&
+                    study.createdByUserId != null &&
+                    Number(study.userId) === Number(this.userId) &&
+                    (study.closed != null || studySession.end != null)
+                );
+                if (!isStudyCreator && !isAssignmentOwnerAfterReview) {
+                    throw generateError("ACCESS_DENIED", "errors.ai.sessionAccessDenied");
+                }
+            }
+        } else if (!hasFullStudyAccess) {
+            throw generateError("ACCESS_DENIED", "errors.documents.noAccess");
+        }
+
+        await this.validateDocumentDataStep({
+            documentId,
+            studySession,
+            studyStepId,
+            allowUnsteppedAnyDoc: hasFullStudyAccess,
+            queryOptions,
         });
+
+        const documentData = await this.models["document_data"].findForContext(
+            {
+                documentId,
+                studySessionId,
+                studyStepId,
+                key: data?.key || null,
+                partialMatch: Boolean(data?.partialMatch),
+            },
+            queryOptions
+        );
 
         return documentData.reduce((acc, item) => {
             acc[item.key] = item.value;
             return acc;
         }, {});
-
     }
 
     /**
@@ -1974,26 +2080,11 @@ class DocumentSocket extends Socket {
      * @throws {TranslatableError|Error} When input fields are invalid, referenced entities are missing/deleted/mismatched, or the caller lacks document, session, or row-overwrite permission.
      */
     async saveData(data, options = {}) {
-        const documentId = positiveInt(data?.documentId);
-        if (!documentId) {
-            throw new TranslatableError("errors.documents.idRequired");
-        }
+        const {documentId, studySessionId, studyStepId} = this.parseDocumentDataContext(data);
 
         const key = typeof data?.key === "string" ? data.key : "";
         if (!key.trim()) {
             throw new TranslatableError("errors.validation.requiredFieldMissing", {fieldKey: "key"}, "VALIDATION_ERROR");
-        }
-
-        const hasStudySessionId = data?.studySessionId !== null && data?.studySessionId !== undefined;
-        const studySessionId = hasStudySessionId ? positiveInt(data.studySessionId) : null;
-        if (hasStudySessionId && !studySessionId) {
-            throw new TranslatableError("errors.studies.studySession.notFound");
-        }
-
-        const hasStudyStepId = data?.studyStepId !== null && data?.studyStepId !== undefined;
-        const studyStepId = hasStudyStepId ? positiveInt(data.studyStepId) : null;
-        if (hasStudyStepId && !studyStepId) {
-            throw new TranslatableError("errors.templates.resolveContextStudyStepNotFound");
         }
 
         await this.validateDocument(documentId, "id", false);
@@ -2016,27 +2107,13 @@ class DocumentSocket extends Socket {
             throw generateError("ACCESS_DENIED", "errors.documents.noAccess");
         }
 
-        if (studyStepId !== null) {
-            const studyStep = await this.models["study_step"].getById(studyStepId, queryOptions);
-            if (!studyStep || studyStep.deleted) {
-                throw new TranslatableError("errors.templates.resolveContextStudyStepNotFound");
-            }
-            if (Number(studyStep.documentId) !== documentId) {
-                throw new TranslatableError("errors.templates.resolveContextStepDocumentMismatch");
-            }
-            if (studySession && Number(studyStep.studyId) !== Number(studySession.studyId)) {
-                throw new TranslatableError("errors.templates.resolveContextSessionStepMismatch");
-            }
-        } else if (studySession && !isAdmin) {
-            const matchingStep = await this.models["study_step"].findByStudyAndDocument(
-                studySession.studyId,
-                documentId,
-                queryOptions
-            );
-            if (!matchingStep) {
-                throw generateError("ACCESS_DENIED", "errors.documents.noAccess");
-            }
-        }
+        await this.validateDocumentDataStep({
+            documentId,
+            studySession,
+            studyStepId,
+            allowUnsteppedAnyDoc: isAdmin,
+            queryOptions,
+        });
 
         // conflict_key excludes deleted, so match all rows on the key tuple to avoid reviving/overwriting another user's row.
         const existingRow = await this.models["document_data"].findByConflictTuple(
