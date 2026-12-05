@@ -4,12 +4,16 @@
   "description": "Parse, format, and replace bracket-indexed template placeholder tokens",
   "main": "index.js",
   "scripts": {
-    "test:module": "cross-env NODE_ENV=test jest --silent=false --forceExit --testTimeout=10000 --runInBand --collect-coverage --detectOpenHandles tests/placeholder-tokens.test.js"
+    "test:module": "cross-env NODE_ENV=test jest --silent=false --forceExit --testTimeout=10000 --runInBand --collect-coverage --detectOpenHandles"
   },
   "author": "",
   "license": "Apache-2.0",
   "devDependencies": {
     "cross-env": "^7.0.3",
     "jest": "^30.5.2"
+  },
+  "overrides": {
+    "glob@>=9.0.0 <14.0.6": "14.0.6",
+    "minimatch@>=7.0.0 <11.0.1": "11.0.9"
   }
 }
