@@ -45,6 +45,30 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
+         * Find an existing row matching the `conflict_key` tuple, including soft-deleted rows.
+         * @param {Object} params - Composite key fields
+         * @param {number} params.documentId - Document ID
+         * @param {number|null} params.studySessionId - Study session ID, or null
+         * @param {number|null} params.studyStepId - Study step ID, or null
+         * @param {string} params.key - Data key
+         * @param {Object} [options={}] - Sequelize query options (e.g. transaction)
+         * @returns {Promise<Object|null>} Plain `{ id, userId }` record or null
+         */
+        static async findByConflictTuple({documentId, studySessionId, studyStepId, key}, options = {}) {
+            return await this.findOne({
+                where: {
+                    documentId,
+                    studySessionId,
+                    studyStepId,
+                    key,
+                },
+                attributes: ["id", "userId"],
+                raw: true,
+                ...options,
+            });
+        }
+
+        /**
          * Duplicate document data from one document to another with flexible filtering
          * 
          * By default, copies ALL document data. Pass filters to filter what gets copied.

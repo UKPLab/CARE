@@ -15,6 +15,7 @@ const TranslatableError = require("../../utils/TranslatableError");
 const i18n = require("../../utils/i18n.js");
 const {getEmailContent} = require("../../utils/helper/email.js");
 const documentQueue = require("../../utils/helper/queue.js");
+const {positiveInt} = require("../../utils/helper/positiveInt.js");
 
 const UPLOAD_PATH = `${__dirname}/../../../files`;
 
@@ -1958,28 +1959,120 @@ class DocumentSocket extends Socket {
     /**
      * Save additional document data for a particular document/study_session/study_step like the nlpResults, links etc., to the document_data table.
      *
+     * Validates document access, session ownership (or admin for document-level / cross-session writes),
+     * step-document-session consistency, and row ownership before upserting.
+     *
      * @param {Object} data The data payload to be saved.
      * @param {number} data.documentId The ID of the associated document.
-     * @param {number} data.studySessionId The ID of the associated study session.
-     * @param {number} data.studyStepId The ID of the associated study step.
+     * @param {number|null} [data.studySessionId] The ID of the associated study session.
+     * @param {number|null} [data.studyStepId] The ID of the associated study step.
      * @param {string} data.key The key for the data being stored (e.g., 'nlpResults').
      * @param {any} data.value The value to be stored, which can be any serializable type.
-     * @param {Object} options Additional configuration for the operation.
-     * @param {Object} options.transaction A Sequelize DB transaction object to ensure atomicity.
-     * @returns {Promise<Object>} A promise that resolves with the upserted `document_data` record object from the database.
+     * @param {Object} [options={}] Additional configuration for the operation.
+     * @param {Object} [options.transaction] A Sequelize DB transaction object to ensure atomicity.
+     * @returns {Promise<[Object, boolean|null]>} A promise that resolves with the upserted `document_data` record and created flag.
+     * @throws {TranslatableError|Error} When input fields are invalid, referenced entities are missing/deleted/mismatched, or the caller lacks document, session, or row-overwrite permission.
      */
-    async saveData(data, options) {
+    async saveData(data, options = {}) {
+        const documentId = positiveInt(data?.documentId);
+        if (!documentId) {
+            throw new TranslatableError("errors.documents.idRequired");
+        }
 
-        let documentData = await this.models['document_data'].upsertData({
+        const key = typeof data?.key === "string" ? data.key : "";
+        if (!key.trim()) {
+            throw new TranslatableError("errors.validation.requiredFieldMissing", {fieldKey: "key"}, "VALIDATION_ERROR");
+        }
+
+        const hasStudySessionId = data?.studySessionId !== null && data?.studySessionId !== undefined;
+        const studySessionId = hasStudySessionId ? positiveInt(data.studySessionId) : null;
+        if (hasStudySessionId && !studySessionId) {
+            throw new TranslatableError("errors.studies.studySession.notFound");
+        }
+
+        const hasStudyStepId = data?.studyStepId !== null && data?.studyStepId !== undefined;
+        const studyStepId = hasStudyStepId ? positiveInt(data.studyStepId) : null;
+        if (hasStudyStepId && !studyStepId) {
+            throw new TranslatableError("errors.templates.resolveContextStudyStepNotFound");
+        }
+
+        await this.validateDocument(documentId, "id", false);
+
+        const isAdmin = await this.isAdmin();
+        const queryOptions = options.transaction ? {transaction: options.transaction} : {};
+
+        let studySession = null;
+        if (studySessionId !== null) {
+            studySession = await this.models["study_session"].getById(studySessionId, queryOptions);
+            if (!studySession || studySession.deleted) {
+                throw new TranslatableError("errors.studies.studySession.notFound");
+            }
+            const isSessionOwner = Number(studySession.userId) === Number(this.userId);
+            if (!isSessionOwner && !isAdmin) {
+                throw generateError("ACCESS_DENIED", "errors.ai.sessionAccessDenied");
+            }
+        } else if (!isAdmin) {
+            // Document-level rows hold shared preprocessing/pre-grade outputs; non-admins must not write or pre-poison them even on documents they own.
+            throw generateError("ACCESS_DENIED", "errors.documents.noAccess");
+        }
+
+        if (studyStepId !== null) {
+            const studyStep = await this.models["study_step"].getById(studyStepId, queryOptions);
+            if (!studyStep || studyStep.deleted) {
+                throw new TranslatableError("errors.templates.resolveContextStudyStepNotFound");
+            }
+            if (Number(studyStep.documentId) !== documentId) {
+                throw new TranslatableError("errors.templates.resolveContextStepDocumentMismatch");
+            }
+            if (studySession && Number(studyStep.studyId) !== Number(studySession.studyId)) {
+                throw new TranslatableError("errors.templates.resolveContextSessionStepMismatch");
+            }
+        } else if (studySession && !isAdmin) {
+            const matchingStep = await this.models["study_step"].findByStudyAndDocument(
+                studySession.studyId,
+                documentId,
+                queryOptions
+            );
+            if (!matchingStep) {
+                throw generateError("ACCESS_DENIED", "errors.documents.noAccess");
+            }
+        }
+
+        // conflict_key excludes deleted, so match all rows on the key tuple to avoid reviving/overwriting another user's row.
+        const existingRow = await this.models["document_data"].findByConflictTuple(
+            {
+                documentId,
+                studySessionId,
+                studyStepId,
+                key,
+            },
+            queryOptions
+        );
+
+        if (existingRow && existingRow.userId != null && Number(existingRow.userId) !== Number(this.userId)) {
+            // studySessionCopy duplicates rows with the source reviewer's userId; let the copy's owner edit it.
+            const isDuplicatedOwnSession = Boolean(
+                studySession &&
+                studySession.parentStudySessionId != null &&
+                Number(studySession.userId) === Number(this.userId)
+            );
+            if (!isAdmin && !isDuplicatedOwnSession) {
+                throw new TranslatableError(
+                    "errors.permission.cannotUpdateOtherUserTable",
+                    {dataTable: "document_data"},
+                    "ACCESS_DENIED"
+                );
+            }
+        }
+
+        return await this.models["document_data"].upsertData({
             userId: this.userId,
-            documentId: data.documentId,
-            studySessionId: data.studySessionId,
-            studyStepId: data.studyStepId,
-            key: data.key,
-            value: data.value
+            documentId,
+            studySessionId,
+            studyStepId,
+            key,
+            value: data.value,
         }, options);
-
-        return documentData;
     }
 
     init() {
