@@ -264,7 +264,7 @@ export default {
   right: 0;
   top: 3px;
   height: 3px;
-  background-color: var(--marker-color, var(--bs-primary));
+  background-color: var(--marker-color, var(--care-primary));
   opacity: 0.8;
 }
 

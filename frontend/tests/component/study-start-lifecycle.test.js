@@ -329,7 +329,7 @@ test('an edited comment saves and requests sentiment before its body unmounts', 
         LoadIcon: leaf, IconLoading: leaf, TagSelector: leaf,
         Collaboration: {...leaf, methods: {removeCollab() {}}},
         CommentActions: leaf, AnnotationReplies: leaf,
-        formatLocalizedDate: value => value,
+        formatLocalizedDate: value => value, formatLocalizedDateTime: value => value,
     })
     const comment = reactive({id: 1, userId: 1, creator_name: 'Human', text: 'Edited text', tags: [], draft: true})
     const events = []

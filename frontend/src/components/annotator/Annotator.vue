@@ -5,9 +5,23 @@
       class="pageLoader"
   />
   <span v-else>
+    <!-- Who else has this document open (top bar); only for the step that is on screen -->
+    <DocumentPresence
+        v-if="isShown && documentId"
+        :document-id="documentId"
+        :study-session-id="studySessionId"
+        mode="view"
+    />
     <div class="container-fluid d-flex min-vh-100 vh-100 flex-column">
       <div class="d-flex flex-grow-1 overflow-hidden top-padding">
-        <AnnotatorViewport :anchors="anchors" @copy="onCopy" @loaded="pdf = $event"/>
+        <div class="annotator-viewer-frame flex-grow-1">
+          <AnnotatorViewport :anchors="anchors" @copy="onCopy" @loaded="pdf = $event"/>
+          <!-- Outside the scroller, so the zoom toolbar stays put on horizontal scroll. -->
+          <div
+              :id="'pdfToolbarSlot-' + documentId + '-' + (studyStepId ?? 0)"
+              class="pdf-toolbar-slot"
+          />
+        </div>
         <AnnotationScrollMarkers :pdf="pdf"/>
         <BasicSidebar
             v-if="!sidebarDisabled"
@@ -31,7 +45,6 @@
                 <AnnotationSidebar
                   ref="sidebar"
                   @new-anno-card="changeSideBarView"
-                  @scroll-to-comment="scrollToComment"
                 />
               </template>
             </SidebarTemplate>
@@ -59,6 +72,7 @@ import AnnotationScrollMarkers from "./pdfViewer/AnnotationScrollMarkers.vue";
 import AnnotationSidebar from "./sidebar/Sidebar.vue";
 import BasicSidebar from "@/basic/Sidebar.vue";
 import Loader from "@/basic/Loading.vue";
+import DocumentPresence from "@/components/common/DocumentPresence.vue";
 import {mapMutations} from "vuex";
 import {computed} from "vue";
 import {exportAnnotationsAndComments} from "@/assets/data";
@@ -78,6 +92,7 @@ export default {
     AnnotationSidebar,
     Loader,
     BasicSidebar,
+    DocumentPresence,
   },
   provide() {
     return {
@@ -185,7 +200,8 @@ export default {
           id: 'toggle-nlp',
           icon: 'robot',
           title: this.nlpActive ? this.$t('annotator.deactivateNlpSupport') : this.$t('annotator.activateNlpSupport'),
-          color: this.nlpActive ? 'var(--care-nlp-active)' : 'var(--care-nlp-idle)',
+          color: this.nlpActive ? 'var(--care-nlp-active)' : null,
+          nlpOn: this.nlpActive,
           action: 'toggleNlp'
         });
       }
@@ -243,9 +259,6 @@ export default {
     },
     isSidebarTabCurrent(slotName) {
       return isCurrentStepTab(slotName, this.lookBackTabs);
-    },
-    scrollToComment(offset) {
-      this.$refs.basicSidebar.scrollTo(offset);
     },
     changeSideBarView() {
       if (this.$refs.basicSidebar) {
@@ -327,3 +340,23 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+
+.annotator-viewer-frame {
+  position: relative;
+  display: flex;
+  /* auto would freeze this column at the widened page width. */
+  min-width: 0;
+}
+
+/* Same spot as before: viewer border + scrollbar + p-3 + page border + 16px gap. */
+.pdf-toolbar-slot {
+  position: absolute;
+  top: 16px;
+  right: 48px;
+  z-index: 200;
+  pointer-events: none;
+}
+
+</style>

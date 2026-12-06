@@ -73,7 +73,7 @@ export default {
 
 .instruction-editor {
   border: 1px solid var(--bs-border-color);
-  border-radius: 0.375rem;
+  border-radius: var(--care-radius-sm);
   overflow: hidden;
   background-color: var(--bs-body-bg);
 }

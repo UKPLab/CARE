@@ -225,10 +225,6 @@ export default {
   margin-bottom: 0;
 }
 
-.alert i {
-  font-size: 1.1em;
-}
-
 /* Focus styles for better accessibility */
 input:focus {
   border-color: var(--care-primary);

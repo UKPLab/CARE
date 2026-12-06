@@ -13,7 +13,12 @@
 
     <!-- Step 1: File picker -->
     <template #step-1>
-      <ImportFilePicker ref="filePicker" @file-selected="fileSelected" @parsed="fileParsed" />
+      <ImportFilePicker
+        ref="filePicker"
+        :file-name="selectedFile ? selectedFile.name : ''"
+        @file-selected="fileSelected"
+        @parsed="fileParsed"
+      />
     </template>
 
     <!-- Step 2: Item selection -->
@@ -51,6 +56,7 @@
 <script>
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import BasicTable from "@/basic/Table.vue";
+import ImportFilePicker from "@/basic/modal/ImportFilePicker.vue";
 import { resolveApiMessage } from "@/assets/utils";
 
 /**
@@ -63,14 +69,18 @@ import { resolveApiMessage } from "@/assets/utils";
  *
  * @author Karim Ouf
  */
-import ImportFilePicker from './ImportFilePicker.vue';
-
 export default {
   name: "ImportFormatModal",
   components: { StepperModal, BasicTable, ImportFilePicker },
   props: {
-    title: {type: String, default: null},
-    columns: {type: Array, default: null},
+    title: {
+      type: String,
+      default: null,
+    },
+    columns: {
+      type: Array,
+      default: null,
+    },
   },
   emits: ["itemsSelected"],
   data() {
@@ -91,7 +101,6 @@ export default {
     userId() {
       return this.$store.getters["auth/getUserId"];
     },
-
     itemLabel() {
       return this.table
         ? this.humanizeTableName(this.table)
@@ -168,8 +177,6 @@ export default {
     },
   },
   methods: {
-    fileSelected(file){this.selectedFile=file;this.parsedData=null;this.selectedItems=[];},
-    fileParsed(data){this.parsedData=data;this.selectedItems=this.displayData.slice();},
     /**
      * Turns an internal table id (snake_case) into display text for toasts and step titles.
      * e.g. "tag_set" → "Tag Set"
@@ -205,7 +212,15 @@ export default {
       this.selectedItems = [];
       this.$refs.filePicker?.reset();
     },
-
+    fileSelected(file) {
+      this.selectedFile = file;
+      this.parsedData = null;
+      this.selectedItems = [];
+    },
+    fileParsed(parsed) {
+      this.parsedData = parsed;
+      this.selectedItems = this.displayData.slice();
+    },
     socketEmit(event, data) {
       return new Promise((resolve) => {
         this.$socket.emit(event, data, (r) => resolve(r));
@@ -268,7 +283,7 @@ export default {
             data: { ...itemData, ...this.overrides, userId: this.userId },
           });
         }
-
+        
         if (result.success) {
           importedCount++;
 
@@ -331,17 +346,3 @@ export default {
 };
 </script>
 
-<style scoped>
-.form-field {
-  display: flex;
-  align-items: center;
-  margin: 15px 0;
-}
-
-.form-field .form-label {
-  flex-shrink: 0;
-  margin-bottom: 0;
-  margin-right: 0.5rem;
-  min-width: 160px;
-}
-</style>

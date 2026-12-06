@@ -12,8 +12,6 @@
   },
   "import": {
     "title": "Import Recording",
-    "selectFile": "Select recording file (JSON):",
-    "selected": "Selected: {name}",
     "previewIntro": "Import the following recording from",
     "traceCount": "Trace Count",
     "exportedAt": "Exported At",

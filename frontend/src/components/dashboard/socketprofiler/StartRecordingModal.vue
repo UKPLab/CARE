@@ -254,7 +254,7 @@ export default {
 
 <style scoped>
 .exclude-list {
-  border: 1px solid var(--bs-border-color, #dee2e6);
+  border: 1px solid var(--bs-border-color);
   border-radius: 4px;
   padding: 8px;
 }

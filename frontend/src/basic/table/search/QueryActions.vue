@@ -67,10 +67,3 @@ async copyQuery() {
 }
 };
 </script>
-
-<style scoped>
-/* Direct children of the input group next to the token field. */
-.search-bar-btn {
-  flex-shrink: 0;
-}
-</style>

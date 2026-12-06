@@ -351,5 +351,4 @@ export default {
   min-height: 0;
   overflow: hidden;
 }
-
 </style>

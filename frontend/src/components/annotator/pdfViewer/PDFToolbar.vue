@@ -1,8 +1,10 @@
 <template>
+  <div class="pdf-toolbar-anchor">
   <div 
     ref="toolbar"
     class="pdf-toolbar" 
     :class="{ 'collapsed': !toolbarVisible }"
+    v-bind="$attrs"
   >  
     <template v-if="toolbarVisible">       
       <TopBarButton
@@ -37,6 +39,7 @@
       @click="toggleToolbar"
     />
   </div>
+  </div>
 </template>
 
 <script>
@@ -58,6 +61,7 @@ export default {
     BasicForm,
     BasicButton,
   },
+  inheritAttrs: false,
   props: {
     zoomFormData: {
       type: Object,
@@ -133,36 +137,37 @@ export default {
 </script>
 
 <style scoped>
+/* Positioned by .pdf-toolbar-slot in Annotator.vue, outside the scroller. */
+.pdf-toolbar-anchor {
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
 .pdf-toolbar {
-  position: sticky;
-  top: 0;
-  z-index: 200;
-  background: var(--bs-tertiary-bg, #f8f9fa);
-  border-bottom: 1px solid var(--bs-border-color, #ddd);
+  pointer-events: auto;
+  width: fit-content;
+  background: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--care-radius-pill);
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  min-height: 48px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
-  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 8px;
+  min-height: 40px;
+  box-shadow: 0 4px 8px -2px rgb(var(--care-shadow-rgb) / .10), 0 2px 4px -2px rgb(var(--care-shadow-rgb) / .06);
 }
 
 .pdf-toolbar.collapsed {
-  width: 64px;
-  padding: 8px;
-  justify-content: center;
-  margin-left: auto;
+  padding: 4px;
 }
 
 .pdf-toolbar :deep(.btn) {
-  transition: all 0.2s ease;
+  transition: background-color var(--care-dur-fast) var(--care-ease), color var(--care-dur-fast) var(--care-ease), border-color var(--care-dur-fast) var(--care-ease);
 }
 
 .pdf-toolbar :deep(.btn:hover) {
-  background-color: var(--bs-secondary-bg, #e9ecef);
-  transform: translateY(-2px);
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  background-color: var(--bs-secondary-bg);
 }
 
 .toolbar-toggle-btn {
@@ -175,22 +180,21 @@ export default {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: var(--bs-secondary-color, #6c757d);
+  color: var(--bs-secondary-color);
   min-width: 32px;
   min-height: 32px;
 }
 
 .toolbar-toggle-btn:hover {
-  background: var(--bs-secondary-bg, #e9ecef);
-  transform: scale(1.1);
+  background: var(--bs-secondary-bg);
 }
 
 .pdf-toolbar.collapsed .toolbar-toggle-btn {
   margin-left: 0;
-  color: var(--bs-body-color, #6c757d);
+  color: var(--bs-body-color);
 }
 
 .pdf-toolbar.collapsed .toolbar-toggle-btn:hover {
-  color: var(--bs-body-color, #6c757d);
+  color: var(--bs-body-color);
 }
 </style>

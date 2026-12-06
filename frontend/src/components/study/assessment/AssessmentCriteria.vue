@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="criterion-block">
     <AssessmentCriterionHeader
         ref="criterionHeader"
         :criterion="criterion"
@@ -8,6 +8,7 @@
         :display-score="displayScore"
         :read-only="readOnly"
         :is-saved="isSaved"
+        :info-pressed="infoPressed"
         @toggle="$emit('toggle')"
         @toggle-info-panel-pin="$emit('toggle-info-panel-pin', $event)"
         @open-info-panel="$emit('open-info-panel', $event)"
@@ -17,7 +18,7 @@
     <div
         v-if="isExpanded"
         :id="panelId"
-        class="criterion-assessment mt-2 px-3 pb-2"
+        class="criterion-assessment"
     >
       <div class="assessment-text">
         <strong>{{ $t('assessment.criteria.justification') }}</strong>
@@ -38,62 +39,53 @@
             @save="saveEdit"
             @cancel="cancelEdit"
         />
+
+        <div v-if="isEditing" class="criterion-actions-edit">
+          <BasicButton
+              v-if="!readOnly"
+              class="btn btn-link btn-sm"
+              :title="cancelShortcutTitle"
+              :text="$t('assessment.criteria.cancel')"
+              aria-keyshortcuts="Escape"
+              @click="cancelEdit"
+          />
+          <BasicButton
+              v-if="!readOnly"
+              class="btn btn-primary btn-sm"
+              :title="saveShortcutTitle"
+              :text="$t('assessment.criteria.saveEdit')"
+              aria-keyshortcuts="Meta+Enter Control+Enter"
+              @click="saveEdit"
+          />
+        </div>
       </div>
 
       <!-- Actions -->
-      <div class="assessment-actions mt-3">
-        <!-- Normal actions -->
-        <div
-            v-if="!isEditing"
-            class="d-flex justify-content-between align-items-center"
-        >
-          <div>
-            <BasicButton
-                v-if="!readOnly"
-                ref="editButton"
-                class="btn-outline-primary btn-sm"
-                :title="$t('assessment.criteria.edit')"
-                text=""
-                icon="pen"
-                :props="{ criterionName: criterion.name }"
-                @click="startEdit"
-            />
-          </div>
+      <div v-if="!isEditing" class="assessment-actions">
+        <div class="criterion-actions">
+          <BasicButton
+              v-if="!readOnly"
+              ref="editButton"
+              class="btn btn-link btn-sm"
+              :title="$t('assessment.criteria.editJustification')"
+              :text="$t('assessment.criteria.editJustification')"
+              icon="pen"
+              :props="{ criterionName: criterion.name }"
+              @click="startEdit"
+          />
 
-          <div v-if="!readOnly" class="d-flex align-items-center gap-2">
+          <div v-if="!readOnly" class="criterion-actions-save">
             <AssessmentScoreInput ref="scoreSelect" v-model="state" :criterion="criterion"/>
 
             <BasicButton
-                :class="['btn-sm', isSaved ? 'btn-success' : 'btn-primary']"
+                :class="isSaved ? 'btn btn-outline-success btn-sm' : 'btn btn-primary btn-sm'"
                 :title="isSaved ? $t('assessment.criteria.saved') : $t('assessment.criteria.save')"
-                text=""
-                icon="floppy"
+                :text="isSaved ? $t('assessment.criteria.savedShort') : $t('assessment.criteria.saveEdit')"
+                :icon="isSaved ? 'check-lg' : 'floppy'"
                 :props="{ criterionName: criterion.name }"
                 @click="saveAssessment"
             />
           </div>
-        </div>
-
-        <!-- Editing actions -->
-        <div v-else class="d-flex gap-2">
-          <BasicButton
-              v-if="!readOnly"
-              class="btn-primary btn-sm"
-              :title="$t('assessment.criteria.saveEdit')"
-              text=""
-              icon="floppy"
-              :props="{ criterionName: criterion.name }"
-              @click="saveEdit"
-          />
-          <BasicButton
-              v-if="!readOnly"
-              class="btn-secondary btn-sm"
-              :title="$t('assessment.criteria.cancel')"
-              text=""
-              icon="x-lg"
-              :props="{ criterionName: criterion.name }"
-              @click="cancelEdit"
-          />
         </div>
       </div>
     </div>
@@ -106,15 +98,15 @@
  *
  * @author Akash Gundapuneni, Dennis Zyska
  */
-import AssessmentScoreInput from "./AssessmentScoreInput.vue";
-import AssessmentJustificationEditor from "./AssessmentJustificationEditor.vue";
 import AssessmentCriterionHeader from "./AssessmentCriterionHeader.vue";
+import AssessmentJustificationEditor from "./AssessmentJustificationEditor.vue";
+import AssessmentScoreInput from "./AssessmentScoreInput.vue";
 import BasicButton from "@/basic/Button.vue";
 import {useId} from "vue";
 
 export default {
   name: "AssessmentCriteria",
-  components: {AssessmentScoreInput, AssessmentJustificationEditor, AssessmentCriterionHeader, BasicButton},
+  components: {AssessmentCriterionHeader, AssessmentJustificationEditor, AssessmentScoreInput, BasicButton},
   props: {
     criterion: {
       type: Object,
@@ -132,6 +124,16 @@ export default {
     isExpanded: {
       type: Boolean,
       default: false,
+    },
+    infoPinned: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    pinnedItem: {
+      type: Object,
+      required: false,
+      default: null,
     },
   },
   emits: [
@@ -168,6 +170,9 @@ export default {
       const s = this.state.currentScore;
       return typeof s === "number" ? s : 0;
     },
+    infoPressed() {
+      return this.infoPinned && this.pinnedItem === this.criterion;
+    },
     isSaved() {
       return !!this.state.isSaved;
     },
@@ -177,7 +182,25 @@ export default {
      *
      * @returns {string} translated modifier label
      */
-
+    modifierKey() {
+      const platform = navigator.userAgentData?.platform || navigator.platform || "";
+      return /mac/i.test(platform)
+          ? this.$t("assessment.criteria.modCmd")
+          : this.$t("assessment.criteria.modCtrl");
+    },
+    /** True when the save tooltip should name the Command key. */
+    usesCommandKey() {
+      return this.modifierKey === this.$t("assessment.criteria.modCmd");
+    },
+    /** Tooltip that names the cancel shortcut. Esc is the key name in every language. */
+    cancelShortcutTitle() {
+      return `${this.$t("assessment.criteria.cancel")} (Esc)`;
+    },
+    /** Tooltip that names the save shortcut in full. */
+    saveShortcutTitle() {
+      const combo = this.usesCommandKey ? "⌘+Enter" : `${this.modifierKey}+Enter`;
+      return `${this.$t("assessment.criteria.saveEdit")} (${combo})`;
+    },
     /**
      * Unique DOM id for this criterion's panel, used by aria-controls.
      * Uses Vue's useId(), so it stays unique across every mounted
@@ -191,11 +214,6 @@ export default {
     isEditing() {
       return !!this.state.isEditing;
     },
-
-
-    // Highest first, so the native ArrowUp moves to a higher score
-
-
   },
   watch: {
     "state.assessment": {
@@ -216,7 +234,7 @@ export default {
         isEditing: true,
       };
       this.$nextTick(() => {
-        this.autoResizeTextarea();
+        this.$refs.assessmentTextarea?.resize();
         this.$refs.assessmentTextarea?.focus();
       });
     },
@@ -267,72 +285,70 @@ export default {
       };
       this.$emit("saved-and-next");
     },
-
-    autoResizeTextarea() { this.$refs.assessmentTextarea?.resize(); },
   },
 };
 </script>
 
 <style scoped>
+.criterion-block {
+  margin-left: .5rem;
+  border-left: 2px solid var(--bs-border-color);
+  padding-left: .75rem;
+}
+
 .criterion-assessment {
-  border-top: 1px solid var(--bs-border-color, #e9ecef);
-  margin-top: 0;
+  margin-top: .35rem;
 }
 
 .assessment-text {
-  background-color: var(--bs-body-bg, #fff);
-  padding: 12px;
-  border-radius: 6px;
-  border-left: 3px solid var(--care-primary);
+  background: var(--bs-tertiary-bg);
+  border-radius: var(--care-radius-md);
+  border-left: 0;
+  padding: .6rem .75rem;
   font-size: 0.9rem;
   line-height: 1.4;
 }
 
 .assessment-text strong {
-  color: var(--bs-body-color, #333);
+  color: var(--bs-body-color);
   font-weight: 600;
 }
 
 .assessment-text p {
-  color: var(--bs-secondary-color, #666);
+  color: var(--bs-secondary-color);
   margin-top: 4px;
 }
 
-.assessment-actions .btn {
-  font-size: 0.875rem;
-  padding: 6px 12px;
-  border-radius: 4px;
-  transition: all 0.2s ease;
+.criterion-actions,
+.criterion-actions-save,
+.criterion-actions-edit {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
 }
 
-.assessment-actions .btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+.criterion-actions {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: .75rem;
 }
 
-.assessment-actions .d-flex {
-  gap: 8px;
+.criterion-actions-save,
+.criterion-actions-edit {
+  flex-wrap: nowrap;
 }
 
-.assessment-actions .btn-success {
-  background-color: #28a745;
-  border-color: #28a745;
-  color: white;
+.criterion-actions-edit {
+  justify-content: flex-end;
+  margin-top: .5rem;
 }
 
-.assessment-actions .btn-success:hover {
-  background-color: #218838;
-  border-color: #1e7e34;
+.criterion-actions-edit :deep(.btn) {
+  flex-shrink: 0;
 }
 
-.assessment-actions .btn-secondary {
-  background-color: #6c757d;
-  border-color: #6c757d;
-  color: white;
-}
-
-.assessment-actions .btn-secondary:hover {
-  background-color: #5a6268;
-  border-color: #545b62;
+.criterion-actions :deep(.btn),
+.criterion-actions-edit :deep(.btn) {
+  white-space: nowrap;
 }
 </style>

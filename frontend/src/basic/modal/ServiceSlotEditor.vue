@@ -1,7 +1,7 @@
 <template>
-  <div class="skill-item mb-3">
+  <div class="border rounded bg-body p-3 mb-3">
     <h6>{{ serviceLabel }}</h6>
-    <div class="skill-selection mb-2">
+    <div class="border rounded bg-body-tertiary p-3 mb-2">
       <SkillSelector
           :model-value="selection.skillName"
           :service-type="service.type"
@@ -27,8 +27,8 @@
         @validation-change="$emit('validation-change', $event)"
     />
     <!-- AI hook budget caps: total / per session / per user -->
-    <div v-if="isHook" class="cap-fields mt-2">
-      <h6 class="text-secondary">{{ $t('nlp.services.costLimits') }}</h6>
+    <div v-if="isHook" class="border rounded bg-body-tertiary p-3 mt-2">
+      <h6 class="text-muted">{{ $t('nlp.services.costLimits') }}</h6>
       <div class="row g-2">
         <div v-for="cap in capFields" :key="cap.key" class="col-md-4">
           <FormDefault
@@ -154,25 +154,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.skill-item {
-  background-color: var(--bs-body-bg, #ffffff);
-  padding: 1rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--bs-border-color, #e9ecef);
-}
-
-.skill-selection,
-.cap-fields {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  padding: 0.75rem;
-  border-radius: 0.375rem;
-  border: 1px solid var(--bs-border-color, #e9ecef);
-}
-
-.text-secondary {
-  color: var(--bs-secondary-color) !important;
-  font-weight: 600;
-}
-</style>

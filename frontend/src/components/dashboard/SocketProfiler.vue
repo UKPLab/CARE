@@ -1,6 +1,7 @@
 <template>
   <DashboardListPage
     :title="$t('socketProfiler.title')"
+    :empty-action="emptyAction"
     :columns="columns"
     :data="recordings"
     :buttons="buttons"
@@ -8,14 +9,7 @@
     @action="action"
   >
     <template #headerActions>
-      <div class="btn-group gap-2">
-        <BasicButton
-          class="btn-primary btn-sm"
-          :text="$t('socketProfiler.actions.startRecording')"
-          :title="$t('socketProfiler.actions.startRecording')"
-          icon="record-circle"
-          @click="openStartModal"
-        />
+      <HeaderActions :actions="headerActions">
         <BasicButton
           class="btn-danger btn-sm"
           :text="$t('socketProfiler.actions.stopRecording')"
@@ -25,13 +19,13 @@
           @click="stopActiveRecording"
         />
         <BasicButton
-          class="btn-secondary btn-sm"
-          :text="$t('socketProfiler.actions.import')"
-          :title="$t('socketProfiler.actions.importTooltip')"
-          icon="upload"
-          @click="openImportModal"
+          class="btn-primary btn-sm"
+          :text="$t('socketProfiler.actions.startRecording')"
+          :title="$t('socketProfiler.actions.startRecording')"
+          icon="record-circle"
+          @click="openStartModal"
         />
-      </div>
+      </HeaderActions>
     </template>
   </DashboardListPage>
   <StartRecordingModal ref="startRecordingModal" />
@@ -43,6 +37,7 @@
 
 <script>
 import DashboardListPage from "@/basic/dashboard/ListPage.vue";
+import HeaderActions from "@/basic/dashboard/HeaderActions.vue";
 import BasicButton from "@/basic/Button.vue";
 import RecordingModal from "./socketprofiler/RecordingModal.vue";
 import StartRecordingModal from "./socketprofiler/StartRecordingModal.vue";
@@ -62,6 +57,7 @@ export default {
   ],
   components: {
     DashboardListPage,
+    HeaderActions,
     BasicButton,
     RecordingModal,
     StartRecordingModal,
@@ -75,6 +71,20 @@ export default {
     };
   },
   computed: {
+    /** Secondary header buttons; collapse into "..." when the header is too narrow. */
+    headerActions() {
+      return [
+        {key: "import", text: this.$t('socketProfiler.actions.import'), title: this.$t('socketProfiler.actions.importTooltip'), icon: "upload", onClick: () => this.openImportModal()},
+      ];
+    },
+    /** Same as the header create button; offered while the table is empty. */
+    emptyAction() {
+      return {
+        label: this.$t('socketProfiler.actions.startRecording'),
+        icon: "record-circle",
+        handler: () => this.openStartModal(),
+      };
+    },
     /**
      * Table column definitions. Computed rather than data so the header labels
      * re-evaluate when the UI locale changes.

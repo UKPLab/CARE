@@ -1,13 +1,22 @@
 <template>
-  <div class="mt-3">
-    <SettingsSection
+  <div class="settings-layout">
+    <nav class="settings-nav" :aria-label="$t('settings.title')">
+      <BasicButton
         v-for="section in sectionLayout"
         :key="section.title"
-        :title="section.title"
-        :subsections="section.subsections"
+        class="settings-nav-btn"
+        :class="{ active: section.title === activeSection }"
+        :text="translateMaybeKey(section.title)"
+        @click="selectSection(section.title)"
+      />
+    </nav>
+    <SettingsSection
+        v-if="currentSection"
+        :title="currentSection.title"
+        :subsections="currentSection.subsections"
         :settings="settings"
     >
-      <template v-if="section.title === 'Mail'" #footer>
+      <template v-if="currentSection.title === 'Mail'" #footer>
         <slot name="mail-footer" />
       </template>
     </SettingsSection>
@@ -15,7 +24,9 @@
 </template>
 
 <script>
+import BasicButton from "@/basic/Button.vue";
 import SettingsSection from "@/components/dashboard/settings/SettingsSection.vue";
+import {translateMaybeKey} from "@/assets/utils";
 
 /**
  * Order of subsections within each section (for display).
@@ -43,10 +54,10 @@ const SUBSECTION_ORDER = {
 };
 
 /**
- * All settings sections of the settings dashboard. Setup-wizard settings come
- * first, in wizard order (General, Mail, Registration, Moodle); every other
- * display group follows alphabetically. Within a section, settings are grouped
- * into subsections (SUBSECTION_ORDER first, then any others).
+ * Sections of the settings dashboard: a list of section buttons and the chosen section. Setup-wizard
+ * settings come first, in wizard order (General, Mail, Registration, Moodle); every other display group
+ * follows alphabetically. Within a section, settings are grouped into subsections (SUBSECTION_ORDER first,
+ * then any others).
  *
  * Slot `mail-footer` is rendered at the bottom of the Mail section.
  *
@@ -54,13 +65,18 @@ const SUBSECTION_ORDER = {
  */
 export default {
   name: "SettingsSectionList",
-  components: { SettingsSection },
+  components: { BasicButton, SettingsSection },
   props: {
     /** Settings to show (setting rows are edited in place by SettingItem). */
     settings: {
       type: Array,
       required: true,
     },
+  },
+  data() {
+    return {
+      activeSection: null,
+    };
   },
   computed: {
     sectionLayout() {
@@ -101,7 +117,12 @@ export default {
         if (!otherGroups[group]) otherGroups[group] = [];
         otherGroups[group].push(s);
       }
-      for (const [groupTitle, settingsInGroup] of Object.entries(otherGroups).sort((a, b) => a[0].localeCompare(b[0]))) {
+      const otherGroupsSorted = Object.entries(otherGroups).sort((a, b) => {
+        if (a[0] === "Other") return 1;
+        if (b[0] === "Other") return -1;
+        return translateMaybeKey(a[0]).localeCompare(translateMaybeKey(b[0]));
+      });
+      for (const [groupTitle, settingsInGroup] of otherGroupsSorted) {
         sections.push({
           title: groupTitle,
           subsections: this.buildSubsections(groupTitle.toLowerCase(), settingsInGroup),
@@ -109,8 +130,45 @@ export default {
       }
       return sections;
     },
+    currentSection() {
+      return this.sectionLayout.find((section) => section.title === this.activeSection)
+        || this.sectionLayout[0]
+        || null;
+    },
+  },
+  watch: {
+    // On narrow screens the section tabs scroll sideways: keep the chosen one visible.
+    activeSection() {
+      this.$nextTick(() => {
+        this.$el?.querySelector?.(".settings-nav-btn.active")
+          ?.scrollIntoView({inline: "nearest", block: "nearest"});
+      });
+    },
+    sectionLayout: {
+      immediate: true,
+      handler(sections) {
+        if (!sections?.some((section) => section.title === this.activeSection)) {
+          this.activeSection = sections?.[0]?.title || null;
+        }
+      },
+    },
   },
   methods: {
+    /**
+     * Opens a section from the start: the page scrolls inside the dashboard container, which
+     * would otherwise keep the position of the previous section.
+     * @param {string} title - Section title
+     */
+    selectSection(title) {
+      if (title === this.activeSection) return;
+      this.activeSection = title;
+      this.$nextTick(() => {
+        for (let el = this.$el.parentElement; el; el = el.parentElement) {
+          el.scrollTop = 0;
+        }
+      });
+    },
+    translateMaybeKey,
     /**
      * Build subsections from settings grouped by displaySubsection.
      * @param {string} sectionKey - Section key (e.g. "general", "annotations")
@@ -144,3 +202,77 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.settings-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 4.5rem;
+}
+
+.settings-nav-btn.btn {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  border: 0;
+  background: transparent;
+  color: var(--bs-body-color);
+  font-weight: 500;
+  text-align: left;
+  white-space: normal;
+  box-shadow: none;
+}
+
+.settings-nav-btn.btn:hover,
+.settings-nav-btn.btn.active {
+  background: var(--care-active-bg);
+  color: var(--care-primary);
+}
+
+/* Narrow screens: the sections become one horizontally scrollable row of tabs
+   instead of several wrapped lines. */
+@media (max-width: 800px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .settings-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: 0 -0.25rem;
+    padding: 0 0.25rem 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--care-page-border);
+    /* Fade at the edges hints that the row scrolls. */
+    mask-image: linear-gradient(to right, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%);
+  }
+
+  .settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-nav-btn.btn {
+    flex: none;
+    width: auto;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    scroll-snap-align: start;
+  }
+}
+</style>

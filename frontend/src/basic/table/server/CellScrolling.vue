@@ -99,7 +99,6 @@ onNameScrollBarDown(event) {
   overflow-x: auto;
   overflow-y: hidden;
   white-space: nowrap;
-  padding-bottom: 10px;
   scrollbar-width: none;
 }
 .cell-scroll-content::-webkit-scrollbar {
@@ -110,8 +109,8 @@ onNameScrollBarDown(event) {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
-  height: 12px;
+  top: calc(100% + 2px);
+  height: 8px;
   background: transparent;
   border-radius: 2px;
   opacity: 0;
@@ -125,7 +124,7 @@ onNameScrollBarDown(event) {
   right: 0;
   bottom: 3px;
   height: 3px;
-  background: #dee2e6;
+  background: var(--bs-border-color);
   border-radius: 2px;
 }
 .cell-scroll.is-overflow:hover .cell-scroll-track,
@@ -135,7 +134,7 @@ onNameScrollBarDown(event) {
 }
 .cell-scroll-thumb {
   position: relative;
-  height: 12px;
+  height: 100%;
   background: transparent;
   will-change: transform;
 }

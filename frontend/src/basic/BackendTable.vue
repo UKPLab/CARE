@@ -5,6 +5,25 @@
     <template #additional-buttons>
       <slot name="additional-buttons" />
     </template>
+    <!-- Passed on only when the page fills them, so the parts keep their defaults otherwise -->
+    <template
+      v-if="$slots.cards"
+      #cards="cards"
+    >
+      <slot
+        name="cards"
+        v-bind="cards"
+      />
+    </template>
+    <template
+      v-if="$slots.empty"
+      #empty="empty"
+    >
+      <slot
+        name="empty"
+        v-bind="empty"
+      />
+    </template>
   </TableSurface>
 </template>
 
@@ -32,6 +51,11 @@ import {
 import { backendtableLayoutComputed, backendtableLayoutMethods } from "@/basic/table/helpers/tableLayout.js";
 import { backendtableProgressiveRenderingMethods } from "@/basic/table/helpers/tableProgressiveRendering.js";
 import { backendtableCellHelpersMethods } from "@/basic/table/helpers/tableCellHelpers.js";
+import {
+  tableScrollHintsData,
+  tableScrollHintsMethods,
+  tableScrollHintsWatch,
+} from "@/basic/table/helpers/tableScrollHints.js";
 
 /**
  * Server-paginated table (queryTable + Delta). Same column, button, and selection API as
@@ -76,6 +100,15 @@ export default {
       type: Array,
       required: false,
       default: () => [],
+    },
+    /**
+     * Offered in the default empty state when nothing exists yet (no search), e.g. the page's
+     * "Add" button: { label: String, icon?: String, handler: Function }. Same as BasicTable.
+     */
+    emptyAction: {
+      type: Object,
+      required: false,
+      default: null,
     },
     maxTableHeight: {
       type: [Number, String],
@@ -140,11 +173,23 @@ export default {
       required: false,
       default: null,
     },
+    /**
+     * Render the `#cards` slot instead of the table. Paged only: "All" (infinite scroll)
+     * is a table feature, so switching to cards drops back to the default page size.
+     */
+    cardMode: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
   },
-  emits: ["action", "update:modelValue", "selectionChange"],
+  emits: ["action", "update:modelValue", "selectionChange", "total-change"],
   data() {
     return {
       ...backendTableData.call(this),
+      // tableScrollHints.js
+      ...tableScrollHintsData(),
+      searchPending: false, // search edited, debounced fetch not sent yet
       // Rendered parts and elements by name; not reactive, like $refs.
       tableRefs: markRaw({}),
     };
@@ -155,8 +200,37 @@ export default {
     ...backendtableDataPipelineComputed,
     ...backendtableFixedColumnsComputed,
     ...backendtableLayoutComputed,
+    showCards() {
+      return this.cardMode && !!this.$slots.cards;
+    },
+    /**
+     * Rows on screen are stale: a fetch is in flight or a search edit waits for its debounce.
+     * Empty states read this so clearing a no-hit search does not flash "no data" before
+     * the unfiltered rows arrive.
+     */
+    resultsLoading() {
+      return this.queryLoading || this.searchPending;
+    },
+    /** Free text or a filter chip narrows the query (empty states word it differently). */
+    hasActiveSearch() {
+      return this.search.trim() !== "" || Object.keys(this.activeColumnFilters).length > 0;
+    },
   },
-  watch: backendTableWatch,
+  watch: {
+    ...backendTableWatch,
+    // tableScrollHints.js
+    ...tableScrollHintsWatch,
+    showCards(on) {
+      if (!on || !this.isInfiniteMode) return;
+      const size = this.options?.pagination?.itemsPerPage || this.itemsPerPageList[0] || 10;
+      // The pager keeps its own copy of the select; setting it there emits the single refetch.
+      if (this.tableRefs.pagination) {
+        this.tableRefs.pagination.itemsPerPageSelect = size;
+      } else {
+        this.paginationItemsPerPageChange(size);
+      }
+    },
+  },
   created() {
     this.initFixedColumns();
   },
@@ -180,9 +254,11 @@ export default {
     if (this.hasFixedColumns || this.hasManageButtons) {
       this.setupFixedColumns();
     }
+    this.setupScrollHints();
   },
   beforeUnmount() {
     this.unmounting = true;
+    this.cleanupScrollHints();
     this.teardownQueryMode();
     clearTimeout(this.searchDebounceTimer);
     clearTimeout(this.queryLoadingTimer);
@@ -200,6 +276,22 @@ export default {
     ...backendtableLayoutMethods,
     ...backendtableProgressiveRenderingMethods,
     ...backendtableCellHelpersMethods,
+    // tableScrollHints.js
+    ...tableScrollHintsMethods,
+    /** Empty the search bar; the searchQuery watcher refetches like a typed change. */
+    clearSearch() {
+      this.searchQuery = {search: "", columnFilters: {}};
+    },
+    /** Same live-update flags the table rows animate with, for the `#cards` slot. */
+    cardRowState(row) {
+      const id = row?.id;
+      return {
+        deleting: this.isDeletingRow(id),
+        placeholder: !!row?.__skeleton || this.isPlaceholderRow(id),
+        updated: this.isUpdatedRow(id),
+        entering: this.isEnteringRow(id) || this.isEnteringBottomRow(id),
+      };
+    },
     sort: tableDataPipelineMethods.sort,
     setViewRef(name, element) {
       // A part that unmounts keeps serving its methods: socket acks and timers may land after the

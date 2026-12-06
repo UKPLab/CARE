@@ -1,54 +1,37 @@
 <template>
-  <div class="card my-3">
-    <div class="card-header step-card-header section-header" style="cursor: pointer" @click="toggleCollapse">
-      <LoadIcon :icon-name="isCollapsed ? 'arrow-right-short' : 'arrow-down-short'" class="me-1" />
-      {{ translateMaybeKey(title) }}
-    </div>
-    <div v-if="!isCollapsed" class="card-body mx-4 my-4">
-      <template v-for="(subsection, idx) in visibleSubsections" :key="subsection.title || idx">
-        <FormCollapsible
-          v-if="subsection.title"
-          :title="translateMaybeKey(subsection.title)"
-          :collapsed="false"
-          class="mb-3"
+  <div class="settings-group">
+    <h2 class="settings-group-title">{{ translateMaybeKey(title) }}</h2>
+    <section
+      v-for="(subsection, idx) in subsections"
+      :key="subsection.title || idx"
+      class="settings-subsection"
+    >
+      <h3 v-if="subsection.title" class="settings-subsection-title">
+        {{ translateMaybeKey(subsection.title) }}
+      </h3>
+      <div class="settings-rows">
+        <div
+          v-for="key in subsection.keys"
+          :key="key"
+          class="row settings-row"
         >
-          <div
-            v-for="key in subsection.keys"
-            :key="key"
-            class="form-group row my-2"
-          >
-            <SettingItem
-              :setting="getSetting(key)"
-              @update:value="(v) => setSettingValue(key, v)"
-            />
-          </div>
-        </FormCollapsible>
-        <div v-else class="mb-4">
-          <div
-            v-for="key in subsection.keys"
-            :key="key"
-            class="form-group row my-2"
-          >
-            <SettingItem
-              :setting="getSetting(key)"
-              @update:value="(v) => setSettingValue(key, v)"
-            />
-          </div>
+          <SettingItem
+            :setting="getSetting(key)"
+            @update:value="(v) => setSettingValue(key, v)"
+          />
         </div>
-      </template>
-      <slot name="footer" />
-    </div>
+      </div>
+    </section>
+    <slot name="footer" />
   </div>
 </template>
 
 <script>
-import LoadIcon from "@/basic/Icon.vue";
-import FormCollapsible from "@/basic/form/Collapsible.vue";
 import SettingItem from "@/components/dashboard/settings/SettingItem.vue";
 import { translateMaybeKey } from "@/assets/utils";
 
 /**
- * SettingsSection - Renders a collapsible settings section with subsections.
+ * SettingsSection - One settings group, shown beside the group list.
  *
  * @param {string} title - Section heading (e.g. "General", "Mail")
  * @param {Array<{title: string, keys: string[]}>} subsections - Subsections with keys
@@ -56,36 +39,14 @@ import { translateMaybeKey } from "@/assets/utils";
  */
 export default {
   name: "SettingsSection",
-  components: { LoadIcon, FormCollapsible, SettingItem },
+  components: { SettingItem },
   props: {
     title: { type: String, required: true },
     subsections: { type: Array, required: true },
     settings: { type: Array, default: () => [] },
-    collapsed: { type: Boolean, default: true },
-  },
-  data() {
-    return {
-      isCollapsed: true,
-    };
-  },
-  computed: {
-    visibleSubsections() {
-      return this.subsections;
-    },
-  },
-  watch: {
-    collapsed: {
-      immediate: true,
-      handler(val) {
-        this.isCollapsed = val;
-      },
-    },
   },
   methods: {
     translateMaybeKey,
-    toggleCollapse() {
-      this.isCollapsed = !this.isCollapsed;
-    },
     getSetting(key) {
       return this.settings.find((s) => s.key === key) || null;
     },
@@ -98,12 +59,43 @@ export default {
 </script>
 
 <style scoped>
-.step-card-header {
-  font-size: 1.2rem;
+.settings-group-title {
+  margin: 0 0 16px;
+  font-size: 1.15rem;
   font-weight: 600;
 }
 
-.section-header {
-  user-select: none;
+.settings-subsection + .settings-subsection {
+  margin-top: 28px;
+}
+
+.settings-subsection-title {
+  margin: 0 0 8px;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color);
+}
+
+.settings-rows {
+  border: 1px solid var(--bs-border-color-translucent);
+  border-radius: var(--care-radius-lg);
+  background: var(--bs-body-bg);
+}
+
+.settings-row {
+  align-items: center;
+  margin: 0;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--bs-border-color-translucent);
+}
+
+.settings-row:last-child {
+  border-bottom: 0;
+}
+
+.settings-row :deep(.col-form-label) {
+  text-align: start !important;
 }
 </style>

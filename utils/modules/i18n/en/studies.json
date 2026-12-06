@@ -94,9 +94,10 @@
     "studySessionErrorTitle": "Study Session Error",
     "cannotFinishSession": "Cannot finish session",
     "cannotGoNext": "Cannot go to the next step",
-    "assessmentIncomplete": "The study cannot be finished until every assessment criterion is saved. Still open: {criteria}.",
+    "assessmentIncomplete": "The study cannot be finished until every assessment criterion is saved.",
     "assessmentIncompleteGeneric": "The study cannot be finished until the assessment in the sidebar is complete.",
-    "assessmentIncompleteNext": "You cannot go to the next step until every assessment criterion is saved. Still open: {criteria}.",
+    "assessmentIncompleteNext": "You cannot go to the next step until every assessment criterion is saved.",
+    "assessmentStillOpen": "Still open ({count}):",
     "assessmentIncompleteNextGeneric": "You cannot go to the next step until the assessment in the sidebar is complete.",
     "studyClosedAutoTerminated": "The study has been closed. Sessions are automatically terminated when a study is closed."
   },
@@ -137,10 +138,20 @@
       "title": "Closed Study Sessions",
       "noSessions": "You have no closed study sessions."
     },
-    "studyTitle": "Study: {name}",
-    "studyTitleWithAuthor": "Study: {name} (from {author})",
     "noName": "<no name>",
-    "noDueDate": "no due date"
+    "title": "My Sessions",
+    "showSessions": "Show sessions",
+    "hideSessions": "Hide sessions",
+    "inProgress": "In progress",
+    "finished": "Finished",
+    "notStartedYet": "Not started yet",
+    "startedOn": "Started {date}",
+    "noSessionsInStudy": "You have no sessions in this study.",
+    "finishedCount": "{count} finished",
+    "copiedFrom": "Copied from session #{id}",
+    "resumable": "Resumable",
+    "dueIn": "{time} left",
+    "closedOn": "Closed {date}"
   },
   "modalTitle": {
     "createTemplate": "Create Template",
@@ -198,7 +209,8 @@
       "help": "Select a tag set to use in the study."
     },
     "stepDocuments": {
-      "label": "Assign Documents to Workflow Steps:"
+      "label": "Assign Documents to Workflow Steps:",
+      "empty": "Select a workflow to assign documents to its steps."
     },
     "description": {
       "label": "Description of the study:",
@@ -264,6 +276,27 @@
   },
   "values": {
     "unlimited": "unlimited"
+  },
+  "cards": {
+    "viewToggle": "Switch view",
+    "cardView": "Card view",
+    "tableView": "Table view",
+    "open": "Open",
+    "perUser": "Max. {limit} session per participant | Max. {limit} sessions per participant",
+    "perUserUnlimited": "No limit per participant",
+    "emails": "Emails",
+    "closesOn": "Closes {date}",
+    "opensOn": "Opens {date}",
+    "endedOn": "Ended {date}",
+    "noNewSessionsSince": "Sessions can't start after {date}",
+    "noEndDate": "No end date",
+    "empty": {
+      "searchTitle": "No studies match",
+      "filterTitle": "No studies match these filters",
+      "create": "Create a study"
+    },
+    "emptyTitle": "No studies here yet",
+    "emptyHint": "Create your first study with \"Add\", or change the search to see more."
   },
   "githubStarModal": {
     "saveFailed": "Your preference could not be saved. You can try again after your next study.",

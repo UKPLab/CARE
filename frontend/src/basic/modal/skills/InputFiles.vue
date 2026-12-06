@@ -1,6 +1,6 @@
 <template>
   <div class="input-files">
-    <div v-if="tableParam" class="selection-summary-custom mb-3">
+    <div v-if="tableParam" class="selection-summary mb-3">
       {{ selectionSummary }}
     </div>
     
@@ -304,13 +304,11 @@ export default {
 </script>
 
 <style scoped>
-.selection-summary-custom {
-  background-color: var(--bs-primary-bg-subtle, #e7f3ff);
+.selection-summary {
+  background-color: var(--care-active-bg);
   border: 1px solid var(--care-primary);
-  border-radius: 0.375rem;
+  border-radius: var(--care-radius-sm);
   padding: 0.75rem 1rem;
   color: var(--care-primary);
-  font-weight: normal;
-  line-height: 1.5;
 }
 </style>

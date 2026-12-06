@@ -1,58 +1,28 @@
 <template>
   <div>
-    <Card :title="$t('settings.title')">
+    <!-- Leaves the viewport once the page scrolls, which marks the sticky header as "stuck" -->
+    <div ref="stickySentinel" class="settings-sticky-sentinel" aria-hidden="true"></div>
+    <Card
+      class="settings-card dashboard-page"
+      :class="{ 'is-header-stuck': isHeaderStuck }"
+      :title="$t('settings.title')"
+    >
       <template #headerElements>
-        <div class="btn-group gap-2">
-
-          <BasicButton
-              class="btn-secondary btn-sm"
-              :text="$t('settings.changeUserSettings')"
-              :title="$t('settings.changeUserSettings')"
-              icon="sliders"
-              :disabled="!settings || !settings.length"
-              @click="$refs.changeUserSettingsModal.open()"
-          />
-
-          <BasicButton
-              class="btn-secondary btn-sm"
-              :text="$t('settings.exportJson')"
-              :title="$t('settings.exportJson')"
-              icon="download"
-              :disabled="!settings || !settings.length"
-              @click="exportSettings"
-          />
-
-          <BasicButton
-              class="btn-secondary btn-sm"
-              :text="$t('settings.importJson')"
-              :title="$t('settings.importJson')"
-              icon="upload"
-              :disabled="!settings || !settings.length"
-              @click="$refs.settingsImportModal.open()"
-          />
-
-          <BasicButton
-              class="btn-secondary btn-sm"
-              :text="$t('common.reload')"
-              :title="$t('common.reload')"
-              icon="arrow-clockwise"
-              @click="load"
-          />
-
+        <HeaderActions :actions="headerActions">
           <BasicButton
               class="btn-sm"
               :class="hasUnsavedChanges ? 'btn-warning' : 'btn-primary'"
               :text="hasUnsavedChanges ? $t('settings.saveSettingsUnsaved') : $t('settings.saveSettings')"
               :title="hasUnsavedChanges ? $t('settings.saveSettingsUnsaved') : $t('settings.saveSettings')"
-              icon="upload"
+              icon="floppy"
               @click="save"
           />
-
-        </div>
+        </HeaderActions>
       </template>
 
       <template #body>
         <div
+            v-if="hasUnsavedChanges"
             class="alert alert-warning d-flex align-items-center mt-1"
             role="alert"
         >
@@ -73,13 +43,13 @@
 
         <SettingsSectionList v-else :settings="displaySettings">
           <template #mail-footer>
-            <div class="border-top pt-3 mt-2">
-              <h6 class="step-group-heading text-muted border-bottom pb-1 mb-2">Send test email</h6>
+            <div class="mt-3">
+              <h6 class="step-group-heading">Send test email</h6>
               <p class="small text-muted mb-2">
                 Sends a short fixed message using the currently saved mail configuration.
               </p>
-              <div class="form-group row my-2">
-                <label class="col-md-4 col-form-label text-md-right" for="settings-test-mail-to">Recipient</label>
+              <div class="row my-2">
+                <label class="col-md-4 col-form-label text-md-end" for="settings-test-mail-to">Recipient</label>
                 <div class="col-md-6 d-flex flex-column flex-sm-row gap-2 align-items-sm-start">
                   <input
                       id="settings-test-mail-to"
@@ -135,6 +105,7 @@ import BasicButton from "@/basic/Button.vue";
 import {downloadObjectsAs, resolveApiMessage} from "@/assets/utils";
 import {onBeforeRouteUpdate} from "vue-router";
 import ChangeUserSettingsModal from "@/components/dashboard/settings/ChangeUserSettingsModal.vue";
+import HeaderActions from "@/basic/dashboard/HeaderActions.vue";
 
 export default {
   name: "DashboardSettings",
@@ -147,6 +118,7 @@ export default {
     SettingsImportModal,
     BasicButton,
     ChangeUserSettingsModal,
+    HeaderActions,
   },
   data() {
     return {
@@ -156,9 +128,20 @@ export default {
       mailTestSending: false,
       mailTestMessage: "",
       mailTestError: false,
+      isHeaderStuck: false,
     };
   },
   computed: {
+    /** Secondary header buttons; collapse into "..." when the header is too narrow. */
+    headerActions() {
+      const noSettings = !this.settings || !this.settings.length;
+      return [
+        {key: "changeUserSettings", text: this.$t('settings.changeUserSettings'), icon: "sliders", disabled: noSettings, onClick: () => this.$refs.changeUserSettingsModal.open()},
+        {key: "exportJson", text: this.$t('settings.exportJson'), icon: "download", disabled: noSettings, onClick: this.exportSettings},
+        {key: "importJson", text: this.$t('settings.importJson'), icon: "upload", disabled: noSettings, onClick: () => this.$refs.settingsImportModal.open()},
+        {key: "reload", text: this.$t('common.reload'), icon: "arrow-clockwise", onClick: () => this.load()},
+      ];
+    },
     displaySettings() {
       if (!this.settings) return [];
       return this.settings.filter((s) => !s.key.startsWith("app.setup."));
@@ -176,6 +159,14 @@ export default {
     this.settings = null;
     this.load(false);
 
+    // Highlight the sticky header only while content scrolls underneath it
+    if (typeof IntersectionObserver !== "undefined" && this.$refs.stickySentinel) {
+      this.stickyObserver = new IntersectionObserver(([entry]) => {
+        this.isHeaderStuck = !entry.isIntersecting;
+      });
+      this.stickyObserver.observe(this.$refs.stickySentinel);
+    }
+
     onBeforeRouteUpdate((to, from, next) => {
       if (this.hasUnsavedChanges) {
         const answer = window.confirm(this.$t('settings.messages.unsavedChangesWarning'));
@@ -185,6 +176,9 @@ export default {
       }
       return next();
     });
+  },
+  beforeUnmount() {
+    this.stickyObserver?.disconnect();
   },
   methods: {
     setSettingsSnapshot() {
@@ -250,28 +244,6 @@ export default {
         }
       });
     },
-    /**
-     * Overwrite the visible settings that occur in an imported JSON object. The form stays
-     * "dirty" (no snapshot) until the user clicks Save.
-     * @param {Object} imported - Flat map of setting key to value
-     * @returns {void}
-     */
-    applyImportedSettings(imported) {
-      let updatedCount = 0;
-      const visibleKeys = new Set(this.displaySettings.map((setting) => setting.key));
-      this.settings = this.settings.map((setting) => {
-        if (visibleKeys.has(setting.key) && Object.prototype.hasOwnProperty.call(imported, setting.key)) {
-          setting.value = imported[setting.key];
-          updatedCount++;
-        }
-        return setting;
-      });
-      this.eventBus.emit("toast", {
-        title: this.$t('settings.messages.settingsImported'),
-        message: this.$t('settings.messages.updatedSettings', { count: updatedCount }),
-        variant: "success",
-      });
-    },
     exportSettings() {
       downloadObjectsAs(
           this.displaySettings.reduce(
@@ -282,6 +254,76 @@ export default {
           "json"
       );
     },
+    /**
+     * Overwrite the visible settings that occur in an imported JSON object. The form stays
+     * "dirty" (no snapshot) until the user clicks Save.
+     * @param {Object} imported - Setting key to value
+     * @returns {void}
+     */
+    applyImportedSettings(imported) {
+      let updatedCount = 0;
+      const visibleKeys = new Set(this.displaySettings.map((setting) => setting.key));
+
+      // Overwrite only existing keys
+      this.settings = this.settings.map((setting) => {
+        if (visibleKeys.has(setting.key) && Object.prototype.hasOwnProperty.call(imported, setting.key)) {
+          setting.value = imported[setting.key];
+          updatedCount++;
+        }
+        return setting;
+      });
+
+      this.eventBus.emit("toast", {
+        title: this.$t('settings.messages.settingsImported'),
+        message: this.$t('settings.messages.updatedSettings', { count: updatedCount }),
+        variant: "success",
+      });
+    },
   },
 };
 </script>
+
+<style scoped>
+.settings-sticky-sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+  pointer-events: none;
+}
+
+.settings-card > :deep(.card-header) {
+  position: sticky;
+  /* #viewerContainer is padded, and the app bar hangs past that padding.
+     Stick above the padding and paint over the strip so rows cannot show through. */
+  top: -1rem;
+  z-index: 5;
+  /* Transparent at rest so the shared .dashboard-page gradient shows behind the
+     title, like on every other dashboard. Solid only while stuck over content. */
+  background: transparent;
+  border-radius: var(--care-radius-2xl) var(--care-radius-2xl) 0 0;
+  transition: box-shadow 160ms var(--care-ease),
+              border-color 160ms var(--care-ease);
+}
+
+.settings-card.is-header-stuck > :deep(.card-header) {
+  background: var(--care-page-surface);
+  border-radius: 0;
+  border-bottom-color: var(--care-primary);
+  box-shadow: inset 0 -1px 0 var(--care-primary);
+}
+
+.settings-card.is-header-stuck > :deep(.card-header)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 2rem;
+  background: var(--care-page-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-card > :deep(.card-header) {
+    transition: none;
+  }
+}
+</style>
