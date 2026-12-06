@@ -13,7 +13,7 @@ const KEY = "app.footer.links";
 const DEFAULT_LINKS = [
     {title: "Discord", url: "https://discord.gg/pdXKucA46T", icon: "bi:discord"},
     {title: "GitHub", url: "https://github.com/UKPLab/CARE", icon: "bi:github"},
-    {title: "Documentation", url: "https://txaitd.ukp.informatik.tu-darmstadt.de/docs/", icon: "care:docs"},
+    {title: "Documentation", url: "https://ukplab.github.io/CARE/main/", icon: "care:docs"},
     {title: "Website", url: "https://care.ukp.informatik.tu-darmstadt.de/", icon: "bi:globe2"},
 ];
 
