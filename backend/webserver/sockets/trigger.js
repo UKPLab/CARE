@@ -183,10 +183,10 @@ class TriggerSocket extends Socket {
     }
 
     /**
-     * Run a bulk action (cancel, retry, rerun, or soft-delete) on selected trigger queue items.
+     * Cancel, retry, or rerun selected trigger queue items.
      *
      * @socketEvent triggerQueueBulkAction
-     * @param {Object} data Must contain `action` ("cancel"|"retry"|"rerun"|"delete") and `ids` (number[])
+     * @param {Object} data Must contain `action` ("cancel"|"retry"|"rerun") and `ids` (number[])
      * @param {string} [data.progressId] Optional progress tracking id for StepperModal
      * @returns {Promise<{count: number, total: number}>}
      */
@@ -199,7 +199,6 @@ class TriggerSocket extends Socket {
             cancel: (id, transaction) => this.server.triggers.cancelQueueItem(id, { transaction }),
             retry: (id, transaction) => this.server.triggers.retryQueueItem(id, { transaction }),
             rerun: (id, transaction) => this.server.triggers.rerunQueueItem(id, { transaction }),
-            delete: (id, transaction) => this.server.triggers.deleteQueueItem(id, { transaction }),
         };
         const handler = actionHandlers[data?.action];
         if (!handler) {

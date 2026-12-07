@@ -11,11 +11,9 @@ jest.mock("sequelize", () => ({
 
 jest.mock("../../webserver/Socket.js", () => class Socket {});
 
-const { QUEUE_STATUS } = require("../../utils/triggerQueueStatus.js");
 const TriggerSocket = require("../../webserver/sockets/trigger.js");
-const TriggerManager = require("../../utils/helper/trigger/manager.js");
 
-describe("TriggerSocket#bulkQueueAction and TriggerManager#deleteQueueItem", () => {
+describe("TriggerSocket#bulkQueueAction", () => {
     it("rejects non-admin callers and unsupported bulk actions", async () => {
         const socket = new TriggerSocket();
         socket.isAdmin = jest.fn(async () => false);
@@ -24,7 +22,7 @@ describe("TriggerSocket#bulkQueueAction and TriggerManager#deleteQueueItem", () 
         });
 
         socket.isAdmin = jest.fn(async () => true);
-        await expect(socket.bulkQueueAction({ action: "unknown", ids: [1] })).rejects.toMatchObject({
+        await expect(socket.bulkQueueAction({ action: "delete", ids: [1] })).rejects.toMatchObject({
             key: "errors.triggers.invalidBulkAction",
         });
     });
@@ -35,9 +33,8 @@ describe("TriggerSocket#bulkQueueAction and TriggerManager#deleteQueueItem", () 
         const cancelQueueItem = jest.fn(async () => {});
         const retryQueueItem = jest.fn(async () => {});
         const rerunQueueItem = jest.fn(async () => {});
-        const deleteQueueItem = jest.fn(async () => {});
         socket.server = {
-            triggers: { cancelQueueItem, retryQueueItem, rerunQueueItem, deleteQueueItem },
+            triggers: { cancelQueueItem, retryQueueItem, rerunQueueItem },
         };
         socket.runBulkWithProgress = jest.fn(async (ids, _progressId, fn) => {
             for (const id of ids) {
@@ -62,9 +59,6 @@ describe("TriggerSocket#bulkQueueAction and TriggerManager#deleteQueueItem", () 
 
         await socket.bulkQueueAction({ action: "rerun", ids: [9], progressId: "prog-3" });
         expect(rerunQueueItem).toHaveBeenCalledWith(9, { transaction: { id: "tx-9" } });
-
-        await socket.bulkQueueAction({ action: "delete", ids: [10], progressId: "prog-4" });
-        expect(deleteQueueItem).toHaveBeenCalledWith(10, { transaction: { id: "tx-10" } });
     });
 
     it("returns zero counts when no valid IDs are supplied", async () => {
@@ -76,25 +70,5 @@ describe("TriggerSocket#bulkQueueAction and TriggerManager#deleteQueueItem", () 
 
         expect(res).toEqual({ count: 0, total: 0 });
         expect(socket.runBulkWithProgress).not.toHaveBeenCalled();
-    });
-
-    it("soft-deletes via deleteById and aborts an active execution after commit", async () => {
-        const deleteById = jest.fn(async () => ({ id: 4, deleted: true }));
-        const getById = jest.fn(async () => ({ id: 4, status: QUEUE_STATUS.RUNNING }));
-        const server = { db: { models: { trigger_queue: { getById, deleteById } } } };
-        const manager = new TriggerManager(server);
-        const abort = jest.fn();
-        manager.executionControllers.set(4, { abort });
-
-        let afterCommitFn = null;
-        const tx = { afterCommit: (fn) => { afterCommitFn = fn; } };
-
-        const result = await manager.deleteQueueItem(4, { transaction: tx });
-
-        expect(deleteById).toHaveBeenCalledWith(4, { transaction: tx });
-        expect(abort).not.toHaveBeenCalled();
-        afterCommitFn();
-        expect(abort).toHaveBeenCalledTimes(1);
-        expect(result.deleted).toBe(true);
     });
 });

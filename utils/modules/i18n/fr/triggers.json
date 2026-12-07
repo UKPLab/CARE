@@ -66,12 +66,11 @@
             "confirmCancel": "Confirmer l'annulation",
             "confirmRetry": "Confirmer la nouvelle tentative",
             "confirmRerun": "Confirmer la relance",
-            "confirmDelete": "Confirmer la suppression",
+            "noSharedAction": "Ces journaux n’ont aucune action en commun. Modifiez la sélection pour continuer.",
             "modes": {
                 "cancel": "Annuler les rapports en attente / en cours",
                 "retry": "Réessayer les rapports échoués / annulés",
-                "rerun": "Relancer les rapports terminés",
-                "delete": "Supprimer les rapports des déclencheurs"
+                "rerun": "Relancer les rapports terminés"
             },
             "noError": "Aucune erreur",
             "logsToCancel": "Rapports à annuler",
@@ -80,10 +79,7 @@
             "aboutToRetry": "Vous allez réessayer {count} rapport(s) de déclencheur.",
             "logsToRerun": "Rapports à relancer",
             "aboutToRerun": "Vous allez relancer {count} rapport(s) de déclencheur.",
-            "logsToDelete": "Rapports à supprimer",
-            "aboutToDelete": "Vous allez supprimer {count} rapport(s) de déclencheur.",
             "logListItem": "{trigger} — {assignment} — {user}",
-            "deleteConfirmPrompt": "Voulez-vous vraiment supprimer les rapports de déclencheurs sélectionnés ?",
             "cancelledTitle": "Rapports annulés",
             "cancelledMessage": "{count} rapport(s) de déclencheur annulé(s).",
             "cancelFinishedTitle": "Annulation terminée",
@@ -95,12 +91,7 @@
             "rerunTitle": "Relances en file d'attente",
             "rerunMessage": "{count} rapport(s) de déclencheur mis en file d'attente pour relance.",
             "rerunFinishedTitle": "Relance terminée",
-            "noneRerun": "Aucun rapport de déclencheur n'a été relancé.",
-            "deletedTitle": "Rapports supprimés",
-            "deletedMessage": "{count} rapport(s) de déclencheur supprimé(s).",
-            "deleteFinishedTitle": "Suppression terminée",
-            "noneDeleted": "Aucun rapport de déclencheur n'a été supprimé.",
-            "deleteFailed": "Échec de la suppression"
+            "noneRerun": "Aucun rapport de déclencheur n'a été relancé."
         }
     },
     "editor": {

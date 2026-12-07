@@ -66,12 +66,11 @@
       "confirmCancel": "Confirm cancellation",
       "confirmRetry": "Confirm retry",
       "confirmRerun": "Confirm re-run",
-      "confirmDelete": "Confirm deletion",
+      "noSharedAction": "These logs have no action in common. Adjust your selection to continue.",
       "modes": {
         "cancel": "Cancel pending / running logs",
         "retry": "Retry failed / cancelled logs",
-        "rerun": "Re-run completed logs",
-        "delete": "Delete trigger logs"
+        "rerun": "Re-run completed logs"
       },
       "noError": "No error",
       "logsToCancel": "Logs to cancel",
@@ -80,10 +79,7 @@
       "aboutToRetry": "You are about to retry {count} trigger log(s).",
       "logsToRerun": "Logs to re-run",
       "aboutToRerun": "You are about to re-run {count} trigger log(s).",
-      "logsToDelete": "Logs to delete",
-      "aboutToDelete": "You are about to delete {count} trigger log(s).",
       "logListItem": "{trigger} — {assignment} — {user}",
-      "deleteConfirmPrompt": "Are you sure you want to delete the selected trigger logs?",
       "cancelledTitle": "Logs cancelled",
       "cancelledMessage": "Cancelled {count} trigger log(s).",
       "cancelFinishedTitle": "Cancel finished",
@@ -95,12 +91,7 @@
       "rerunTitle": "Re-runs queued",
       "rerunMessage": "Queued {count} trigger log(s) for re-run.",
       "rerunFinishedTitle": "Re-run finished",
-      "noneRerun": "No trigger logs were re-run.",
-      "deletedTitle": "Logs deleted",
-      "deletedMessage": "Deleted {count} trigger log(s).",
-      "deleteFinishedTitle": "Delete finished",
-      "noneDeleted": "No trigger logs were deleted.",
-      "deleteFailed": "Delete failed"
+      "noneRerun": "No trigger logs were re-run."
     }
   },
   "editor": {

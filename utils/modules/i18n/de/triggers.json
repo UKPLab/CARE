@@ -66,12 +66,11 @@
       "confirmCancel": "Abbrechen bestätigen",
       "confirmRetry": "Neuen Versuch bestätigen",
       "confirmRerun": "Erneute Ausführung bestätigen",
-      "confirmDelete": "Löschen bestätigen",
+      "noSharedAction": "Diese Protokolle haben keine gemeinsame Aktion. Passen Sie die Auswahl an, um fortzufahren.",
       "modes": {
         "cancel": "Ausstehende / laufende Protokolle abbrechen",
         "retry": "Fehlgeschlagene / abgebrochene Protokolle erneut versuchen",
-        "rerun": "Abgeschlossene Protokolle erneut ausführen",
-        "delete": "Trigger-Protokolle löschen"
+        "rerun": "Abgeschlossene Protokolle erneut ausführen"
       },
       "noError": "Kein Fehler",
       "logsToCancel": "Abzubrechende Protokolle",
@@ -80,10 +79,7 @@
       "aboutToRetry": "Sie sind dabei, {count} Trigger-Protokoll(e) erneut zu versuchen.",
       "logsToRerun": "Erneut auszuführende Protokolle",
       "aboutToRerun": "Sie sind dabei, {count} Trigger-Protokoll(e) erneut auszuführen.",
-      "logsToDelete": "Zu löschende Protokolle",
-      "aboutToDelete": "Sie sind dabei, {count} Trigger-Protokoll(e) zu löschen.",
       "logListItem": "{trigger} — {assignment} — {user}",
-      "deleteConfirmPrompt": "Möchten Sie die ausgewählten Trigger-Protokolle wirklich löschen?",
       "cancelledTitle": "Protokolle abgebrochen",
       "cancelledMessage": "{count} Trigger-Protokoll(e) abgebrochen.",
       "cancelFinishedTitle": "Abbrechen abgeschlossen",
@@ -95,12 +91,7 @@
       "rerunTitle": "Erneute Ausführungen vorgemerkt",
       "rerunMessage": "{count} Trigger-Protokoll(e) zur erneuten Ausführung vorgemerkt.",
       "rerunFinishedTitle": "Erneute Ausführung abgeschlossen",
-      "noneRerun": "Keine Trigger-Protokolle wurden erneut ausgeführt.",
-      "deletedTitle": "Protokolle gelöscht",
-      "deletedMessage": "{count} Trigger-Protokoll(e) gelöscht.",
-      "deleteFinishedTitle": "Löschen abgeschlossen",
-      "noneDeleted": "Keine Trigger-Protokolle wurden gelöscht.",
-      "deleteFailed": "Löschen fehlgeschlagen"
+      "noneRerun": "Keine Trigger-Protokolle wurden erneut ausgeführt."
     }
   },
   "editor": {

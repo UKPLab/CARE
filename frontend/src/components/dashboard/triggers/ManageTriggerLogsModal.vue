@@ -20,6 +20,9 @@
         :logs="logs"
         :status-maps="statusMaps"
       />
+      <p v-if="selectedLogs.length && !availableActions.length" class="text-muted small" role="status">
+        {{ $t("triggers.logs.manage.noSharedAction") }}
+      </p>
     </template>
 
     <template #step-2>
@@ -33,7 +36,6 @@
       <div
         v-if="confirmCopy"
         class="bg-body border rounded p-3"
-        :class="{ 'border-start border-4 border-danger': selectedAction === 'delete' }"
       >
         <h6 class="fw-bold mb-2">
           {{ confirmCopy.heading }}
@@ -57,14 +59,11 @@
       </div>
     </template>
   </StepperModal>
-
-  <ConfirmModal ref="deleteConf" />
 </template>
 
 <script>
 import FormSelect from "@/basic/form/Select.vue";
 import StepperModal from "@/basic/modal/StepperModal.vue";
-import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import ManageTriggerLogsSelectStep from "./ManageTriggerLogsSelectStep.vue";
 import { resolveApiMessage } from "@/assets/utils";
 
@@ -105,18 +104,6 @@ const BULK_MODES = {
     unchangedMessageKey: "triggers.logs.manage.noneRerun",
     failTitleKey: "triggers.errors.rerunTitle",
   },
-  delete: {
-    allowedFor: (rows) => rows.length > 0,
-    labelKey: "triggers.logs.manage.modes.delete",
-    stepTitleKey: "triggers.logs.manage.confirmDelete",
-    headingKey: "triggers.logs.manage.logsToDelete",
-    aboutKey: "triggers.logs.manage.aboutToDelete",
-    doneTitleKey: "triggers.logs.manage.deletedTitle",
-    doneMessageKey: "triggers.logs.manage.deletedMessage",
-    unchangedTitleKey: "triggers.logs.manage.deleteFinishedTitle",
-    unchangedMessageKey: "triggers.logs.manage.noneDeleted",
-    failTitleKey: "triggers.logs.manage.deleteFailed",
-  },
 };
 
 export default {
@@ -124,7 +111,6 @@ export default {
   components: {
     FormSelect,
     StepperModal,
-    ConfirmModal,
     ManageTriggerLogsSelectStep,
   },
   props: {
@@ -174,7 +160,7 @@ export default {
     stepValid() {
       const actionValid = this.availableActions.some((opt) => opt.value === this.selectedAction);
       return [
-        this.selectedLogs.length > 0,
+        this.availableActions.length > 0,
         actionValid,
         true,
       ];
@@ -211,22 +197,6 @@ export default {
       const cfg = BULK_MODES[mode];
       if (!cfg || !cfg.allowedFor(this.selectedLogs)) return;
 
-      if (mode !== "delete") {
-        this.runBulk(mode, cfg);
-        return;
-      }
-      this.$refs.deleteConf.open(
-        this.$t("triggers.logs.manage.modes.delete"),
-        "",
-        this.$t("triggers.logs.manage.deleteConfirmPrompt"),
-        (confirmed) => {
-          if (confirmed) {
-            this.runBulk(mode, cfg);
-          }
-        }
-      );
-    },
-    runBulk(mode, cfg) {
       const ids = this.selectedLogs.map((row) => row.id);
       const progressId = this.$refs.manageModal.getProgressId();
       this.$refs.manageModal.startProgress();

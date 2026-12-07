@@ -4,7 +4,7 @@
  * Verifies Assignment (filterable) and User ("username (<userid>)") columns, soft-deleted
  * submission resolution, search + newest-first ordering, untouched per-row Manage actions,
  * and the top-of-table Manage logs stepper (filtering by Assignment, Status, and Error type
- * before bulk cancel / retry / re-run / delete).
+ * before bulk cancel / retry / re-run).
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -123,7 +123,6 @@ function mountTriggerLogs({
   let capturedSelectTableProps = null;
   let errorModalOpen = false;
   let manageModalOpen = false;
-  let deleteConfirmCb = null;
   const toasts = [];
 
   const DashboardListPageStub = {
@@ -211,11 +210,6 @@ function mountTriggerLogs({
   };
 
   const ConfirmModalStub = {
-    methods: {
-      open(_title, _msg, _warn, cb) {
-        deleteConfirmCb = cb;
-      },
-    },
     render() {
       return h("div", { class: "confirm-stub" });
     },
@@ -247,7 +241,6 @@ function mountTriggerLogs({
 
   const ManageTriggerLogsModal = loadModule("components/dashboard/triggers/ManageTriggerLogsModal.vue", {
     StepperModal: StepperModalStub,
-    ConfirmModal: ConfirmModalStub,
     FormSelect,
     ManageTriggerLogsSelectStep,
     resolveApiMessage,
@@ -315,7 +308,6 @@ function mountTriggerLogs({
     getSelectTableProps: () => capturedSelectTableProps,
     isErrorModalOpen: () => errorModalOpen,
     isManageModalOpen: () => manageModalOpen,
-    confirmDelete: (ok) => deleteConfirmCb?.(ok),
     toasts,
     unmount() {
       app.unmount();
@@ -444,20 +436,22 @@ describe("DashboardTriggerLogs", () => {
     // Step 1 shows all logs newest-first
     assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [4, 3, 2, 1]);
 
-    // Step 1: select Completed log (#4) -> Step 2 dropdown allows Re-run + Delete (not Cancel or Retry)
+    // Step 1: select Completed log (#4) -> Step 2 dropdown allows Re-run (not Cancel or Retry)
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
     await nextTick();
-    assert.deepEqual(actionValues(), ["", "rerun", "delete"]);
+    assert.deepEqual(actionValues(), ["", "rerun"]);
 
-    // Step 1: select Pending log (#3) -> Step 2 dropdown allows Cancel + Delete (not Retry or Re-run)
+    // Step 1: select Pending log (#3) -> Step 2 dropdown allows Cancel (not Retry or Re-run)
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[1]];
     await nextTick();
-    assert.deepEqual(actionValues(), ["", "cancel", "delete"]);
+    assert.deepEqual(actionValues(), ["", "cancel"]);
 
-    // Step 1: mixed selection (Completed + Pending) -> only Delete allowed
+    // Step 1: mixed selection (Completed + Pending) -> no shared action
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0], mounted.getSelectTableProps().data[1]];
     await nextTick();
-    assert.deepEqual(actionValues(), ["", "delete"]);
+    assert.deepEqual(actionValues(), [""]);
+    assert.equal(modalVm.stepValid[0], false);
+    assert.match(mounted.container.textContent, /no action in common/i);
 
     const searchInput = mounted.container.querySelector("input[aria-label='table-search']");
     async function enterQuery(text) {
@@ -482,10 +476,10 @@ describe("DashboardTriggerLogs", () => {
     await enterQuery('error:"Timeout error" status:failed');
     assert.deepEqual(mounted.getSelectTableProps().data.map(row => row.id), [1]);
 
-    // Select Failed log (#1) -> Step 2 dropdown allows Retry + Delete (not Cancel or Re-run)
+    // Select Failed log (#1) -> Step 2 dropdown allows Retry (not Cancel or Re-run)
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
     await nextTick();
-    assert.deepEqual(actionValues(), ["", "retry", "delete"]);
+    assert.deepEqual(actionValues(), ["", "retry"]);
 
     await choose(actionSelect, "retry");
     modalVm.handleSubmit();
@@ -498,18 +492,5 @@ describe("DashboardTriggerLogs", () => {
     await nextTick();
     assert.equal(mounted.isManageModalOpen(), false);
     assert.equal(mounted.toasts[0].variant, "success");
-
-    // Bulk delete requires confirmation dialog first
-    manageBtn.click();
-    await nextTick();
-    modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
-    await nextTick();
-    await choose(actionSelect, "delete");
-    modalVm.handleSubmit();
-    assert.equal(emitted.length, 1, "delete waits for confirmation");
-
-    mounted.confirmDelete(true);
-    assert.equal(emitted.length, 2);
-    assert.equal(emitted[1].payload.action, "delete");
   });
 });
