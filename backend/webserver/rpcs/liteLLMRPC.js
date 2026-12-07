@@ -3,6 +3,10 @@ const {randomUUID} = require("crypto");
 const {normalizeAiHookOutputMode} = require("../../utils/aiHookOutputModes.js");
 
 const ACK_TIMEOUT_BUFFER_MS = 5000;
+const DEFAULT_LITELLM_TIMEOUT_MS = 300000;
+// Cap at 1 hour so a mistyped value (e.g. ms entered as seconds) cannot overflow Node's 32-bit setTimeout.
+const MAX_LITELLM_TIMEOUT_MS = 3600000;
+const LITELLM_TIMEOUT_SETTING_KEY = "rpc.litellm.timeout";
 
 /**
  * LiteLLMRPC - Routes LLM requests through LiteLLM for external and local model access
@@ -21,7 +25,29 @@ module.exports = class LiteLLMRPC extends RPC {
         const url = "ws://" + process.env.RPC_LITELLM_HOST + ":" + process.env.RPC_LITELLM_PORT;
         super(server, url);
 
-        this.timeout = 120000;
+        this.timeout = DEFAULT_LITELLM_TIMEOUT_MS;
+    }
+
+    /**
+     * Reads rpc.litellm.timeout (seconds) from the settings table with fallback to this.timeout.
+     *
+     * @returns {Promise<number>} Configured request timeout in milliseconds.
+     */
+    async getRequestTimeoutMs() {
+        const settingModel = this.server?.db?.models?.setting;
+        if (!settingModel || typeof settingModel.get !== "function") {
+            return this.timeout;
+        }
+        try {
+            const raw = await settingModel.get(LITELLM_TIMEOUT_SETTING_KEY);
+            const seconds = Number(raw);
+            return Number.isFinite(seconds) && seconds > 0
+                ? Math.min(Math.round(seconds * 1000), MAX_LITELLM_TIMEOUT_MS)
+                : this.timeout;
+        } catch (err) {
+            this.logger?.warn?.(`Failed to read ${LITELLM_TIMEOUT_SETTING_KEY}: ${err.message}`);
+            return this.timeout;
+        }
     }
 
     /**
@@ -46,10 +72,11 @@ module.exports = class LiteLLMRPC extends RPC {
         if (!requestId) {
             throw new Error("Missing __requestId for chatCompletion");
         }
+        const configuredTimeoutMs = await this.getRequestTimeoutMs();
         const timeoutOverride = Number(requestedTimeoutMs);
         const timeoutMs = Number.isFinite(timeoutOverride) && timeoutOverride > 0
-            ? Math.min(timeoutOverride, this.timeout)
-            : this.timeout;
+            ? Math.min(timeoutOverride, configuredTimeoutMs)
+            : configuredTimeoutMs;
         const ackTimeoutMs = timeoutMs + ACK_TIMEOUT_BUFFER_MS;
         if (params.outputMode !== undefined) {
             params.outputMode = normalizeAiHookOutputMode(params.outputMode);
@@ -116,7 +143,8 @@ module.exports = class LiteLLMRPC extends RPC {
      * @returns {Promise<{providers: string[]}>}
      */
     async getProviders() {
-        const response = await this.emit("getProviders", {}, this.timeout);
+        const timeoutMs = await this.getRequestTimeoutMs();
+        const response = await this.emit("getProviders", {}, timeoutMs);
         if (!response.success) {
             this.logger.error("getProviders error: " + response.message);
             throw new Error(response.message);
@@ -135,7 +163,8 @@ module.exports = class LiteLLMRPC extends RPC {
      * @returns {Promise<Object>}
      */
     async getValidModels(data) {
-        const response = await this.emit("getValidModels", data || {}, this.timeout);
+        const timeoutMs = await this.getRequestTimeoutMs();
+        const response = await this.emit("getValidModels", data || {}, timeoutMs);
         if (!response.success) {
             this.logger.error("getValidModels error: " + response.message);
             throw new Error(response.message);
