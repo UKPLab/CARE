@@ -10,7 +10,6 @@ v-if="options.search" v-model="currentData" :options="options"
         :select-options="selectOptions" :select-class="selectClass" :is-disabled="isDisabled" @blur="blur" />
       <select
         v-else-if="Array.isArray(options.options)"
-        :id="options.id"
         v-model="currentData"
         :class="selectClass"
         class="form-select"
@@ -28,7 +27,6 @@ v-if="options.search" v-model="currentData" :options="options"
       </select>
       <select
         v-else
-        :id="options.id"
         v-model="currentData"
         class="form-select"
         @blur="blur(currentData > 0)"

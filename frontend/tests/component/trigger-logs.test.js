@@ -1,10 +1,10 @@
 /**
  * Component tests for DashboardTriggerLogs and ManageTriggerLogsModal (#570).
  *
- * Verifies Assignment (filterable) and User ("username (<userid>)") columns, soft-deleted
- * submission resolution, search + newest-first ordering, untouched per-row Manage actions,
- * and the top-of-table Manage logs stepper (filtering by Assignment, Status, and Error type
- * before bulk cancel / retry / re-run).
+ * Verifies Assignment (filterable) and User ("username (<userid>)") columns, search +
+ * newest-first ordering, untouched per-row Manage actions, and the top-of-table Manage
+ * logs stepper (filtering by Assignment, Status, and Error type before bulk cancel /
+ * retry / re-run).
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -431,9 +431,10 @@ describe("DashboardTriggerLogs", () => {
     assert.equal(mounted.isManageModalOpen(), true);
 
     const modalVm = mounted.vm.$refs.manageLogsModal;
-    function selectControl(id) {
-      const control = mounted.container.querySelector(`select#${id}`);
-      assert.ok(control && mounted.container.querySelector(`label[for="${id}"]`));
+    function selectControl(key) {
+      const label = mounted.container.querySelector(`label[for="${key}"]`);
+      const control = label?.closest("fieldset")?.querySelector("select");
+      assert.ok(label && control);
       return control;
     }
     async function choose(control, value) {

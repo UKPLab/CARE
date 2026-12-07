@@ -124,7 +124,7 @@ export default {
     },
     actionField() {
       return {
-        id: "triggerLogsActionSelect",
+        key: "triggerLogsActionSelect",
         label: this.$t("triggers.common.action"),
         options: [
           { value: "", name: this.$t("triggers.logs.manage.selectActionPlaceholder"), disabled: true },
@@ -163,7 +163,15 @@ export default {
         { key: "triggerName", name: this.$t("triggers.common.trigger") },
         { key: "assignmentName", name: this.$t("triggers.logs.assignment") },
         { key: "userDisplay", name: this.$t("triggers.logs.user") },
-        { key: "status", name: this.$t("triggers.common.status"), type: "badge", typeOptions: this.statusMaps },
+        {
+          key: "status",
+          name: this.$t("triggers.common.status"),
+          type: "badge",
+          typeOptions: {
+            keyMapping: this.statusMaps.keyMapping,
+            classMapping: this.statusMaps.classMapping,
+          },
+        },
       ];
     },
   },

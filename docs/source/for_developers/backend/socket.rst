@@ -576,6 +576,7 @@ The admin-only trigger socket provides:
 - ``triggerQueueRetry``: retry a failed or cancelled queue item.
 - ``triggerQueueRerun``: create a new run from a completed queue item.
 - ``triggerQueueCancel``: cancel a pending or running queue item.
+- ``triggerQueueBulkAction``: cancel, retry, or re-run selected queue items in bulk.
 
 All events use the standard :ref:`createSocket` callback response.
 
