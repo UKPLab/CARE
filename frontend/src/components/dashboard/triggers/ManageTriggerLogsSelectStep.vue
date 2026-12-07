@@ -1,23 +1,11 @@
 <template>
   <div>
-    <div class="d-flex align-items-center gap-3 flex-wrap mb-3">
-      <FormSelect
-        :model-value="assignmentFilter"
-        :options="assignmentField"
-        @update:model-value="$emit('update:assignmentFilter', $event)"
-      />
-      <FormSelect
-        :model-value="statusFilter"
-        :options="statusField"
-        @update:model-value="$emit('update:statusFilter', $event)"
-      />
-      <FormSelect
-        :model-value="errorFilter"
-        :options="errorField"
-        @update:model-value="$emit('update:errorFilter', $event)"
-      />
-    </div>
-
+    <TableSearch
+      class="log-search"
+      :model-value="query"
+      :schema="filterSchema"
+      @update:model-value="$emit('update:query', $event)"
+    />
     <BasicTable
       :model-value="modelValue"
       :columns="selectionColumns"
@@ -30,13 +18,21 @@
 </template>
 
 <script>
-import FormSelect from "@/basic/form/Select.vue";
+import TableSearch from "@/basic/table/Search.vue";
 import BasicTable from "@/basic/Table.vue";
-import { withSearch } from "@/basic/dashboard/constants.js";
+import { DEFAULT_DASHBOARD_TABLE_OPTIONS } from "@/basic/dashboard/constants.js";
+
+// Each log has a single value per qualifier, including error messages that contain commas.
+function matchesQualifier(actual, { operator, value }) {
+  const values = Array.isArray(value) ? value : [value];
+  if (operator === "!=") return !values.includes(actual);
+  if (operator === "%") return values.includes(actual);
+  return values.every(expected => expected === actual);
+}
 
 export default {
   name: "ManageTriggerLogsSelectStep",
-  components: { BasicTable, FormSelect },
+  components: { BasicTable, TableSearch },
   props: {
     logs: {
       type: Array,
@@ -46,16 +42,8 @@ export default {
       type: Object,
       required: true,
     },
-    assignmentFilter: {
-      type: String,
-      required: true,
-    },
-    statusFilter: {
-      type: String,
-      required: true,
-    },
-    errorFilter: {
-      type: String,
+    query: {
+      type: Object,
       required: true,
     },
     modelValue: {
@@ -63,80 +51,53 @@ export default {
       required: true,
     },
   },
-  emits: [
-    "update:modelValue",
-    "update:assignmentFilter",
-    "update:statusFilter",
-    "update:errorFilter",
-  ],
+  emits: ["update:modelValue", "update:query"],
   data() {
     return {
-      tableOptions: withSearch({ selectableRows: true }),
+      tableOptions: { ...DEFAULT_DASHBOARD_TABLE_OPTIONS, selectableRows: true },
     };
   },
   computed: {
-    assignmentField() {
-      const names = new Set();
-      for (const row of this.logs) {
-        if (row.assignmentName && row.assignmentName !== "-") {
-          names.add(row.assignmentName);
-        }
-      }
+    filterSchema() {
+      const assignments = new Set(this.logs.map(row => row.assignmentName));
+      const errors = new Set(this.logs.map(row => row.errorSummary));
       return {
-        id: "triggerLogsAssignmentSelect",
-        label: this.$t("triggers.logs.manage.filterAssignments"),
-        options: [
-          { value: "all", name: this.$t("triggers.logs.manage.allAssignments") },
-          ...[...names].sort((a, b) => a.localeCompare(b)).map(name => ({ value: name, name })),
-        ],
-      };
-    },
-    statusField() {
-      const statuses = new Set(this.logs.map(row => row.status).filter(status => status != null));
-      return {
-        id: "triggerLogsStatusSelect",
-        label: this.$t("triggers.logs.manage.filterStatus"),
-        options: [
-          { value: "all", name: this.$t("triggers.logs.manage.allStatuses") },
-          ...[...statuses].sort((a, b) => a - b).map(status => ({
-            value: String(status),
-            name: this.statusMaps.keyMapping[status] ?? String(status),
+        assignment: {
+          type: "enum",
+          label: this.$t("triggers.logs.assignment"),
+          options: [...assignments].sort((a, b) => a.localeCompare(b)).map(name => ({
+            value: name === "-" ? null : name, label: name,
           })),
-        ],
-      };
-    },
-    errorField() {
-      const errors = new Set();
-      for (const row of this.logs) {
-        if (row.errorSummary) {
-          errors.add(row.errorSummary);
-        }
-      }
-      const options = [{ value: "all", name: this.$t("triggers.logs.manage.allErrors") }];
-      if (this.logs.some(row => !row.errorSummary)) {
-        options.push({ value: "none", name: this.$t("triggers.logs.manage.noError") });
-      }
-      return {
-        id: "triggerLogsErrorSelect",
-        label: this.$t("triggers.logs.manage.filterError"),
-        options: options.concat([...errors].sort((a, b) => a.localeCompare(b)).map(name => ({ value: name, name }))),
+        },
+        status: {
+          type: "enum",
+          label: this.$t("triggers.common.status"),
+          options: Object.entries(this.statusMaps.keyMapping).map(([value, label]) => ({ value, label })),
+        },
+        error: {
+          type: "enum",
+          label: this.$t("triggers.common.error"),
+          options: [...errors].sort((a, b) => a.localeCompare(b)).map(error => ({
+            value: error || null,
+            label: error || this.$t("triggers.logs.manage.noError"),
+          })),
+        },
       };
     },
     filteredLogs() {
-      return this.logs.filter((row) => {
-        if (this.assignmentFilter !== "all" && row.assignmentName !== this.assignmentFilter) {
-          return false;
-        }
-        if (this.statusFilter !== "all" && String(row.status) !== this.statusFilter) {
-          return false;
-        }
-        if (this.errorFilter === "none" && row.errorSummary) {
-          return false;
-        }
-        if (this.errorFilter !== "all" && this.errorFilter !== "none" && row.errorSummary !== this.errorFilter) {
-          return false;
-        }
-        return true;
+      const search = this.query.search.trim().toLowerCase();
+      const filters = Object.entries(this.query.columnFilters);
+      return this.logs.filter(row => {
+        const fields = {
+          assignment: row.assignmentName === "-" ? null : row.assignmentName,
+          status: String(row.status),
+          error: row.errorSummary || null,
+        };
+        if (!filters.every(([key, filter]) => matchesQualifier(fields[key], filter))) return false;
+        if (!search) return true;
+        return [row.triggerName, row.assignmentName, row.userDisplay, this.statusMaps.keyMapping[row.status],
+          row.errorDisplay, row.attemptCount, row.startedAt]
+          .some(value => value != null && String(value).toLowerCase().includes(search));
       });
     },
     selectionColumns() {
@@ -159,5 +120,27 @@ export default {
       ];
     },
   },
+  watch: {
+    filteredLogs(rows) {
+      if (!this.modelValue.length) return;
+      const visibleIds = new Set(rows.map(row => row.id));
+      const selected = this.modelValue.filter(row => visibleIds.has(row.id));
+      if (selected.length !== this.modelValue.length) this.$emit("update:modelValue", selected);
+    },
+  },
 };
 </script>
+
+<style scoped>
+.log-search :deep(.token-suggestions) {
+  left: min(var(--token-menu-left, 0px), max(0px, 100% - 24rem));
+  max-width: min(24rem, 100%);
+}
+
+.log-search :deep(.token-suggestion),
+.log-search :deep(.token-chip) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+</style>

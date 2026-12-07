@@ -73,12 +73,6 @@
         "rerun": "Abgeschlossene Protokolle erneut ausführen",
         "delete": "Trigger-Protokolle löschen"
       },
-      "filterAssignments": "Zuweisung:",
-      "allAssignments": "Alle Zuweisungen",
-      "filterStatus": "Status:",
-      "allStatuses": "Alle Status",
-      "filterError": "Fehlertyp:",
-      "allErrors": "Alle Fehlertypen",
       "noError": "Kein Fehler",
       "logsToCancel": "Abzubrechende Protokolle",
       "aboutToCancel": "Sie sind dabei, {count} Trigger-Protokoll(e) abzubrechen.",

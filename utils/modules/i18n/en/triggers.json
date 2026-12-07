@@ -73,12 +73,6 @@
         "rerun": "Re-run completed logs",
         "delete": "Delete trigger logs"
       },
-      "filterAssignments": "Assignment:",
-      "allAssignments": "All assignments",
-      "filterStatus": "Status:",
-      "allStatuses": "All statuses",
-      "filterError": "Error type:",
-      "allErrors": "All error types",
       "noError": "No error",
       "logsToCancel": "Logs to cancel",
       "aboutToCancel": "You are about to cancel {count} trigger log(s).",

@@ -73,12 +73,6 @@
                 "rerun": "Relancer les rapports terminés",
                 "delete": "Supprimer les rapports des déclencheurs"
             },
-            "filterAssignments": "Devoir :",
-            "allAssignments": "Tous les devoirs",
-            "filterStatus": "Statut :",
-            "allStatuses": "Tous les statuts",
-            "filterError": "Type d'erreur :",
-            "allErrors": "Tous les types d'erreur",
             "noError": "Aucune erreur",
             "logsToCancel": "Rapports à annuler",
             "aboutToCancel": "Vous allez annuler {count} rapport(s) de déclencheur.",

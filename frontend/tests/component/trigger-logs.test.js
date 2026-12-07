@@ -15,6 +15,8 @@ const window = new Window();
 Object.assign(globalThis, {
   window,
   document: window.document,
+  Document: window.Document,
+  ShadowRoot: window.ShadowRoot,
   Element: window.Element,
   HTMLElement: window.HTMLElement,
   SVGElement: window.SVGElement,
@@ -86,7 +88,8 @@ function loadModule(relPath, stubs = {}) {
   return result;
 }
 
-const { withSearch } = await import("../../src/basic/dashboard/constants.js");
+const searchTokens = await import("../../src/basic/table/searchTokens.js");
+const { DEFAULT_DASHBOARD_TABLE_OPTIONS, withSearch } = await import("../../src/basic/dashboard/constants.js");
 
 function createI18nInstance() {
   return createI18n({
@@ -230,10 +233,16 @@ function mountTriggerLogs({
   }).default;
   const FormSelect = loadModule("basic/form/Select.vue", { FormElement, translateMaybeKey }).default;
 
+  const searchParts = { ...searchTokens, markRaw: vueRuntime.markRaw, LoadIcon: { render: () => null } };
+  for (const name of ["TokenEditor", "TokenCaret", "TokenChips", "PendingFilter", "DraftInput",
+    "SuggestionsMenu", "SearchField", "QueryActions"]) {
+    searchParts[name] = loadModule(`basic/table/search/${name}.vue`, searchParts).default;
+  }
+  const TableSearch = loadModule("basic/table/Search.vue", searchParts).default;
   const ManageTriggerLogsSelectStep = loadModule("components/dashboard/triggers/ManageTriggerLogsSelectStep.vue", {
     BasicTable: BasicTableStub,
-    FormSelect,
-    withSearch,
+    DEFAULT_DASHBOARD_TABLE_OPTIONS,
+    TableSearch,
   }).default;
 
   const ManageTriggerLogsModal = loadModule("components/dashboard/triggers/ManageTriggerLogsModal.vue", {
@@ -450,14 +459,28 @@ describe("DashboardTriggerLogs", () => {
     await nextTick();
     assert.deepEqual(actionValues(), ["", "delete"]);
 
-    // Step 1: filter by Assignment ("Essay 1"), Status ("4" = Failed), and Error type ("Timeout error")
-    await choose(selectControl("triggerLogsAssignmentSelect"), "Essay 1");
+    const searchInput = mounted.container.querySelector("input[aria-label='table-search']");
+    async function enterQuery(text) {
+      searchInput.value = text;
+      searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+      await nextTick();
+      searchInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await nextTick();
+    }
+    await enterQuery('status:failed assignment:"Essay 1" alice');
     assert.deepEqual(mounted.getSelectTableProps().data.map(row => row.id), [2, 1]);
-    await choose(selectControl("triggerLogsStatusSelect"), "0");
-    assert.equal(mounted.getSelectTableProps().data.length, 0);
-    await choose(selectControl("triggerLogsStatusSelect"), "4");
-    await choose(selectControl("triggerLogsErrorSelect"), "Timeout error");
-    assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [1]);
+    assert.deepEqual(modalVm.selectedLogs, []);
+    assert.equal(mounted.container.querySelectorAll(".token-chip").length, 2);
+
+    mounted.container.querySelector("button[title='Clear search']").click();
+    await nextTick();
+    assert.equal(mounted.getSelectTableProps().data.length, 4);
+    await enterQuery('error:null status:!=completed');
+    assert.deepEqual(mounted.getSelectTableProps().data.map(row => row.id), [3]);
+    mounted.container.querySelector("button[title='Clear search']").click();
+    await nextTick();
+    await enterQuery('error:"Timeout error" status:failed');
+    assert.deepEqual(mounted.getSelectTableProps().data.map(row => row.id), [1]);
 
     // Select Failed log (#1) -> Step 2 dropdown allows Retry + Delete (not Cancel or Re-run)
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];

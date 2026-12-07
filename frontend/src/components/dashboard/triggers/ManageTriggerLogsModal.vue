@@ -16,9 +16,7 @@
     <template #step-1>
       <ManageTriggerLogsSelectStep
         v-model="selectedLogs"
-        v-model:assignment-filter="assignmentFilter"
-        v-model:status-filter="statusFilter"
-        v-model:error-filter="errorFilter"
+        v-model:query="query"
         :logs="logs"
         :status-maps="statusMaps"
       />
@@ -143,9 +141,7 @@ export default {
     return {
       selectedLogs: [],
       selectedAction: "",
-      assignmentFilter: "all",
-      statusFilter: "all",
-      errorFilter: "all",
+      query: { search: "", columnFilters: {} },
     };
   },
   computed: {
@@ -199,23 +195,12 @@ export default {
         this.selectedAction = "";
       }
     },
-    assignmentFilter() {
-      this.selectedLogs = [];
-    },
-    statusFilter() {
-      this.selectedLogs = [];
-    },
-    errorFilter() {
-      this.selectedLogs = [];
-    },
   },
   methods: {
     open() {
       this.selectedLogs = [];
       this.selectedAction = "";
-      this.assignmentFilter = "all";
-      this.statusFilter = "all";
-      this.errorFilter = "all";
+      this.query = { search: "", columnFilters: {} };
       this.$refs.manageModal.open();
     },
     onHide() {
