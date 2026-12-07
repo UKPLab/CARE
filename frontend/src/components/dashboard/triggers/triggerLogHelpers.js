@@ -62,24 +62,20 @@ export function resolveStoredTriggerError(value, fallback = "") {
  * @param {Object} lookups Lookup maps and translation strings.
  * @returns {Object}
  */
-export function enrichTriggerLogRow(item, { triggersById, submissionsById, assignmentsById, usersById, flagByValue, deletedTriggerLabel }) {
+export function enrichTriggerLogRow(item, { triggersById, assignmentsById, usersById, flagByValue, deletedTriggerLabel }) {
   const row = { ...item };
   const eventContext = item.configuration?.event || {};
   const trigger = triggersById[item.triggerId];
   row.triggerName = trigger ? trigger.name : deletedTriggerLabel;
 
-  const submissionId = item.submissionId ?? eventContext.submissionId ?? null;
-  const submission = submissionId != null ? submissionsById[submissionId] : null;
-  row.submissionId = submissionId;
-
-  const assignmentId = submission?.assignmentId ?? item.submissionAssignmentId ?? eventContext.assignmentId ?? null;
+  const assignmentId = eventContext.assignmentId ?? null;
   const assignment = assignmentId != null ? assignmentsById[assignmentId] : null;
   row.assignmentId = assignmentId;
   row.assignmentName = assignment?.name
     || eventContext.assignmentName
     || (assignmentId != null ? `#${assignmentId}` : "-");
 
-  const submitterId = submission?.userId ?? item.submissionUserId ?? eventContext.userId ?? null;
+  const submitterId = eventContext.userId ?? null;
   const submitter = submitterId != null ? usersById[submitterId] : null;
   row.submitterId = submitterId;
   row.userDisplay = formatUserDisplay(submitter, submitterId);

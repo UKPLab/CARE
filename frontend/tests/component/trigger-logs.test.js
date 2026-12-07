@@ -100,7 +100,6 @@ function createI18nInstance() {
 function mountTriggerLogs({
   triggers = [],
   queueItems = [],
-  submissions = [],
   assignments = [],
   users = [],
   socketEmit = () => {},
@@ -269,7 +268,6 @@ function mountTriggerLogs({
         modules: {
           trigger: makeTableModule(triggers),
           trigger_queue: makeTableModule(queueItems),
-          submission: makeTableModule(submissions),
           assignment: makeTableModule(assignments),
           user: makeTableModule(users),
         },
@@ -318,15 +316,12 @@ afterEach(() => {
 });
 
 describe("DashboardTriggerLogs", () => {
-  it("keeps original row manage actions, formats user as 'username (<userid>)', resolves soft-deleted submissions, and sorts newest first", () => {
+  it("keeps original row manage actions, formats user as 'username (<userid>)', resolves assignment and user from event context, and sorts newest first", () => {
     mounted = mountTriggerLogs({
       triggers: [{ id: 1, name: "AI Preprocess", deleted: false }],
       assignments: [
         { id: 10, name: "Essay 2" },
         { id: 11, name: "Essay 1" },
-      ],
-      submissions: [
-        { id: 201, assignmentId: 10, userId: 42 },
       ],
       users: [
         { id: 42, userName: "alice" },
@@ -336,29 +331,24 @@ describe("DashboardTriggerLogs", () => {
         {
           id: 1,
           triggerId: 1,
-          submissionId: 200,
-          submissionUserId: 43,
-          submissionAssignmentId: 11,
           status: 2,
           attemptCount: 1,
           createdAt: "2026-12-07T09:00:00.000Z",
           startedAt: "2026-12-07T09:00:02.000Z",
-          configuration: { event: { submissionId: 200 } },
+          configuration: { event: { assignmentId: 11, userId: 43 } },
         },
         {
           id: 2,
           triggerId: 1,
-          submissionId: 201,
           status: 0,
           attemptCount: 0,
           createdAt: "2026-12-07T11:00:00.000Z",
           startedAt: null,
-          configuration: { event: { submissionId: 201 } },
+          configuration: { event: { assignmentId: 10, userId: 42 } },
         },
         {
           id: 3,
           triggerId: 1,
-          submissionId: null,
           status: 4,
           attemptCount: 2,
           errorMessage: "errors.triggers.executionTimedOut",
@@ -396,19 +386,15 @@ describe("DashboardTriggerLogs", () => {
         { id: 10, name: "Essay 1" },
         { id: 11, name: "Essay 2" },
       ],
-      submissions: [
-        { id: 100, assignmentId: 10, userId: 42 },
-        { id: 101, assignmentId: 11, userId: 43 },
-      ],
       users: [
         { id: 42, userName: "alice" },
         { id: 43, userName: "bob" },
       ],
       queueItems: [
-        { id: 1, triggerId: 1, submissionId: 100, status: 4, errorMessage: "Timeout error", attemptCount: 1, createdAt: "2026-12-07T10:00:00.000Z" },
-        { id: 2, triggerId: 1, submissionId: 100, status: 4, errorMessage: "NLP crashed", attemptCount: 1, createdAt: "2026-12-07T10:01:00.000Z" },
-        { id: 3, triggerId: 1, submissionId: 101, status: 3, errorMessage: null, attemptCount: 1, createdAt: "2026-12-07T10:02:00.000Z" },
-        { id: 4, triggerId: 1, submissionId: 101, status: 2, errorMessage: null, attemptCount: 1, createdAt: "2026-12-07T10:03:00.000Z" },
+        { id: 1, triggerId: 1, status: 4, errorMessage: "Timeout error", attemptCount: 1, createdAt: "2026-12-07T10:00:00.000Z", configuration: { event: { assignmentId: 10, userId: 42 } } },
+        { id: 2, triggerId: 1, status: 4, errorMessage: "NLP crashed", attemptCount: 1, createdAt: "2026-12-07T10:01:00.000Z", configuration: { event: { assignmentId: 10, userId: 42 } } },
+        { id: 3, triggerId: 1, status: 3, errorMessage: null, attemptCount: 1, createdAt: "2026-12-07T10:02:00.000Z", configuration: { event: { assignmentId: 11, userId: 43 } } },
+        { id: 4, triggerId: 1, status: 2, errorMessage: null, attemptCount: 1, createdAt: "2026-12-07T10:03:00.000Z", configuration: { event: { assignmentId: 11, userId: 43 } } },
       ],
       socketEmit(event, payload, cb) {
         emitted.push({ event, payload, cb });

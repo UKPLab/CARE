@@ -1,7 +1,7 @@
 "use strict";
 const Socket = require("../Socket.js");
 const TranslatableError = require("../../utils/TranslatableError");
-const { positiveInt, uniquePositiveInts } = require("../../utils/helper/positiveInt.js");
+const { uniquePositiveInts } = require("../../utils/helper/positiveInt.js");
 
 /**
  * Handle trigger rules through websocket.
@@ -98,7 +98,7 @@ class TriggerSocket extends Socket {
     }
 
     /**
-     * Load a queue log entry with its trigger, submission, assignment, and submitter details.
+     * Load a queue log entry with its trigger row.
      *
      * @socketEvent triggerQueueGetDetails
      * @param {Object} data Must contain `id` (queue item id)
@@ -118,54 +118,10 @@ class TriggerSocket extends Socket {
         }
 
         const trigger = await this.models["trigger"].getById(item.triggerId, {}, true);
-        const eventContext = item.configuration?.event || {};
-
-        const submissionId = positiveInt(item.submissionId ?? eventContext.submissionId);
-        const submissionRow = submissionId
-            ? await this.models["submission"].getById(submissionId, {}, true)
-            : null;
-
-        const assignmentId = positiveInt(submissionRow?.assignmentId ?? eventContext.assignmentId);
-        const assignmentRow = assignmentId
-            ? await this.models["assignment"].getById(assignmentId, {}, true)
-            : null;
-
-        const submitterId = positiveInt(submissionRow?.userId ?? eventContext.userId);
-        const submitterRow = submitterId
-            ? await this.models["user"].getById(submitterId, {}, true)
-            : null;
 
         return {
             item,
             trigger: trigger || null,
-            submission: submissionRow
-                ? {
-                    id: submissionRow.id,
-                    name: submissionRow.name ?? null,
-                    assignmentId: submissionRow.assignmentId ?? null,
-                    userId: submissionRow.userId ?? null,
-                    previousSubmissionId: submissionRow.previousSubmissionId ?? null,
-                    deleted: Boolean(submissionRow.deleted),
-                    createdAt: submissionRow.createdAt ?? null,
-                }
-                : null,
-            assignment: assignmentRow
-                ? {
-                    id: assignmentRow.id,
-                    name: assignmentRow.name ?? null,
-                    deleted: Boolean(assignmentRow.deleted),
-                }
-                : null,
-            submitter: submitterRow
-                ? {
-                    id: submitterRow.id,
-                    firstName: submitterRow.firstName ?? null,
-                    lastName: submitterRow.lastName ?? null,
-                    userName: submitterRow.userName ?? null,
-                    email: submitterRow.email ?? null,
-                    deleted: Boolean(submitterRow.deleted),
-                }
-                : null,
         };
     }
 

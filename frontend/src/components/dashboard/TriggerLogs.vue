@@ -64,7 +64,7 @@ import { resolveApiMessage } from "@/assets/utils";
 
 export default {
   name: "DashboardTriggerLogs",
-  subscribeTable: ["trigger_queue", "trigger", "submission", "assignment", "user"],
+  subscribeTable: ["trigger_queue", "trigger", "assignment", "user"],
   components: {
     DashboardListPage,
     BasicButton,
@@ -212,9 +212,6 @@ export default {
           .filter((t) => !t.deleted)
           .map((t) => [t.id, t])
       );
-      const submissionsById = Object.fromEntries(
-        this.$store.getters["table/submission/getAll"].map((s) => [s.id, s])
-      );
       const assignmentsById = Object.fromEntries(
         this.$store.getters["table/assignment/getAll"].map((a) => [a.id, a])
       );
@@ -223,7 +220,6 @@ export default {
       );
       const lookups = {
         triggersById,
-        submissionsById,
         assignmentsById,
         usersById,
         flagByValue: this.statusMaps.flagByValue,

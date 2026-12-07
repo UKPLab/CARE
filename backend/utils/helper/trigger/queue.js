@@ -3,7 +3,6 @@
 const { Op } = require("sequelize");
 const TranslatableError = require("../../TranslatableError");
 const { QUEUE_STATUS } = require("../../triggerQueueStatus.js");
-const { positiveInt } = require("../positiveInt.js");
 const { getTriggerWithCatalog } = require("./context.js");
 
 const QUEUE_TABLE = "trigger_queue";
@@ -23,7 +22,6 @@ const NLP_CLAIM_LOCK_ID = 73190421;
 async function createQueueItem(server, trigger, context, options = {}) {
     return await server.db.models[QUEUE_TABLE].add({
         triggerId: trigger.id,
-        submissionId: positiveInt(context?.submissionId),
         status: QUEUE_STATUS.PENDING,
         userId: trigger.userId,
         configuration: {
@@ -258,7 +256,6 @@ async function rerunQueueItem(server, queueItemId, options = {}) {
     const persistedConfig = item.configuration || {};
     return await server.db.models[QUEUE_TABLE].add({
         triggerId: trigger.id,
-        submissionId: positiveInt(item.submissionId ?? persistedConfig.event?.submissionId),
         status: QUEUE_STATUS.PENDING,
         userId: item.userId || trigger.userId,
         configuration: {
