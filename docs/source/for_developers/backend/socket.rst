@@ -573,10 +573,14 @@ The admin-only trigger socket provides:
 - ``triggerCreate``: create a trigger from an event, action, and configuration.
 - ``triggerUpdate`` and ``triggerDelete``: update or soft-delete a trigger by ``id``.
 - ``triggerQueueGetDetails``: return details for a queue item by ``id``.
-- ``triggerQueueRetry``: retry a failed or cancelled queue item.
-- ``triggerQueueRerun``: create a new run from a completed queue item.
-- ``triggerQueueCancel``: cancel a pending or running queue item.
-- ``triggerQueueBulkAction``: cancel, retry, or re-run selected queue items in bulk.
+- ``triggerQueueRetry``: requeue a ``FAILED`` (``4``) or ``CANCELLED`` (``3``) queue item as ``PENDING`` (``0``) when retries remain under ``maxRetries``.
+- ``triggerQueueRerun``: create a new ``PENDING`` (``0``) queue item from a ``COMPLETED`` (``2``) item.
+- ``triggerQueueCancel``: cancel a ``PENDING`` (``0``) or ``RUNNING`` (``1``) queue item.
+- ``triggerQueueBulkAction``: cancel, retry, or re-run selected queue items in bulk using the same status rules above.
+
+Queue statuses are defined in ``backend/utils/triggerQueueStatus.js`` (``0`` Pending:
+runnable by the worker and cancellable; ``1`` Running: cancellable; ``2`` Completed:
+re-runnable; ``3`` Cancelled and ``4`` Failed: retryable).
 
 All events use the standard :ref:`createSocket` callback response.
 
