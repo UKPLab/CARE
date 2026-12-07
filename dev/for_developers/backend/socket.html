@@ -764,17 +764,23 @@ No-session notes are shared document content, regardless of their author.</p>
 <dt class="sig sig-object js" id="AnnotationSocket.getAnnotationsByDoc">
 <span class="sig-prename descclassname"><span class="n"><span class="pre">AnnotationSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">getAnnotationsByDoc</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#AnnotationSocket.getAnnotationsByDoc" title="Link to this definition"></a></dt>
 <dd><p><strong>Socket Event</strong>: <cite>annotationGetByDocument</cite></p>
-<p>Returns the annotations for a given document by its id and sends the complete list to the client via an ‘annotationRefresh’ event.</p>
+<p>Returns the annotations of a document that the current user may see, filtered by study/session visibility,
+and sends them to the client via an ‘annotationRefresh’ event. Document access is checked first; nothing is queried or sent when it fails.
+Visibility follows the PDF export rule: own annotations, annotations without a study session, and annotations from
+study sessions the user can see. Users with full study access receive all annotations.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Arguments<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> – The request data containing the document identifier.</p></li>
-<li><p><strong>data.documentId</strong> (<strong>number</strong>) – the id of the document to retrieve the annotations for</p></li>
+<li><p><strong>data.documentId</strong> (<strong>number</strong>) – the id of the document to retrieve the annotations for; must be a positive integer</p></li>
 <li><p><strong>options</strong> – Additional configuration parameters (currently unused).</p></li>
 </ul>
 </dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>Promise.&lt;void&gt;</strong> – A promise that resolves (with no value) once the annotations have been successfully fetched and sent to the client.</p>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>TranslatableError</strong> – <cite>errors.documents.idRequired</cite> if <cite>data.documentId</cite> is not a single positive integer, or <cite>errors.permission.noAnnotationChangePermission</cite> if the user does not have access to the document.</p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Promise.&lt;void&gt;</strong> – A promise that resolves (with no value) once the permitted annotations have been fetched and sent to the client.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -816,6 +822,23 @@ Hidden comments and their descendants are excluded, even if a descendant would o
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>Map.&lt;number, Array.&lt;Object&gt;&gt;</strong> – Comments grouped by annotation ID.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="js function">
+<dt class="sig sig-object js" id="AnnotationSocket.getNoteVisibility">
+<span class="sig-prename descclassname"><span class="n"><span class="pre">AnnotationSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">getNoteVisibility</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">documentId</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#AnnotationSocket.getNoteVisibility" title="Link to this definition"></a></dt>
+<dd><p>Compute which notes of a document the current user may see, without loading the notes themselves.
+Used by getDownloadableAnnotations and by the comment list handler, which share the same rule.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Arguments<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>documentId</strong> (<strong>number</strong>) – The document whose notes are being filtered.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>Promise.&lt;{hasFullAccess: boolean, visibleStudySessionIds: Set.&lt;number&gt;}&gt;</strong> – Permissions for canDownloadNote.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1655,21 +1678,24 @@ If there is non existent on the given entity, it will create one, otherwise it w
 <dt class="sig sig-object js" id="CommentSocket.getCommentsByDocument">
 <span class="sig-prename descclassname"><span class="n"><span class="pre">CommentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">getCommentsByDocument</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#CommentSocket.getCommentsByDocument" title="Link to this definition"></a></dt>
 <dd><p><strong>Socket Event</strong>: <cite>commentGetByDocument</cite></p>
-<p>Retrieve all comments associated with a specific document.</p>
-<p>Fetches comments by document ID and sends them to the client.</p>
+<p>Retrieve the comments of a specific document that the current user may see, and send them to the client.
+Document access is checked first; nothing is queried or emitted when it fails.
+Study/session visibility uses the same rule as PDF export (see AnnotationSocket#canDownloadNote):
+own comments, comments without a study session, and comments from study sessions the user can see.
+Users with full study access receive all comments.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Arguments<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<strong>object</strong>) – The input data from the frontend</p></li>
-<li><p><strong>data.documentId</strong> (<strong>number</strong>) – The ID of the document whose comments are to be fetched.</p></li>
+<li><p><strong>data.documentId</strong> (<strong>number</strong>) – The ID of the document whose comments are to be fetched; must be a positive integer.</p></li>
 <li><p><strong>options</strong> (<strong>object</strong>) – Additional configuration parameters, not used</p></li>
 </ul>
 </dd>
 <dt class="field-even">Throws<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>Error</strong> – Throws an error if the database operation to fetch the comments fails.</p>
+<dd class="field-even"><p><strong>TranslatableError</strong> – <cite>errors.documents.idRequired</cite> if <cite>data.documentId</cite> is not a single positive integer; <cite>errors.permission.noCommentAccess</cite> if the user does not have access to the document or the AnnotationSocket is not available.</p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>Promise.&lt;void&gt;</strong> – A promise that resolves (with no value) once the comments have been successfully fetched and sent to the client.</p>
+<dd class="field-odd"><p><strong>Promise.&lt;void&gt;</strong> – A promise that resolves (with no value) once the permitted comments have been sent to the client as a ‘commentRefresh’ event.</p>
 </dd>
 </dl>
 </dd></dl>
