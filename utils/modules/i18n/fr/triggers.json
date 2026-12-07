@@ -28,7 +28,7 @@
         "cancel": "Annuler",
         "retry": "Réessayer",
         "rerun": "Relancer",
-        "viewError": "Afficher le message d'erreur"
+        "viewDetails": "Afficher les détails"
     },
     "status": {
         "enabled": "Activé",
@@ -49,11 +49,35 @@
     },
     "logs": {
         "title": "Rapports des déclencheurs",
+        "submission": "Travail",
+        "assignment": "Devoir",
+        "user": "Utilisateur",
         "attempts": "Tentatives",
         "started": "Démarré",
-        "errorMessageTitle": "Message d'erreur",
+        "detailsTitle": "Détails de l'exécution",
         "deletedTrigger": "<Déclencheur supprimé>",
-        "noErrorMessage": "Aucun message d'erreur enregistré."
+        "noErrorMessage": "Aucun message d'erreur enregistré.",
+        "sections": {
+            "execution": "Exécution",
+            "user": "Utilisateur",
+            "submission": "Travail"
+        },
+        "details": {
+            "queued": "Mis en file d'attente",
+            "completed": "Terminé",
+            "duration": "Durée",
+            "fullName": "Nom complet",
+            "username": "Nom d'utilisateur",
+            "userId": "ID utilisateur",
+            "email": "E-mail",
+            "submissionId": "ID du travail",
+            "submissionName": "Nom du travail",
+            "uploadType": "Type"
+        },
+        "eventTypes": {
+            "uploaded": "Dépôt",
+            "reuploaded": "Nouveau dépôt"
+        }
     },
     "editor": {
         "editTitle": "Modifier le déclencheur",
@@ -137,6 +161,7 @@
         "cancelTitle": "Échec de l'annulation",
         "retryTitle": "Échec de la nouvelle tentative",
         "rerunTitle": "Échec de la relance",
+        "detailsTitle": "Échec du chargement des détails",
         "details": "Impossible de charger les détails de l'exécution du déclencheur",
         "action": "L'action du déclencheur a échoué",
         "unknown": "Erreur inconnue"

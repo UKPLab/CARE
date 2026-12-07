@@ -28,7 +28,7 @@
     "cancel": "Abbrechen",
     "retry": "Erneut versuchen",
     "rerun": "Erneut ausführen",
-    "viewError": "Fehlermeldung anzeigen"
+    "viewDetails": "Details anzeigen"
   },
   "status": {
     "enabled": "Aktiviert",
@@ -49,11 +49,35 @@
   },
   "logs": {
     "title": "Trigger-Protokolle",
+    "submission": "Einreichung",
+    "assignment": "Zuweisung",
+    "user": "Benutzer",
     "attempts": "Versuche",
     "started": "Gestartet",
-    "errorMessageTitle": "Fehlermeldung",
+    "detailsTitle": "Ausführungsdetails",
     "deletedTrigger": "<Gelöschter Trigger>",
-    "noErrorMessage": "Es wurde keine Fehlermeldung aufgezeichnet."
+    "noErrorMessage": "Es wurde keine Fehlermeldung aufgezeichnet.",
+    "sections": {
+      "execution": "Ausführung",
+      "user": "Benutzer",
+      "submission": "Einreichung"
+    },
+    "details": {
+      "queued": "Eingereiht",
+      "completed": "Abgeschlossen",
+      "duration": "Dauer",
+      "fullName": "Vollständiger Name",
+      "username": "Benutzername",
+      "userId": "Benutzer-ID",
+      "email": "E-Mail",
+      "submissionId": "Einreichungs-ID",
+      "submissionName": "Einreichungsname",
+      "uploadType": "Typ"
+    },
+    "eventTypes": {
+      "uploaded": "Upload",
+      "reuploaded": "Erneuter Upload"
+    }
   },
   "editor": {
     "editTitle": "Trigger bearbeiten",
@@ -137,6 +161,7 @@
     "cancelTitle": "Abbrechen fehlgeschlagen",
     "retryTitle": "Neuer Versuch fehlgeschlagen",
     "rerunTitle": "Erneute Ausführung fehlgeschlagen",
+    "detailsTitle": "Details konnten nicht geladen werden",
     "details": "Details der Trigger-Ausführung konnten nicht geladen werden",
     "action": "Die Trigger-Aktion ist fehlgeschlagen",
     "unknown": "Unbekannter Fehler"

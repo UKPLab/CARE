@@ -28,7 +28,7 @@
     "cancel": "Cancel",
     "retry": "Retry",
     "rerun": "Re-run",
-    "viewError": "View error message"
+    "viewDetails": "View details"
   },
   "status": {
     "enabled": "Enabled",
@@ -49,11 +49,35 @@
   },
   "logs": {
     "title": "Trigger logs",
+    "submission": "Submission",
+    "assignment": "Assignment",
+    "user": "User",
     "attempts": "Attempts",
     "started": "Started",
-    "errorMessageTitle": "Error message",
+    "detailsTitle": "Execution details",
     "deletedTrigger": "<Deleted Trigger>",
-    "noErrorMessage": "No error message recorded."
+    "noErrorMessage": "No error message recorded.",
+    "sections": {
+      "execution": "Execution",
+      "user": "User",
+      "submission": "Submission"
+    },
+    "details": {
+      "queued": "Queued",
+      "completed": "Completed",
+      "duration": "Duration",
+      "fullName": "Full name",
+      "username": "Username",
+      "userId": "User ID",
+      "email": "Email",
+      "submissionId": "Submission ID",
+      "submissionName": "Submission name",
+      "uploadType": "Type"
+    },
+    "eventTypes": {
+      "uploaded": "Upload",
+      "reuploaded": "Re-upload"
+    }
   },
   "editor": {
     "editTitle": "Edit trigger",
@@ -137,6 +161,7 @@
     "cancelTitle": "Cancel failed",
     "retryTitle": "Retry failed",
     "rerunTitle": "Re-run failed",
+    "detailsTitle": "Failed to load details",
     "details": "Failed to load trigger execution details",
     "action": "The trigger action failed",
     "unknown": "Unknown error"
