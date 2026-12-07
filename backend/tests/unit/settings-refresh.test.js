@@ -11,11 +11,13 @@ const SettingSocket = require("../../webserver/sockets/setting");
 test("saving a system setting refreshes each live recipient with only their personal overrides", async () => {
     const preference = {key: "github.starPrompt.dismissed", value: "true"};
     const globalSetting = {key: "app.name", value: "CARE"};
+    const guestSetting = {key: "app.login.guest", value: "true"};
+    const publicOptions = {emit: jest.fn()};
     const calls = [];
     const models = {
         setting: {
             set: jest.fn(),
-            getAll: jest.fn(async () => [globalSetting]),
+            getAll: jest.fn(async () => [globalSetting, guestSetting]),
         },
         user_setting: {
             getAllByKey: async (_key, id) => {
@@ -41,7 +43,7 @@ test("saving a system setting refreshes each live recipient with only their pers
         isAdmin: async () => true,
         emit: jest.fn(() => calls.push("settingData")),
         getDashboardSettingsPayload: async () => [],
-        io: {sockets: {sockets: new Map([["a", {}], ["c", {}], ["d", {}], ["b", {}]])}},
+        io: {of: jest.fn(() => publicOptions), sockets: {sockets: new Map([["a", {}], ["c", {}], ["d", {}], ["b", {}]])}},
         server: {
             availSockets: {
                 a: {AppSocket: admin},
@@ -54,17 +56,25 @@ test("saving a system setting refreshes each live recipient with only their pers
     };
     const transaction = {afterCommit: jest.fn()};
     await SettingSocket.prototype.saveSettings.call(context, [{...globalSetting, type: "string"}], {transaction});
+    expect(publicOptions.emit).not.toHaveBeenCalled();
     const [notify] = transaction.afterCommit.mock.calls[0];
     await notify();
 
     expect(calls[0]).toBe("settingData");
+    expect(context.io.of).toHaveBeenCalledWith('/login-options');
+    expect(publicOptions.emit).toHaveBeenCalledWith('guestLogin', true);
     expect(admin.socket.emit).toHaveBeenCalledWith("appSettings", {
-        "app.name": "CARE", "github.starPrompt.dismissed": "true",
+        "app.name": "CARE", "github.starPrompt.dismissed": "true", "app.login.guest": "true",
     });
-    expect(participant.socket.emit).toHaveBeenCalledWith("appSettings", {"app.name": "CARE"});
+    expect(participant.socket.emit).toHaveBeenCalledWith("appSettings", {"app.name": "CARE", "app.login.guest": "true"});
     expect(failing.socket.emit).not.toHaveBeenCalled();
     expect(failing.logger.error).toHaveBeenCalled();
     expect(stale.socket.emit).not.toHaveBeenCalled();
     // Global settings are loaded once for all recipients.
     expect(models.setting.getAll).toHaveBeenCalledTimes(1);
+
+    // Saving a disabled value updates open login pages after commit as well.
+    guestSetting.value = 'false';
+    await notify();
+    expect(publicOptions.emit).toHaveBeenLastCalledWith('guestLogin', false);
 });

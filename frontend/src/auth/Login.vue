@@ -92,6 +92,7 @@ import BasicButton from "@/basic/Button.vue";
 import ForgotPasswordModal from "@/auth/ForgotPasswordModal.vue";
 import EmailVerificationModal from "@/auth/EmailVerificationModal.vue";
 import axios from "axios";
+import SocketIO from "socket.io-client";
 import getServerURL from "@/assets/serverUrl";
 import { resolveApiMessage } from "@/assets/utils";
 
@@ -115,12 +116,13 @@ export default {
       },
       validity: null,
       isSubmitting: false,
+      guestLoginEnabled: false,
     }
   },
   computed: {
 
     showGuestLogin() {
-      return window.config['app.login.guest'] === 'true';
+      return this.guestLoginEnabled;
     },
 
     showForgotPassword() {
@@ -144,12 +146,23 @@ export default {
     this.validity = Object.fromEntries(Object.keys(this.formData).map(key => [key, false]));
   },
   mounted() {
+    // This public namespace only publishes guest-login availability, including on reconnect.
+    this.loginOptionsSocket = SocketIO(getServerURL() + '/login-options', {
+      path: '',
+      withCredentials: true,
+    });
+    this.loginOptionsSocket.on('guestLogin', enabled => {
+      this.guestLoginEnabled = enabled === true;
+    });
     // Check for query parameters and show appropriate toasts
     // Use nextTick to ensure the component is fully mounted and eventBus is available
     this.$nextTick(() => {
       this.handleQueryParams();
       this.checkSelfRegistration();
     });
+  },
+  beforeUnmount() {
+    this.loginOptionsSocket.disconnect();
   },
   methods: {
     clearFeedback() {

@@ -85,6 +85,19 @@ test('an unverified-email error clears while the next account is authenticating'
     assert.equal(vm.isSubmitting, false);
 });
 
+test('guest availability updates the rendered button and disconnects on unmount', async () => {
+    const {host, socketHandlers, socket} = mountLogin();
+    assert.equal(typeof socketHandlers.guestLogin, 'function');
+    socketHandlers.guestLogin(false);
+    await nextTick();
+    assert.equal(host.textContent.includes('auth.loginAsGuest'), false);
+    socketHandlers.guestLogin(true);
+    await nextTick();
+    assert.equal(host.textContent.includes('auth.loginAsGuest'), true);
+    cleanups.pop()();
+    assert.equal(socket.closed, true);
+});
+
 test('clearing verification feedback does not queue a hide on an unopened modal', () => {
     const options = loadOptions('auth/EmailVerificationModal.vue');
     const modal = {isShown: false, pendingTransition: null, close: () => assert.fail('An unopened modal must stay usable')};

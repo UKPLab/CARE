@@ -73,6 +73,8 @@ class SettingSocket extends Socket {
             // Each live client receives the global settings merged with only its own user overrides.
             // Iterate live sockets, availSockets may still hold entries of disconnected sockets.
             const globalSettings = await this.models["setting"].getAll();
+            this.io.of('/login-options').emit('guestLogin',
+                globalSettings.find(setting => setting.key === 'app.login.guest')?.value === 'true');
             const refreshes = [];
             for (const socketId of this.io.sockets.sockets.keys()) {
                 const app = this.server.availSockets[socketId]?.AppSocket;
