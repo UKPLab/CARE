@@ -119,5 +119,12 @@
       "displayName": "Afficher l'invitation à mettre une étoile sur GitHub après une étude",
       "description": "Après avoir terminé une étude, les participants sont invités à soutenir CARE en lui donnant une étoile sur GitHub. Chaque utilisateur peut toujours masquer l'invitation avec « Ne plus afficher »."
     }
+  },
+  "aiService": {
+    "litellm": "LiteLLM",
+    "litellmTimeout": {
+      "displayName": "Délai d'expiration des requêtes LiteLLM (secondes)",
+      "description": "Durée maximale en secondes d'attente d'une réponse RPC LiteLLM avant expiration (3600 au maximum). Prend effet dès la prochaine requête sans redémarrer le serveur."
+    }
   }
 }
