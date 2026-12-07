@@ -3,6 +3,7 @@
     ref="manageModal"
     :steps="steps"
     :validation="stepValid"
+    :submit-text="confirmButtonText"
     size="xl"
     @submit="handleSubmit"
     @hide="onHide"
@@ -33,35 +34,21 @@
     </template>
 
     <template #step-3>
-      <div
-        v-if="confirmCopy"
-        class="bg-body border rounded p-3"
-      >
-        <h6 class="fw-bold mb-2">
-          {{ confirmCopy.heading }}
-        </h6>
-        <p class="text-muted mb-3">
-          {{ confirmCopy.about }}
-        </p>
-        <ul class="selected-logs-list list-unstyled border rounded p-2 mb-0">
-          <li
-            v-for="log in selectedLogs"
-            :key="log.id"
-            class="bg-body-tertiary border-start border-3 border-primary rounded px-3 py-2 mb-2 small"
-          >
-            {{ $t("triggers.logs.manage.logListItem", {
-              trigger: log.triggerName,
-              assignment: log.assignmentName,
-              user: log.userDisplay,
-            }) }}
-          </li>
-        </ul>
-      </div>
+      <BasicDetails v-if="selectedAction" :items="reviewItems">
+        <BasicTable
+          :columns="reviewColumns"
+          :data="selectedLogs"
+          :options="{ striped: true, small: true, pagination: 10 }"
+          max-table-height="40vh"
+        />
+      </BasicDetails>
     </template>
   </StepperModal>
 </template>
 
 <script>
+import BasicDetails from "@/basic/Details.vue";
+import BasicTable from "@/basic/Table.vue";
 import FormSelect from "@/basic/form/Select.vue";
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import ManageTriggerLogsSelectStep from "./ManageTriggerLogsSelectStep.vue";
@@ -71,9 +58,7 @@ const BULK_MODES = {
   cancel: {
     allowedFor: (rows) => rows.length > 0 && rows.every((row) => row.canCancel),
     labelKey: "triggers.logs.manage.modes.cancel",
-    stepTitleKey: "triggers.logs.manage.confirmCancel",
-    headingKey: "triggers.logs.manage.logsToCancel",
-    aboutKey: "triggers.logs.manage.aboutToCancel",
+    confirmKey: "triggers.logs.manage.confirmCancel",
     doneTitleKey: "triggers.logs.manage.cancelledTitle",
     doneMessageKey: "triggers.logs.manage.cancelledMessage",
     unchangedTitleKey: "triggers.logs.manage.cancelFinishedTitle",
@@ -83,9 +68,7 @@ const BULK_MODES = {
   retry: {
     allowedFor: (rows) => rows.length > 0 && rows.every((row) => row.canRetry),
     labelKey: "triggers.logs.manage.modes.retry",
-    stepTitleKey: "triggers.logs.manage.confirmRetry",
-    headingKey: "triggers.logs.manage.logsToRetry",
-    aboutKey: "triggers.logs.manage.aboutToRetry",
+    confirmKey: "triggers.logs.manage.confirmRetry",
     doneTitleKey: "triggers.logs.manage.retriedTitle",
     doneMessageKey: "triggers.logs.manage.retriedMessage",
     unchangedTitleKey: "triggers.logs.manage.retryFinishedTitle",
@@ -95,9 +78,7 @@ const BULK_MODES = {
   rerun: {
     allowedFor: (rows) => rows.length > 0 && rows.every((row) => row.canRerun),
     labelKey: "triggers.logs.manage.modes.rerun",
-    stepTitleKey: "triggers.logs.manage.confirmRerun",
-    headingKey: "triggers.logs.manage.logsToRerun",
-    aboutKey: "triggers.logs.manage.aboutToRerun",
+    confirmKey: "triggers.logs.manage.confirmRerun",
     doneTitleKey: "triggers.logs.manage.rerunTitle",
     doneMessageKey: "triggers.logs.manage.rerunMessage",
     unchangedTitleKey: "triggers.logs.manage.rerunFinishedTitle",
@@ -109,6 +90,8 @@ const BULK_MODES = {
 export default {
   name: "ManageTriggerLogsModal",
   components: {
+    BasicDetails,
+    BasicTable,
     FormSelect,
     StepperModal,
     ManageTriggerLogsSelectStep,
@@ -150,11 +133,10 @@ export default {
       };
     },
     steps() {
-      const cfg = BULK_MODES[this.selectedAction];
       return [
         { title: this.$t("triggers.logs.manage.selectLogs") },
         { title: this.$t("triggers.logs.manage.selectAction") },
-        { title: this.$t(cfg ? cfg.stepTitleKey : "triggers.logs.manage.confirm") },
+        { title: this.$t("triggers.logs.manage.confirm") },
       ];
     },
     stepValid() {
@@ -165,14 +147,24 @@ export default {
         true,
       ];
     },
-    confirmCopy() {
-      const cfg = BULK_MODES[this.selectedAction];
-      if (!cfg) return null;
-      const count = this.selectedLogs.length;
-      return {
-        heading: this.$t(cfg.headingKey),
-        about: this.$t(cfg.aboutKey, { count }),
-      };
+    confirmButtonText() {
+      const mode = BULK_MODES[this.selectedAction];
+      return mode ? this.$t(mode.confirmKey) : "";
+    },
+    reviewItems() {
+      const action = this.availableActions.find(option => option.value === this.selectedAction);
+      return [
+        { key: "action", label: this.$t("triggers.common.action"), value: action?.name },
+        { key: "count", label: this.$t("triggers.logs.manage.selectedLogs"), value: this.selectedLogs.length },
+      ];
+    },
+    reviewColumns() {
+      return [
+        { key: "triggerName", name: this.$t("triggers.common.trigger") },
+        { key: "assignmentName", name: this.$t("triggers.logs.assignment") },
+        { key: "userDisplay", name: this.$t("triggers.logs.user") },
+        { key: "status", name: this.$t("triggers.common.status"), type: "badge", typeOptions: this.statusMaps },
+      ];
     },
   },
   watch: {
@@ -224,10 +216,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.selected-logs-list {
-  max-height: 320px;
-  overflow-y: auto;
-}
-</style>

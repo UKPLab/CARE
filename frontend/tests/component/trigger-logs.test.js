@@ -189,7 +189,7 @@ function mountTriggerLogs({
   };
 
   const StepperModalStub = {
-    props: ["steps", "validation", "size"],
+    props: ["steps", "validation", "size", "submitText"],
     emits: ["submit", "hide"],
     methods: {
       open() { manageModalOpen = true; },
@@ -205,6 +205,7 @@ function mountTriggerLogs({
         this.$slots["step-1"]?.(),
         this.$slots["step-2"]?.(),
         this.$slots["step-3"]?.(),
+        h("button", { class: "confirm-action", onClick: () => this.$emit("submit") }, this.submitText),
       ]);
     },
   };
@@ -240,6 +241,18 @@ function mountTriggerLogs({
   }).default;
 
   const ManageTriggerLogsModal = loadModule("components/dashboard/triggers/ManageTriggerLogsModal.vue", {
+    BasicDetails: loadModule("basic/Details.vue", { translateMaybeKey }).default,
+    BasicTable: {
+      props: ["columns", "data", "options"],
+      render() {
+        return h("table", { class: "review-table" }, [
+          h("thead", h("tr", this.columns.map(column => h("th", column.name)))),
+          h("tbody", this.data.map(row => h("tr", this.columns.map(column =>
+            h("td", column.typeOptions?.keyMapping[row[column.key]] ?? row[column.key])
+          )))),
+        ]);
+      },
+    },
     StepperModal: StepperModalStub,
     FormSelect,
     ManageTriggerLogsSelectStep,
@@ -482,7 +495,13 @@ describe("DashboardTriggerLogs", () => {
     assert.deepEqual(actionValues(), ["", "retry"]);
 
     await choose(actionSelect, "retry");
-    modalVm.handleSubmit();
+    const review = mounted.container.querySelector(".basic-details");
+    assert.deepEqual(Array.from(review.querySelectorAll("dd"), item => item.textContent), ["Retry failed / cancelled logs", "1"]);
+    assert.deepEqual(Array.from(review.querySelectorAll("th"), cell => cell.textContent), ["Trigger", "Assignment", "User", "Status"]);
+    assert.deepEqual(Array.from(review.querySelectorAll("td"), cell => cell.textContent), ["AI Preprocess", "Essay 1", "alice (42)", "Failed"]);
+    const confirmButton = mounted.container.querySelector(".confirm-action");
+    assert.equal(confirmButton.textContent, "Confirm retry");
+    confirmButton.click();
 
     assert.equal(emitted.length, 1);
     assert.equal(emitted[0].event, "triggerQueueBulkAction");
