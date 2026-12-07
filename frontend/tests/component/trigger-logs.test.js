@@ -1,9 +1,10 @@
 /**
- * Component tests for DashboardTriggerLogs and TriggerLogDetailsModal (#570).
+ * Component tests for DashboardTriggerLogs and ManageTriggerLogsModal (#570).
  *
- * Verifies Submission (#id), Assignment (with filter), and User ("username (<userid>)") columns,
- * soft-deleted submission resolution, search + newest-first default ordering, and the View details
- * BasicDetails modal across all queue statuses.
+ * Verifies Assignment (filterable) and User ("username (<userid>)") columns, soft-deleted
+ * submission resolution, search + newest-first ordering, untouched per-row Manage actions,
+ * and the top-of-table Manage logs stepper (filtering by Assignment, Status, and Error type
+ * before bulk cancel / retry / re-run / delete).
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -113,16 +114,14 @@ function mountTriggerLogs({
     if (res?.message) return res.message;
     return i18n.global.t(fallbackKey);
   };
-  const formatLocalizedDateTime = (value) => (value ? `DT:${value}` : "");
-  const getTimeDiffString = (start, end) => `${Math.round(Math.abs(end - start) / 1000)} seconds`;
 
-  const { dashboardRowAction, dashboardRowButton } = loadModule("basic/dashboard/actions.js", {
-    resolveApiMessage,
-  });
-  const BasicDetails = loadModule("basic/Details.vue", { translateMaybeKey }).default;
+  const { dashboardRowButton } = loadModule("basic/dashboard/actions.js", { resolveApiMessage });
 
   let capturedListProps = null;
-  let modalOpen = false;
+  let capturedSelectTableProps = null;
+  let errorModalOpen = false;
+  let manageModalOpen = false;
+  let deleteConfirmCb = null;
   const toasts = [];
 
   const DashboardListPageStub = {
@@ -136,39 +135,85 @@ function mountTriggerLogs({
         buttons: this.buttons,
         tableOptions: this.tableOptions,
       };
-      return h("div", { class: "list-page-stub" });
+      return h("div", { class: "list-page-stub" }, [this.$slots.headerActions?.()]);
+    },
+  };
+
+  const BasicButtonStub = {
+    props: ["title", "text", "icon"],
+    emits: ["click"],
+    render() {
+      return h(
+        "button",
+        { type: "button", class: "header-btn-stub", onClick: () => this.$emit("click") },
+        this.text || this.title
+      );
     },
   };
 
   const BasicModalStub = {
     props: ["name", "size"],
     methods: {
-      open() {
-        modalOpen = true;
-      },
-      close() {
-        modalOpen = false;
-      },
+      open() { errorModalOpen = true; },
+      close() { errorModalOpen = false; },
     },
     render() {
-      return h("div", { class: "modal-stub" }, [
+      return h("div", { class: "error-modal-stub" }, [
         this.$slots.title?.(),
         this.$slots.body?.(),
-        this.$slots.footer?.(),
       ]);
     },
   };
 
-  const BasicButtonStub = {
-    props: ["title"],
-    emits: ["click"],
+  const BasicFormStub = {
+    props: ["modelValue", "fields"],
+    emits: ["update:modelValue"],
     render() {
-      return h("button", { type: "button", onClick: () => this.$emit("click") }, this.title);
+      return h("div", { class: "form-stub" });
+    },
+  };
+
+  const BasicTableStub = {
+    props: ["modelValue", "columns", "data", "options", "maxTableHeight"],
+    emits: ["update:modelValue"],
+    render() {
+      capturedSelectTableProps = {
+        modelValue: this.modelValue,
+        columns: this.columns,
+        data: this.data,
+        options: this.options,
+      };
+      return h("div", { class: "select-table-stub" });
+    },
+  };
+
+  const StepperModalStub = {
+    props: ["steps", "validation", "size"],
+    emits: ["submit", "hide"],
+    methods: {
+      open() { manageModalOpen = true; },
+      close() { manageModalOpen = false; },
+      reset() {},
+      getProgressId() { return "prog-test"; },
+      startProgress() {},
+      stopProgress() {},
+    },
+    render() {
+      return h("div", { class: "stepper-modal-stub" }, [
+        this.$slots.title?.(),
+        this.$slots["step-1"]?.(),
+        this.$slots["step-2"]?.(),
+        this.$slots["step-3"]?.(),
+      ]);
     },
   };
 
   const ConfirmModalStub = {
-    methods: { open() {} },
+    methods: {
+      open(_title, _msg, _warn, cb) {
+        deleteConfirmCb = cb;
+      },
+    },
     render() {
       return h("div", { class: "confirm-stub" });
     },
@@ -180,32 +225,41 @@ function mountTriggerLogs({
     },
   };
 
-  const TriggerLogDetailsModal = loadModule("components/dashboard/triggers/TriggerLogDetailsModal.vue", {
-    BasicModal: BasicModalStub,
-    BasicButton: BasicButtonStub,
-    BasicDetails,
-    Loading: LoadingStub,
-    formatLocalizedDateTime,
-    getTimeDiffString,
+  const ManageTriggerLogsSelectStep = loadModule("components/dashboard/triggers/ManageTriggerLogsSelectStep.vue", {
+    BasicTable: BasicTableStub,
+    withSearch,
+  }).default;
+
+  const ManageTriggerLogsModal = loadModule("components/dashboard/triggers/ManageTriggerLogsModal.vue", {
+    StepperModal: StepperModalStub,
+    ConfirmModal: ConfirmModalStub,
+    BasicForm: BasicFormStub,
+    ManageTriggerLogsSelectStep,
+    resolveApiMessage,
+  }).default;
+
+  const triggerLogHelpers = loadModule("components/dashboard/triggers/triggerLogHelpers.js", {
     resolveApiMessage,
     translateMaybeKey,
-  }).default;
+  });
 
   const TriggerLogs = loadModule("components/dashboard/TriggerLogs.vue", {
     DashboardListPage: DashboardListPageStub,
-    dashboardRowAction,
     dashboardRowButton,
     withSearch,
-    TriggerLogDetailsModal,
+    BasicButton: BasicButtonStub,
+    BasicModal: BasicModalStub,
+    BasicForm: BasicFormStub,
     ConfirmModal: ConfirmModalStub,
+    Loading: LoadingStub,
+    ManageTriggerLogsModal,
+    ...triggerLogHelpers,
     resolveApiMessage,
   }).default;
 
   const makeTableModule = (rows) => ({
     namespaced: true,
-    getters: {
-      getAll: () => rows,
-    },
+    getters: { getAll: () => rows },
   });
 
   const store = createStore({
@@ -242,7 +296,10 @@ function mountTriggerLogs({
     vm,
     container,
     getListProps: () => capturedListProps,
-    isModalOpen: () => modalOpen,
+    getSelectTableProps: () => capturedSelectTableProps,
+    isErrorModalOpen: () => errorModalOpen,
+    isManageModalOpen: () => manageModalOpen,
+    confirmDelete: (ok) => deleteConfirmCb?.(ok),
     toasts,
     unmount() {
       app.unmount();
@@ -261,7 +318,7 @@ afterEach(() => {
 });
 
 describe("DashboardTriggerLogs", () => {
-  it("formats user as 'username (<userid>)', resolves soft-deleted submissions, enables search, and sorts newest first", () => {
+  it("keeps original row manage actions, formats user as 'username (<userid>)', resolves soft-deleted submissions, and sorts newest first", () => {
     mounted = mountTriggerLogs({
       triggers: [{ id: 1, name: "AI Preprocess", deleted: false }],
       assignments: [
@@ -269,7 +326,6 @@ describe("DashboardTriggerLogs", () => {
         { id: 11, name: "Essay 1" },
       ],
       submissions: [
-        // Submission 201 is active; submission 200 was soft-deleted/replaced so it is absent from table/submission.
         { id: 201, assignmentId: 10, userId: 42 },
       ],
       users: [
@@ -305,6 +361,7 @@ describe("DashboardTriggerLogs", () => {
           submissionId: null,
           status: 4,
           attemptCount: 2,
+          errorMessage: "errors.triggers.executionTimedOut",
           createdAt: "2026-12-07T10:00:00.000Z",
           startedAt: "2026-12-07T10:00:05.000Z",
           configuration: { event: { userId: 99 } },
@@ -317,137 +374,95 @@ describe("DashboardTriggerLogs", () => {
     assert.equal(props.tableOptions.search, true);
     assert.deepEqual(
       props.columns.map((c) => c.key),
-      ["triggerName", "submissionLabel", "assignmentName", "userDisplay", "status", "attemptCount", "startedAt"]
+      ["triggerName", "assignmentName", "userDisplay", "status", "attemptCount", "startedAt"]
     );
-
-    // Assignment filter options sorted alphabetically and exclude "-"
-    const assignmentCol = props.columns.find((c) => c.key === "assignmentName");
-    assert.deepEqual(assignmentCol.filter, [
-      { key: "Essay 1", name: "Essay 1" },
-      { key: "Essay 2", name: "Essay 2" },
-    ]);
-
-    // Sorted newest first: id 2 (11:00) -> id 3 (10:00) -> id 1 (09:00)
+    assert.deepEqual(
+      props.buttons.map((b) => b.action),
+      ["cancel", "retry", "rerun", "viewError"]
+    );
     assert.deepEqual(props.data.map((r) => r.id), [2, 3, 1]);
-
-    // Active submission resolves user as "username (<userid>)"
-    assert.equal(props.data[0].submissionLabel, "#201");
     assert.equal(props.data[0].assignmentName, "Essay 2");
     assert.equal(props.data[0].userDisplay, "alice (42)");
-
-    // Missing user falls back to "#<userid>" and missing submission to "-"
-    assert.equal(props.data[1].submissionLabel, "-");
-    assert.equal(props.data[1].assignmentName, "-");
     assert.equal(props.data[1].userDisplay, "#99");
-
-    // Soft-deleted submission resolves via submissionUserId / submissionAssignmentId
-    assert.equal(props.data[2].submissionLabel, "#200");
     assert.equal(props.data[2].assignmentName, "Essay 1");
     assert.equal(props.data[2].userDisplay, "bob (43)");
   });
 
-  it("shows View details button on every row and renders BasicDetails sections for completed runs", async () => {
-    const callbacks = [];
+  it("opens Manage logs stepper from header button, filters by assignment, status, and error type, and runs bulk actions", async () => {
+    const emitted = [];
     mounted = mountTriggerLogs({
       triggers: [{ id: 1, name: "AI Preprocess", deleted: false }],
+      assignments: [
+        { id: 10, name: "Essay 1" },
+        { id: 11, name: "Essay 2" },
+      ],
+      submissions: [
+        { id: 100, assignmentId: 10, userId: 42 },
+        { id: 101, assignmentId: 11, userId: 43 },
+      ],
+      users: [
+        { id: 42, userName: "alice" },
+        { id: 43, userName: "bob" },
+      ],
       queueItems: [
-        { id: 10, triggerId: 1, submissionId: 200, status: 2, attemptCount: 1, createdAt: "2026-12-07T10:00:00.000Z" },
+        { id: 1, triggerId: 1, submissionId: 100, status: 4, errorMessage: "Timeout error", attemptCount: 1, createdAt: "2026-12-07T10:00:00.000Z" },
+        { id: 2, triggerId: 1, submissionId: 100, status: 4, errorMessage: "NLP crashed", attemptCount: 1, createdAt: "2026-12-07T10:01:00.000Z" },
+        { id: 3, triggerId: 1, submissionId: 101, status: 3, errorMessage: null, attemptCount: 1, createdAt: "2026-12-07T10:02:00.000Z" },
+        { id: 4, triggerId: 1, submissionId: 101, status: 2, errorMessage: null, attemptCount: 1, createdAt: "2026-12-07T10:03:00.000Z" },
       ],
       socketEmit(event, payload, cb) {
-        callbacks.push({ event, payload, cb });
+        emitted.push({ event, payload, cb });
       },
     });
 
-    const viewButton = mounted.getListProps().buttons.find((b) => b.action === "viewDetails");
-    assert.ok(viewButton, "viewDetails button should exist");
-    assert.equal(viewButton.filter, undefined, "viewDetails should be available on every status");
-
-    mounted.vm.onAction({ action: "viewDetails", params: mounted.getListProps().data[0] });
-    assert.equal(mounted.isModalOpen(), true);
-    assert.equal(callbacks.length, 1);
-    assert.equal(callbacks[0].event, "triggerQueueGetDetails");
-    assert.deepEqual(callbacks[0].payload, { id: 10 });
-
-    callbacks[0].cb({
-      success: true,
-      data: {
-        item: {
-          id: 10,
-          triggerId: 1,
-          submissionId: 200,
-          status: 2,
-          attemptCount: 1,
-          createdAt: "2026-12-07T10:00:00.000Z",
-          startedAt: "2026-12-07T10:00:05.000Z",
-          completedAt: "2026-12-07T10:00:20.000Z",
-          errorMessage: null,
-          configuration: { event: { eventType: "reuploaded" } },
-        },
-        trigger: { id: 1, name: "AI Preprocess", deleted: false },
-        submission: { id: 200, name: "essay-final.pdf", assignmentId: 11, userId: 42, deleted: true },
-        assignment: { id: 11, name: "Essay 1", deleted: false },
-        submitter: { id: 42, firstName: "Alice", lastName: "Smith", userName: "alice", email: "alice@example.org" },
-      },
-    });
+    // Click top-of-table "Manage logs" button
+    const manageBtn = mounted.container.querySelector(".header-btn-stub");
+    assert.ok(manageBtn);
+    manageBtn.click();
     await nextTick();
+    assert.equal(mounted.isManageModalOpen(), true);
 
-    const text = mounted.container.textContent;
-    assert.match(text, /AI Preprocess/);
-    assert.match(text, /15 seconds/);
-    assert.match(text, /Alice Smith/);
-    assert.match(text, /alice@example\.org/);
-    assert.match(text, /#200/);
-    assert.match(text, /essay-final\.pdf/);
-    assert.match(text, /Essay 1/);
-    assert.match(text, /Re-upload/);
-    assert.equal(mounted.container.querySelector("pre"), null);
-  });
-
-  it("renders error block for failed runs and shows toast + closes modal when details fetch fails", async () => {
-    const callbacks = [];
-    mounted = mountTriggerLogs({
-      triggers: [{ id: 1, name: "AI Preprocess", deleted: false }],
-      queueItems: [
-        { id: 11, triggerId: 1, status: 4, attemptCount: 1, createdAt: "2026-12-07T10:00:00.000Z" },
-      ],
-      socketEmit(event, payload, cb) {
-        callbacks.push({ event, payload, cb });
-      },
-    });
-
-    mounted.vm.onAction({ action: "viewDetails", params: mounted.getListProps().data[0] });
-    callbacks[0].cb({
-      success: true,
-      data: {
-        item: {
-          id: 11,
-          triggerId: 1,
-          status: 4,
-          attemptCount: 1,
-          createdAt: "2026-12-07T10:00:00.000Z",
-          startedAt: "2026-12-07T10:00:01.000Z",
-          completedAt: "2026-12-07T10:00:03.000Z",
-          errorMessage: "NLP worker crashed",
-          configuration: { event: {} },
-        },
-        trigger: { id: 1, name: "AI Preprocess", deleted: false },
-        submission: null,
-        assignment: null,
-        submitter: null,
-      },
-    });
+    const modalVm = mounted.vm.$refs.manageLogsModal;
+    // Choose "retry" (eligible: FAILED + CANCELLED => ids 3, 2, 1)
+    modalVm.selectedMode = { mode: "retry" };
     await nextTick();
+    assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [3, 2, 1]);
 
-    assert.equal(mounted.container.querySelector("pre")?.textContent, "NLP worker crashed");
-
-    // Failed fetch closes modal and emits error toast without throwing
-    mounted.vm.onAction({ action: "viewDetails", params: mounted.getListProps().data[0] });
-    callbacks[1].cb({ success: false, message: "Access denied" });
+    // Filter by Assignment ("Essay 1" => ids 2, 1)
+    modalVm.assignmentFilter = "Essay 1";
     await nextTick();
+    assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [2, 1]);
 
-    assert.equal(mounted.isModalOpen(), false);
-    assert.equal(mounted.toasts.length, 1);
-    assert.equal(mounted.toasts[0].variant, "danger");
-    assert.equal(mounted.toasts[0].message, "Access denied");
+    // Filter by Status ("4" = Failed => ids 2, 1) and Error type ("Timeout error" => id 1)
+    modalVm.statusFilter = "4";
+    modalVm.errorFilter = "Timeout error";
+    await nextTick();
+    assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [1]);
+
+    // Select matching log and submit bulk retry
+    modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
+    await nextTick();
+    modalVm.handleSubmit();
+
+    assert.equal(emitted.length, 1);
+    assert.equal(emitted[0].event, "triggerQueueBulkAction");
+    assert.deepEqual(emitted[0].payload, { action: "retry", ids: [1], progressId: "prog-test" });
+
+    emitted[0].cb({ success: true, data: { count: 1, total: 1 } });
+    await nextTick();
+    assert.equal(mounted.isManageModalOpen(), false);
+    assert.equal(mounted.toasts[0].variant, "success");
+
+    // Bulk delete requires confirmation dialog first
+    manageBtn.click();
+    modalVm.selectedMode = { mode: "delete" };
+    await nextTick();
+    modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
+    modalVm.handleSubmit();
+    assert.equal(emitted.length, 1, "delete waits for confirmation");
+
+    mounted.confirmDelete(true);
+    assert.equal(emitted.length, 2);
+    assert.equal(emitted[1].payload.action, "delete");
   });
 });

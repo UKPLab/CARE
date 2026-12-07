@@ -1,7 +1,7 @@
 "use strict";
 const Socket = require("../Socket.js");
 const TranslatableError = require("../../utils/TranslatableError");
-const { positiveInt } = require("../../utils/helper/positiveInt.js");
+const { positiveInt, uniquePositiveInts } = require("../../utils/helper/positiveInt.js");
 
 /**
  * Handle trigger rules through websocket.
@@ -226,6 +226,39 @@ class TriggerSocket extends Socket {
         return await this.server.triggers.cancelQueueItem(data.id, options);
     }
 
+    /**
+     * Run a bulk action (cancel, retry, rerun, or soft-delete) on selected trigger queue items.
+     *
+     * @socketEvent triggerQueueBulkAction
+     * @param {Object} data Must contain `action` ("cancel"|"retry"|"rerun"|"delete") and `ids` (number[])
+     * @param {string} [data.progressId] Optional progress tracking id for StepperModal
+     * @returns {Promise<{count: number, total: number}>}
+     */
+    async bulkQueueAction(data) {
+        if (!(await this.isAdmin())) {
+            throw new TranslatableError("errors.triggers.modifyNotAllowed");
+        }
+
+        const actionHandlers = {
+            cancel: (id, transaction) => this.server.triggers.cancelQueueItem(id, { transaction }),
+            retry: (id, transaction) => this.server.triggers.retryQueueItem(id, { transaction }),
+            rerun: (id, transaction) => this.server.triggers.rerunQueueItem(id, { transaction }),
+            delete: (id, transaction) => this.server.triggers.deleteQueueItem(id, { transaction }),
+        };
+        const handler = actionHandlers[data?.action];
+        if (!handler) {
+            throw new TranslatableError("errors.triggers.invalidBulkAction");
+        }
+
+        const ids = uniquePositiveInts(data?.ids);
+        if (ids.length === 0) {
+            return { count: 0, total: 0 };
+        }
+
+        const count = await this.runBulkWithProgress(ids, data.progressId, handler);
+        return { count, total: ids.length };
+    }
+
     init() {
         this.createSocket("triggerCreate", this.createTrigger, {}, true);
         this.createSocket("triggerUpdate", this.updateTrigger, {}, true);
@@ -234,6 +267,7 @@ class TriggerSocket extends Socket {
         this.createSocket("triggerQueueRetry", this.retryQueueItem, {}, true);
         this.createSocket("triggerQueueRerun", this.rerunQueueItem, {}, true);
         this.createSocket("triggerQueueCancel", this.cancelQueueItem, {}, true);
+        this.createSocket("triggerQueueBulkAction", this.bulkQueueAction, {}, false);
     }
 }
 

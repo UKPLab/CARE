@@ -6,22 +6,60 @@
     :buttons="buttons"
     :table-options="tableOptions"
     @action="onAction"
-  />
+  >
+    <template #headerActions>
+      <BasicButton
+        class="btn-secondary btn-sm"
+        :title="$t('triggers.logs.manage.button')"
+        :text="$t('triggers.logs.manage.button')"
+        icon="gear-fill"
+        @click="openManageLogs"
+      />
+    </template>
+  </DashboardListPage>
 
-  <TriggerLogDetailsModal
-    ref="detailsModal"
+  <ManageTriggerLogsModal
+    ref="manageLogsModal"
+    :logs="logs"
     :status-maps="statusMaps"
   />
+
+  <BasicModal
+    ref="errorModal"
+    name="trigger-queue-error"
+    size="lg"
+  >
+    <template #title>
+      {{ errorModalTitle }}
+    </template>
+    <template #body>
+      <BasicForm
+        v-if="errorFormData"
+        :model-value="errorFormData"
+        :fields="errorFormSchema"
+      />
+      <Loading v-else />
+    </template>
+  </BasicModal>
 
   <ConfirmModal ref="confirmModal" />
 </template>
 
 <script>
 import DashboardListPage from "@/basic/dashboard/ListPage.vue";
-import { dashboardRowAction, dashboardRowButton } from "@/basic/dashboard/actions.js";
+import { dashboardRowButton } from "@/basic/dashboard/actions.js";
 import { withSearch } from "@/basic/dashboard/constants.js";
+import BasicButton from "@/basic/Button.vue";
+import BasicModal from "@/basic/Modal.vue";
+import BasicForm from "@/basic/Form.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
-import TriggerLogDetailsModal from "./triggers/TriggerLogDetailsModal.vue";
+import Loading from "@/basic/Loading.vue";
+import ManageTriggerLogsModal from "./triggers/ManageTriggerLogsModal.vue";
+import {
+  compareLogsNewestFirst,
+  enrichTriggerLogRow,
+  resolveStoredTriggerError,
+} from "./triggers/triggerLogHelpers.js";
 import { resolveApiMessage } from "@/assets/utils";
 
 export default {
@@ -29,11 +67,16 @@ export default {
   subscribeTable: ["trigger_queue", "trigger", "submission", "assignment", "user"],
   components: {
     DashboardListPage,
-    TriggerLogDetailsModal,
+    BasicButton,
+    BasicModal,
+    BasicForm,
     ConfirmModal,
+    Loading,
+    ManageTriggerLogsModal,
   },
   data() {
     return {
+      errorFormData: null,
       tableOptions: withSearch(),
     };
   },
@@ -49,11 +92,6 @@ export default {
     },
     manageActions() {
       return [
-        dashboardRowAction("view", {
-          title: this.$t("triggers.actions.viewDetails"),
-          action: "viewDetails",
-          handler: "detailsModal",
-        }),
         dashboardRowButton("x-circle", {
           title: this.$t("triggers.actions.cancel"),
           action: "cancel",
@@ -89,6 +127,24 @@ export default {
           successToast: { title: this.$t("triggers.messages.rerunQueuedTitle"), message: this.$t("triggers.messages.rerunQueued") },
           errorToast: { title: this.$t("triggers.errors.rerunTitle") },
         }),
+        dashboardRowButton("exclamation-triangle", {
+          title: this.$t("triggers.actions.viewError"),
+          action: "viewError",
+          handler: "errorModal",
+          socketEvent: "triggerQueueGetDetails",
+          filter: [{ key: "hasError", value: true }],
+          modal: "error",
+          errorToast: { title: this.$t("triggers.errors.detailsTitle") },
+        }, "danger"),
+      ];
+    },
+    errorModalTitle() {
+      return this.$t("triggers.logs.errorMessageTitle");
+    },
+    errorFormSchema() {
+      return [
+        { key: "summary", label: this.$t("triggers.common.trigger"), type: "text", readOnly: true },
+        { key: "errorMessage", label: this.$t("triggers.common.error"), type: "textarea", readOnly: true },
       ];
     },
     statusMaps() {
@@ -119,7 +175,6 @@ export default {
     columns() {
       return [
         { name: this.$t("triggers.common.trigger"), key: "triggerName" },
-        { name: this.$t("triggers.logs.submission"), key: "submissionLabel" },
         {
           name: this.$t("triggers.logs.assignment"),
           key: "assignmentName",
@@ -166,71 +221,42 @@ export default {
       const usersById = Object.fromEntries(
         this.$store.getters["table/user/getAll"].map((u) => [u.id, u])
       );
+      const lookups = {
+        triggersById,
+        submissionsById,
+        assignmentsById,
+        usersById,
+        flagByValue: this.statusMaps.flagByValue,
+        deletedTriggerLabel: this.$t("triggers.logs.deletedTrigger"),
+      };
       return this.$store.getters["table/trigger_queue/getAll"]
-        .map((item) => this.enrichLogRow(item, { triggersById, submissionsById, assignmentsById, usersById }))
-        .sort((a, b) => this.compareLogsNewestFirst(a, b));
+        .map((item) => enrichTriggerLogRow(item, lookups))
+        .sort(compareLogsNewestFirst);
     },
   },
   methods: {
-    formatUserDisplay(user, userId) {
-      const resolvedId = user?.id ?? userId;
-      if (user?.userName && resolvedId != null) {
-        return `${user.userName} (${resolvedId})`;
-      }
-      if (user?.userName) {
-        return user.userName;
-      }
-      if (resolvedId != null) {
-        return `#${resolvedId}`;
-      }
-      return "-";
-    },
-    compareLogsNewestFirst(a, b) {
-      const timeA = new Date(a.createdAt || a.startedAt || 0).getTime() || 0;
-      const timeB = new Date(b.createdAt || b.startedAt || 0).getTime() || 0;
-      if (timeB !== timeA) {
-        return timeB - timeA;
-      }
-      return Number(b.id || 0) - Number(a.id || 0);
-    },
-    enrichLogRow(item, { triggersById, submissionsById, assignmentsById, usersById }) {
-      const { flagByValue } = this.statusMaps;
-      const row = { ...item };
-      const eventContext = item.configuration?.event || {};
-      const trigger = triggersById[item.triggerId];
-      row.triggerName = trigger ? trigger.name : this.$t("triggers.logs.deletedTrigger");
-
-      const submissionId = item.submissionId ?? eventContext.submissionId ?? null;
-      const submission = submissionId != null ? submissionsById[submissionId] : null;
-      row.submissionId = submissionId;
-      row.submissionLabel = submissionId != null ? `#${submissionId}` : "-";
-
-      const assignmentId = submission?.assignmentId ?? item.submissionAssignmentId ?? eventContext.assignmentId ?? null;
-      const assignment = assignmentId != null ? assignmentsById[assignmentId] : null;
-      row.assignmentId = assignmentId;
-      row.assignmentName = assignment?.name
-        || eventContext.assignmentName
-        || (assignmentId != null ? `#${assignmentId}` : "-");
-
-      const submitterId = submission?.userId ?? item.submissionUserId ?? eventContext.userId ?? null;
-      const submitter = submitterId != null ? usersById[submitterId] : null;
-      row.submitterId = submitterId;
-      row.userDisplay = this.formatUserDisplay(submitter, submitterId);
-
-      const statusFlags = flagByValue[item.status] || [];
-      row.canRetry = statusFlags.includes("canRetry");
-      row.canRerun = statusFlags.includes("canRerun");
-      row.hasError = statusFlags.includes("hasError") || !!item.errorMessage;
-      row.canCancel = statusFlags.includes("canCancel");
-
-      return row;
+    openManageLogs() {
+      this.$refs.manageLogsModal.open();
     },
     onAction(data) {
       const row = data.params;
       const actionDef = this.manageActionsByAction[data.action];
 
-      if (actionDef.handler === "detailsModal") {
-        this.$refs.detailsModal.open(row.id);
+      if (actionDef.handler === "errorModal") {
+        this.errorFormData = null;
+        this.$refs.errorModal.open();
+        this.$socket.emit(actionDef.socketEvent, { id: row.id }, (res) => {
+          if (res.success) {
+            const d = res.data;
+            this.errorFormData = {
+              summary: `${(!d.trigger?.deleted && d.trigger?.name) || this.$t("triggers.logs.deletedTrigger")} - ${this.statusMaps.keyMapping[d.item.status] || d.item.status}`,
+              errorMessage: resolveStoredTriggerError(d.item.errorMessage, this.$t("triggers.logs.noErrorMessage")),
+            };
+          } else {
+            this.$refs.errorModal.close();
+            this.toast(actionDef.errorToast.title, resolveApiMessage(res, "triggers.errors.details"), "danger");
+          }
+        });
         return;
       }
 

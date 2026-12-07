@@ -195,6 +195,37 @@ class TriggerManager {
     }
 
     /**
+     * Soft-deletes a trigger queue log item and aborts it if currently running.
+     *
+     * @param {number} queueItemId Queue item id.
+     * @param {Object} options Runtime options.
+     * @returns {Promise<Object>}
+     */
+    async deleteQueueItem(queueItemId, options = {}) {
+        const item = await triggerQueue.getQueueItem(
+            this.server,
+            queueItemId,
+            options
+        );
+        if (!item) {
+            throw new TranslatableError("errors.triggers.queueItemNotFound");
+        }
+        await this.server.db.models["trigger_queue"].deleteById(
+            queueItemId,
+            { transaction: options.transaction }
+        );
+        const abortExecution = () => {
+            this.executionControllers.get(Number(queueItemId))?.abort();
+        };
+        if (options.transaction && typeof options.transaction.afterCommit === "function") {
+            options.transaction.afterCommit(abortExecution);
+        } else {
+            abortExecution();
+        }
+        return { ...item, deleted: true };
+    }
+
+    /**
      * Schedules queue processing without overlapping worker loops.
      *
      * @returns {void}
