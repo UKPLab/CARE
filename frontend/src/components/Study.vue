@@ -32,6 +32,12 @@
       @hide="restorePicker"
   />
   <ReadOnlyBadge :show="readOnlyComputed"/>
+  <!-- Who else is on this link right now. On the page, not in a step: it stays while moving between steps -->
+  <PresenceBadge
+      v-if="presence"
+      :kind="presence.kind"
+      :target-id="presence.id"
+  />
   <StudyWorkspace
       :study="study"
       :study-session="studySession"
@@ -65,12 +71,13 @@ import StudyInstructions from "@/components/study/StudyInstructions.vue";
 import StudyErrorPage from "@/components/study/StudyErrorPage.vue";
 import ReadOnlyBadge from "@/components/study/ReadOnlyBadge.vue";
 import StudyWorkspace from "@/components/study/StudyWorkspace.vue";
+import PresenceBadge from "@/components/common/PresenceBadge.vue";
 import {computed} from "vue";
 import { resolveApiMessage } from "@/assets/utils";
 
 export default {
   name: "StudyRoute",
-  components: {FinishModal, GitHubStarModal, StudyModal, StudyInstructions, StudyErrorPage, ReadOnlyBadge, StudyWorkspace},
+  components: {FinishModal, GitHubStarModal, StudyModal, StudyInstructions, StudyErrorPage, ReadOnlyBadge, StudyWorkspace, PresenceBadge},
   inject: ["setStatsContext"],
   provide() {
     return {
@@ -167,6 +174,15 @@ export default {
         }
       }
       return false;
+    },
+    /**
+     * Presence of the running session, whatever link opened it (study, session or review link):
+     * only people in the same session see each other. The server shows it only for collaborative studies.
+     * @returns {{kind: string, id: number}|null}
+     */
+    presence() {
+      if (!this.studySession?.start || this.studyError || !this.studySessionId) return null;
+      return {kind: "session", id: this.studySessionId};
     },
     readOnlyComputed() {
       if (this.readOnly) {

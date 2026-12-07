@@ -8,6 +8,11 @@
     class="pageLoader"
   />
   <span v-else>
+    <!-- Who else has this document open (also a published one) -->
+    <PresenceBadge
+      kind="document"
+      :target-id="documentId"
+    />
     <Editor v-if="document.type === 1 || document.type === 2" ref="editor" :document-id="documentId"/>
     <Annotator v-else ref="annotator" :document-id="documentId"/>
   </span>
@@ -29,10 +34,11 @@ import Loader from "@/basic/Loading.vue";
 import Editor from "@/components/editor/Editor.vue"
 import { resolveApiMessage } from "@/assets/utils";
 import StudyErrorPage from "@/components/study/StudyErrorPage.vue";
+import PresenceBadge from "@/components/common/PresenceBadge.vue";
 
 export default {
   name: "DocumentRoute",
-  components: {Annotator, Loader, Editor, StudyErrorPage},
+  components: {Annotator, Loader, Editor, StudyErrorPage, PresenceBadge},
   props: {
     'documentHash': {
       type: String,

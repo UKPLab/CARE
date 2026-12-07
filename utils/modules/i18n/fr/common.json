@@ -163,11 +163,239 @@
     "presence": {
         "title": "Également ici",
         "viewing": "consulte",
-        "editing": "modifie",
         "oneViewing": "{name} consulte ce document",
-        "oneEditing": "{name} modifie ce document",
         "two": "{first} et {second} sont ici",
-        "many": "{name} et {count} autres sont ici"
+        "many": "{name} et {count} autres sont ici",
+        "workingNow": "actifs maintenant",
+        "sessionLabel": "Session {id}",
+        "search": "Rechercher des personnes",
+        "noMatches": "Aucun résultat",
+        "andMore": "et {count} autres regardent aussi",
+        "anonymousName": "{role} {adjective}",
+        "roles": {
+            "physicist": {
+                "name": "physicienne",
+                "gender": "f"
+            },
+            "chemist": {
+                "name": "chimiste",
+                "gender": "m"
+            },
+            "astronomer": {
+                "name": "astronome",
+                "gender": "f"
+            },
+            "botanist": {
+                "name": "botaniste",
+                "gender": "m"
+            },
+            "geologist": {
+                "name": "géologue",
+                "gender": "f"
+            },
+            "biologist": {
+                "name": "biologiste",
+                "gender": "m"
+            },
+            "mathematician": {
+                "name": "mathématicienne",
+                "gender": "f"
+            },
+            "linguist": {
+                "name": "linguiste",
+                "gender": "m"
+            },
+            "historian": {
+                "name": "historienne",
+                "gender": "f"
+            },
+            "archaeologist": {
+                "name": "archéologue",
+                "gender": "m"
+            },
+            "geneticist": {
+                "name": "généticienne",
+                "gender": "f"
+            },
+            "neuroscientist": {
+                "name": "neuroscientifique",
+                "gender": "m"
+            },
+            "oceanographer": {
+                "name": "océanographe",
+                "gender": "f"
+            },
+            "meteorologist": {
+                "name": "météorologue",
+                "gender": "m"
+            },
+            "ecologist": {
+                "name": "écologue",
+                "gender": "f"
+            },
+            "statistician": {
+                "name": "statisticien",
+                "gender": "m"
+            },
+            "cartographer": {
+                "name": "cartographe",
+                "gender": "f"
+            },
+            "cryptographer": {
+                "name": "cryptographe",
+                "gender": "m"
+            },
+            "epidemiologist": {
+                "name": "épidémiologiste",
+                "gender": "f"
+            },
+            "philosopher": {
+                "name": "philosophe",
+                "gender": "m"
+            },
+            "engineer": {
+                "name": "ingénieure",
+                "gender": "f"
+            },
+            "computerScientist": {
+                "name": "informaticien",
+                "gender": "m"
+            },
+            "economist": {
+                "name": "économiste",
+                "gender": "f"
+            },
+            "anthropologist": {
+                "name": "anthropologue",
+                "gender": "m"
+            },
+            "ornithologist": {
+                "name": "ornithologue",
+                "gender": "f"
+            },
+            "volcanologist": {
+                "name": "volcanologue",
+                "gender": "m"
+            },
+            "glaciologist": {
+                "name": "glaciologue",
+                "gender": "f"
+            },
+            "seismologist": {
+                "name": "sismologue",
+                "gender": "m"
+            },
+            "microbiologist": {
+                "name": "microbiologiste",
+                "gender": "f"
+            },
+            "archivist": {
+                "name": "archiviste",
+                "gender": "m"
+            },
+            "scientist": {
+                "name": "scientifique",
+                "gender": "f"
+            }
+        },
+        "adjectives": {
+            "curious": {
+                "m": "curieux",
+                "f": "curieuse"
+            },
+            "patient": {
+                "m": "patient",
+                "f": "patiente"
+            },
+            "meticulous": {
+                "m": "méticuleux",
+                "f": "méticuleuse"
+            },
+            "bold": {
+                "m": "audacieux",
+                "f": "audacieuse"
+            },
+            "thoughtful": {
+                "m": "réfléchi",
+                "f": "réfléchie"
+            },
+            "inventive": {
+                "m": "inventif",
+                "f": "inventive"
+            },
+            "careful": {
+                "m": "soigneux",
+                "f": "soigneuse"
+            },
+            "keen": {
+                "m": "passionné",
+                "f": "passionnée"
+            },
+            "diligent": {
+                "m": "assidu",
+                "f": "assidue"
+            },
+            "rigorous": {
+                "m": "rigoureux",
+                "f": "rigoureuse"
+            },
+            "skeptical": {
+                "m": "sceptique",
+                "f": "sceptique"
+            },
+            "creative": {
+                "m": "créatif",
+                "f": "créative"
+            },
+            "focused": {
+                "m": "concentré",
+                "f": "concentrée"
+            },
+            "observant": {
+                "m": "observateur",
+                "f": "observatrice"
+            },
+            "methodical": {
+                "m": "méthodique",
+                "f": "méthodique"
+            },
+            "insightful": {
+                "m": "perspicace",
+                "f": "perspicace"
+            },
+            "quiet": {
+                "m": "discret",
+                "f": "discrète"
+            },
+            "tireless": {
+                "m": "infatigable",
+                "f": "infatigable"
+            },
+            "brilliant": {
+                "m": "brillant",
+                "f": "brillante"
+            },
+            "precise": {
+                "m": "précis",
+                "f": "précise"
+            },
+            "daring": {
+                "m": "intrépide",
+                "f": "intrépide"
+            },
+            "wise": {
+                "m": "sage",
+                "f": "sage"
+            },
+            "swift": {
+                "m": "vif",
+                "f": "vive"
+            },
+            "calm": {
+                "m": "serein",
+                "f": "sereine"
+            }
+        }
     },
     "use": "Utiliser",
     "hideReplies": "Masquer les réponses ({count})",
