@@ -105,7 +105,7 @@ export default {
   name: "ManageTriggerLogsSelectStep",
   components: { BasicTable },
   props: {
-    eligibleLogs: {
+    logs: {
       type: Array,
       required: true,
     },
@@ -144,7 +144,7 @@ export default {
   computed: {
     assignmentOptions() {
       const names = new Set();
-      for (const row of this.eligibleLogs) {
+      for (const row of this.logs) {
         if (row.assignmentName && row.assignmentName !== "-") {
           names.add(row.assignmentName);
         }
@@ -154,7 +154,7 @@ export default {
     statusOptions() {
       const seen = new Set();
       const options = [];
-      for (const row of this.eligibleLogs) {
+      for (const row of this.logs) {
         if (row.status == null || seen.has(row.status)) continue;
         seen.add(row.status);
         options.push({
@@ -165,11 +165,11 @@ export default {
       return options.sort((a, b) => a.value - b.value);
     },
     hasRowsWithoutError() {
-      return this.eligibleLogs.some((row) => !row.errorSummary);
+      return this.logs.some((row) => !row.errorSummary);
     },
     errorOptions() {
       const errors = new Set();
-      for (const row of this.eligibleLogs) {
+      for (const row of this.logs) {
         if (row.errorSummary) {
           errors.add(row.errorSummary);
         }
@@ -177,7 +177,7 @@ export default {
       return [...errors].sort((a, b) => a.localeCompare(b));
     },
     filteredLogs() {
-      return this.eligibleLogs.filter((row) => {
+      return this.logs.filter((row) => {
         if (this.assignmentFilter !== "all" && row.assignmentName !== this.assignmentFilter) {
           return false;
         }

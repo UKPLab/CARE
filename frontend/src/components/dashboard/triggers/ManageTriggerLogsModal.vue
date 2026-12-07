@@ -14,6 +14,17 @@
     </template>
 
     <template #step-1>
+      <ManageTriggerLogsSelectStep
+        v-model="selectedLogs"
+        v-model:assignment-filter="assignmentFilter"
+        v-model:status-filter="statusFilter"
+        v-model:error-filter="errorFilter"
+        :logs="logs"
+        :status-maps="statusMaps"
+      />
+    </template>
+
+    <template #step-2>
       <div class="bg-body-tertiary border-start border-4 border-primary rounded p-3">
         <h5 class="mb-2">
           {{ $t("triggers.logs.manage.selectAction") }}
@@ -21,29 +32,45 @@
         <p class="text-muted mb-3">
           {{ $t("triggers.logs.manage.selectActionHint") }}
         </p>
-        <BasicForm
-          v-model="selectedMode"
-          :fields="modeSelectionFields"
-        />
+        <label
+          for="triggerLogsActionSelect"
+          class="form-label fw-bold"
+        >
+          {{ $t("triggers.common.action") }}
+        </label>
+        <select
+          id="triggerLogsActionSelect"
+          v-model="selectedAction"
+          class="form-select"
+        >
+          <option
+            disabled
+            value=""
+          >
+            {{ $t("triggers.logs.manage.selectActionPlaceholder") }}
+          </option>
+          <option
+            v-for="option in availableActions"
+            :key="option.value"
+            :value="option.value"
+          >
+            {{ option.label }}
+          </option>
+        </select>
+        <p
+          v-if="hasMixedStatuses"
+          class="text-muted small mt-2 mb-0"
+        >
+          {{ $t("triggers.logs.manage.mixedStatusHint") }}
+        </p>
       </div>
-    </template>
-
-    <template #step-2>
-      <ManageTriggerLogsSelectStep
-        v-model="selectedLogs"
-        v-model:assignment-filter="assignmentFilter"
-        v-model:status-filter="statusFilter"
-        v-model:error-filter="errorFilter"
-        :eligible-logs="eligibleLogs"
-        :status-maps="statusMaps"
-      />
     </template>
 
     <template #step-3>
       <div
         v-if="confirmCopy"
         class="bg-body border rounded p-3"
-        :class="{ 'border-start border-4 border-danger': selectedMode.mode === 'delete' }"
+        :class="{ 'border-start border-4 border-danger': selectedAction === 'delete' }"
       >
         <h6 class="fw-bold mb-2">
           {{ confirmCopy.heading }}
@@ -74,13 +101,13 @@
 <script>
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
-import BasicForm from "@/basic/Form.vue";
 import ManageTriggerLogsSelectStep from "./ManageTriggerLogsSelectStep.vue";
 import { resolveApiMessage } from "@/assets/utils";
 
 const BULK_MODES = {
   cancel: {
-    eligible: (row) => row.canCancel,
+    allowedFor: (rows) => rows.length > 0 && rows.every((row) => row.canCancel),
+    labelKey: "triggers.logs.manage.modes.cancel",
     stepTitleKey: "triggers.logs.manage.confirmCancel",
     headingKey: "triggers.logs.manage.logsToCancel",
     aboutKey: "triggers.logs.manage.aboutToCancel",
@@ -91,7 +118,8 @@ const BULK_MODES = {
     failTitleKey: "triggers.errors.cancelTitle",
   },
   retry: {
-    eligible: (row) => row.canRetry,
+    allowedFor: (rows) => rows.length > 0 && rows.every((row) => row.canRetry),
+    labelKey: "triggers.logs.manage.modes.retry",
     stepTitleKey: "triggers.logs.manage.confirmRetry",
     headingKey: "triggers.logs.manage.logsToRetry",
     aboutKey: "triggers.logs.manage.aboutToRetry",
@@ -102,7 +130,8 @@ const BULK_MODES = {
     failTitleKey: "triggers.errors.retryTitle",
   },
   rerun: {
-    eligible: (row) => row.canRerun,
+    allowedFor: (rows) => rows.length > 0 && rows.every((row) => row.canRerun),
+    labelKey: "triggers.logs.manage.modes.rerun",
     stepTitleKey: "triggers.logs.manage.confirmRerun",
     headingKey: "triggers.logs.manage.logsToRerun",
     aboutKey: "triggers.logs.manage.aboutToRerun",
@@ -113,7 +142,8 @@ const BULK_MODES = {
     failTitleKey: "triggers.errors.rerunTitle",
   },
   delete: {
-    eligible: () => true,
+    allowedFor: (rows) => rows.length > 0,
+    labelKey: "triggers.logs.manage.modes.delete",
     stepTitleKey: "triggers.logs.manage.confirmDelete",
     headingKey: "triggers.logs.manage.logsToDelete",
     aboutKey: "triggers.logs.manage.aboutToDelete",
@@ -130,7 +160,6 @@ export default {
   components: {
     StepperModal,
     ConfirmModal,
-    BasicForm,
     ManageTriggerLogsSelectStep,
   },
   props: {
@@ -145,50 +174,45 @@ export default {
   },
   data() {
     return {
-      selectedMode: { mode: null },
+      selectedLogs: [],
+      selectedAction: "",
       assignmentFilter: "all",
       statusFilter: "all",
       errorFilter: "all",
-      selectedLogs: [],
     };
   },
   computed: {
-    modeSelectionFields() {
-      return [
-        {
-          key: "mode",
-          type: "checkbox",
-          selectionMode: "single",
-          options: [
-            { value: "cancel", label: this.$t("triggers.logs.manage.modes.cancel") },
-            { value: "retry", label: this.$t("triggers.logs.manage.modes.retry") },
-            { value: "rerun", label: this.$t("triggers.logs.manage.modes.rerun") },
-            { value: "delete", label: this.$t("triggers.logs.manage.modes.delete") },
-          ],
-        },
-      ];
+    availableActions() {
+      return Object.entries(BULK_MODES)
+        .filter(([, cfg]) => cfg.allowedFor(this.selectedLogs))
+        .map(([value, cfg]) => ({
+          value,
+          label: this.$t(cfg.labelKey),
+        }));
+    },
+    hasMixedStatuses() {
+      return this.selectedLogs.length > 0
+        && this.availableActions.length === 1
+        && this.availableActions[0].value === "delete";
     },
     steps() {
-      const cfg = BULK_MODES[this.selectedMode.mode];
+      const cfg = BULK_MODES[this.selectedAction];
       return [
-        { title: this.$t("triggers.logs.manage.selectAction") },
         { title: this.$t("triggers.logs.manage.selectLogs") },
+        { title: this.$t("triggers.logs.manage.selectAction") },
         { title: this.$t(cfg ? cfg.stepTitleKey : "triggers.logs.manage.confirm") },
       ];
     },
     stepValid() {
+      const actionValid = this.availableActions.some((opt) => opt.value === this.selectedAction);
       return [
-        this.selectedMode.mode !== null,
         this.selectedLogs.length > 0,
+        actionValid,
         true,
       ];
     },
-    eligibleLogs() {
-      const cfg = BULK_MODES[this.selectedMode.mode];
-      return cfg ? this.logs.filter(cfg.eligible) : [];
-    },
     confirmCopy() {
-      const cfg = BULK_MODES[this.selectedMode.mode];
+      const cfg = BULK_MODES[this.selectedAction];
       if (!cfg) return null;
       const count = this.selectedLogs.length;
       return {
@@ -198,11 +222,10 @@ export default {
     },
   },
   watch: {
-    "selectedMode.mode"() {
-      this.assignmentFilter = "all";
-      this.statusFilter = "all";
-      this.errorFilter = "all";
-      this.selectedLogs = [];
+    availableActions(options) {
+      if (this.selectedAction && !options.some((opt) => opt.value === this.selectedAction)) {
+        this.selectedAction = "";
+      }
     },
     assignmentFilter() {
       this.selectedLogs = [];
@@ -216,20 +239,20 @@ export default {
   },
   methods: {
     open() {
-      this.selectedMode = { mode: null };
+      this.selectedLogs = [];
+      this.selectedAction = "";
       this.assignmentFilter = "all";
       this.statusFilter = "all";
       this.errorFilter = "all";
-      this.selectedLogs = [];
       this.$refs.manageModal.open();
     },
     onHide() {
       this.$refs.manageModal?.reset();
     },
     handleSubmit() {
-      const mode = this.selectedMode.mode;
+      const mode = this.selectedAction;
       const cfg = BULK_MODES[mode];
-      if (!cfg || this.selectedLogs.length === 0) return;
+      if (!cfg || !cfg.allowedFor(this.selectedLogs)) return;
 
       if (mode !== "delete") {
         this.runBulk(mode, cfg);

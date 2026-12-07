@@ -378,7 +378,7 @@ describe("DashboardTriggerLogs", () => {
     assert.equal(props.data[2].userDisplay, "bob (43)");
   });
 
-  it("opens Manage logs stepper from header button, filters by assignment, status, and error type, and runs bulk actions", async () => {
+  it("selects logs in Step 1 (with assignment, status, and error filters), offers status-compatible dropdown actions in Step 2, and runs bulk actions", async () => {
     const emitted = [];
     mounted = mountTriggerLogs({
       triggers: [{ id: 1, name: "AI Preprocess", deleted: false }],
@@ -393,7 +393,7 @@ describe("DashboardTriggerLogs", () => {
       queueItems: [
         { id: 1, triggerId: 1, status: 4, errorMessage: "Timeout error", attemptCount: 1, createdAt: "2026-12-07T10:00:00.000Z", configuration: { event: { assignmentId: 10, userId: 42 } } },
         { id: 2, triggerId: 1, status: 4, errorMessage: "NLP crashed", attemptCount: 1, createdAt: "2026-12-07T10:01:00.000Z", configuration: { event: { assignmentId: 10, userId: 42 } } },
-        { id: 3, triggerId: 1, status: 3, errorMessage: null, attemptCount: 1, createdAt: "2026-12-07T10:02:00.000Z", configuration: { event: { assignmentId: 11, userId: 43 } } },
+        { id: 3, triggerId: 1, status: 0, errorMessage: null, attemptCount: 0, createdAt: "2026-12-07T10:02:00.000Z", configuration: { event: { assignmentId: 11, userId: 43 } } },
         { id: 4, triggerId: 1, status: 2, errorMessage: null, attemptCount: 1, createdAt: "2026-12-07T10:03:00.000Z", configuration: { event: { assignmentId: 11, userId: 43 } } },
       ],
       socketEmit(event, payload, cb) {
@@ -401,7 +401,6 @@ describe("DashboardTriggerLogs", () => {
       },
     });
 
-    // Click top-of-table "Manage logs" button
     const manageBtn = mounted.container.querySelector(".header-btn-stub");
     assert.ok(manageBtn);
     manageBtn.click();
@@ -409,24 +408,43 @@ describe("DashboardTriggerLogs", () => {
     assert.equal(mounted.isManageModalOpen(), true);
 
     const modalVm = mounted.vm.$refs.manageLogsModal;
-    // Choose "retry" (eligible: FAILED + CANCELLED => ids 3, 2, 1)
-    modalVm.selectedMode = { mode: "retry" };
-    await nextTick();
-    assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [3, 2, 1]);
+    // Step 1 shows all logs newest-first
+    assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [4, 3, 2, 1]);
 
-    // Filter by Assignment ("Essay 1" => ids 2, 1)
+    // Step 1: select Completed log (#4) -> Step 2 dropdown allows Re-run + Delete (not Cancel or Retry)
+    modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
+    await nextTick();
+    assert.deepEqual(modalVm.availableActions.map((a) => a.value), ["rerun", "delete"]);
+
+    // Step 1: select Pending log (#3) -> Step 2 dropdown allows Cancel + Delete (not Retry or Re-run)
+    modalVm.selectedLogs = [mounted.getSelectTableProps().data[1]];
+    await nextTick();
+    assert.deepEqual(modalVm.availableActions.map((a) => a.value), ["cancel", "delete"]);
+
+    // Step 1: mixed selection (Completed + Pending) -> only Delete allowed, mixedStatusHint shown
+    modalVm.selectedLogs = [mounted.getSelectTableProps().data[0], mounted.getSelectTableProps().data[1]];
+    await nextTick();
+    assert.deepEqual(modalVm.availableActions.map((a) => a.value), ["delete"]);
+    assert.equal(modalVm.hasMixedStatuses, true);
+
+    // Step 1: filter by Assignment ("Essay 1"), Status ("4" = Failed), and Error type ("Timeout error")
     modalVm.assignmentFilter = "Essay 1";
-    await nextTick();
-    assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [2, 1]);
-
-    // Filter by Status ("4" = Failed => ids 2, 1) and Error type ("Timeout error" => id 1)
     modalVm.statusFilter = "4";
     modalVm.errorFilter = "Timeout error";
     await nextTick();
     assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [1]);
 
-    // Select matching log and submit bulk retry
+    // Select Failed log (#1) -> Step 2 dropdown allows Retry + Delete (not Cancel or Re-run)
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
+    await nextTick();
+    assert.deepEqual(modalVm.availableActions.map((a) => a.value), ["retry", "delete"]);
+
+    // Step 2 uses a <select> dropdown (not checkboxes)
+    const actionSelect = mounted.container.querySelector("#triggerLogsActionSelect");
+    assert.ok(actionSelect && actionSelect.tagName === "SELECT");
+
+    // Pick Retry from dropdown and submit
+    modalVm.selectedAction = "retry";
     await nextTick();
     modalVm.handleSubmit();
 
@@ -441,9 +459,11 @@ describe("DashboardTriggerLogs", () => {
 
     // Bulk delete requires confirmation dialog first
     manageBtn.click();
-    modalVm.selectedMode = { mode: "delete" };
     await nextTick();
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
+    await nextTick();
+    modalVm.selectedAction = "delete";
+    await nextTick();
     modalVm.handleSubmit();
     assert.equal(emitted.length, 1, "delete waits for confirmation");
 
