@@ -1,5 +1,5 @@
 /**
- * What a study card shows, from a study row: status (tone, label, lock, pulse) and the
+ * What a study card shows, from a study row: status (tone, label, lock, dimmed) and the
  * date line. Used by the Studies dashboard (StudyCardGrid.vue) and My Sessions
  * (StudySession.vue), so both read a study the same way. The card itself is StatusCard.vue.
  * Also the one client rule for "is this study open" (isStudyOpen / studyState) and the
@@ -40,7 +40,7 @@ export function normalizeStudyState(state) {
  * StatusCard props for the status of a study: bind with v-bind="studyCardStatus(...)".
  * @param {string} state study state, "not started" is accepted too
  * @param {Function} t vue-i18n translate
- * @returns {{tone: string, stateLabel: string, locked: boolean, live: boolean, dimmed: boolean}}
+ * @returns {{tone: string, stateLabel: string, locked: boolean, dimmed: boolean}}
  */
 export function studyCardStatus(state, t) {
   const key = normalizeStudyState(state);
@@ -48,7 +48,6 @@ export function studyCardStatus(state, t) {
     tone: STATES[key].tone,
     stateLabel: t(STATES[key].labelKey),
     locked: key === "closed",
-    live: key === "running",
     dimmed: key === "ended",
   };
 }

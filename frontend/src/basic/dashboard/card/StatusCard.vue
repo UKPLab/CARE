@@ -159,12 +159,6 @@ export default {
       required: false,
       default: false,
     },
-    /** Happening now: the pill dot pulses. */
-    live: {
-      type: Boolean,
-      required: false,
-      default: false,
-    },
     /** Over: the title is muted. */
     dimmed: {
       type: Boolean,
@@ -255,7 +249,6 @@ export default {
       return {
         ["status-card--" + this.tone]: true,
         "status-card--locked": this.locked,
-        "status-card--live": this.live,
         "status-card--dimmed": this.dimmed,
         "status-card--compact": this.compact,
         "status-card--clickable": this.cardClickable,
@@ -438,15 +431,6 @@ export default {
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-}
-
-.status-card--live .status-card-dot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: currentColor;
-  animation: status-card-pulse 2.2s ease-out infinite;
 }
 
 .status-card-lock {
@@ -759,16 +743,8 @@ button.status-card-title:focus-visible,
 
 
 
-@keyframes status-card-pulse {
-  0% { transform: scale(1); opacity: 0.7; }
-  80%, 100% { transform: scale(3); opacity: 0; }
-}
-
-
-
 @media (prefers-reduced-motion: reduce) {
-  .status-card,
-  .status-card--live .status-card-dot::after {
+  .status-card {
     animation: none !important;
   }
 

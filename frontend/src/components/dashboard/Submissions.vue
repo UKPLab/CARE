@@ -41,7 +41,6 @@
               :tone="assignmentTone(assignment)"
               :state-label="$t(`assignments.dashboard.status.${getAssignmentStatus(assignment)}`)"
               :locked="getAssignmentStatus(assignment) === 'closed'"
-              :live="getAssignmentStatus(assignment) === 'open'"
               :item-id="assignment.id"
               :title="assignment.name"
               title-clickable
