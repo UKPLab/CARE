@@ -325,13 +325,18 @@ class AnnotationSocket extends Socket {
     }
 
     /**
-     * Returns the annotations for a given document by its id and sends the complete list to the client via an 'annotationRefresh' event.
+     * Returns the annotations of a document that the current user may see, filtered by study/session visibility,
+     * and sends them to the client via an 'annotationRefresh' event. Document access is checked first; nothing is queried or sent when it fails.
+     * Visibility follows the PDF export rule: own annotations, annotations without a study session, and annotations from
+     * study sessions the user can see. Users with full study access receive all annotations.
      *
      * @socketEvent annotationGetByDocument
      * @param data The request data containing the document identifier.
-     * @param {number} data.documentId the id of the document to retrieve the annotations for
+     * @param {number} data.documentId the id of the document to retrieve the annotations for; must be a positive integer
      * @param options Additional configuration parameters (currently unused).
-     * @returns {Promise<void>} A promise that resolves (with no value) once the annotations have been successfully fetched and sent to the client.
+     * @returns {Promise<void>} A promise that resolves (with no value) once the permitted annotations have been fetched and sent to the client.
+     * @throws {TranslatableError} `errors.documents.idRequired` if `data.documentId` is not a single positive integer,
+     * or `errors.permission.noAnnotationChangePermission` if the user does not have access to the document.
      */
     async getAnnotationsByDoc(data, options) {
         // Validate to one id before any query: an array where-value would be read by Sequelize as IN (...).

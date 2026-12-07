@@ -129,16 +129,19 @@ class CommentSocket extends Socket {
     }
 
     /**
-     * Retrieve all comments associated with a specific document.
-     * 
-     * Fetches comments by document ID and sends them to the client.
-     * 
+     * Retrieve the comments of a specific document that the current user may see, and send them to the client.
+     * Document access is checked first; nothing is queried or emitted when it fails.
+     * Study/session visibility uses the same rule as PDF export (see AnnotationSocket#canDownloadNote):
+     * own comments, comments without a study session, and comments from study sessions the user can see.
+     * Users with full study access receive all comments.
+     *
      * @socketEvent commentGetByDocument
      * @param {object} data The input data from the frontend
-     * @param {number} data.documentId The ID of the document whose comments are to be fetched.
+     * @param {number} data.documentId The ID of the document whose comments are to be fetched; must be a positive integer.
      * @param {object} options Additional configuration parameters, not used
-     * @return {Promise<void>} A promise that resolves (with no value) once the comments have been successfully fetched and sent to the client.
-     * @throws {Error} Throws an error if the database operation to fetch the comments fails.
+     * @return {Promise<void>} A promise that resolves (with no value) once the permitted comments have been sent to the client as a 'commentRefresh' event.
+     * @throws {TranslatableError} `errors.documents.idRequired` if `data.documentId` is not a single positive integer;
+     * `errors.permission.noCommentAccess` if the user does not have access to the document or the AnnotationSocket is not available.
      */
     async getCommentsByDocument(data, options) {
         // Validate to one id before any query: an array where-value would be read by Sequelize as IN (...).
