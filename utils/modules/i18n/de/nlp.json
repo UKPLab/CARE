@@ -65,6 +65,7 @@
       "editorFirstVersion": "<Editor> Erste Version (Workflow-Schritt {step})",
       "editorCurrentVersion": "<Editor> Aktuelle Version (Workflow-Schritt {step})",
       "assessmentResults": "<Bewertung> Ergebnisse (Workflow-Schritt {step})",
+      "dialogueConversation": "<Dialog> Verlauf (Workflow-Schritt {step})",
       "serviceOutput": "<Dienst {service}> {skill}_{output} (Workflow-Schritt {step})"
     }
   },

@@ -12,7 +12,7 @@
     "test": "cross-env NODE_ENV=test DISABLE_LOGGING=false jest --silent=false --forceExit --testTimeout=10000 --runInBand --collect-coverage -- test.js",
     "test_doh": "cross-env NODE_ENV=test jest --detectOpenHandles --testTimeout=10000",
     "pretest": "cross-env NODE_ENV=test npm run db_migrate:reset",
-    "test:module": "cross-env NODE_ENV=test jest --silent=false --forceExit --testTimeout=10000 --runInBand --collect-coverage --detectOpenHandles tests/editor-delta-conversion.test.js"
+    "test:module": "cross-env NODE_ENV=test jest --silent=false --forceExit --testTimeout=10000 --runInBand --collect-coverage --detectOpenHandles"
   },
   "author": "",
   "license": "Apache-2.0",
@@ -23,5 +23,9 @@
   "devDependencies": {
     "cross-env": "^10.1.0",
     "jest": "^30.5.2"
+  },
+  "overrides": {
+    "glob@>=9.0.0 <14.0.6": "14.0.6",
+    "minimatch@>=7.0.0 <11.0.1": "11.0.9"
   }
 }

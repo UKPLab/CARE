@@ -1,9 +1,9 @@
 <template>
   <div class="ai-conversation d-flex flex-column h-100">
     <AiConversationHistory
+        ref="history"
         :study-step-id="studyStepId"
         :snapshot="conversationSnapshot"
-        :conversation-too-long="requestFailureKey === 'errors.ai.chat.conversationTooLong'"
         :load-failed="loadFailed"
         :auto-retry="autoRetry"
         :loading="loading"
@@ -35,7 +35,8 @@
         v-model:selected-model-id="selectedModelId"
         :study-step-id="studyStepId"
         :models="conversationSnapshot.models"
-        :error-message="errorMessage"
+        :error-message="contextNotice === 'tooLong' ? '' : errorMessage"
+        :context-notice="contextNotice"
         :is-busy="isBusy"
         :ready="canSubmit"
         :active-request="activeRequest"
@@ -43,6 +44,7 @@
         :read-only="readOnly"
         @send="sendMessage"
         @abort="abortChatRequest"
+        @new="$refs.history.startNew(true)"
         @stat="logChatEvent"
     />
 
@@ -126,6 +128,11 @@ export default {
     /** Whether a non-empty draft may be sent; the composer adds the draft check. */
     canSubmit() {
       return !this.readOnly && !this.loadFailed && !this.isBusy && !!this.selectedModelId;
+    },
+    /** Conversation length notice for the composer: "tooLong", "nearLimit" or "". */
+    contextNotice() {
+      return this.requestFailureKey === "errors.ai.chat.conversationTooLong" ? "tooLong"
+          : (this.conversationSnapshot.contextNearLimit ? "nearLimit" : "");
     },
   },
   sockets: {

@@ -65,6 +65,7 @@
             "editorFirstVersion": "<Éditeur> Première version (étape de processus {step})",
             "editorCurrentVersion": "<Éditeur> Version actuelle (étape de processus {step})",
             "assessmentResults": "<Évaluation> Résultats (étape de processus {step})",
+            "dialogueConversation": "<Dialogue> Conversation (étape de processus {step})",
             "serviceOutput": "<Service {service}> {skill}_{output} (étape de processus {step})"
         }
     },
