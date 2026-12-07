@@ -247,9 +247,11 @@ function registerLoginRoutes(server, helpers) {
             if (err) {
                 return next(err);
             }
-            req.session.destroy();
-            res.clearCookie('connect.sid');
-            return res.status(200).json({ message: 'auth.api.sessionDestroyed' });
+            req.session.destroy((destroyErr) => {
+                if (destroyErr) return next(destroyErr);
+                res.clearCookie('connect.sid');
+                return res.status(200).json({ message: 'auth.api.sessionDestroyed' });
+            });
         });
     });
 
@@ -257,6 +259,7 @@ function registerLoginRoutes(server, helpers) {
      * Return the current authenticated user (if any), needsSetup and wizardCompleted.
      */
     server.app.get('/auth/check', async (req, res) => {
+        res.set('Cache-Control', 'no-store');
         try {
             const admins = await server.db.models['user'].getUsersByRole('admin');
             const needsSetup = admins.length === 0;

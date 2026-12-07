@@ -9,7 +9,8 @@ Object.assign(globalThis, {
     HTMLElement: window.HTMLElement, SVGElement: window.SVGElement,
     Node: window.Node, history: window.history,
 });
-const {createApp, compile, nextTick} = await import('vue');
+const {createApp, compile, h, nextTick} = await import('vue');
+const VueRouter = await import('vue-router');
 const cleanups = [];
 afterEach(() => cleanups.splice(0).forEach(cleanup => cleanup()));
 
@@ -130,4 +131,68 @@ test('clearing verification feedback does not queue a hide on an unopened modal'
     modal.isShown = true;
     options.methods.close.call(context);
     assert.equal(closed, 2);
+});
+
+test('leaving protected routes clears user and settings and disconnects the application socket', async () => {
+    let activityCleared = false, diagnosticsCleared = false;
+    const options = loadOptions('App.vue', {
+        clearActivity: () => {activityCleared = true;},
+        clearDiagnostics: () => {diagnosticsCleared = true;},
+    });
+    const auth = (await import('../../src/store/modules/auth.js')).default;
+    const state = {user: {id: 1, acceptStats: true}};
+    let settingsReset = false, disconnected = false;
+    const vm = {
+        $store: {commit: (mutation, value) => {
+            if (mutation === 'auth/SET_USER') auth.mutations.SET_USER(state, value);
+            if (mutation === 'settings/resetSettings') settingsReset = true;
+        }},
+        $socket: {disconnect: () => {disconnected = true;}},
+        connect() {},
+    };
+    vm.resetAppLoadState = options.methods.resetAppLoadState.bind(vm);
+    options.watch['$route.meta.requireAuth'].call(vm, false, true);
+    assert.equal(state.user, null);
+    assert.equal(settingsReset, true);
+    assert.equal(disconnected, true);
+    assert.equal(activityCleared, true);
+    assert.equal(diagnosticsCleared, true);
+    assert.equal(Object.values(vm.loaded).some(Boolean), false);
+});
+
+function createRouter(check) {
+    const source = readFileSync(new URL('../../src/router.js', import.meta.url), 'utf8')
+        .replace(/^import .*$/gm, '').replace('export default router;', 'return router;');
+    return new Function('VueRouter', 'getServerURL', 'fetch', 'window', source)({
+        ...VueRouter,
+        createWebHistory: VueRouter.createMemoryHistory,
+        createRouter: options => VueRouter.createRouter({
+            ...options, routes: options.routes.map(route => ({...route, component: {render: () => h('div')}})),
+        }),
+    }, () => '', check, window);
+}
+
+test('back navigation after logout redirects to login with the intended destination', async () => {
+    let user = {id: 1};
+    const router = createRouter(async () => ({ok: true, json: async () => ({user, wizardCompleted: true})}));
+    await router.push('/dashboard');
+    await router.push('/document/example');
+    user = null;
+    await router.replace('/login');
+    const navigation = new Promise(resolve => {
+        const remove = router.afterEach(() => {remove(); resolve();});
+    });
+    router.back();
+    await navigation;
+    assert.equal(router.currentRoute.value.name, 'login');
+    assert.equal(router.currentRoute.value.query.redirectedFrom, '/dashboard');
+});
+
+test('protected navigation cannot enter a loading screen when the session check fails', async () => {
+    for (const check of [async () => ({ok: false}), async () => {throw new Error('Offline');}]) {
+        const router = createRouter(check);
+        await router.push('/document/example');
+        assert.equal(router.currentRoute.value.name, 'login');
+        assert.equal(router.currentRoute.value.query.redirectedFrom, '/document/example');
+    }
 });

@@ -97,3 +97,24 @@ test('guest login establishes and saves a real passport session without exposing
     expect((await agent.get('/auth/check')).body.user).toBeNull();
     expect(server.db.models.user.registerUserLogin).toHaveBeenCalledWith(2);
 });
+
+test('logout responds only after session destruction succeeds', async () => {
+    const handlers = {};
+    registerLoginRoutes({app: {
+        post() {}, get: (path, handler) => {handlers[path] = handler;},
+    }}, {shared: {}, twoFactor: {}});
+    let finishDestroy;
+    const req = {logout: cb => cb(), session: {destroy: cb => {finishDestroy = cb;}}};
+    const res = {clearCookie: jest.fn(), status: jest.fn().mockReturnThis(), json: jest.fn()};
+    const next = jest.fn();
+    handlers['/auth/logout'](req, res, next);
+    expect(res.status).not.toHaveBeenCalled();
+    finishDestroy();
+    expect(res.clearCookie).toHaveBeenCalledWith('connect.sid');
+    expect(res.status).toHaveBeenCalledWith(200);
+
+    const error = new Error('Session store unavailable');
+    handlers['/auth/logout'](req, res, next);
+    finishDestroy(error);
+    expect(next).toHaveBeenCalledWith(error);
+});
