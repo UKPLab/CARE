@@ -25,24 +25,10 @@
     </template>
 
     <template #step-2>
-      <div class="bg-body-tertiary border-start border-4 border-primary rounded p-3">
-        <h5 class="mb-2">
-          {{ $t("triggers.logs.manage.selectAction") }}
-        </h5>
-        <p class="text-muted mb-3">
-          {{ $t("triggers.logs.manage.selectActionHint") }}
-        </p>
-        <FormSelect
-          v-model="selectedAction"
-          :options="actionField"
-        />
-        <p
-          v-if="hasMixedStatuses"
-          class="text-muted small mt-2 mb-0"
-        >
-          {{ $t("triggers.logs.manage.mixedStatusHint") }}
-        </p>
-      </div>
+      <FormSelect
+        v-model="selectedAction"
+        :options="actionField"
+      />
     </template>
 
     <template #step-3>
@@ -180,11 +166,6 @@ export default {
           ...this.availableActions,
         ],
       };
-    },
-    hasMixedStatuses() {
-      return this.selectedLogs.length > 0
-        && this.availableActions.length === 1
-        && this.availableActions[0].value === "delete";
     },
     steps() {
       const cfg = BULK_MODES[this.selectedAction];

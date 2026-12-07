@@ -445,11 +445,10 @@ describe("DashboardTriggerLogs", () => {
     await nextTick();
     assert.deepEqual(actionValues(), ["", "cancel", "delete"]);
 
-    // Step 1: mixed selection (Completed + Pending) -> only Delete allowed, mixedStatusHint shown
+    // Step 1: mixed selection (Completed + Pending) -> only Delete allowed
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0], mounted.getSelectTableProps().data[1]];
     await nextTick();
     assert.deepEqual(actionValues(), ["", "delete"]);
-    assert.equal(modalVm.hasMixedStatuses, true);
 
     // Step 1: filter by Assignment ("Essay 1"), Status ("4" = Failed), and Error type ("Timeout error")
     await choose(selectControl("triggerLogsAssignmentSelect"), "Essay 1");
