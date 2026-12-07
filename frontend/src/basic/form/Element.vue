@@ -17,7 +17,7 @@
       >
         <div>
           <label
-            :for="options.key"
+            :for="options.id ?? options.key"
             class="form-label mb-0"
           >{{ translateMaybeKey(options.label) }}</label>
           <FormHelp :help="translateMaybeKey(options.help)" />

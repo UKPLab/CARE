@@ -1,89 +1,21 @@
 <template>
   <div>
     <div class="d-flex align-items-center gap-3 flex-wrap mb-3">
-      <div class="d-flex align-items-center gap-2">
-        <label
-          for="triggerLogsAssignmentSelect"
-          class="mb-0 fw-bold"
-        >
-          {{ $t("triggers.logs.manage.filterAssignments") }}
-        </label>
-        <select
-          id="triggerLogsAssignmentSelect"
-          :value="assignmentFilter"
-          class="form-select form-select-sm w-auto"
-          @change="$emit('update:assignmentFilter', $event.target.value)"
-        >
-          <option value="all">
-            {{ $t("triggers.logs.manage.allAssignments") }}
-          </option>
-          <option
-            v-for="name in assignmentOptions"
-            :key="name"
-            :value="name"
-          >
-            {{ name }}
-          </option>
-        </select>
-      </div>
-
-      <div class="d-flex align-items-center gap-2">
-        <label
-          for="triggerLogsStatusSelect"
-          class="mb-0 fw-bold"
-        >
-          {{ $t("triggers.logs.manage.filterStatus") }}
-        </label>
-        <select
-          id="triggerLogsStatusSelect"
-          :value="statusFilter"
-          class="form-select form-select-sm w-auto"
-          @change="$emit('update:statusFilter', $event.target.value)"
-        >
-          <option value="all">
-            {{ $t("triggers.logs.manage.allStatuses") }}
-          </option>
-          <option
-            v-for="status in statusOptions"
-            :key="status.value"
-            :value="String(status.value)"
-          >
-            {{ status.label }}
-          </option>
-        </select>
-      </div>
-
-      <div class="d-flex align-items-center gap-2">
-        <label
-          for="triggerLogsErrorSelect"
-          class="mb-0 fw-bold"
-        >
-          {{ $t("triggers.logs.manage.filterError") }}
-        </label>
-        <select
-          id="triggerLogsErrorSelect"
-          :value="errorFilter"
-          class="form-select form-select-sm w-auto"
-          @change="$emit('update:errorFilter', $event.target.value)"
-        >
-          <option value="all">
-            {{ $t("triggers.logs.manage.allErrors") }}
-          </option>
-          <option
-            v-if="hasRowsWithoutError"
-            value="none"
-          >
-            {{ $t("triggers.logs.manage.noError") }}
-          </option>
-          <option
-            v-for="errorType in errorOptions"
-            :key="errorType"
-            :value="errorType"
-          >
-            {{ errorType }}
-          </option>
-        </select>
-      </div>
+      <FormSelect
+        :model-value="assignmentFilter"
+        :options="assignmentField"
+        @update:model-value="$emit('update:assignmentFilter', $event)"
+      />
+      <FormSelect
+        :model-value="statusFilter"
+        :options="statusField"
+        @update:model-value="$emit('update:statusFilter', $event)"
+      />
+      <FormSelect
+        :model-value="errorFilter"
+        :options="errorField"
+        @update:model-value="$emit('update:errorFilter', $event)"
+      />
     </div>
 
     <BasicTable
@@ -98,12 +30,13 @@
 </template>
 
 <script>
+import FormSelect from "@/basic/form/Select.vue";
 import BasicTable from "@/basic/Table.vue";
 import { withSearch } from "@/basic/dashboard/constants.js";
 
 export default {
   name: "ManageTriggerLogsSelectStep",
-  components: { BasicTable },
+  components: { BasicTable, FormSelect },
   props: {
     logs: {
       type: Array,
@@ -142,39 +75,52 @@ export default {
     };
   },
   computed: {
-    assignmentOptions() {
+    assignmentField() {
       const names = new Set();
       for (const row of this.logs) {
         if (row.assignmentName && row.assignmentName !== "-") {
           names.add(row.assignmentName);
         }
       }
-      return [...names].sort((a, b) => a.localeCompare(b));
+      return {
+        id: "triggerLogsAssignmentSelect",
+        label: this.$t("triggers.logs.manage.filterAssignments"),
+        options: [
+          { value: "all", name: this.$t("triggers.logs.manage.allAssignments") },
+          ...[...names].sort((a, b) => a.localeCompare(b)).map(name => ({ value: name, name })),
+        ],
+      };
     },
-    statusOptions() {
-      const seen = new Set();
-      const options = [];
-      for (const row of this.logs) {
-        if (row.status == null || seen.has(row.status)) continue;
-        seen.add(row.status);
-        options.push({
-          value: row.status,
-          label: this.statusMaps.keyMapping[row.status] ?? String(row.status),
-        });
-      }
-      return options.sort((a, b) => a.value - b.value);
+    statusField() {
+      const statuses = new Set(this.logs.map(row => row.status).filter(status => status != null));
+      return {
+        id: "triggerLogsStatusSelect",
+        label: this.$t("triggers.logs.manage.filterStatus"),
+        options: [
+          { value: "all", name: this.$t("triggers.logs.manage.allStatuses") },
+          ...[...statuses].sort((a, b) => a - b).map(status => ({
+            value: String(status),
+            name: this.statusMaps.keyMapping[status] ?? String(status),
+          })),
+        ],
+      };
     },
-    hasRowsWithoutError() {
-      return this.logs.some((row) => !row.errorSummary);
-    },
-    errorOptions() {
+    errorField() {
       const errors = new Set();
       for (const row of this.logs) {
         if (row.errorSummary) {
           errors.add(row.errorSummary);
         }
       }
-      return [...errors].sort((a, b) => a.localeCompare(b));
+      const options = [{ value: "all", name: this.$t("triggers.logs.manage.allErrors") }];
+      if (this.logs.some(row => !row.errorSummary)) {
+        options.push({ value: "none", name: this.$t("triggers.logs.manage.noError") });
+      }
+      return {
+        id: "triggerLogsErrorSelect",
+        label: this.$t("triggers.logs.manage.filterError"),
+        options: options.concat([...errors].sort((a, b) => a.localeCompare(b)).map(name => ({ value: name, name }))),
+      };
     },
     filteredLogs() {
       return this.logs.filter((row) => {

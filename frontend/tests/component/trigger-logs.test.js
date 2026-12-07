@@ -224,15 +224,22 @@ function mountTriggerLogs({
     },
   };
 
+  const FormElement = loadModule("basic/form/Element.vue", {
+    translateMaybeKey,
+    FormHelp: { render: () => null },
+  }).default;
+  const FormSelect = loadModule("basic/form/Select.vue", { FormElement, translateMaybeKey }).default;
+
   const ManageTriggerLogsSelectStep = loadModule("components/dashboard/triggers/ManageTriggerLogsSelectStep.vue", {
     BasicTable: BasicTableStub,
+    FormSelect,
     withSearch,
   }).default;
 
   const ManageTriggerLogsModal = loadModule("components/dashboard/triggers/ManageTriggerLogsModal.vue", {
     StepperModal: StepperModalStub,
     ConfirmModal: ConfirmModalStub,
-    BasicForm: BasicFormStub,
+    FormSelect,
     ManageTriggerLogsSelectStep,
     resolveApiMessage,
   }).default;
@@ -283,6 +290,8 @@ function mountTriggerLogs({
   app.use(i18n);
   app.config.globalProperties.$socket = { emit: socketEmit };
   app.config.globalProperties.eventBus = {
+    on() {},
+    off() {},
     emit(event, payload) {
       if (event === "toast") toasts.push(payload);
     },
@@ -408,44 +417,55 @@ describe("DashboardTriggerLogs", () => {
     assert.equal(mounted.isManageModalOpen(), true);
 
     const modalVm = mounted.vm.$refs.manageLogsModal;
+    function selectControl(id) {
+      const control = mounted.container.querySelector(`select#${id}`);
+      assert.ok(control && mounted.container.querySelector(`label[for="${id}"]`));
+      return control;
+    }
+    async function choose(control, value) {
+      control.value = value;
+      control.dispatchEvent(new Event("change", { bubbles: true }));
+      await nextTick();
+    }
+    const actionSelect = selectControl("triggerLogsActionSelect");
+    const actionValues = () => Array.from(actionSelect.options, option => option.value);
+    assert.equal(actionSelect.value, "");
+    assert.equal(actionSelect.options[0].disabled, true);
+
     // Step 1 shows all logs newest-first
     assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [4, 3, 2, 1]);
 
     // Step 1: select Completed log (#4) -> Step 2 dropdown allows Re-run + Delete (not Cancel or Retry)
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
     await nextTick();
-    assert.deepEqual(modalVm.availableActions.map((a) => a.value), ["rerun", "delete"]);
+    assert.deepEqual(actionValues(), ["", "rerun", "delete"]);
 
     // Step 1: select Pending log (#3) -> Step 2 dropdown allows Cancel + Delete (not Retry or Re-run)
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[1]];
     await nextTick();
-    assert.deepEqual(modalVm.availableActions.map((a) => a.value), ["cancel", "delete"]);
+    assert.deepEqual(actionValues(), ["", "cancel", "delete"]);
 
     // Step 1: mixed selection (Completed + Pending) -> only Delete allowed, mixedStatusHint shown
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0], mounted.getSelectTableProps().data[1]];
     await nextTick();
-    assert.deepEqual(modalVm.availableActions.map((a) => a.value), ["delete"]);
+    assert.deepEqual(actionValues(), ["", "delete"]);
     assert.equal(modalVm.hasMixedStatuses, true);
 
     // Step 1: filter by Assignment ("Essay 1"), Status ("4" = Failed), and Error type ("Timeout error")
-    modalVm.assignmentFilter = "Essay 1";
-    modalVm.statusFilter = "4";
-    modalVm.errorFilter = "Timeout error";
-    await nextTick();
+    await choose(selectControl("triggerLogsAssignmentSelect"), "Essay 1");
+    assert.deepEqual(mounted.getSelectTableProps().data.map(row => row.id), [2, 1]);
+    await choose(selectControl("triggerLogsStatusSelect"), "0");
+    assert.equal(mounted.getSelectTableProps().data.length, 0);
+    await choose(selectControl("triggerLogsStatusSelect"), "4");
+    await choose(selectControl("triggerLogsErrorSelect"), "Timeout error");
     assert.deepEqual(mounted.getSelectTableProps().data.map((r) => r.id), [1]);
 
     // Select Failed log (#1) -> Step 2 dropdown allows Retry + Delete (not Cancel or Re-run)
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
     await nextTick();
-    assert.deepEqual(modalVm.availableActions.map((a) => a.value), ["retry", "delete"]);
+    assert.deepEqual(actionValues(), ["", "retry", "delete"]);
 
-    // Step 2 uses a <select> dropdown (not checkboxes)
-    const actionSelect = mounted.container.querySelector("#triggerLogsActionSelect");
-    assert.ok(actionSelect && actionSelect.tagName === "SELECT");
-
-    // Pick Retry from dropdown and submit
-    modalVm.selectedAction = "retry";
-    await nextTick();
+    await choose(actionSelect, "retry");
     modalVm.handleSubmit();
 
     assert.equal(emitted.length, 1);
@@ -462,8 +482,7 @@ describe("DashboardTriggerLogs", () => {
     await nextTick();
     modalVm.selectedLogs = [mounted.getSelectTableProps().data[0]];
     await nextTick();
-    modalVm.selectedAction = "delete";
-    await nextTick();
+    await choose(actionSelect, "delete");
     modalVm.handleSubmit();
     assert.equal(emitted.length, 1, "delete waits for confirmation");
 

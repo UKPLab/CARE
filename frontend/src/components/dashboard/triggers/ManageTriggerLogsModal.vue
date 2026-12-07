@@ -32,31 +32,10 @@
         <p class="text-muted mb-3">
           {{ $t("triggers.logs.manage.selectActionHint") }}
         </p>
-        <label
-          for="triggerLogsActionSelect"
-          class="form-label fw-bold"
-        >
-          {{ $t("triggers.common.action") }}
-        </label>
-        <select
-          id="triggerLogsActionSelect"
+        <FormSelect
           v-model="selectedAction"
-          class="form-select"
-        >
-          <option
-            disabled
-            value=""
-          >
-            {{ $t("triggers.logs.manage.selectActionPlaceholder") }}
-          </option>
-          <option
-            v-for="option in availableActions"
-            :key="option.value"
-            :value="option.value"
-          >
-            {{ option.label }}
-          </option>
-        </select>
+          :options="actionField"
+        />
         <p
           v-if="hasMixedStatuses"
           class="text-muted small mt-2 mb-0"
@@ -99,6 +78,7 @@
 </template>
 
 <script>
+import FormSelect from "@/basic/form/Select.vue";
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import ManageTriggerLogsSelectStep from "./ManageTriggerLogsSelectStep.vue";
@@ -158,6 +138,7 @@ const BULK_MODES = {
 export default {
   name: "ManageTriggerLogsModal",
   components: {
+    FormSelect,
     StepperModal,
     ConfirmModal,
     ManageTriggerLogsSelectStep,
@@ -187,8 +168,18 @@ export default {
         .filter(([, cfg]) => cfg.allowedFor(this.selectedLogs))
         .map(([value, cfg]) => ({
           value,
-          label: this.$t(cfg.labelKey),
+          name: this.$t(cfg.labelKey),
         }));
+    },
+    actionField() {
+      return {
+        id: "triggerLogsActionSelect",
+        label: this.$t("triggers.common.action"),
+        options: [
+          { value: "", name: this.$t("triggers.logs.manage.selectActionPlaceholder"), disabled: true },
+          ...this.availableActions,
+        ],
+      };
     },
     hasMixedStatuses() {
       return this.selectedLogs.length > 0
