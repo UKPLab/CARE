@@ -177,7 +177,7 @@ describe("triggerQueue attempt history", () => {
         ]);
     });
 
-    it("backfills legacy failed attempt on retry, records running cancellations, and resets history on rerun", async () => {
+    it("backfills legacy failed attempt on retry, records running cancellations, and re-runs in place preserving history", async () => {
         const legacyStarted = "2026-12-07T08:00:00.000Z";
         const legacyCompleted = "2026-12-07T08:00:30.000Z";
         const { server: legacyServer, getItem: getLegacy } = createMockServer({
@@ -240,20 +240,51 @@ describe("triggerQueue attempt history", () => {
         await triggerQueue.cancelQueueItem(pendingCancelServer, 13);
         expect(getPendingCancelled().configuration.attempts).toHaveLength(1);
 
-        const { server: rerunServer } = createMockServer({
+        const { server: rerunServer, queueModel: rerunQueueModel, getItem: getRerun } = createMockServer({
             id: 14,
             triggerId: 1,
             userId: 1,
             status: QUEUE_STATUS.COMPLETED,
             attemptCount: 2,
+            startedAt: "2026-12-07T10:00:00.000Z",
+            completedAt: "2026-12-07T10:00:05.000Z",
             configuration: {
                 event: { assignmentId: 5 },
                 action: { foo: "bar" },
                 handler: "nlp_preprocess",
-                attempts: [{ attempt: 1, status: QUEUE_STATUS.FAILED, errorMessage: "Old" }],
+                attempts: [
+                    { attempt: 1, status: QUEUE_STATUS.FAILED, startedAt: null, completedAt: null, errorMessage: "Old" },
+                ],
             },
-        });
+        }, { id: 1, maxRetries: 1, configuration: {} });
         const rerun = await triggerQueue.rerunQueueItem(rerunServer, 14);
-        expect(rerun.configuration.attempts).toEqual([]);
+        expect(rerunQueueModel.add).not.toHaveBeenCalled();
+        expect(rerun.id).toBe(14);
+        expect(rerun.status).toBe(QUEUE_STATUS.PENDING);
+        expect(rerun.configuration.attempts).toEqual([
+            { attempt: 1, status: QUEUE_STATUS.FAILED, startedAt: null, completedAt: null, errorMessage: "Old" },
+            {
+                attempt: 2,
+                status: QUEUE_STATUS.COMPLETED,
+                startedAt: "2026-12-07T10:00:00.000Z",
+                completedAt: "2026-12-07T10:00:05.000Z",
+                errorMessage: null,
+            },
+        ]);
+
+        // After rerun (attempt 3) fails, retriesUsed resets relative to the last completed attempt (2)
+        await rerunServer.db.models.trigger_queue.update({
+            status: QUEUE_STATUS.RUNNING,
+            attemptCount: 3,
+            startedAt: "2026-12-07T10:05:00.000Z",
+        });
+        await triggerQueue.finishQueueItem(rerunServer, 14, 3, {
+            status: QUEUE_STATUS.FAILED,
+            errorMessage: "Rerun failed",
+            completedAt: "2026-12-07T10:05:05.000Z",
+        });
+        await triggerQueue.retryQueueItem(rerunServer, 14);
+        expect(getRerun().status).toBe(QUEUE_STATUS.PENDING);
+        expect(getRerun().configuration.attempts).toHaveLength(3);
     });
 });

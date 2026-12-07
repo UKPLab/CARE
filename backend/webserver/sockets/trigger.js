@@ -145,7 +145,7 @@ class TriggerSocket extends Socket {
     }
 
     /**
-     * Create a new execution from a completed trigger log.
+     * Re-queue a completed trigger log in place while preserving its attempt history.
      *
      * @socketEvent triggerQueueRerun
      * @param {Object} data Must contain `id` (queue item id)
