@@ -34,6 +34,10 @@ modifierKey() {
           : this.$t("assessment.criteria.modCtrl");
     }
   },
+  mounted() {
+    // Remounting (e.g. reopening a collapsed criterion) must fit existing text, not only typed input.
+    this.resize();
+  },
   methods: {
     focus() { this.$refs.textarea?.focus(); },
 getTextareaRows(text) {
