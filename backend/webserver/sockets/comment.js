@@ -1,6 +1,7 @@
 const TranslatableError = require("../../utils/TranslatableError");
 const Socket = require("../Socket.js");
 const {pickObjectAttributeSubset} = require("../../utils/helper/generic");
+const {positiveInt} = require("../../utils/helper/positiveInt");
 
 /**
  * Loading the comments through websocket
@@ -140,7 +141,12 @@ class CommentSocket extends Socket {
      * @throws {Error} Throws an error if the database operation to fetch the comments fails.
      */
     async getCommentsByDocument(data, options) {
-        if (!(await this.checkDocumentAccess(data.documentId))) {
+        // Validate to one id before any query: an array where-value would be read by Sequelize as IN (...).
+        const documentId = positiveInt(data?.documentId);
+        if (documentId === null) {
+            throw new TranslatableError("errors.documents.idRequired");
+        }
+        if (!(await this.checkDocumentAccess(documentId))) {
             throw new TranslatableError("errors.permission.noCommentAccess");
         }
         // Apply study/session visibility on top of document access, using the same rule as PDF export.
@@ -148,10 +154,11 @@ class CommentSocket extends Socket {
         if (!annotationSocket) {
             throw new TranslatableError("errors.permission.noCommentAccess");
         }
-        const visibility = await annotationSocket.getDownloadableAnnotations(data.documentId);
-        const comments = (await this.models['comment'].getAllByKey('documentId', data.documentId))
-            .filter(comment => annotationSocket.canDownloadNote(comment, visibility));
-        this.emit("commentRefresh", comments);
+        const [visibility, comments] = await Promise.all([
+            annotationSocket.getNoteVisibility(documentId),
+            this.models['comment'].getAllByKey('documentId', documentId),
+        ]);
+        this.emit("commentRefresh", comments.filter(comment => annotationSocket.canDownloadNote(comment, visibility)));
     }
 
     init() {
