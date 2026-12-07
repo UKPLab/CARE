@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {afterEach, test} from 'node:test';
+import {Window} from 'happy-dom';
+
+const window = new Window();
+Object.assign(globalThis, {
+    window, document: window.document, Element: window.Element,
+    HTMLElement: window.HTMLElement, SVGElement: window.SVGElement,
+    Node: window.Node, history: window.history,
+});
+const {createApp, compile, nextTick} = await import('vue');
+const cleanups = [];
+afterEach(() => cleanups.splice(0).forEach(cleanup => cleanup()));
+
+function loadOptions(path, stubs = {}) {
+    const source = readFileSync(new URL('../../src/' + path, import.meta.url), 'utf8');
+    const script = source.match(/<script>([\s\S]*?)<\/script>/)[1];
+    const imports = /^import\s+([^'";]+?)\s+from\s+['"][^'"]+['"];?$/gm;
+    const names = [], values = [];
+    for (const [, clause] of script.matchAll(imports)) {
+        for (const name of clause.replace(/[{}]/g, '').split(',').map(s => s.trim()).filter(Boolean)) {
+            names.push(name);
+            values.push(stubs[name] ?? {render: () => null, methods: {open() {}, close() {this.closed = true;}}});
+        }
+    }
+    return new Function(...names, script.replace(imports, '').replace('export default', 'return'))(...values);
+}
+
+function mountLogin() {
+    window.config = {'app.login.guest': 'true'};
+    const source = readFileSync(new URL('../../src/auth/Login.vue', import.meta.url), 'utf8');
+    const requests = [], socketHandlers = {};
+    const socket = {on: (event, cb) => {socketHandlers[event] = cb;}, disconnect() {this.closed = true;}};
+    const stubs = {
+        axios: {post: async (...args) => {requests.push(args); return await response;}},
+        getServerURL: () => 'http://localhost:3000',
+        resolveApiMessage: data => data.message,
+        SocketIO: () => socket,
+    };
+    let response = {status: 401, data: {message: 'Invalid credentials'}};
+    const options = loadOptions('auth/Login.vue', stubs);
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const app = createApp({...options, render: compile(source.match(/<template>([\s\S]*?)<\/template>/)[1])});
+    const route = {name: 'login', query: {redirectedFrom: '/document/example'}};
+    Object.assign(app.config.globalProperties, {
+        $t: key => key, $route: route,
+        $router: {replace() {}, push() {}, go() {}}, eventBus: {emit() {}},
+    });
+    const vm = app.mount(host);
+    cleanups.push(() => {app.unmount(); host.remove();});
+    return {vm, host, requests, socket, socketHandlers, respond: value => {response = value;}};
+}
+
+test('a new invalid submission clears the previous authentication error', async () => {
+    const {vm, host} = mountLogin();
+    vm.formData = {username: 'unverified', password: 'password'};
+    await vm.checkForm();
+    assert.equal(vm.showError, true);
+    vm.formData = {username: 'other', password: ''};
+    await vm.checkForm();
+    await nextTick();
+    assert.equal(vm.showError, false);
+    assert.equal(vm.errorMessage, '');
+    assert.equal(host.querySelector('.text-danger'), null);
+});
+
+test('an unverified-email error clears while the next account is authenticating', async () => {
+    const {vm, respond} = mountLogin();
+    respond({status: 401, data: {emailNotVerified: true, email: 'unverified@example.com', message: 'Verify email'}});
+    vm.formData = {username: 'unverified', password: 'password'};
+    await vm.checkForm();
+    assert.equal(vm.errorMessage, 'Verify email');
+    let finish;
+    respond(new Promise(resolve => {finish = resolve;}));
+    vm.formData.username = 'other';
+    const attempt = vm.checkForm();
+    assert.equal(vm.showError, false);
+    assert.equal(vm.$refs.emailVerificationModal.closed, true);
+    assert.equal(vm.isSubmitting, true);
+    finish({status: 401, data: {message: 'Invalid credentials'}});
+    await attempt;
+    assert.equal(vm.errorMessage, 'Invalid credentials');
+    assert.equal(vm.isSubmitting, false);
+});
+
+test('clearing verification feedback does not queue a hide on an unopened modal', () => {
+    const options = loadOptions('auth/EmailVerificationModal.vue');
+    const modal = {isShown: false, pendingTransition: null, close: () => assert.fail('An unopened modal must stay usable')};
+    const context = {$refs: {emailVerificationModal: modal}};
+    options.methods.close.call(context);
+    let closed = 0;
+    modal.close = () => closed++;
+    modal.pendingTransition = 'show';
+    options.methods.close.call(context);
+    modal.pendingTransition = null;
+    modal.isShown = true;
+    options.methods.close.call(context);
+    assert.equal(closed, 2);
+});

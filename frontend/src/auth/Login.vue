@@ -152,6 +152,13 @@ export default {
     });
   },
   methods: {
+    clearFeedback() {
+      this.showError = false;
+      this.errorMessage = "";
+      this.showSuccess = false;
+      this.successMessage = "";
+      this.$refs.emailVerificationModal.close();
+    },
     handleQueryParams() {
       if (this.$route.query.error) {
         this.showError = true;
@@ -195,6 +202,8 @@ export default {
       this.validity[key] = true;
     },
     async checkForm() {
+      if (this.isSubmitting) return;
+      this.clearFeedback();
       Object.keys(this.validity).map(key => {
         this.validity[key] = true
       })
@@ -242,6 +251,7 @@ export default {
       }
     },
     async login(credentials) {
+      this.clearFeedback();
       const response = await axios.post(getServerURL() + '/auth/login',
           {
             ...credentials,
