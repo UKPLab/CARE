@@ -341,6 +341,7 @@
     "followUpQuestion": "Follow-up question",
     "questionNumber": "Q{number}",
     "question": "Question",
+    "notStarted": "The student did not start this Dialogue.",
     "errors": {
       "requestFailed": "Dialogue request failed",
       "abortFailed": "Failed to stop Dialogue request",
