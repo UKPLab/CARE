@@ -28,7 +28,8 @@
     "cancel": "Cancel",
     "retry": "Retry",
     "rerun": "Re-run",
-    "viewError": "View error message"
+    "viewError": "View error message",
+    "viewHistory": "Attempt history"
   },
   "status": {
     "enabled": "Enabled",
@@ -56,6 +57,12 @@
     "errorMessageTitle": "Error message",
     "deletedTrigger": "<Deleted Trigger>",
     "noErrorMessage": "No error message recorded.",
+    "history": {
+      "title": "Attempt history",
+      "attempt": "Attempt",
+      "completed": "Completed",
+      "empty": "No execution attempts recorded yet."
+    },
     "manage": {
       "button": "Manage logs",
       "title": "Manage trigger logs",

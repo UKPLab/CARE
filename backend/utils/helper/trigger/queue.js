@@ -10,6 +10,44 @@ const NLP_HANDLER = "nlp_preprocess";
 // All workers use this PostgreSQL advisory lock before claiming the singleton NLP service.
 const NLP_CLAIM_LOCK_ID = 73190421;
 
+function toIsoTimestamp(value) {
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? null : value.toISOString();
+    }
+    return typeof value === "string" && value ? value : null;
+}
+
+/**
+ * Returns a copy of a queue configuration with one attempt recorded in `attempts`.
+ *
+ * @param {Object|null|undefined} configuration Existing queue configuration JSONB.
+ * @param {Object} entry Attempt record ({ attempt, status, startedAt, completedAt, errorMessage }).
+ * @returns {Object}
+ */
+function recordAttemptHistory(configuration, entry) {
+    const base = configuration && typeof configuration === "object" ? configuration : {};
+    const existing = Array.isArray(base.attempts) ? base.attempts : [];
+    const attempt = Number(entry?.attempt);
+    if (!Number.isInteger(attempt) || attempt < 1) {
+        return { ...base, attempts: existing };
+    }
+
+    const normalized = {
+        attempt,
+        status: entry.status,
+        startedAt: toIsoTimestamp(entry.startedAt),
+        completedAt: toIsoTimestamp(entry.completedAt),
+        errorMessage: entry.errorMessage ?? null,
+    };
+    const filtered = existing.filter((item) => Number(item?.attempt) !== attempt);
+    filtered.push(normalized);
+    filtered.sort((a, b) => Number(a.attempt) - Number(b.attempt));
+    return {
+        ...base,
+        attempts: filtered,
+    };
+}
+
 /**
  * Creates a pending queue item for one matched trigger.
  *
@@ -28,6 +66,7 @@ async function createQueueItem(server, trigger, context, options = {}) {
             event: context,
             action: trigger.configuration?.action || {},
             handler: trigger.action?.configuration?.handler || null,
+            attempts: [],
         },
         errorMessage: null,
         attemptCount: 0,
@@ -161,7 +200,23 @@ async function claimQueueItem(server, item, trigger = null, handlerName = null) 
  * @returns {Promise<Object|undefined>} Latest queue item.
  */
 async function finishQueueItem(server, queueItemId, attemptCount, data) {
-    await server.db.models[QUEUE_TABLE].update(data, {
+    const current = await getQueueItem(server, queueItemId);
+    const updateData = { ...data };
+    if (
+        current
+        && current.status === QUEUE_STATUS.RUNNING
+        && Number(current.attemptCount) === Number(attemptCount)
+    ) {
+        updateData.configuration = recordAttemptHistory(current.configuration, {
+            attempt: Number(attemptCount),
+            status: data.status,
+            startedAt: current.startedAt,
+            completedAt: data.completedAt ?? null,
+            errorMessage: data.errorMessage ?? null,
+        });
+    }
+
+    await server.db.models[QUEUE_TABLE].update(updateData, {
         where: {
             id: queueItemId,
             status: QUEUE_STATUS.RUNNING,
@@ -214,12 +269,30 @@ async function retryQueueItem(server, queueItemId, options = {}) {
         throw new TranslatableError("errors.triggers.maxRetriesReached");
     }
 
-    const [updatedCount] = await server.db.models[QUEUE_TABLE].update({
+    const updatePayload = {
         status: QUEUE_STATUS.PENDING,
         errorMessage: null,
         startedAt: null,
         completedAt: null,
-    }, {
+    };
+    const previousAttempt = Number(item.attemptCount || 0);
+    const recordedAttempts = Array.isArray(item.configuration?.attempts)
+        ? item.configuration.attempts
+        : [];
+    if (
+        previousAttempt > 0
+        && !recordedAttempts.some((entry) => Number(entry?.attempt) === previousAttempt)
+    ) {
+        updatePayload.configuration = recordAttemptHistory(item.configuration, {
+            attempt: previousAttempt,
+            status: item.status,
+            startedAt: item.startedAt,
+            completedAt: item.completedAt,
+            errorMessage: item.errorMessage ?? null,
+        });
+    }
+
+    const [updatedCount] = await server.db.models[QUEUE_TABLE].update(updatePayload, {
         where: { id: item.id, status: { [Op.in]: retryableStatuses } },
         transaction: options.transaction,
     });
@@ -262,6 +335,7 @@ async function rerunQueueItem(server, queueItemId, options = {}) {
             event: persistedConfig.event || {},
             action: persistedConfig.action || {},
             handler: persistedConfig.handler || null,
+            attempts: [],
         },
         errorMessage: null,
         attemptCount: 0,
@@ -290,10 +364,22 @@ async function cancelQueueItem(server, queueItemId, options = {}) {
         throw new TranslatableError("errors.triggers.cancelInvalidStatus");
     }
 
-    const [updatedCount] = await server.db.models[QUEUE_TABLE].update({
+    const completedAt = new Date();
+    const updatePayload = {
         status: QUEUE_STATUS.CANCELLED,
-        completedAt: new Date(),
-    }, {
+        completedAt,
+    };
+    if (item.status === QUEUE_STATUS.RUNNING && Number(item.attemptCount || 0) > 0) {
+        updatePayload.configuration = recordAttemptHistory(item.configuration, {
+            attempt: Number(item.attemptCount),
+            status: QUEUE_STATUS.CANCELLED,
+            startedAt: item.startedAt,
+            completedAt,
+            errorMessage: item.errorMessage ?? null,
+        });
+    }
+
+    const [updatedCount] = await server.db.models[QUEUE_TABLE].update(updatePayload, {
         where: {
             id: queueItemId,
             status: { [Op.in]: cancellableStatuses },
@@ -309,6 +395,7 @@ async function cancelQueueItem(server, queueItemId, options = {}) {
 }
 
 module.exports = {
+    recordAttemptHistory,
     createQueueItem,
     getQueueItem,
     getPendingQueueItems,

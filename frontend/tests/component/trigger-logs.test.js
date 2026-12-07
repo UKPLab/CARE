@@ -240,19 +240,22 @@ function mountTriggerLogs({
     TableSearch,
   }).default;
 
-  const ManageTriggerLogsModal = loadModule("components/dashboard/triggers/ManageTriggerLogsModal.vue", {
-    BasicDetails: loadModule("basic/Details.vue", { translateMaybeKey }).default,
-    BasicTable: {
-      props: ["columns", "data", "options"],
-      render() {
-        return h("table", { class: "review-table" }, [
-          h("thead", h("tr", this.columns.map(column => h("th", column.name)))),
-          h("tbody", this.data.map(row => h("tr", this.columns.map(column =>
-            h("td", column.typeOptions?.keyMapping[row[column.key]] ?? row[column.key])
-          )))),
-        ]);
-      },
+  const BasicDetails = loadModule("basic/Details.vue", { translateMaybeKey }).default;
+  const PlainTableStub = {
+    props: ["columns", "data", "options"],
+    render() {
+      return h("table", { class: "review-table" }, [
+        h("thead", h("tr", this.columns.map(column => h("th", column.name)))),
+        h("tbody", this.data.map(row => h("tr", this.columns.map(column =>
+          h("td", column.typeOptions?.keyMapping[row[column.key]] ?? row[column.key])
+        )))),
+      ]);
     },
+  };
+
+  const ManageTriggerLogsModal = loadModule("components/dashboard/triggers/ManageTriggerLogsModal.vue", {
+    BasicDetails,
+    BasicTable: PlainTableStub,
     StepperModal: StepperModalStub,
     FormSelect,
     ManageTriggerLogsSelectStep,
@@ -264,6 +267,31 @@ function mountTriggerLogs({
     translateMaybeKey,
   });
 
+  let historyModalOpen = false;
+  const HistoryModalWrapperStub = {
+    props: ["name", "size"],
+    methods: {
+      open() { historyModalOpen = true; },
+      close() { historyModalOpen = false; },
+    },
+    render() {
+      return h("div", { class: "history-modal-stub" }, [
+        this.$slots.title?.(),
+        this.$slots.body?.(),
+      ]);
+    },
+  };
+
+  const TriggerLogHistoryModal = loadModule("components/dashboard/triggers/TriggerLogHistoryModal.vue", {
+    BasicButton: BasicButtonStub,
+    BasicDetails,
+    BasicModal: HistoryModalWrapperStub,
+    BasicTable: PlainTableStub,
+    Loading: LoadingStub,
+    resolveApiMessage,
+    buildAttemptHistoryRows: triggerLogHelpers.buildAttemptHistoryRows,
+  }).default;
+
   const TriggerLogs = loadModule("components/dashboard/TriggerLogs.vue", {
     DashboardListPage: DashboardListPageStub,
     dashboardRowButton,
@@ -274,6 +302,7 @@ function mountTriggerLogs({
     ConfirmModal: ConfirmModalStub,
     Loading: LoadingStub,
     ManageTriggerLogsModal,
+    TriggerLogHistoryModal,
     ...triggerLogHelpers,
     resolveApiMessage,
   }).default;
@@ -320,6 +349,7 @@ function mountTriggerLogs({
     getListProps: () => capturedListProps,
     getSelectTableProps: () => capturedSelectTableProps,
     isErrorModalOpen: () => errorModalOpen,
+    isHistoryModalOpen: () => historyModalOpen,
     isManageModalOpen: () => manageModalOpen,
     toasts,
     unmount() {
@@ -391,8 +421,10 @@ describe("DashboardTriggerLogs", () => {
     );
     assert.deepEqual(
       props.buttons.map((b) => b.action),
-      ["cancel", "retry", "rerun", "viewError"]
+      ["cancel", "retry", "rerun", "viewError", "viewHistory"]
     );
+    const historyBtn = props.buttons.find((b) => b.action === "viewHistory");
+    assert.equal(historyBtn.filter, undefined);
     assert.deepEqual(props.data.map((r) => r.id), [2, 3, 1]);
     assert.equal(props.data[0].assignmentName, "Essay 2");
     assert.equal(props.data[0].userDisplay, "alice (42)");
@@ -512,5 +544,134 @@ describe("DashboardTriggerLogs", () => {
     await nextTick();
     assert.equal(mounted.isManageModalOpen(), false);
     assert.equal(mounted.toasts[0].variant, "success");
+  });
+
+  it("opens attempt history from row manage actions for succeeded or failed logs and shows all previous attempt errors", async () => {
+    const emitted = [];
+    mounted = mountTriggerLogs({
+      triggers: [{ id: 1, name: "AI Preprocess", deleted: false }],
+      assignments: [{ id: 10, name: "Essay 1" }],
+      users: [{ id: 42, userName: "alice" }],
+      queueItems: [
+        {
+          id: 50,
+          triggerId: 1,
+          status: 2,
+          attemptCount: 3,
+          startedAt: "2026-12-07T10:10:00.000Z",
+          completedAt: "2026-12-07T10:10:05.000Z",
+          errorMessage: null,
+          createdAt: "2026-12-07T10:00:00.000Z",
+          configuration: {
+            event: { assignmentId: 10, userId: 42 },
+            attempts: [
+              {
+                attempt: 1,
+                status: 4,
+                startedAt: "2026-12-07T10:00:00.000Z",
+                completedAt: "2026-12-07T10:00:10.000Z",
+                errorMessage: JSON.stringify({ key: "errors.triggers.executionTimedOut", params: {} }),
+              },
+              {
+                attempt: 2,
+                status: 4,
+                startedAt: "2026-12-07T10:05:00.000Z",
+                completedAt: "2026-12-07T10:05:02.000Z",
+                errorMessage: "NLP crashed on attempt 2",
+              },
+              {
+                attempt: 3,
+                status: 2,
+                startedAt: "2026-12-07T10:10:00.000Z",
+                completedAt: "2026-12-07T10:10:05.000Z",
+                errorMessage: null,
+              },
+            ],
+          },
+        },
+        {
+          id: 51,
+          triggerId: 1,
+          status: 1,
+          attemptCount: 2,
+          startedAt: "2026-12-07T10:15:00.000Z",
+          completedAt: null,
+          errorMessage: null,
+          createdAt: "2026-12-07T10:11:00.000Z",
+          configuration: {
+            event: { assignmentId: 10, userId: 42 },
+            attempts: [
+              {
+                attempt: 1,
+                status: 4,
+                startedAt: "2026-12-07T10:11:00.000Z",
+                completedAt: "2026-12-07T10:11:04.000Z",
+                errorMessage: "Initial network failure",
+              },
+            ],
+          },
+        },
+      ],
+      socketEmit(event, payload, cb) {
+        emitted.push({ event, payload, cb });
+      },
+    });
+
+    // Completed log (#50) still exposes full attempt history including prior errors
+    const completedRow = mounted.getListProps().data.find((r) => r.id === 50);
+    mounted.vm.onAction({ action: "viewHistory", params: completedRow });
+    await nextTick();
+
+    assert.equal(mounted.isHistoryModalOpen(), true);
+    assert.equal(emitted.length, 1);
+    assert.equal(emitted[0].event, "triggerQueueGetDetails");
+    assert.deepEqual(emitted[0].payload, { id: 50 });
+
+    emitted[0].cb({
+      success: true,
+      data: {
+        item: completedRow,
+        trigger: { id: 1, name: "AI Preprocess", deleted: false },
+      },
+    });
+    await nextTick();
+
+    const readRows = () => Array.from(
+      mounted.container.querySelectorAll(".history-modal-stub table tbody tr"),
+      (tr) => Array.from(tr.querySelectorAll("td"), (td) => td.textContent.trim())
+    );
+    const completedHistory = readRows();
+    assert.equal(completedHistory.length, 3);
+    assert.equal(completedHistory[0][0], "3");
+    assert.equal(completedHistory[0][1], "Completed");
+    assert.equal(completedHistory[0][4], "-");
+    assert.equal(completedHistory[1][0], "2");
+    assert.equal(completedHistory[1][1], "Failed");
+    assert.equal(completedHistory[1][4], "NLP crashed on attempt 2");
+    assert.equal(completedHistory[2][0], "1");
+    assert.equal(completedHistory[2][1], "Failed");
+    assert.equal(completedHistory[2][4], "The trigger execution timed out.");
+
+    // In-progress attempt (#51) shows both the running attempt 2 and prior failed attempt 1
+    const runningRow = mounted.getListProps().data.find((r) => r.id === 51);
+    mounted.vm.onAction({ action: "viewHistory", params: runningRow });
+    await nextTick();
+    emitted[1].cb({
+      success: true,
+      data: {
+        item: runningRow,
+        trigger: { id: 1, name: "AI Preprocess", deleted: false },
+      },
+    });
+    await nextTick();
+
+    const runningHistory = readRows();
+    assert.equal(runningHistory.length, 2);
+    assert.equal(runningHistory[0][0], "2");
+    assert.equal(runningHistory[0][1], "Running");
+    assert.equal(runningHistory[0][4], "-");
+    assert.equal(runningHistory[1][0], "1");
+    assert.equal(runningHistory[1][1], "Failed");
+    assert.equal(runningHistory[1][4], "Initial network failure");
   });
 });

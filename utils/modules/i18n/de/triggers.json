@@ -28,7 +28,8 @@
     "cancel": "Abbrechen",
     "retry": "Erneut versuchen",
     "rerun": "Erneut ausführen",
-    "viewError": "Fehlermeldung anzeigen"
+    "viewError": "Fehlermeldung anzeigen",
+    "viewHistory": "Versuchsverlauf"
   },
   "status": {
     "enabled": "Aktiviert",
@@ -56,6 +57,12 @@
     "errorMessageTitle": "Fehlermeldung",
     "deletedTrigger": "<Gelöschter Trigger>",
     "noErrorMessage": "Es wurde keine Fehlermeldung aufgezeichnet.",
+    "history": {
+      "title": "Versuchsverlauf",
+      "attempt": "Versuch",
+      "completed": "Abgeschlossen",
+      "empty": "Noch keine Ausführungsversuche aufgezeichnet."
+    },
     "manage": {
       "button": "Protokolle verwalten",
       "title": "Trigger-Protokolle verwalten",

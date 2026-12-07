@@ -24,6 +24,11 @@
     :status-maps="statusMaps"
   />
 
+  <TriggerLogHistoryModal
+    ref="historyModal"
+    :status-maps="statusMaps"
+  />
+
   <BasicModal
     ref="errorModal"
     name="trigger-queue-error"
@@ -55,6 +60,7 @@ import BasicForm from "@/basic/Form.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import Loading from "@/basic/Loading.vue";
 import ManageTriggerLogsModal from "./triggers/ManageTriggerLogsModal.vue";
+import TriggerLogHistoryModal from "./triggers/TriggerLogHistoryModal.vue";
 import {
   compareLogsNewestFirst,
   enrichTriggerLogRow,
@@ -73,6 +79,7 @@ export default {
     ConfirmModal,
     Loading,
     ManageTriggerLogsModal,
+    TriggerLogHistoryModal,
   },
   data() {
     return {
@@ -136,6 +143,11 @@ export default {
           modal: "error",
           errorToast: { title: this.$t("triggers.errors.detailsTitle") },
         }, "danger"),
+        dashboardRowButton("clock-history", {
+          title: this.$t("triggers.actions.viewHistory"),
+          action: "viewHistory",
+          handler: "historyModal",
+        }),
       ];
     },
     errorModalTitle() {
@@ -162,41 +174,22 @@ export default {
       return this.queueStatuses.map((s) => ({ key: s.value, name: s.label }));
     },
     assignmentFilterOptions() {
-      const names = new Set();
-      for (const row of this.logs) {
-        if (row.assignmentName && row.assignmentName !== "-") {
-          names.add(row.assignmentName);
-        }
-      }
-      return [...names]
-        .sort((a, b) => a.localeCompare(b))
-        .map((name) => ({ key: name, name }));
+      const names = new Set(this.logs.map((r) => r.assignmentName).filter((n) => n && n !== "-"));
+      return [...names].sort((a, b) => a.localeCompare(b)).map((name) => ({ key: name, name }));
     },
     columns() {
+      const statusTypeOptions = {
+        keyMapping: this.statusMaps.keyMapping,
+        classMapping: this.statusMaps.classMapping,
+      };
       return [
         { name: this.$t("triggers.common.trigger"), key: "triggerName" },
-        {
-          name: this.$t("triggers.logs.assignment"),
-          key: "assignmentName",
-          filter: this.assignmentFilterOptions,
-        },
+        { name: this.$t("triggers.logs.assignment"), key: "assignmentName", filter: this.assignmentFilterOptions },
         { name: this.$t("triggers.logs.user"), key: "userDisplay" },
-        { name: this.$t("triggers.common.status"), key: "status", type: "badge", badgeFrom: "statuses" },
+        { name: this.$t("triggers.common.status"), key: "status", type: "badge", filter: this.statusFilterOptions, typeOptions: statusTypeOptions },
         { name: this.$t("triggers.logs.attempts"), key: "attemptCount" },
         { name: this.$t("triggers.logs.started"), key: "startedAt", type: "datetime" },
-      ].map((col) => {
-        if (col.type === "badge" && col.badgeFrom === "statuses") {
-          return {
-            ...col,
-            filter: this.statusFilterOptions,
-            typeOptions: {
-              keyMapping: this.statusMaps.keyMapping,
-              classMapping: this.statusMaps.classMapping,
-            },
-          };
-        }
-        return { ...col };
-      });
+      ];
     },
     buttons() {
       return this.manageActions.map(
@@ -237,6 +230,11 @@ export default {
     onAction(data) {
       const row = data.params;
       const actionDef = this.manageActionsByAction[data.action];
+
+      if (actionDef.handler === "historyModal") {
+        this.$refs.historyModal.open(row);
+        return;
+      }
 
       if (actionDef.handler === "errorModal") {
         this.errorFormData = null;

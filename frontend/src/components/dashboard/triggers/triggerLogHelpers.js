@@ -90,3 +90,48 @@ export function enrichTriggerLogRow(item, { triggersById, assignmentsById, users
 
   return row;
 }
+
+/**
+ * Builds newest-first attempt history rows for a trigger_queue entry, combining persisted
+ * `configuration.attempts` with an in-progress or legacy current attempt when not yet recorded.
+ *
+ * @param {Object|null|undefined} item Raw trigger_queue row.
+ * @returns {Array<Object>}
+ */
+export function buildAttemptHistoryRows(item) {
+  if (!item) return [];
+  const byAttempt = new Map();
+  const recorded = Array.isArray(item.configuration?.attempts)
+    ? item.configuration.attempts
+    : [];
+
+  for (const entry of recorded) {
+    const attempt = Number(entry?.attempt);
+    if (!Number.isInteger(attempt) || attempt < 1) continue;
+    byAttempt.set(attempt, {
+      attempt,
+      status: entry.status,
+      startedAt: entry.startedAt ?? null,
+      completedAt: entry.completedAt ?? null,
+      errorMessage: entry.errorMessage ?? null,
+    });
+  }
+
+  const currentAttempt = Number(item.attemptCount || 0);
+  if (currentAttempt > 0 && !byAttempt.has(currentAttempt)) {
+    byAttempt.set(currentAttempt, {
+      attempt: currentAttempt,
+      status: item.status,
+      startedAt: item.startedAt ?? null,
+      completedAt: item.completedAt ?? null,
+      errorMessage: item.errorMessage ?? null,
+    });
+  }
+
+  return [...byAttempt.values()]
+    .sort((a, b) => b.attempt - a.attempt)
+    .map((entry) => ({
+      ...entry,
+      errorDisplay: resolveStoredTriggerError(entry.errorMessage, "-"),
+    }));
+}

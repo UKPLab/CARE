@@ -28,7 +28,8 @@
         "cancel": "Annuler",
         "retry": "Réessayer",
         "rerun": "Relancer",
-        "viewError": "Afficher le message d'erreur"
+        "viewError": "Afficher le message d'erreur",
+        "viewHistory": "Historique des tentatives"
     },
     "status": {
         "enabled": "Activé",
@@ -56,6 +57,12 @@
         "errorMessageTitle": "Message d'erreur",
         "deletedTrigger": "<Déclencheur supprimé>",
         "noErrorMessage": "Aucun message d'erreur enregistré.",
+        "history": {
+            "title": "Historique des tentatives",
+            "attempt": "Tentative",
+            "completed": "Terminé",
+            "empty": "Aucune tentative d'exécution enregistrée pour le moment."
+        },
         "manage": {
             "button": "Gérer les rapports",
             "title": "Gérer les rapports des déclencheurs",
