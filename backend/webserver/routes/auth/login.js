@@ -12,6 +12,41 @@ const { relevantFields } = require('../../auth/utils');
 function registerLoginRoutes(server, helpers) {
     const { shared, twoFactor } = helpers;
 
+    async function completeLocalLogin(req, res, user) {
+        const emailVerificationEnabled = String(await server.db.models['setting'].get('app.register.emailVerification')) === 'true';
+        if (emailVerificationEnabled && !user.emailVerified) {
+            return res.status(401).json({
+                message: 'auth.api.emailNotVerifiedBeforeLogin',
+                emailNotVerified: true,
+                email: user.email,
+            });
+        }
+
+        const handled = await twoFactor.startTwoFactorLogin(req, res, user.id, { mode: 'json', loginMethod: 'local' });
+        if (handled) return;
+
+        shared.addLoginMethod(user, 'local');
+        return shared.finalizeLogin(req, res, user, { mode: 'json' });
+    }
+
+    /** Public guest entrypoint. The account password never leaves the server. */
+    server.app.post('/auth/login/guest', async (req, res) => {
+        if ((await server.db.models['setting'].get('app.login.guest')) !== 'true') {
+            return res.status(403).json({ message: 'auth.api.failedToLogin' });
+        }
+
+        const guest = await server.db.models['user'].findOne({
+            where: { userName: 'guest', deleted: false },
+            raw: true,
+        });
+        if (!guest) {
+            return res.status(401).json({ message: 'auth.api.incorrectUsernameOrPassword' });
+        }
+
+        shared.setPostLoginRedirectPath(req, req.body?.redirectedFrom);
+        return completeLocalLogin(req, res, relevantFields(guest));
+    });
+
     /**
      * Local username/password login route.
      */
@@ -28,20 +63,7 @@ function registerLoginRoutes(server, helpers) {
                 return res.status(401).send(info);
             }
 
-            const emailVerificationEnabled = String(await server.db.models['setting'].get('app.register.emailVerification')) === 'true';
-            if (emailVerificationEnabled && !user.emailVerified) {
-                return res.status(401).json({
-                    message: 'auth.api.emailNotVerifiedBeforeLogin',
-                    emailNotVerified: true,
-                    email: user.email,
-                });
-            }
-
-            const twoFactorHandled = await twoFactor.startTwoFactorLogin(req, res, user.id, { mode: 'json', loginMethod: 'local' });
-            if (twoFactorHandled) return;
-
-            shared.addLoginMethod(user, 'local');
-            return shared.finalizeLogin(req, res, user, { mode: 'json' });
+            return completeLocalLogin(req, res, user);
         })(req, res, next);
     });
 

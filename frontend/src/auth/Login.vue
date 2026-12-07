@@ -248,11 +248,10 @@ export default {
       this.$router.push({name: "register", query: {redirectedFrom: this.$route.query.redirectedFrom}});
     },
     async login_guest() {
+      if (this.isSubmitting) return;
+      this.isSubmitting = true;
       try {
-        const loginResult = await this.login({
-          username: "guest",
-          password: "guestguest",
-        });
+        const loginResult = await this.login({}, '/auth/login/guest');
 
         if (loginResult?.completedLogin) {
           await this.$router.go(0);
@@ -261,22 +260,24 @@ export default {
       } catch (error) {
         this.showError = true;
         this.errorMessage = error;
+      } finally {
+        this.isSubmitting = false;
       }
     },
-    async login(credentials) {
+    async login(credentials, endpoint = '/auth/login') {
       this.clearFeedback();
-      const response = await axios.post(getServerURL() + '/auth/login',
+      const response = await axios.post(getServerURL() + endpoint,
           {
             ...credentials,
             redirectedFrom: this.$route.query.redirectedFrom,
           },
           {
             validateStatus: function (status) {
-              return status === 200 || status === 400 || status === 401;
+              return status === 200 || status === 400 || status === 401 || status === 403;
             },
             withCredentials: true
           });
-      if (response.status === 400 || response.status === 401) {
+      if (response.status !== 200) {
         // Check if the error is due to unverified email
         if (response.data.emailNotVerified) {
           this.showEmailVerificationModal(response.data.email);

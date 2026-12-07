@@ -85,6 +85,14 @@ test('an unverified-email error clears while the next account is authenticating'
     assert.equal(vm.isSubmitting, false);
 });
 
+test('guest login uses its own endpoint without sending a password', async () => {
+    const {vm, requests, respond} = mountLogin();
+    respond({status: 200, data: {user: {id: 2}}});
+    await vm.login_guest();
+    assert.equal(requests[0][0], 'http://localhost:3000/auth/login/guest');
+    assert.deepEqual(requests[0][1], {redirectedFrom: '/document/example'});
+});
+
 test('guest availability updates the rendered button and disconnects on unmount', async () => {
     const {host, socketHandlers, socket} = mountLogin();
     assert.equal(typeof socketHandlers.guestLogin, 'function');
@@ -96,6 +104,17 @@ test('guest availability updates the rendered button and disconnects on unmount'
     assert.equal(host.textContent.includes('auth.loginAsGuest'), true);
     cleanups.pop()();
     assert.equal(socket.closed, true);
+});
+
+test('a guest two-factor challenge keeps the login incomplete', async () => {
+    const {vm, respond} = mountLogin();
+    const destinations = [];
+    vm.$router.push = destination => destinations.push(destination);
+    vm.$router.go = () => assert.fail('2FA must complete before reloading');
+    respond({status: 200, data: {requiresTwoFactor: true, method: 'totp'}});
+    await vm.login_guest();
+    assert.equal(destinations[0].name, '2fa-verify-totp');
+    assert.equal(vm.isSubmitting, false);
 });
 
 test('clearing verification feedback does not queue a hide on an unopened modal', () => {
