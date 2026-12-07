@@ -2006,22 +2006,28 @@ For HTML documents, it fetches and combines draft edits with the existing conten
 
 <dl class="js function">
 <dt class="sig sig-object js" id="DocumentSocket.getDocumentData">
-<span class="sig-prename descclassname"><span class="n"><span class="pre">DocumentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">getDocumentData</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#DocumentSocket.getDocumentData" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="n"><span class="pre">DocumentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">getDocumentData</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options={}</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#DocumentSocket.getDocumentData" title="Link to this definition"></a></dt>
 <dd><p>Retrieve document data for a particular document/study_session/study_step from the document_data table.</p>
+<p>Validates document access, session read permission (owner, study creator, assignment owner after
+study closure or session finish, full-study-access reviewer, or admin), and step-document-session consistency.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Arguments<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<strong>Object</strong>) – The data payload containing the retrieval parameters.</p></li>
 <li><p><strong>data.documentId</strong> (<strong>number</strong>) – The ID of the associated document.</p></li>
-<li><p><strong>data.studySessionId</strong> (<strong>number</strong>) – The ID of the associated study session.</p></li>
-<li><p><strong>data.studyStepId</strong> (<strong>number</strong>) – The ID of the associated study step.</p></li>
-<li><p><strong>data.key</strong> (<strong>string</strong>) – The key for the data being retrieved (e.g., ‘assessment_results’).</p></li>
+<li><p><strong>data.studySessionId</strong> (<strong>number|null</strong>) – The ID of the associated study session.</p></li>
+<li><p><strong>data.studyStepId</strong> (<strong>number|null</strong>) – The ID of the associated study step.</p></li>
+<li><p><strong>data.key</strong> (<strong>string|null</strong>) – Optional key filter for the data being retrieved (e.g., ‘assessment_results’).</p></li>
+<li><p><strong>data.partialMatch</strong> (<strong>boolean</strong>) – Whether to match <cite>key</cite> by prefix.</p></li>
 <li><p><strong>options</strong> (<strong>Object</strong>) – Additional configuration for the operation.</p></li>
 <li><p><strong>options.transaction</strong> (<strong>Object</strong>) – A Sequelize DB transaction object to ensure atomicity.</p></li>
 </ul>
 </dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>Promise.&lt;Object&gt;</strong> – A promise that resolves with the retrieved <cite>document_data</cite> record object from the database.</p>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>TranslatableError|Error</strong> – When input fields are invalid, referenced entities or files are missing, or the caller lacks read access.</p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Promise.&lt;Object&gt;</strong> – A promise that resolves with a key/value map of matching <cite>document_data</cite> rows.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2096,6 +2102,28 @@ Review both methods when changing visibility; their policies are not yet unified
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><strong>Promise.&lt;void&gt;</strong> – A promise that resolves (with no value) once the document is being tracked.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="js function">
+<dt class="sig sig-object js" id="DocumentSocket.parseDocumentDataContext">
+<span class="sig-prename descclassname"><span class="n"><span class="pre">DocumentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">parseDocumentDataContext</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#DocumentSocket.parseDocumentDataContext" title="Link to this definition"></a></dt>
+<dd><p>Parse and validate document, optional study session, and optional study step identifiers for document_data handlers.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Arguments<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<strong>Object</strong>) – Incoming socket payload.</p></li>
+<li><p><strong>data.documentId</strong> (<strong>number</strong>) – The ID of the associated document.</p></li>
+<li><p><strong>data.studySessionId</strong> (<strong>number|null</strong>) – Optional ID of the associated study session.</p></li>
+<li><p><strong>data.studyStepId</strong> (<strong>number|null</strong>) – Optional ID of the associated study step.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>TranslatableError</strong> – When <cite>documentId</cite> is missing/invalid or optional IDs are not positive integers.</p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Object</strong> – Normalized identifiers.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -2249,23 +2277,28 @@ annotations and comments on the document are removed.</p>
 
 <dl class="js function">
 <dt class="sig sig-object js" id="DocumentSocket.saveData">
-<span class="sig-prename descclassname"><span class="n"><span class="pre">DocumentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">saveData</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#DocumentSocket.saveData" title="Link to this definition"></a></dt>
+<span class="sig-prename descclassname"><span class="n"><span class="pre">DocumentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">saveData</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options={}</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#DocumentSocket.saveData" title="Link to this definition"></a></dt>
 <dd><p>Save additional document data for a particular document/study_session/study_step like the nlpResults, links etc., to the document_data table.</p>
+<p>Validates document access, session ownership (or admin for document-level / cross-session writes),
+step-document-session consistency, and row ownership before upserting.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Arguments<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>data</strong> (<strong>Object</strong>) – The data payload to be saved.</p></li>
 <li><p><strong>data.documentId</strong> (<strong>number</strong>) – The ID of the associated document.</p></li>
-<li><p><strong>data.studySessionId</strong> (<strong>number</strong>) – The ID of the associated study session.</p></li>
-<li><p><strong>data.studyStepId</strong> (<strong>number</strong>) – The ID of the associated study step.</p></li>
+<li><p><strong>data.studySessionId</strong> (<strong>number|null</strong>) – The ID of the associated study session.</p></li>
+<li><p><strong>data.studyStepId</strong> (<strong>number|null</strong>) – The ID of the associated study step.</p></li>
 <li><p><strong>data.key</strong> (<strong>string</strong>) – The key for the data being stored (e.g., ‘nlpResults’).</p></li>
 <li><p><strong>data.value</strong> (<strong>any</strong>) – The value to be stored, which can be any serializable type.</p></li>
 <li><p><strong>options</strong> (<strong>Object</strong>) – Additional configuration for the operation.</p></li>
 <li><p><strong>options.transaction</strong> (<strong>Object</strong>) – A Sequelize DB transaction object to ensure atomicity.</p></li>
 </ul>
 </dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>Promise.&lt;Object&gt;</strong> – A promise that resolves with the upserted <cite>document_data</cite> record object from the database.</p>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>TranslatableError|Error</strong> – When input fields are invalid, referenced entities are missing/deleted/mismatched, or the caller lacks document, session, or row-overwrite permission.</p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p></p>
 </dd>
 </dl>
 </dd></dl>
@@ -2494,6 +2527,30 @@ Unified check for: 1) database record exists  2) user has access  3) file exists
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>Promise.&lt;Object&gt;</strong> – - validated document object</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="js function">
+<dt class="sig sig-object js" id="DocumentSocket.validateDocumentDataStep">
+<span class="sig-prename descclassname"><span class="n"><span class="pre">DocumentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">validateDocumentDataStep</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">params</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#DocumentSocket.validateDocumentDataStep" title="Link to this definition"></a></dt>
+<dd><p>Validate step existence, step-document match, and session-study consistency for document_data access.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Arguments<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>params</strong> (<strong>Object</strong>) – Validation parameters.</p></li>
+<li><p><strong>params.documentId</strong> (<strong>number</strong>) – Normalized document ID.</p></li>
+<li><p><strong>params.studySession</strong> (<strong>Object|null</strong>) – Loaded study session record, or null.</p></li>
+<li><p><strong>params.studyStepId</strong> (<strong>number|null</strong>) – Normalized study step ID, or null.</p></li>
+<li><p><strong>params.allowUnsteppedAnyDoc</strong> (<strong>boolean</strong>) – Whether privileged callers may omit <cite>studyStepId</cite> for any accessible document.</p></li>
+<li><p><strong>params.queryOptions</strong> (<strong>Object</strong>) – Sequelize query options (e.g. transaction).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>TranslatableError|Error</strong> – When the step is missing/deleted, mismatches the document or session study, or an unstepped session query targets an unrelated document.</p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Promise.&lt;void&gt;</strong> – Resolves when the step/document/session relationship is valid.</p>
 </dd>
 </dl>
 </dd></dl>
