@@ -92,7 +92,8 @@
             "rerunTitle": "Relances en file d'attente",
             "rerunMessage": "{count} rapport(s) de déclencheur mis en file d'attente pour relance.",
             "rerunFinishedTitle": "Relance terminée",
-            "noneRerun": "Aucun rapport de déclencheur n'a été relancé."
+            "noneRerun": "Aucun rapport de déclencheur n'a été relancé.",
+            "partialMessage": "{count} sur {total} rapports de déclencheur traités, {failed} échoué(s)."
         }
     },
     "editor": {

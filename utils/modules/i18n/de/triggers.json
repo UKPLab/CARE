@@ -92,7 +92,8 @@
       "rerunTitle": "Erneute Ausführungen vorgemerkt",
       "rerunMessage": "{count} Trigger-Protokoll(e) zur erneuten Ausführung vorgemerkt.",
       "rerunFinishedTitle": "Erneute Ausführung abgeschlossen",
-      "noneRerun": "Keine Trigger-Protokolle wurden erneut ausgeführt."
+      "noneRerun": "Keine Trigger-Protokolle wurden erneut ausgeführt.",
+      "partialMessage": "{count} von {total} Trigger-Protokollen verarbeitet, {failed} fehlgeschlagen."
     }
   },
   "editor": {

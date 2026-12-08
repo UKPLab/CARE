@@ -92,7 +92,8 @@
       "rerunTitle": "Re-runs queued",
       "rerunMessage": "Queued {count} trigger log(s) for re-run.",
       "rerunFinishedTitle": "Re-run finished",
-      "noneRerun": "No trigger logs were re-run."
+      "noneRerun": "No trigger logs were re-run.",
+      "partialMessage": "{count} of {total} trigger logs processed, {failed} failed."
     }
   },
   "editor": {

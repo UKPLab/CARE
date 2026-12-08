@@ -544,6 +544,24 @@ describe("DashboardTriggerLogs", () => {
     await nextTick();
     assert.equal(mounted.isManageModalOpen(), false);
     assert.equal(mounted.toasts[0].variant, "success");
+
+    // Partial bulk success shows a warning toast with processed/total/failed counts
+    manageBtn.click();
+    await nextTick();
+    modalVm.selectedLogs = mounted.getSelectTableProps().data.filter((r) => r.status === 4);
+    await nextTick();
+    await choose(actionSelect, "retry");
+    confirmButton.click();
+
+    assert.equal(emitted.length, 2);
+    emitted[1].cb({ success: true, data: { count: 3, total: 5 } });
+    await nextTick();
+    assert.equal(mounted.isManageModalOpen(), false);
+    assert.deepEqual(mounted.toasts[1], {
+      title: "Retry finished",
+      message: "3 of 5 trigger logs processed, 2 failed.",
+      variant: "warning",
+    });
   });
 
   it("opens attempt history from row manage actions for succeeded or failed logs and shows all previous attempt errors", async () => {

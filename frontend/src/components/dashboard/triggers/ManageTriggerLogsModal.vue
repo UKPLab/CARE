@@ -204,13 +204,27 @@ export default {
         this.$refs.manageModal.stopProgress();
         if (res.success) {
           const count = res.data?.count ?? 0;
-          this.eventBus.emit("toast", {
-            title: this.$t(count > 0 ? cfg.doneTitleKey : cfg.unchangedTitleKey),
-            message: count > 0
-              ? this.$t(cfg.doneMessageKey, { count })
-              : this.$t(cfg.unchangedMessageKey),
-            variant: count > 0 ? "success" : "info",
-          });
+          const total = res.data?.total ?? ids.length;
+          const failed = Math.max(0, total - count);
+          if (count === 0) {
+            this.eventBus.emit("toast", {
+              title: this.$t(cfg.unchangedTitleKey),
+              message: this.$t(cfg.unchangedMessageKey),
+              variant: "info",
+            });
+          } else if (count < total) {
+            this.eventBus.emit("toast", {
+              title: this.$t(cfg.unchangedTitleKey),
+              message: this.$t("triggers.logs.manage.partialMessage", { count, total, failed }),
+              variant: "warning",
+            });
+          } else {
+            this.eventBus.emit("toast", {
+              title: this.$t(cfg.doneTitleKey),
+              message: this.$t(cfg.doneMessageKey, { count }),
+              variant: "success",
+            });
+          }
           this.$refs.manageModal.close();
         } else {
           this.eventBus.emit("toast", {

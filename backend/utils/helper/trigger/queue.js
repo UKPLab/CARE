@@ -10,6 +10,12 @@ const NLP_HANDLER = "nlp_preprocess";
 // All workers use this PostgreSQL advisory lock before claiming the singleton NLP service.
 const NLP_CLAIM_LOCK_ID = 73190421;
 
+/**
+ * Converts a Date or non-empty timestamp string to an ISO-8601 string, or null.
+ *
+ * @param {Date|string|null|undefined} value Raw timestamp value.
+ * @returns {string|null}
+ */
 function toIsoTimestamp(value) {
     if (value instanceof Date) {
         return Number.isNaN(value.getTime()) ? null : value.toISOString();
@@ -48,6 +54,12 @@ function recordAttemptHistory(configuration, entry) {
     };
 }
 
+/**
+ * Backfills the current attempt into `configuration.attempts` when it has not been recorded yet.
+ *
+ * @param {Object} item Trigger queue item row.
+ * @returns {Object|null} Updated configuration object, or null when no backfill is needed.
+ */
 function ensurePreviousAttemptRecorded(item) {
     const previousAttempt = Number(item.attemptCount || 0);
     const recordedAttempts = Array.isArray(item.configuration?.attempts)
@@ -68,6 +80,12 @@ function ensurePreviousAttemptRecorded(item) {
     return null;
 }
 
+/**
+ * Counts how many retries have been used since the most recent completed attempt.
+ *
+ * @param {Object} item Trigger queue item row.
+ * @returns {number}
+ */
 function countRetriesUsed(item) {
     const attemptCount = Number(item.attemptCount || 0);
     const recordedAttempts = Array.isArray(item.configuration?.attempts)
