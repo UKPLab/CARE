@@ -447,7 +447,7 @@ module.exports = class Socket {
      */
     async hasAccess(right, userId = this.userId, rolesUpdatedAt = this.rolesUpdatedAt) {
         // isAdmin refreshes the rights cache when rolesUpdatedAt changed
-        if (this.isAdmin(userId, rolesUpdatedAt)) {
+        if (await this.isAdmin(userId, rolesUpdatedAt)) {
             return true;
         }
         const userInfo = this.userInfo[userId];

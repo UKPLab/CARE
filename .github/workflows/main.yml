@@ -150,7 +150,6 @@ jobs:
 
   lint:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -161,22 +160,13 @@ jobs:
       - name: Pin npm version
         run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
       - name: Install frontend dependencies
+        id: install_frontend
+        continue-on-error: true
         run: npm ci --prefix frontend --ignore-scripts
-      - name: Run linter
+      - name: Lint frontend
+        if: steps.install_frontend.outcome == 'success'
+        continue-on-error: true
         run: make lint
-
-  lint_backend:
-    runs-on: ubuntu-latest
-    continue-on-error: false
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Pin npm version
-        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
       - name: Install backend dependencies
         run: npm ci --prefix backend --include=dev --ignore-scripts
       - name: Lint backend
