@@ -102,7 +102,7 @@
           </div>
         </div>
         <!-- Dynamic slot content -->
-        <div class="sidebar-content">
+        <div ref="sidebarContent" class="sidebar-content">
           <template v-for="slotName in availableSlots" :key="slotName">
             <keep-alive>
               <div v-show="resolvedActiveSlot === slotName" :data-sidebar-slot="slotName">
@@ -451,7 +451,8 @@ export default {
       this.visibilityChange();
     },
     async scrollTo(offset) {
-      await scrollElement(this.$refs.sidepane, offset);
+      // .sidebar-content is the element that scrolls; #sidepane only holds the header and it
+      await scrollElement(this.$refs.sidebarContent, offset);
     },
 
     /**
