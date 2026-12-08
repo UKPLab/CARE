@@ -1,7 +1,7 @@
 const http = require('http');
 const {Server} = require('socket.io');
 const {io: connect} = require('socket.io-client');
-const {registerLoginOptions} = require('../../webserver/utils/loginOptions');
+const {registerLoginOptions, publishLoginOptions} = require('../../webserver/utils/loginOptions');
 
 test('unauthenticated login pages receive availability on connect, updates and reconnect, with no application access', async () => {
     const httpServer = http.createServer();
@@ -25,7 +25,7 @@ test('unauthenticated login pages receive availability on connect, updates and r
         expect(io.sockets.sockets.size).toBe(0);
 
         const update = nextAvailability();
-        io.of('/login-options').emit('guestLogin', false);
+        publishLoginOptions(io, false);
         expect(await update).toBe(false);
 
         client.disconnect();
@@ -38,4 +38,37 @@ test('unauthenticated login pages receive availability on connect, updates and r
         application.disconnect();
         await new Promise(resolve => io.close(resolve));
     }
+});
+
+test.each([
+    {initialValue: 'true', committedValue: false},
+    {initialValue: 'false', committedValue: true},
+])('a pending $initialValue startup read cannot overwrite a committed $committedValue update', async ({initialValue, committedValue}) => {
+    const events = [];
+    const namespace = {
+        on: jest.fn(),
+        emit: (event, enabled) => events.push({event, enabled}),
+    };
+    const io = {of: () => namespace};
+    let finishInitialRead;
+    const initialRead = new Promise(resolve => {finishInitialRead = resolve;});
+    const socket = {emit: namespace.emit, disconnect: jest.fn()};
+    const get = jest.fn().mockReturnValueOnce(initialRead).mockResolvedValue(String(committedValue));
+    registerLoginOptions({
+        io, db: {models: {setting: {get}}}, logger: {error: jest.fn()},
+    });
+    const initialize = namespace.on.mock.calls[0][1];
+    const initialized = initialize(socket);
+
+    publishLoginOptions(io, committedValue);
+    finishInitialRead(initialValue);
+    await initialized;
+
+    expect(events).toEqual([{event: 'guestLogin', enabled: committedValue}]);
+    expect(socket.disconnect).not.toHaveBeenCalled();
+
+    // A later connection must still receive its own initial snapshot.
+    const reconnected = {emit: jest.fn(), disconnect: jest.fn()};
+    await initialize(reconnected);
+    expect(reconnected.emit).toHaveBeenCalledWith('guestLogin', committedValue);
 });
