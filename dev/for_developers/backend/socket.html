@@ -2249,7 +2249,8 @@ The scope of the documents sent depends on the user’s administrative rights an
 <dt class="sig sig-object js" id="DocumentSocket.replaceAssignmentSubmission">
 <span class="sig-prename descclassname"><span class="n"><span class="pre">DocumentSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">replaceAssignmentSubmission</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#DocumentSocket.replaceAssignmentSubmission" title="Link to this definition"></a></dt>
 <dd><p>Replace an existing assignment submission by creating a new one,
-deleting the old one, and reconnecting submission chain pointers.</p>
+deleting the old one, and reconnecting submission chain pointers.
+Admins may replace even when the assignment is closed or past its deadline.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Arguments<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -2262,12 +2263,13 @@ deleting the old one, and reconnecting submission chain pointers.</p>
 <li><p><strong>data.submissionId</strong> (<strong>number</strong>) – The ID of the existing submission to replace</p></li>
 <li><p><strong>data.name</strong> (<strong>string|null</strong>) – Optional submission name; falls back to the old submission’s name</p></li>
 <li><p><strong>data.description</strong> (<strong>string|null</strong>) – Optional submission description; falls back to the old submission’s description</p></li>
+<li><p><strong>data.sendNotificationEmails</strong> (<strong>boolean</strong>) – Admins only: send the reupload emails (default false); non-admins always send</p></li>
 <li><p><strong>options</strong> (<strong>Object</strong>) – Additional configuration parameters</p></li>
 <li><p><strong>options.transaction</strong> (<strong>Object</strong>) – Sequelize DB transaction options</p></li>
 </ul>
 </dd>
 <dt class="field-even">Throws<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>Error</strong> – If the assignment or submission is not found, the user lacks permission, or a linked document is used in a study</p>
+<dd class="field-even"><p><strong>Error</strong> – If the assignment or submission is not found, the assignment is closed or past its deadline (non-admins only), the user lacks permission, or a linked document is used in a study</p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>Promise.&lt;Object&gt;</strong> – An object containing replacedSubmissionId and newSubmissionId</p>
@@ -2520,6 +2522,7 @@ from addDocument, which is also used by assignment and Moodle uploads.</p>
 <li><p><strong>data.validationConfigurationId</strong> (<strong>number</strong>) – Configuration ID referring to the validation schema</p></li>
 <li><p><strong>data.name</strong> (<strong>string|null</strong>) – Optional submission name.</p></li>
 <li><p><strong>data.description</strong> (<strong>string|null</strong>) – Optional submission description.</p></li>
+<li><p><strong>data.sendNotificationEmails</strong> (<strong>boolean</strong>) – Admin replacements only: send the upload emails (default false)</p></li>
 <li><p><strong>options</strong> (<strong>Object</strong>) – Additional configuration parameters</p></li>
 <li><p><strong>options.transaction</strong> (<strong>Object</strong>) – Sequelize DB transaction options</p></li>
 </ul>
