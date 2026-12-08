@@ -48,6 +48,7 @@ For a live demo, visit https://demo.care.ukp.informatik.tu-darmstadt.de. Join ou
    for_researchers/templates
    for_researchers/validation_schemas
    for_researchers/moodle_usage
+   for_researchers/sharing_login
 
 .. toctree::
    :maxdepth: 1
