@@ -264,6 +264,11 @@
         "hookCreated": "Fonction IA créée",
         "sharingUpdated": "Partage mis à jour : {resource}"
     },
+    "chat": {
+        "contextNearLimit": "Cette conversation devient longue. Une nouvelle donne des réponses plus claires.",
+        "contextTooLong": "Cette conversation est trop longue pour continuer.",
+        "startNew": "Recommencer"
+    },
     "dialogue": {
         "instructions": "Instructions",
         "generalInstructions": "Instructions générales",
