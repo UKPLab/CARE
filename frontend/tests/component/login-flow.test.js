@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {afterEach, test} from 'node:test';
 import {Window} from 'happy-dom';
+import SocketIO from 'socket.io-client';
 
 const window = new Window();
 Object.assign(globalThis, {
@@ -28,16 +29,20 @@ function loadOptions(path, stubs = {}) {
     return new Function(...names, script.replace(imports, '').replace('export default', 'return'))(...values);
 }
 
-function mountLogin() {
+function mountLogin({socketFactory, serverURL = 'http://localhost:3000'} = {}) {
     window.config = {'app.login.guest': 'true'};
     const source = readFileSync(new URL('../../src/auth/Login.vue', import.meta.url), 'utf8');
     const requests = [], socketHandlers = {};
-    const socket = {on: (event, cb) => {socketHandlers[event] = cb;}, disconnect() {this.closed = true;}};
+    const socket = {
+        on: (event, cb) => {socketHandlers[event] = cb;},
+        connect() {this.started = true;},
+        disconnect() {this.closed = true;},
+    };
     const stubs = {
         axios: {post: async (...args) => {requests.push(args); return await response;}},
-        getServerURL: () => 'http://localhost:3000',
+        getServerURL: () => serverURL,
         resolveApiMessage: data => data.message,
-        SocketIO: () => socket,
+        SocketIO: socketFactory ?? (() => socket),
     };
     let response = {status: 401, data: {message: 'Invalid credentials'}};
     const options = loadOptions('auth/Login.vue', stubs);
@@ -105,6 +110,20 @@ test('guest availability updates the rendered button and disconnects on unmount'
     assert.equal(host.textContent.includes('auth.loginAsGuest'), true);
     cleanups.pop()();
     assert.equal(socket.closed, true);
+});
+
+test('login options connect through the application manager with autoConnect disabled', () => {
+    const serverURL = 'http://localhost:39080';
+    const application = SocketIO(serverURL, {path: '', withCredentials: true, autoConnect: false});
+    cleanups.push(() => application.disconnect());
+    // Keep the real manager and namespace lifecycle; only prevent a network connection.
+    application.io.open = () => application.io;
+    const {vm} = mountLogin({socketFactory: SocketIO, serverURL});
+
+    assert.equal(vm.loginOptionsSocket.io, application.io);
+    assert.equal(vm.loginOptionsSocket.io._autoConnect, false);
+    assert.equal(vm.loginOptionsSocket.active, true);
+    assert.equal(application.active, false);
 });
 
 test('a guest two-factor challenge keeps the login incomplete', async () => {

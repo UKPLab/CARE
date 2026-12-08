@@ -150,10 +150,12 @@ export default {
     this.loginOptionsSocket = SocketIO(getServerURL() + '/login-options', {
       path: '',
       withCredentials: true,
+      autoConnect: false,
     });
     this.loginOptionsSocket.on('guestLogin', enabled => {
       this.guestLoginEnabled = enabled === true;
     });
+    this.loginOptionsSocket.connect();
     // Check for query parameters and show appropriate toasts
     // Use nextTick to ensure the component is fully mounted and eventBus is available
     this.$nextTick(() => {
