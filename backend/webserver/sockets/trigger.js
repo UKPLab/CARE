@@ -141,7 +141,10 @@ class TriggerSocket extends Socket {
             throw new TranslatableError("errors.triggers.queueItemIdRequired");
         }
 
-        return await this.server.triggers.retryQueueItem(data.id, options);
+        return await this.server.triggers.retryQueueItem(data.id, {
+            ...options,
+            ignoreMaxRetries: true,
+        });
     }
 
     /**
@@ -197,7 +200,10 @@ class TriggerSocket extends Socket {
 
         const actionHandlers = {
             cancel: (id, transaction) => this.server.triggers.cancelQueueItem(id, { transaction }),
-            retry: (id, transaction) => this.server.triggers.retryQueueItem(id, { transaction }),
+            retry: (id, transaction) => this.server.triggers.retryQueueItem(id, {
+                transaction,
+                ignoreMaxRetries: true,
+            }),
             rerun: (id, transaction) => this.server.triggers.rerunQueueItem(id, { transaction }),
         };
         const handler = actionHandlers[data?.action];

@@ -51,8 +51,8 @@ describe("TriggerSocket#bulkQueueAction", () => {
 
         expect(res).toEqual({ count: 2, total: 2 });
         expect(socket.runBulkWithProgress).toHaveBeenCalledWith([5, 7], "prog-1", expect.any(Function));
-        expect(retryQueueItem).toHaveBeenCalledWith(5, { transaction: { id: "tx-5" } });
-        expect(retryQueueItem).toHaveBeenCalledWith(7, { transaction: { id: "tx-7" } });
+        expect(retryQueueItem).toHaveBeenCalledWith(5, { transaction: { id: "tx-5" }, ignoreMaxRetries: true });
+        expect(retryQueueItem).toHaveBeenCalledWith(7, { transaction: { id: "tx-7" }, ignoreMaxRetries: true });
 
         await socket.bulkQueueAction({ action: "cancel", ids: [8], progressId: "prog-2" });
         expect(cancelQueueItem).toHaveBeenCalledWith(8, { transaction: { id: "tx-8" } });
@@ -70,6 +70,20 @@ describe("TriggerSocket#bulkQueueAction", () => {
 
         expect(res).toEqual({ count: 0, total: 0 });
         expect(socket.runBulkWithProgress).not.toHaveBeenCalled();
+    });
+
+    it("passes ignoreMaxRetries for direct admin triggerQueueRetry calls", async () => {
+        const socket = new TriggerSocket();
+        socket.isAdmin = jest.fn(async () => true);
+        const retryQueueItem = jest.fn(async () => ({ id: 42 }));
+        socket.server = { triggers: { retryQueueItem } };
+
+        await socket.retryQueueItem({ id: 42 }, { transaction: { id: "tx-42" } });
+
+        expect(retryQueueItem).toHaveBeenCalledWith(42, {
+            transaction: { id: "tx-42" },
+            ignoreMaxRetries: true,
+        });
     });
 });
 
@@ -286,5 +300,34 @@ describe("triggerQueue attempt history", () => {
         await triggerQueue.retryQueueItem(rerunServer, 14);
         expect(getRerun().status).toBe(QUEUE_STATUS.PENDING);
         expect(getRerun().configuration.attempts).toHaveLength(3);
+    });
+
+    it("enforces maxRetries by default but allows manual retries past maxRetries with ignoreMaxRetries", async () => {
+        const { server, getItem } = createMockServer({
+            id: 15,
+            triggerId: 1,
+            status: QUEUE_STATUS.FAILED,
+            attemptCount: 4,
+            startedAt: "2026-12-07T11:00:00.000Z",
+            completedAt: "2026-12-07T11:00:05.000Z",
+            errorMessage: "Attempt 4 failed",
+            configuration: {
+                event: { assignmentId: 5 },
+                attempts: [
+                    { attempt: 1, status: QUEUE_STATUS.FAILED, startedAt: null, completedAt: null, errorMessage: "Err 1" },
+                    { attempt: 2, status: QUEUE_STATUS.FAILED, startedAt: null, completedAt: null, errorMessage: "Err 2" },
+                    { attempt: 3, status: QUEUE_STATUS.FAILED, startedAt: null, completedAt: null, errorMessage: "Err 3" },
+                    { attempt: 4, status: QUEUE_STATUS.FAILED, startedAt: "2026-12-07T11:00:00.000Z", completedAt: "2026-12-07T11:00:05.000Z", errorMessage: "Attempt 4 failed" },
+                ],
+            },
+        }, { id: 1, maxRetries: 3, configuration: {} });
+
+        await expect(triggerQueue.retryQueueItem(server, 15)).rejects.toMatchObject({
+            key: "errors.triggers.maxRetriesReached",
+        });
+
+        await triggerQueue.retryQueueItem(server, 15, { ignoreMaxRetries: true });
+        expect(getItem().status).toBe(QUEUE_STATUS.PENDING);
+        expect(getItem().configuration.attempts).toHaveLength(4);
     });
 });

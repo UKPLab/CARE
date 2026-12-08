@@ -573,7 +573,7 @@ The admin-only trigger socket provides:
 - ``triggerCreate``: create a trigger from an event, action, and configuration.
 - ``triggerUpdate`` and ``triggerDelete``: update or soft-delete a trigger by ``id``.
 - ``triggerQueueGetDetails``: return details for a queue item by ``id``.
-- ``triggerQueueRetry``: requeue a ``FAILED`` (``4``) or ``CANCELLED`` (``3``) queue item as ``PENDING`` (``0``) when retries remain under ``maxRetries``.
+- ``triggerQueueRetry``: requeue a ``FAILED`` (``4``) or ``CANCELLED`` (``3``) queue item as ``PENDING`` (``0``); manual admin retries may exceed ``maxRetries``.
 - ``triggerQueueRerun``: requeue a ``COMPLETED`` (``2``) queue item as ``PENDING`` (``0``) in place while preserving its attempt history.
 - ``triggerQueueCancel``: cancel a ``PENDING`` (``0``) or ``RUNNING`` (``1``) queue item.
 - ``triggerQueueBulkAction``: cancel, retry, or re-run selected queue items in bulk using the same status rules above.

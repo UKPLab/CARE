@@ -293,11 +293,12 @@ async function isQueueItemCancelled(server, queueItemId) {
 }
 
 /**
- * Requeues a failed or cancelled job when retry limits allow it.
+ * Requeues a failed or cancelled job when retry limits allow it (or when overridden manually).
  *
  * @param {Object} server CARE server.
  * @param {number} queueItemId Queue item id.
- * @param {Object} options Runtime options.
+ * @param {Object} [options={}] Runtime options.
+ * @param {boolean} [options.ignoreMaxRetries=false] Allow manual admin retries past `trigger.maxRetries`.
  * @returns {Promise<Object>}
  * @throws {Error} If the item cannot be retried.
  */
@@ -317,9 +318,11 @@ async function retryQueueItem(server, queueItemId, options = {}) {
         throw new TranslatableError("errors.triggers.associatedRuleNotFound");
     }
 
-    const retriesUsed = countRetriesUsed(item);
-    if (retriesUsed >= Number(trigger.maxRetries || 0)) {
-        throw new TranslatableError("errors.triggers.maxRetriesReached");
+    if (!options.ignoreMaxRetries) {
+        const retriesUsed = countRetriesUsed(item);
+        if (retriesUsed >= Number(trigger.maxRetries || 0)) {
+            throw new TranslatableError("errors.triggers.maxRetriesReached");
+        }
     }
 
     const updatePayload = {
