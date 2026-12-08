@@ -1227,13 +1227,14 @@ class DocumentSocket extends Socket {
      * @param {number} data.validationConfigurationId - Configuration ID referring to the validation schema
       * @param {string|null} [data.name] - Optional submission name.
       * @param {string|null} [data.description] - Optional submission description.
+     * @param {boolean} [data.sendNotificationEmails] - Admin replacements only: send the upload emails (default false)
      * @param {Object} options - Additional configuration parameters
      * @param {Object} options.transaction - Sequelize DB transaction options
      * @returns {Promise<Array<T>>} - The result of the processed submission
      * @throws {Error} - If the upload fails, or if saving to server fails
      */
     async uploadSingleSubmission(data, options) {
-        const {files, userId, group, validationConfigurationId, projectId, assignmentId, submissionId, name, description} = data;
+        const {files, userId, group, validationConfigurationId, projectId, assignmentId, submissionId, name, description, sendNotificationEmails} = data;
         const transaction = options.transaction;
         try {
             const result = await this.validator.validateSubmissionFiles(files, validationConfigurationId);
@@ -1257,6 +1258,7 @@ class DocumentSocket extends Socket {
                         submissionId,
                         name,
                         description,
+                        sendNotificationEmails,
                     },
                     {transaction}
                 );
@@ -1395,6 +1397,7 @@ class DocumentSocket extends Socket {
     /**
      * Replace an existing assignment submission by creating a new one,
      * deleting the old one, and reconnecting submission chain pointers.
+     * Admins may replace even when the assignment is closed or past its deadline.
      *
      * @param {Object} data - The input data for the replacement
      * @param {Array<Object>} data.files - The new submission files to upload
@@ -1405,24 +1408,32 @@ class DocumentSocket extends Socket {
      * @param {number} data.submissionId - The ID of the existing submission to replace
      * @param {string|null} [data.name] - Optional submission name; falls back to the old submission's name
      * @param {string|null} [data.description] - Optional submission description; falls back to the old submission's description
+     * @param {boolean} [data.sendNotificationEmails] - Admins only: send the reupload emails (default false); non-admins always send
      * @param {Object} options - Additional configuration parameters
      * @param {Object} options.transaction - Sequelize DB transaction options
      * @returns {Promise<Object>} An object containing replacedSubmissionId and newSubmissionId
-     * @throws {Error} If the assignment or submission is not found, the user lacks permission, or a linked document is used in a study
+     * @throws {Error} If the assignment or submission is not found, the assignment is closed or past its deadline (non-admins only), the user lacks permission, or a linked document is used in a study
      */
     async replaceAssignmentSubmission(data, options) {
-        const {files, userId, group, validationConfigurationId, projectId, assignmentId, submissionId, name, description} = data;
+        const {files, userId, group, validationConfigurationId, projectId, assignmentId, submissionId, name, description, sendNotificationEmails} = data;
         const transaction = options.transaction;
+        const isAdmin = await this.isAdmin();
+        // Admin replacements send emails only when explicitly requested; others always send.
+        const shouldSendEmails = !isAdmin || sendNotificationEmails === true;
 
         const assignment = await this.models["assignment"].getById(assignmentId, {transaction});
         if (!assignment) {
             throw new TranslatableError( "errors.assignment.notFound", {assignmentId});
         }
 
-        this.models["assignment"].assertSubmissionChangesAllowed(
-            assignment,
-            "errors.documents.replaceAssignmentClosed"
-        );
+        // Admins may replace after the assignment is closed or past its deadline (e.g. to fix
+        // wrong files); the replace re-runs the submission.uploaded triggers.
+        if (!isAdmin) {
+            this.models["assignment"].assertSubmissionChangesAllowed(
+                assignment,
+                "errors.documents.replaceAssignmentClosed"
+            );
+        }
 
         const oldSubmission = await this.models["submission"].findOne({
             where: {
@@ -1513,15 +1524,17 @@ class DocumentSocket extends Socket {
         // so the upload modal can close while email/triggers run in the background.
         transaction.afterCommit(() => {
             setImmediate(async () => {
-                try {
-                    await this.sendSubmissionUploadEmail({
-                        assignmentId: assignment.id,
-                        submissionId: newSubmission.id,
-                        submitterUserId: userId,
-                        eventType: "reupload",
-                    });
-                } catch (emailError) {
-                    this.server.logger.error("Failed to send submission reupload email:", emailError);
+                if (shouldSendEmails) {
+                    try {
+                        await this.sendSubmissionUploadEmail({
+                            assignmentId: assignment.id,
+                            submissionId: newSubmission.id,
+                            submitterUserId: userId,
+                            eventType: "reupload",
+                        });
+                    } catch (emailError) {
+                        this.server.logger.error("Failed to send submission reupload email:", emailError);
+                    }
                 }
 
                 try {
