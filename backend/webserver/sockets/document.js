@@ -1504,8 +1504,6 @@ class DocumentSocket extends Socket {
             );
         }
 
-        await this.models["submission"].deleteById(oldSubmission.id, { force: true, transaction, individualHooks: true });
-
         for (const file of files) {
             await this.addDocument(
                 {
@@ -1519,6 +1517,10 @@ class DocumentSocket extends Socket {
                 {transaction}
             );
         }
+
+        // Delete the old submission last: its files are removed from disk immediately,
+        // so if adding the new files fails, the old files are still there.
+        await this.models["submission"].deleteById(oldSubmission.id, { force: true, transaction, individualHooks: true });
 
         // Schedule post-reupload work after commit without blocking the socket ack,
         // so the upload modal can close while email/triggers run in the background.
