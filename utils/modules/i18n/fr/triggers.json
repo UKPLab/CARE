@@ -28,7 +28,8 @@
         "cancel": "Annuler",
         "retry": "Réessayer",
         "rerun": "Relancer",
-        "viewError": "Afficher le message d'erreur"
+        "viewError": "Afficher le message d'erreur",
+        "viewHistory": "Historique des tentatives"
     },
     "status": {
         "enabled": "Activé",
@@ -49,11 +50,51 @@
     },
     "logs": {
         "title": "Rapports des déclencheurs",
+        "assignment": "Devoir",
+        "user": "Utilisateur",
         "attempts": "Tentatives",
         "started": "Démarré",
         "errorMessageTitle": "Message d'erreur",
         "deletedTrigger": "<Déclencheur supprimé>",
-        "noErrorMessage": "Aucun message d'erreur enregistré."
+        "noErrorMessage": "Aucun message d'erreur enregistré.",
+        "history": {
+            "title": "Historique des tentatives",
+            "attempt": "Tentative",
+            "completed": "Terminé",
+            "empty": "Aucune tentative d'exécution enregistrée pour le moment."
+        },
+        "manage": {
+            "button": "Gérer les rapports",
+            "title": "Gérer les rapports des déclencheurs",
+            "selectAction": "Sélectionner une action",
+            "selectActionPlaceholder": "Sélectionner une action...",
+            "selectLogs": "Sélectionner des rapports",
+            "confirm": "Confirmer",
+            "confirmCancel": "Confirmer l'annulation",
+            "confirmRetry": "Confirmer la nouvelle tentative",
+            "confirmRerun": "Confirmer la relance",
+            "noSharedAction": "Ces journaux n’ont aucune action en commun. Modifiez la sélection pour continuer.",
+            "modes": {
+                "cancel": "Annuler les rapports en attente / en cours",
+                "retry": "Réessayer les rapports échoués / annulés",
+                "rerun": "Relancer les rapports terminés"
+            },
+            "noError": "Aucune erreur",
+            "selectedLogs": "Journaux sélectionnés",
+            "cancelledTitle": "Rapports annulés",
+            "cancelledMessage": "{count} rapport(s) de déclencheur annulé(s).",
+            "cancelFinishedTitle": "Annulation terminée",
+            "noneCancelled": "Aucun rapport de déclencheur n'a été annulé.",
+            "retriedTitle": "Nouvelles tentatives en file d'attente",
+            "retriedMessage": "{count} rapport(s) de déclencheur remis en attente.",
+            "retryFinishedTitle": "Nouvelle tentative terminée",
+            "noneRetried": "Aucun rapport de déclencheur n'a été réessayé.",
+            "rerunTitle": "Relances en file d'attente",
+            "rerunMessage": "{count} rapport(s) de déclencheur mis en file d'attente pour relance.",
+            "rerunFinishedTitle": "Relance terminée",
+            "noneRerun": "Aucun rapport de déclencheur n'a été relancé.",
+            "partialMessage": "{count} sur {total} rapports de déclencheur traités, {failed} échoué(s)."
+        }
     },
     "editor": {
         "editTitle": "Modifier le déclencheur",
@@ -137,6 +178,7 @@
         "cancelTitle": "Échec de l'annulation",
         "retryTitle": "Échec de la nouvelle tentative",
         "rerunTitle": "Échec de la relance",
+        "detailsTitle": "Échec du chargement des détails",
         "details": "Impossible de charger les détails de l'exécution du déclencheur",
         "action": "L'action du déclencheur a échoué",
         "unknown": "Erreur inconnue"

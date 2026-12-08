@@ -548,6 +548,7 @@
     "cancelInvalidStatus": "Nur ausstehende oder laufende Warteschlangeneinträge können abgebrochen werden.",
     "noLongerCancellable": "Der Warteschlangeneintrag kann nicht mehr abgebrochen werden.",
     "runningCannotRetry": "Ein laufender Warteschlangeneintrag kann nicht erneut versucht werden.",
+    "invalidBulkAction": "Die angeforderte Massenaktion für Trigger-Protokolle wird nicht unterstützt.",
     "executionTimedOut": "Die Trigger-Ausführung hat das Zeitlimit überschritten.",
     "email": {
       "unsupportedRecipient": "Der E-Mail-Empfänger \"{recipient}\" wird nicht unterstützt.",
