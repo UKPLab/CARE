@@ -283,7 +283,6 @@ export default {
         }));
     },
     async sidebarScrollTo(commentId) {
-      // Leave a small gap above the card; the tab header is outside the scrolling list
       this.$emit("scroll-to-comment", document.getElementById('comment-' + commentId).offsetTop - 8);
 
       //await scrollElement(scrollContainer, document.getElementById('comment-' + commentId).offsetTop - 52.5);

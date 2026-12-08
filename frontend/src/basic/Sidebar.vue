@@ -275,7 +275,6 @@ export default {
       this.visibilityChange();
     },
     async scrollTo(offset) {
-      // SidebarContent's root (.sidebar-content) is the element that scrolls; #sidepane does not
       await scrollElement(this.$refs.sidebarContent.$el, offset);
     },
 
