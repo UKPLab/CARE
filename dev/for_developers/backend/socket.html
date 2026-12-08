@@ -691,10 +691,14 @@ components should use the <code class="docutils literal notranslate"><span class
 <li><p><code class="docutils literal notranslate"><span class="pre">triggerCreate</span></code>: create a trigger from an event, action, and configuration.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">triggerUpdate</span></code> and <code class="docutils literal notranslate"><span class="pre">triggerDelete</span></code>: update or soft-delete a trigger by <code class="docutils literal notranslate"><span class="pre">id</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">triggerQueueGetDetails</span></code>: return details for a queue item by <code class="docutils literal notranslate"><span class="pre">id</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">triggerQueueRetry</span></code>: retry a failed or cancelled queue item.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">triggerQueueRerun</span></code>: create a new run from a completed queue item.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">triggerQueueCancel</span></code>: cancel a pending or running queue item.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triggerQueueRetry</span></code>: requeue a <code class="docutils literal notranslate"><span class="pre">FAILED</span></code> (<code class="docutils literal notranslate"><span class="pre">4</span></code>) or <code class="docutils literal notranslate"><span class="pre">CANCELLED</span></code> (<code class="docutils literal notranslate"><span class="pre">3</span></code>) queue item as <code class="docutils literal notranslate"><span class="pre">PENDING</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code>); manual admin retries may exceed <code class="docutils literal notranslate"><span class="pre">maxRetries</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triggerQueueRerun</span></code>: requeue a <code class="docutils literal notranslate"><span class="pre">COMPLETED</span></code> (<code class="docutils literal notranslate"><span class="pre">2</span></code>) queue item as <code class="docutils literal notranslate"><span class="pre">PENDING</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code>) in place while preserving its attempt history.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triggerQueueCancel</span></code>: cancel a <code class="docutils literal notranslate"><span class="pre">PENDING</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code>) or <code class="docutils literal notranslate"><span class="pre">RUNNING</span></code> (<code class="docutils literal notranslate"><span class="pre">1</span></code>) queue item.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">triggerQueueBulkAction</span></code>: cancel, retry, or re-run selected queue items in bulk using the same status rules above.</p></li>
 </ul>
+<p>Queue statuses are defined in <code class="docutils literal notranslate"><span class="pre">backend/utils/triggerQueueStatus.js</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code> Pending:
+runnable by the worker and cancellable; <code class="docutils literal notranslate"><span class="pre">1</span></code> Running: cancellable; <code class="docutils literal notranslate"><span class="pre">2</span></code> Completed:
+re-runnable; <code class="docutils literal notranslate"><span class="pre">3</span></code> Cancelled and <code class="docutils literal notranslate"><span class="pre">4</span></code> Failed: retryable).</p>
 <p>All events use the standard <a class="reference internal" href="#createsocket"><span class="std std-ref">createSocket: How it works</span></a> callback response.</p>
 </section>
 <section id="socket-functions">
@@ -2771,6 +2775,24 @@ that do not pass a callback.</p>
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="n"><span class="pre">TriggerSocket</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#TriggerSocket" title="Link to this definition"></a></dt>
 <dd><p>Handle trigger rules through websocket.</p>
 <dl class="js function">
+<dt class="sig sig-object js" id="TriggerSocket.bulkQueueAction">
+<span class="sig-prename descclassname"><span class="n"><span class="pre">TriggerSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">bulkQueueAction</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#TriggerSocket.bulkQueueAction" title="Link to this definition"></a></dt>
+<dd><p><strong>Socket Event</strong>: <cite>triggerQueueBulkAction</cite></p>
+<p>Cancel, retry, or rerun selected trigger queue items.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Arguments<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>data</strong> (<strong>Object</strong>) – Must contain <cite>action</cite> (“cancel”|”retry”|”rerun”) and <cite>ids</cite> (number[])</p></li>
+<li><p><strong>data.progressId</strong> (<strong>string</strong>) – Optional progress tracking id for StepperModal</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>Promise.&lt;{count: number, total: number}&gt;</strong></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="js function">
 <dt class="sig sig-object js" id="TriggerSocket.cancelQueueItem">
 <span class="sig-prename descclassname"><span class="n"><span class="pre">TriggerSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">cancelQueueItem</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#TriggerSocket.cancelQueueItem" title="Link to this definition"></a></dt>
 <dd><p><strong>Socket Event</strong>: <cite>triggerQueueCancel</cite></p>
@@ -2845,7 +2867,7 @@ that do not pass a callback.</p>
 <dt class="sig sig-object js" id="TriggerSocket.rerunQueueItem">
 <span class="sig-prename descclassname"><span class="n"><span class="pre">TriggerSocket</span></span><span class="p"><span class="pre">.</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">rerunQueueItem</span></span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">data</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">options</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#TriggerSocket.rerunQueueItem" title="Link to this definition"></a></dt>
 <dd><p><strong>Socket Event</strong>: <cite>triggerQueueRerun</cite></p>
-<p>Create a new execution from a completed trigger log.</p>
+<p>Re-queue a completed trigger log in place while preserving its attempt history.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Arguments<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
