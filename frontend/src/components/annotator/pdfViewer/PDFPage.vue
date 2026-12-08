@@ -389,6 +389,9 @@ export default {
 .pageContainer {
   position: relative;
   border-bottom: 1px solid var(--bs-border-color);
+  /* Center the page when it is narrower than the viewer (zoomed out, wide screen) */
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .pageLoader {

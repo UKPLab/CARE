@@ -14,8 +14,6 @@
         >
           <PDFViewer
               ref="pdfViewer"
-              class="rounded border border-1 shadow-sm"
-              style="margin:auto"
               @copy="onCopy"
               @loaded="pdf = $event"
           />
