@@ -548,6 +548,7 @@
         "cancelInvalidStatus": "Only pending or running queue items can be cancelled.",
         "noLongerCancellable": "The queue item can no longer be cancelled.",
         "runningCannotRetry": "A running queue item cannot be retried.",
+        "invalidBulkAction": "The requested bulk trigger log action is not supported.",
         "executionTimedOut": "The trigger execution timed out.",
         "email": {
             "unsupportedRecipient": "The email recipient \"{recipient}\" is not supported.",
