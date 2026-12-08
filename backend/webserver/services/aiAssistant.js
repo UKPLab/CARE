@@ -67,4 +67,16 @@ module.exports = class AIAssistantService extends Service {
         }
         return super.command(client, command, data);
     }
+
+    /**
+     * Builds a read-only copy of a session's Dialogue, e.g. to grade it in another study.
+     *
+     * @param {Object} studySession Source study session row.
+     * @param {Object} studyStep Source Dialogue study step row.
+     * @param {Object} [options] Database options.
+     * @returns {Promise<Object|null>} Messages, plan fields, and completion, or null without a conversation.
+     */
+    async buildDialogueCopy(studySession, studyStep, options = {}) {
+        return dialogue.buildDialogueCopy(this, studySession, studyStep, options);
+    }
 };
