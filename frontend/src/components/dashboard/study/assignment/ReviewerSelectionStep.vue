@@ -153,7 +153,8 @@ export default {
           type: "numeric",
           operators: NUMERIC_OPERATORS,
         },
-        rolesNames: {label: this.$t("dashboard.study.roles"), type: "text"},
+        // A user's roles in one cell: `is not` excludes users with that role (user.getQueryTableFilterColumns).
+        rolesNames: {label: this.$t("dashboard.study.roles"), type: "text", list: true},
       });
       return schema;
     },

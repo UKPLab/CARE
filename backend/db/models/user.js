@@ -717,7 +717,8 @@ module.exports = (sequelize, DataTypes) => {
                 && await ctx.hasAccess("frontend.dashboard.studies.view.userPrivateInfo");
             const spec = {
                 id: {type: "numeric", operators: NUMERIC_OPERATORS},
-                rolesNames: {type: "text", sql: columns.rolesNames},
+                // "student, user": `Roles is not student` = the user does not have that role at all.
+                rolesNames: {type: "text", list: true, sql: columns.rolesNames},
             };
             if (await User.canReadReviewerCounts(ctx)) {
                 spec.studySessions = {

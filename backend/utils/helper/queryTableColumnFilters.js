@@ -272,6 +272,13 @@ function filterExpression(entry) {
 function buildCondition({entry, operator, value}) {
     const wrap = (condition) => wrapCondition(entry, condition);
 
+    // A list cell (`student, user`) holds several values: `!=` x means "x is not in it at all",
+    // not "the whole cell is not exactly x" (which `student, user` would pass). `=` stays exact.
+    if (entry.list && !Array.isArray(value) && operator === "!=") {
+        const values = normalizeInList(entry, [value]);
+        return values.length ? tokenListCondition(entry, "!=", values) : null;
+    }
+
     // An instant compares with <, <=, >, >= or a range `..` [from, to) on one chip.
     if (entry.type === "datetime") {
         if (operator === "..") {
@@ -414,6 +421,8 @@ function buildQueryTableColumnFilters({model, columnFilters, filterSpec, allowed
             sql: spec.sql || null,
             viewField: spec.viewField || null,
             values: spec.values || null,
+            // Cell is a comma-separated list (e.g. role names): `!=` excludes single items.
+            list: !!spec.list,
             table: model.tableName,
         };
         // Sidecar-view and model-SQL keys are not study columns; anything else must be readable.

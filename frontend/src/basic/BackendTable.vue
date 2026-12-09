@@ -1521,6 +1521,10 @@ export default {
       }
       if (!filter?.operator) return true;
 
+      // List cell (`student, user`, schema `list: true`): `!=` x means x is not in it at all.
+      if (entry.list && !Array.isArray(filter.value) && filter.operator === "!=") {
+        return matchesTokenList(value, "!=", [filter.value]);
+      }
       if (entry.type === "datetime" && filter.operator === ".." && Array.isArray(filter.value)) {
         const rowTime = new Date(value).getTime();
         const [from, to] = filter.value.map((item) => new Date(item).getTime());
