@@ -189,7 +189,17 @@ describe("Only allowed fields are written", () => {
             annotationId: 10, tagId: 2, documentId: 5, userId: 1, selectors: {}, studySessionId: 4,
         }, {transaction: createTransaction()});
 
-        expect(models.annotation.updateById).toHaveBeenCalledWith(10, {tagId: 2, draft: false}, expect.anything());
+        expect(models.annotation.updateById).toHaveBeenCalledWith(10, {tagId: 2}, expect.anything());
+    });
+});
+
+describe("Changing the tag keeps the draft state", () => {
+    test("retagging a draft annotation leaves it a draft, in step with its unsaved main comment", async () => {
+        const {annotationSocket, models} = createSockets({annotations: [draftAnnotation]});
+
+        await annotationSocket.updateAnnotation({annotationId: 10, tagId: 2}, {transaction: createTransaction()});
+
+        expect(models.annotation.updateById).toHaveBeenCalledWith(10, {tagId: 2}, expect.anything());
     });
 });
 
