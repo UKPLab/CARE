@@ -158,9 +158,34 @@ function emailAfterCommit(kind, session, options) {
 }
 
 /**
- * Start a new session in a study for the caller, or set the start time of one of their sessions.
+ * Throw when no session of the study may start: a template, a closed study, or one whose start date
+ * is still ahead. Checked here, not left to the model: its beforeCreate skips the check for new
+ * sessions (parentStudySessionId is undefined there, not null), and its closed check also needs the
+ * end date to have passed. The dashboard only hides the Start button; a script has no button.
+ *
+ * @param {Object|null} study the study row
+ * @returns {void}
+ * @throws {TranslatableError} errors.rest.studyNotEditable, errors.studies.studyClosed, or errors.studies.studyNotStarted
+ */
+function assertStudyCanStartSessions(study) {
+    if (!study || study.template) {
+        throw new TranslatableError('errors.rest.studyNotEditable');
+    }
+    if (study.closed) {
+        throw new TranslatableError('errors.studies.studyClosed');
+    }
+    if (study.start !== null && study.start !== undefined && new Date() < new Date(study.start)) {
+        throw new TranslatableError('errors.studies.studyNotStarted');
+    }
+}
+
+/**
+ * Start a new session in a study for the caller, or start one of their sessions that has not started.
  * Same result as studySessionStart.
- * Mirrors StudySessionSocket.startStudySession (studySessionStart). Differs: own sessions only.
+ * Mirrors StudySessionSocket.startStudySession (studySessionStart). Differs: own sessions only; an
+ * existing session gets the same study checks as a new one, a finished one is refused, and one that
+ * already started comes back unchanged (its start time is kept). The session limits are not checked
+ * for an existing session, since it is already counted.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -168,28 +193,25 @@ function emailAfterCommit(kind, session, options) {
  * @param {number} [data.sessionId] the own session to start instead
  * @param {Object} options the REST options (models, transaction, logger)
  * @returns {Promise<Object>} the session
- * @throws {TranslatableError} errors.rest.studyNotEditable
+ * @throws {TranslatableError} when the study cannot start sessions, the session is finished, or a limit is reached
  */
 async function startStudySession({userId, study, sessionId}, options) {
     const models = options.models;
     const transaction = options.transaction;
     if (sessionId != null) {
         const existing = await loadOwnSession(models, userId, sessionId, transaction);
-        const session = await models['study_session'].updateById(existing.id, {start: Date.now()}, {transaction});
-        if (existing.start == null) {
-            emailAfterCommit('sessionStart', session, options);
+        if (existing.end) {
+            throw new TranslatableError('errors.studies.studySession.alreadyFinished');
         }
+        assertStudyCanStartSessions(await models['study'].getById(existing.studyId, {transaction}));
+        if (existing.start != null) {
+            return publicSession(existing);
+        }
+        const session = await models['study_session'].updateById(existing.id, {start: Date.now()}, {transaction});
+        emailAfterCommit('sessionStart', session, options);
         return publicSession(session);
     }
-    if (study.template) {
-        throw new TranslatableError('errors.rest.studyNotEditable');
-    }
-    // Checked here, not left to the model: its beforeCreate skips the check for new sessions
-    // (parentStudySessionId is undefined there, not null), and its closed check also needs the end
-    // date to have passed. The dashboard only hides the Start button; a script has no button.
-    if (study.closed) {
-        throw new TranslatableError('errors.studies.studyClosed');
-    }
+    assertStudyCanStartSessions(study);
     await models['study_session'].checkSessionAvailability(study.id, userId, {transaction});
     const session = await models['study_session'].add({studyId: study.id, userId, start: Date.now()}, {transaction});
     emailAfterCommit('sessionStart', session, options);
