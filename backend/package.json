@@ -20,7 +20,8 @@
     "set-admin-password": "node scripts/setAdminPassword.js",
     "anonymize": "node scripts/anonymize.js",
     "perf": "node scripts/perf/cli.js",
-    "backend-i18n-check": "node scripts/check-i18n-keys.mjs"
+    "backend-i18n-check": "node scripts/check-i18n-keys.mjs",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
@@ -74,9 +75,13 @@
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "cross-env": "^10.1.0",
+    "eslint": "10.16.0",
     "jest": "^30.5.2",
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
   },
   "overrides": {
     "sequelize": {

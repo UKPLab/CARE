@@ -1,0 +1,13 @@
+{
+    "compilerOptions": {
+      "allowJs": true,
+      "checkJs": false,
+      "noEmit": true,
+      "target": "ES2022",
+      "module": "NodeNext",
+      "moduleResolution": "NodeNext"
+    },
+    "include": ["**/*.js"],
+    "exclude": ["node_modules", "coverage"]
+  }
+  
