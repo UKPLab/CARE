@@ -1024,7 +1024,8 @@ export default {
     },
     /**
      * One chip per column. A second value is merged into it when it can be (`=` + `=` → any of,
-     * `!=` + `!=` → none of, see mergeTokens); otherwise it replaces the chip.
+     * `!=` + `!=` → none of, `~` + `~` on enum / list → has all of, see mergeTokens); otherwise
+     * it replaces the chip.
      */
     addToken(token) {
       const index = this.tokens.findIndex((existing) => existing.key === token.key);

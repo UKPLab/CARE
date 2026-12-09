@@ -109,6 +109,10 @@ export default {
     canReadPrivateInformation() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view.userPrivateInfo");
     },
+    roleOptions() {
+      const names = (this.$store.getters["admin/getSystemRoles"] || []).map((role) => role.name);
+      return [...new Set(names)].map((name) => ({value: name, label: name}));
+    },
     reviewerTableColumns() {
       const columns = [
         {name: this.$t("common.id"), key: "id"},
@@ -154,7 +158,15 @@ export default {
           operators: NUMERIC_OPERATORS,
         },
         // A user's roles in one cell: `is not` excludes users with that role (user.getQueryTableFilterColumns).
-        rolesNames: {label: this.$t("dashboard.study.roles"), type: "text", list: true},
+        // Roles are picked from the system roles; picking Roles again adds to the same chip.
+        // Same operators as the former text column (enum alone would drop `~`).
+        rolesNames: {
+          label: this.$t("dashboard.study.roles"),
+          type: "enum",
+          list: true,
+          operators: ["=", "!=", "~", "%"],
+          options: this.roleOptions,
+        },
       });
       return schema;
     },

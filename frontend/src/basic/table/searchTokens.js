@@ -408,6 +408,19 @@ export function coerceValue(schema, key, raw, t, operator = "=") {
 // `=` and `%` become "any of" (`%`), `!=` stays "none of". Anything else replaces the old chip.
 const MERGE_INTO = {"=": "%", "%": "%", "!=": "!="};
 
+/**
+ * Operator the merged chip gets, or undefined when this operator does not merge.
+ * `~` merges into "has all of" only on enum / list columns (roles: `~[student,user]`); on plain
+ * text `~` is a substring match, and two substrings are not a list.
+ */
+function mergeTarget(schema, key, operator) {
+  if (operator === "~") {
+    const entry = ownEntry(schema, key);
+    return entry && (entry.type === "enum" || entry.list) ? "~" : undefined;
+  }
+  return MERGE_INTO[operator];
+}
+
 /** Items of a chip value for merging: a scalar, or a list (`=` only when it holds one item). */
 function mergeItems(token) {
   if (!Array.isArray(token.value)) return [token.value];
@@ -423,22 +436,24 @@ function mergeItems(token) {
  * @returns {boolean}
  */
 export function canMergeInto(schema, token) {
-  const target = MERGE_INTO[token?.operator];
+  if (!token) return false;
+  const target = mergeTarget(schema, token.key, token.operator);
   return !!target && operatorsFor(schema, token.key).includes(target) && mergeItems(token) !== null;
 }
 
 /**
  * One chip for two chips of the same column: `level:=warn` + `level:=error` →
- * `level:%[warn,error]` (any of), `x:!=a` + `x:!=b` → `x:!=[a,b]` (none of). Values are
- * kept in order without duplicates.
+ * `level:%[warn,error]` (any of), `x:!=a` + `x:!=b` → `x:!=[a,b]` (none of), on enum / list
+ * columns `roles:~a` + `roles:~b` → `roles:~[a,b]` (has all of). Values are kept in order
+ * without duplicates.
  * @returns {{key, operator, value}|null} the merged chip, or null when the new chip should
- *   replace the old one (other operators, e.g. `>=` then `<`, or `~` text)
+ *   replace the old one (other operators, e.g. `>=` then `<`, or `~` on plain text)
  */
 export function mergeTokens(schema, existing, incoming) {
   if (!existing || !incoming || existing.key !== incoming.key) return null;
   if (!canMergeInto(schema, existing)) return null;
-  const target = MERGE_INTO[existing.operator];
-  if (MERGE_INTO[incoming.operator] !== target) return null;
+  const target = mergeTarget(schema, existing.key, existing.operator);
+  if (mergeTarget(schema, incoming.key, incoming.operator) !== target) return null;
   const added = mergeItems(incoming);
   if (added === null) return null;
   const seen = new Set();
