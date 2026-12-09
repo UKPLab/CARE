@@ -34,6 +34,7 @@
             @action="handleButtonAction"
         />
         <SidebarContent
+            ref="sidebarContent"
             :slot-names="availableSlots"
             :active-slot="resolvedActiveSlot"
             :viewed="isShown && isSidebarVisible"
@@ -274,7 +275,7 @@ export default {
       this.visibilityChange();
     },
     async scrollTo(offset) {
-      await scrollElement(this.$refs.sidepane, offset);
+      await scrollElement(this.$refs.sidebarContent.$el, offset);
     },
 
     /**

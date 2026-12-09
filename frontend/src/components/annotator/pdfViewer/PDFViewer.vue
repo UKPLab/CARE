@@ -336,9 +336,4 @@ export default {
     position: static;
   }
 }
-
-#pdfContainer {
-  min-width: 800px;
-  /* TODO: Would you prefer max-width here? */
-}
 </style>

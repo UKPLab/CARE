@@ -195,5 +195,7 @@ destroyPage() { this.$refs.canvas?.destroyPage(); }
 .pageContainer {
   position: relative;
   border-bottom: 1px solid var(--bs-border-color);
+  margin-left: auto;
+  margin-right: auto;
 }
 </style>
