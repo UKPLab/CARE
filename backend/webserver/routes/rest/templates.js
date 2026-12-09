@@ -4,6 +4,7 @@ const TranslatableError = require('../../../utils/TranslatableError');
 const {requireTokenRight} = require('../../middleware/bearerAuth');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, readId, readFields, is} = require('./routeHelpers');
+const {isDbInteger} = require('../../utils/restHelpers');
 const {listTemplates, exportTemplates, importTemplate, createTemplate, updateTemplate, setTemplateContent, removeTemplateLanguage, copyTemplate, deleteTemplate} = require('../../rest/templates');
 
 const TEMPLATE_ERRORS = {
@@ -35,10 +36,10 @@ function registerRestTemplateRoutes(server) {
     }, async (options) => {
         let templateId = null;
         if (req.query.id !== undefined) {
-            if (!/^\d+$/.test(String(req.query.id))) {
+            templateId = readId(req.query.id);
+            if (templateId === null) {
                 throw new TranslatableError('errors.rest.invalidTemplateId');
             }
-            templateId = Number(req.query.id);
         }
         const templates = await exportTemplates({userId: req.apiUserId, templateId}, options);
         return templates === null ? null : {templates};
@@ -65,7 +66,7 @@ function registerRestTemplateRoutes(server) {
 
     server.app.post('/rest/v1/templates', needView, (req, res) => {
         const parsed = readFields(req.body, textFields);
-        if (parsed.error || !parsed.fields.name || !parsed.fields.description || !Number.isInteger(req.body?.type)) {
+        if (parsed.error || !parsed.fields.name || !parsed.fields.description || !isDbInteger(req.body?.type)) {
             return res.status(400).json({message: 'errors.rest.invalidTemplateField'});
         }
         return runWrite(server, req, res, spec('create template', {status: 201}), async (options) =>

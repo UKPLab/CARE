@@ -4,6 +4,7 @@ const {requireTokenRight} = require('../../middleware/bearerAuth');
 const {restChangeBatch} = require('../../utils/restBroadcast');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, restOptions} = require('./routeHelpers');
+const {readInteger} = require('../../utils/restHelpers');
 const {listStudies, listStudyTemplates, createStudy, updateStudyFields, publicStudiesWithLimits} = require('../../rest/studies');
 const {closeStudies, openStudies, deleteStudies} = require('../../rest/studyActions');
 const {saveStudyAsTemplate, exportStudy, importStudies} = require('../../rest/studyTransfer');
@@ -101,8 +102,8 @@ function registerRestStudyRoutes(server) {
         if (req.body?.templateId === undefined || req.body?.templateId === null || req.body?.templateId === '') {
             return res.status(400).json({message: 'errors.rest.templateIdRequired'});
         }
-        const templateId = Number(req.body.templateId);
-        if (!Number.isInteger(templateId)) {
+        const templateId = readInteger(req.body.templateId);
+        if (templateId === null) {
             return res.status(400).json({message: 'errors.rest.invalidTemplateId'});
         }
         const parsed = readStudyFields(req.body);

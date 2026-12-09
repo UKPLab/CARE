@@ -20,6 +20,33 @@ function canOf(options) {
     return options && typeof options.can === 'function' ? options.can : denyAll;
 }
 
+// The largest value of a database INTEGER column (ids, counts, limits).
+const MAX_DB_INTEGER = 2147483647;
+
+/**
+ * Whether a value is a whole number that fits a database INTEGER column. A larger number would make
+ * the database fail, which the caller would see as a server error instead of a bad request.
+ *
+ * @param {*} value the value
+ * @returns {boolean}
+ */
+function isDbInteger(value) {
+    return Number.isInteger(value) && value >= -MAX_DB_INTEGER - 1 && value <= MAX_DB_INTEGER;
+}
+
+/**
+ * A whole number from a request: a JSON number, or a string of digits (form fields and query values
+ * are strings). Anything else is null, so true, "", "1.5", and numbers too large for the database are
+ * refused instead of read as 1, 0, or a server error.
+ *
+ * @param {*} value the value from the request
+ * @returns {number|null} the number, or null
+ */
+function readInteger(value) {
+    const number = typeof value === 'string' && /^-?\d+$/.test(value.trim()) ? Number(value) : value;
+    return isDbInteger(number) ? number : null;
+}
+
 /**
  * "12" is an id, anything else is a hash.
  *
@@ -28,7 +55,8 @@ function canOf(options) {
  */
 function parseIdOrHash(idOrHash) {
     const raw = String(idOrHash);
-    if (/^\d+$/.test(raw)) {
+    // Digits too large for an id column cannot be an id; looked up as a hash they simply match nothing.
+    if (/^\d+$/.test(raw) && isDbInteger(Number(raw))) {
         return {identifierType: 'id', identifier: Number(raw)};
     }
     return {identifierType: 'hash', identifier: raw};
@@ -167,6 +195,6 @@ function countActive(model, where, options = {}) {
 }
 
 module.exports = {
-    canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, restErrorKey, sendKnownError,
+    canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, restErrorKey, sendKnownError, isDbInteger, readInteger,
     notDeleted, findActive, findOneActive, countActive,
 };

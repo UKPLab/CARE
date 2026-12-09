@@ -3,7 +3,7 @@
 const fs = require('fs');
 const TranslatableError = require('../../../utils/TranslatableError');
 const {requireTokenRight, tokenCan} = require('../../middleware/bearerAuth');
-const {sendKnownError} = require('../../utils/restHelpers');
+const {sendKnownError, readInteger} = require('../../utils/restHelpers');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, uploadFiles} = require('./routeHelpers');
 const {docTypes} = require('../../../db/models/document.js');
@@ -113,15 +113,15 @@ function registerRestDocumentRoutes(server) {
             // type only chooses HTML or modal for a .delta upload. Anything else is rejected.
             let type;
             if (present(req.body?.type)) {
-                type = Number(req.body.type);
+                type = readInteger(req.body.type);
                 if (type !== docTypes.DOC_TYPE_HTML && type !== docTypes.DOC_TYPE_MODAL) {
                     throw new TranslatableError('errors.rest.unsupportedDocumentType');
                 }
             }
             let projectId;
             if (present(req.body?.projectId)) {
-                projectId = Number(req.body.projectId);
-                if (!Number.isInteger(projectId) || !(await userCanUseProject(models, req.apiUserId, projectId))) {
+                projectId = readInteger(req.body.projectId);
+                if (projectId === null || !(await userCanUseProject(models, req.apiUserId, projectId))) {
                     throw new TranslatableError('errors.rest.invalidProjectId');
                 }
             }
@@ -148,21 +148,21 @@ function registerRestDocumentRoutes(server) {
         if (!name) {
             throw new TranslatableError('errors.rest.documentNameRequired');
         }
-        const type = req.body?.type === undefined ? docTypes.DOC_TYPE_HTML : Number(req.body.type);
+        const type = req.body?.type === undefined ? docTypes.DOC_TYPE_HTML : readInteger(req.body.type);
         if (type !== docTypes.DOC_TYPE_HTML && type !== docTypes.DOC_TYPE_MODAL) {
             throw new TranslatableError('errors.rest.unsupportedDocumentType');
         }
         let projectId;
         if (req.body?.projectId !== undefined && req.body.projectId !== null) {
-            projectId = Number(req.body.projectId);
-            if (!Number.isInteger(projectId)) {
+            projectId = readInteger(req.body.projectId);
+            if (projectId === null) {
                 throw new TranslatableError('errors.rest.invalidProjectId');
             }
         }
         let templateId;
         if (req.body?.templateId) {
-            templateId = Number(req.body.templateId);
-            if (!Number.isInteger(templateId)) {
+            templateId = readInteger(req.body.templateId);
+            if (templateId === null) {
                 throw new TranslatableError('errors.rest.invalidTemplateId');
             }
         }

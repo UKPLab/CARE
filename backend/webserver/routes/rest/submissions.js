@@ -19,7 +19,7 @@ function multipartId(raw) {
     if (raw === undefined || raw === '') {
         return undefined;
     }
-    return /^\d+$/.test(String(raw)) ? Number(raw) : null;
+    return readId(raw);
 }
 
 const SUBMISSIONS_VIEW = 'frontend.dashboard.submissions.view';

@@ -2,6 +2,7 @@
 
 const {requireTokenRight} = require('../../middleware/bearerAuth');
 const {runWrite, runRead, readId, readFields, is} = require('./routeHelpers');
+const {isDbInteger} = require('../../utils/restHelpers');
 const {listAssignments, getAssignment, addAssignment, updateAssignment, closeAssignment, deleteAssignment} = require('../../rest/assignments');
 
 const ASSIGNMENTS_VIEW = 'frontend.dashboard.assignments.view';
@@ -15,7 +16,7 @@ const FIELDS = {
     projectId: is.idOrNull,
     start: is.dateOrNull,
     end: is.dateOrNull,
-    maxRevisions: (value) => Number.isInteger(value) && value >= -1,
+    maxRevisions: (value) => isDbInteger(value) && value >= -1,
     validationConfigurationId: is.idOrNull,
     allowReUpload: is.bool,
     notifyOnSubmissionUpload: is.bool,
@@ -37,7 +38,7 @@ function readShareWith(raw) {
     }
     const roles = raw.roles ?? [];
     const users = raw.users ?? [];
-    const roleOk = (value) => Number.isInteger(value) || (typeof value === 'string' && value !== '');
+    const roleOk = (value) => isDbInteger(value) || (typeof value === 'string' && value !== '');
     if (!Array.isArray(roles) || !Array.isArray(users) || !roles.every(roleOk) || !users.every(is.id)) {
         return {error: true};
     }

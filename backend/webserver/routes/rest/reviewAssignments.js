@@ -2,6 +2,7 @@
 
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, is} = require('./routeHelpers');
+const {isDbInteger} = require('../../utils/restHelpers');
 const {requestHasRight} = require('../../middleware/bearerAuth');
 const {ASSIGNMENT_TYPES, ASSIGNMENT_MODES} = require('../../rest/reviewAssignmentPlans');
 const {createReviewAssignments} = require('../../rest/reviewAssignments');
@@ -31,7 +32,7 @@ const FORBIDDEN = new Set([
  * @returns {number[]|null} the unique ids, or null when the value is not a list of integers
  */
 function readIds(raw) {
-    if (!Array.isArray(raw) || raw.some((id) => !Number.isInteger(id))) {
+    if (!Array.isArray(raw) || raw.some((id) => !isDbInteger(id))) {
         return null;
     }
     return [...new Set(raw)];
@@ -51,13 +52,13 @@ function readItemsList(raw, keyName) {
     }
     const map = {};
     for (const entry of raw) {
-        if (!is.object(entry) || !Number.isInteger(entry.items) || entry.items < 0) {
+        if (!is.object(entry) || !isDbInteger(entry.items) || entry.items < 0) {
             return null;
         }
         const key = entry[keyName];
         const validKey = keyName === 'userId'
-            ? Number.isInteger(key)
-            : (typeof key === 'string' && key !== '') || Number.isInteger(key);
+            ? isDbInteger(key)
+            : (typeof key === 'string' && key !== '') || isDbInteger(key);
         if (!validKey || Object.prototype.hasOwnProperty.call(map, String(key))) {
             return null;
         }
@@ -79,7 +80,7 @@ function readWorkflowMapping(raw) {
         return null;
     }
     for (const [key, value] of Object.entries(raw)) {
-        if (!/^\d+$/.test(key) || !(Number.isInteger(value) || value === 'previousSubmission')) {
+        if (!/^\d+$/.test(key) || !isDbInteger(Number(key)) || !(isDbInteger(value) || value === 'previousSubmission')) {
             return null;
         }
     }
@@ -121,7 +122,7 @@ function readAssignmentBody(body) {
     data.reviewerIds = reviewerIds;
 
     if (hasStudy) {
-        if (!Number.isInteger(body.studyId)) {
+        if (!isDbInteger(body.studyId)) {
             return {error: 'errors.rest.invalidReviewAssignmentField'};
         }
         if (reviewerIds.length === 0) {
@@ -131,7 +132,7 @@ function readAssignmentBody(body) {
         return {data, bulk: false};
     }
 
-    if (!Number.isInteger(body.templateId)) {
+    if (!isDbInteger(body.templateId)) {
         return {error: 'errors.rest.invalidTemplateId'};
     }
     data.templateId = body.templateId;

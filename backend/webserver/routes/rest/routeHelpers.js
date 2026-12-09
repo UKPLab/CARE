@@ -9,7 +9,7 @@
 const fileUpload = require('express-fileupload');
 const {startRestTransaction} = require('../../utils/restBroadcast');
 const {tokenCan} = require('../../middleware/bearerAuth');
-const {sendKnownError, errorKey} = require('../../utils/restHelpers');
+const {sendKnownError, errorKey, isDbInteger, readInteger} = require('../../utils/restHelpers');
 const {
     answerFromKey, answerFromRow, reserveKeyInTransaction, storeAnswerInTransaction, reserveKeyWithLease, finishLease,
 } = require('../../middleware/restIdempotency');
@@ -77,13 +77,13 @@ function restOptions(server, req, transaction, extra = {}) {
 }
 
 /**
- * A path id: "12" is an id, anything else is not.
+ * A path id: "12" is an id; anything else, or a number too large for an id column, is not.
  *
  * @param {*} raw the path parameter
  * @returns {number|null} the id, or null when it is not one
  */
 function readId(raw) {
-    return /^\d+$/.test(String(raw)) ? Number(raw) : null;
+    return /^\d+$/.test(String(raw)) ? readInteger(String(raw)) : null;
 }
 
 /**
@@ -255,8 +255,8 @@ const is = {
     textOrEmpty: (value) => typeof value === 'string',
     textOrNull: (value) => value === null || typeof value === 'string',
     bool: (value) => typeof value === 'boolean',
-    id: (value) => Number.isInteger(value) && value > 0,
-    idOrNull: (value) => value === null || (Number.isInteger(value) && value > 0),
+    id: (value) => isDbInteger(value) && value > 0,
+    idOrNull: (value) => value === null || (isDbInteger(value) && value > 0),
     dateOrNull: (value) => value === null || (typeof value === 'string' && !Number.isNaN(new Date(value).getTime())),
     object: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
 };

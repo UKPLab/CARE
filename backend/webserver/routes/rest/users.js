@@ -2,6 +2,7 @@
 
 const {tokenCan} = require('../../middleware/bearerAuth');
 const {findUsers, USER_LOOKUP_LIMIT} = require('../../rest/users');
+const {readInteger} = require('../../utils/restHelpers');
 
 /**
  * Comma-separated or repeated query values, trimmed, without empties.
@@ -31,7 +32,8 @@ function registerRestUserRoutes(server) {
         if (emails.length === 0 && rawExtIds.length === 0) {
             return res.status(400).json({message: 'errors.rest.userLookupRequired'});
         }
-        if (rawExtIds.some((value) => !/^\d+$/.test(value))) {
+        // extId is an integer column: digits only, and small enough to fit it.
+        if (rawExtIds.some((value) => !/^\d+$/.test(value) || readInteger(value) === null)) {
             return res.status(400).json({message: 'errors.rest.invalidUserLookup'});
         }
         if (emails.length + rawExtIds.length > USER_LOOKUP_LIMIT) {

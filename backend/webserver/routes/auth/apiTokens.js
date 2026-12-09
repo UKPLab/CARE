@@ -1,6 +1,7 @@
 'use strict';
 
 const {Op} = require('sequelize');
+const {readInteger} = require('../../utils/restHelpers');
 
 const {
     generateSecret,
@@ -218,8 +219,8 @@ function registerApiTokenRoutes(server, helpers) {
             if (!(await requireEnabled(req, res))) {
                 return;
             }
-            const id = Number(req.params.id);
-            if (!Number.isInteger(id)) {
+            const id = /^\d+$/.test(req.params.id) ? readInteger(req.params.id) : null;
+            if (id === null) {
                 return res.status(400).json({message: 'errors.rest.invalidTokenId'});
             }
             const token = await models['api_token'].getById(id);

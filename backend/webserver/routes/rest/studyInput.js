@@ -6,7 +6,7 @@
  */
 
 const TranslatableError = require('../../../utils/TranslatableError');
-const {sendKnownError, errorKey, restErrorKey} = require('../../utils/restHelpers');
+const {sendKnownError, errorKey, restErrorKey, isDbInteger, readInteger} = require('../../utils/restHelpers');
 const {restErrorBody} = require('../../middleware/restErrorText');
 const {is} = require('./routeHelpers');
 const {AI_LIMIT_FIELDS, STUDY_FIELDS, loadStudyByIdOrHash, studyVisibleInList} = require('../../rest/studies');
@@ -119,8 +119,8 @@ function readStudyIds(body) {
     }
     const ids = [];
     for (const raw of body.ids) {
-        const id = Number(raw);
-        if (!Number.isInteger(id)) {
+        const id = readInteger(raw);
+        if (id === null) {
             return {error: 'errors.rest.invalidStudyIds'};
         }
         ids.push(id);
@@ -209,8 +209,8 @@ function readStudyFields(body, descriptionAsJsonString = false) {
                 fields[key] = null;
                 continue;
             }
-            const parsed = Number(body[key]);
-            if (!Number.isInteger(parsed)) {
+            const parsed = readInteger(body[key]);
+            if (parsed === null) {
                 return {error: 'errors.rest.invalidStudyField'};
             }
             fields[key] = parsed;
@@ -257,11 +257,11 @@ function readStepDocuments(raw) {
     }
     const steps = [];
     for (const step of raw) {
-        if (!step || typeof step !== 'object' || Array.isArray(step) || !Number.isInteger(step.id)) {
+        if (!step || typeof step !== 'object' || Array.isArray(step) || !isDbInteger(step.id)) {
             return null;
         }
         const documentId = step.documentId ?? null;
-        if (documentId !== null && !Number.isInteger(documentId)) {
+        if (documentId !== null && !isDbInteger(documentId)) {
             return null;
         }
         const configuration = step.configuration ?? {};

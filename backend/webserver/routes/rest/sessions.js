@@ -2,9 +2,9 @@
 
 const TranslatableError = require('../../../utils/TranslatableError');
 const {requireTokenRight, requireAnyTokenRight} = require('../../middleware/bearerAuth');
-const {loadByIdOrHash} = require('../../utils/restHelpers');
+const {loadByIdOrHash, isDbInteger} = require('../../utils/restHelpers');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
-const {runWrite, runRead} = require('./routeHelpers');
+const {runWrite, runRead, readId} = require('./routeHelpers');
 const {studyAssessmentScores} = require('../../rest/assessments');
 const {listStudySessions, getStudySession, startStudySession, finishStudySession, copyStudySession, deleteStudySession} = require('../../rest/sessions');
 const {loadStudyByIdOrHash} = require('../../rest/studies');
@@ -89,8 +89,8 @@ function registerRestSessionRoutes(server) {
 
     // Scores for the sessions the caller may see. Same visibility as the session list above.
     server.app.get('/rest/v1/studies/:idOrHash/assessment', needRead, (req, res) => read(req, res, 'study assessment', async (options) => {
-        const configurationId = /^\d+$/.test(String(req.query.configurationId)) ? Number(req.query.configurationId) : 0;
-        if (configurationId < 1) {
+        const configurationId = readId(req.query.configurationId);
+        if (configurationId === null || configurationId < 1) {
             throw new TranslatableError('errors.rest.configurationIdRequired');
         }
         const study = await studyOrThrow(req.params.idOrHash);
@@ -125,7 +125,7 @@ function registerRestSessionRoutes(server) {
 
     server.app.post('/rest/v1/sessions/:idOrHash/copy', needManage, heavyRateLimit(server), (req, res) => {
         const userIds = req.body?.userIds;
-        if (!Array.isArray(userIds) || userIds.length === 0 || userIds.some((id) => !Number.isInteger(id))) {
+        if (!Array.isArray(userIds) || userIds.length === 0 || userIds.some((id) => !isDbInteger(id))) {
             return res.status(400).json({message: 'errors.rest.sessionUserIdsRequired'});
         }
         return write(req, res, 201, 'copy session', async (options) => {
