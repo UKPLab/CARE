@@ -87,6 +87,8 @@ describe('REST study sessions', () => {
 
         const restarted = await call('post', `/rest/v1/sessions/${session.hash}/start`);
         expect(restarted.statusCode).toBe(200);
+        // Already started: the session comes back unchanged, its start time is kept.
+        expect(restarted.body.session.start).toBe(session.start);
 
         const finished = await call('post', `/rest/v1/sessions/${session.id}/finish`);
         expect(finished.statusCode).toBe(200);
@@ -235,6 +237,80 @@ describe('REST study sessions', () => {
                 await models['study_session'].deleteById(session.id);
             }
             await models['study'].deleteById(limited.id);
+        }
+    });
+
+    test('an existing session gets the same study checks as a new one, but not the session limits', async () => {
+        const later = await models['study'].add({
+            name: 'REST existing session checks',
+            workflowId: workflow.id,
+            userId: adminId,
+            template: false,
+            limitSessionsPerUser: 1,
+            enableEmailNotifications: false,
+        }, {context: {stepDocuments: []}});
+        // Sessions made the way the dashboard pre-creates them: no start time yet.
+        const addSession = (studyId) => models['study_session'].create(
+            {studyId, userId: adminId, hash: require('crypto').randomUUID(), deleted: false}, {hooks: false});
+        try {
+            // The limit is 1 per user and this session is that one: starting it is not refused.
+            const waiting = await addSession(later.id);
+            const started = await call('post', `/rest/v1/sessions/${waiting.id}/start`);
+            expect(started.statusCode).toBe(200);
+            expect(started.body.session.start).toBeTruthy();
+
+            await call('post', `/rest/v1/sessions/${waiting.id}/finish`);
+            const finished = await call('post', `/rest/v1/sessions/${waiting.id}/start`);
+            expect(finished.statusCode).toBe(400);
+            expect(finished.body.message).toBe('errors.studies.studySession.alreadyFinished');
+
+            await models['study'].updateById(later.id, {limitSessionsPerUser: null, start: new Date(Date.now() + 86400000)});
+            const early = await addSession(later.id);
+            const notYet = await call('post', `/rest/v1/sessions/${early.id}/start`);
+            expect(notYet.statusCode).toBe(400);
+            expect(notYet.body.message).toBe('errors.studies.studyNotStarted');
+
+            await models['study'].updateById(later.id, {start: new Date(Date.now() - 86400000), closed: true, end: new Date(Date.now() + 86400000)});
+            const closed = await call('post', `/rest/v1/sessions/${early.id}/start`);
+            expect(closed.statusCode).toBe(400);
+            expect(closed.body.message).toBe('errors.studies.studyClosed');
+
+            await models['study'].updateById(later.id, {closed: null, template: true});
+            const onTemplate = await call('post', `/rest/v1/sessions/${early.id}/start`);
+            expect(onTemplate.statusCode).toBe(400);
+            expect(onTemplate.body.message).toBe('errors.rest.studyNotEditable');
+            expect((await models['study_session'].getById(early.id)).start).toBe(null);
+        } finally {
+            for (const session of await models['study_session'].getAllByKey('studyId', later.id)) {
+                await models['study_session'].deleteById(session.id);
+            }
+            await models['study'].deleteById(later.id);
+        }
+    });
+
+    test('the creator of an assignment study may copy its sessions without studies.fullAccess', async () => {
+        // Like a review study: created by the token owner, userId is the assignment user.
+        const assigned = await models['study'].add({
+            name: 'REST copy by creator',
+            workflowId: workflow.id,
+            userId: other.id,
+            createdByUserId: adminId,
+            template: false,
+            enableEmailNotifications: false,
+        }, {context: {stepDocuments: []}});
+        const narrow = (await request(server.http).post('/auth/api-tokens').set('Cookie', cookie)
+            .send({name: 'copy by creator', rights: ['frontend.dashboard.studies.canManageStudies']})).body;
+        try {
+            const source = await models['study_session'].create(
+                {studyId: assigned.id, userId: other.id, hash: require('crypto').randomUUID(), deleted: false}, {hooks: false});
+            const copy = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds: [adminId]}, narrow);
+            expect(copy.statusCode).toBe(201);
+        } finally {
+            await request(server.http).delete('/auth/api-tokens/' + narrow.token.id).set('Cookie', cookie);
+            for (const session of await models['study_session'].getAllByKey('studyId', assigned.id)) {
+                await models['study_session'].deleteById(session.id);
+            }
+            await models['study'].deleteById(assigned.id);
         }
     });
 
