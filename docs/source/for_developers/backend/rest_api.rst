@@ -96,6 +96,15 @@ JSON size limit is ``413`` ``errors.rest.bodyTooLarge``. A path or method that
 matches no REST route is ``404`` ``errors.rest.routeNotFound``, so a script can
 tell a wrong URL from a missing item (which has its own ``…NotFound`` key).
 
+Numbers in a body, form field, or query (ids, counts, limits) must be whole
+numbers that fit a database integer (at most ``2147483647``). A JSON number or
+a string of digits is accepted; ``true``, ``""``, ``"1.5"``, or a larger number
+is ``400`` with the field's own error key. An id that large in a path is
+``404``, since no row can have it.
+
+REST answers carry no names of other users. Where an error has to name a
+reviewer (review assignment planning), it says ``user <id>``.
+
 Transactions and retries
 ------------------------
 
@@ -744,8 +753,9 @@ REST users
 
 * ``GET /rest/v1/users?email=a@x.org,b@x.org`` or ``?extId=17,18`` — look up
   users by exact email or external id, at most 100 keys per request. Returns
-  ``{ "users": [ { "id", "firstName", "lastName", "roles" } ] }``, plus the
-  ``email`` or ``extId`` the caller asked with.
+  ``{ "users": [ { "id", "roles" } ] }``, plus the ``email`` or ``extId`` the
+  caller asked with. Names are not returned: a script needs only the id, and an
+  AI agent using a key gets no personal data it did not already send.
 
 There is no route that lists all users. A request without ``email`` or
 ``extId`` is ``400``. A user is returned only when the key and its owner hold
