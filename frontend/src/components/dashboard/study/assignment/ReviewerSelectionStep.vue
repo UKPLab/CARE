@@ -60,12 +60,12 @@ export default {
     bulk: {from: "bulk", default: true},
   },
   props: {
-    /** Session / submission BackendTable getSelection() snapshot. */
+    /** Session / submission / document BackendTable getSelection() snapshot. */
     assignmentSelection: {
       type: Object,
       default: null,
     },
-    /** Document owner ids still resolved on the client. Submission select-all uses fromSubmissions. */
+    /** Owner ids of explicitly picked rows; used only when no selection snapshot is passed. */
     selectedAssignmentUserIds: {
       type: Array,
       default: () => [],
@@ -105,6 +105,10 @@ export default {
     },
     canReadPrivateInformation() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view.userPrivateInfo");
+    },
+    roleOptions() {
+      const names = (this.$store.getters["admin/getSystemRoles"] || []).map((role) => role.name);
+      return [...new Set(names)].map((name) => ({value: name, label: name}));
     },
     reviewerTableColumns() {
       const columns = [
@@ -150,7 +154,16 @@ export default {
           type: "numeric",
           operators: NUMERIC_OPERATORS,
         },
-        rolesNames: {label: this.$t("dashboard.study.roles"), type: "text"},
+        // A user's roles in one cell: `is not` excludes users with that role (user.getQueryTableFilterColumns).
+        // Roles are picked from the system roles; picking Roles again adds to the same chip.
+        // Same operators as the former text column (enum alone would drop `~`).
+        rolesNames: {
+          label: this.$t("dashboard.study.roles"),
+          type: "enum",
+          list: true,
+          operators: ["=", "!=", "~", "%"],
+          options: this.roleOptions,
+        },
       });
       return schema;
     },
@@ -169,7 +182,11 @@ export default {
       }
       if (this.filterSelectedDocuments) {
         // The server resolves these rows again and takes the users behind them.
-        const sourceKey = {study_session: "fromSessions", submission: "fromSubmissions"}[this.assignmentType];
+        const sourceKey = {
+          study_session: "fromSessions",
+          submission: "fromSubmissions",
+          document: "fromDocuments",
+        }[this.assignmentType];
         if (sourceKey && this.assignmentSelection) {
           // Key order matters: restoreSelection compares scopes with JSON.stringify.
           assignmentReviewer[sourceKey] = {
@@ -229,7 +246,7 @@ export default {
       const ar = saved.scope?.assignmentReviewer || {};
       this._restoring = true;
       this.filterHasDocuments = !!ar.hasDocuments;
-      this.filterSelectedDocuments = !!(ar.fromSessions || ar.fromSubmissions || ar.userIds);
+      this.filterSelectedDocuments = !!(ar.fromSessions || ar.fromSubmissions || ar.fromDocuments || ar.userIds);
       // Flags are local data and remount as false. Put them back, then compare the
       // scope they produce with the saved one. A different document/session list
       // is a fresh page: clear the flags, checks, search, and chips.

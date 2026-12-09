@@ -302,6 +302,7 @@ export function getTimeDiffString(start, end) {
 
 /**
  * Whether a document belongs in the user's own document list on the dashboard.
+ * Same rule as Document.ownListedFilter on the server.
  * @param doc document row from the store
  * @param userId current user
  * @param projectId current project

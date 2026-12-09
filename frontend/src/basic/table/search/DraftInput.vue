@@ -32,21 +32,21 @@ inject:{controller:{from:"tableSearchController"}},
 computed:{
 inputPlaceholder() {
       // A picked operator on a typed-value key (Sessions ≥ …) is not a filter until a value arrives.
-      if (this.controller.stage === "value" && this.controller.pending.key) {
-        const operator = this.controller.pending.operator || defaultOperator(this.controller.schema, this.controller.pending.key);
-        let listHint = "";
-        if (operator === "=") listHint = this.controller.$t("common.typeExactListHint");
-        else if (operator === "!=") listHint = this.controller.$t("common.typeNoneOfHint");
-        else if (operator === "~") listHint = this.controller.$t("common.typeContainsListHint");
-        else if (operator === "%") listHint = this.controller.$t("common.typeContainsAnyListHint");
-        if (needsTypedValue(this.controller.schema, this.controller.pending.key)) {
-          const type = this.controller.schema[this.controller.pending.key].type;
-          let hint = this.controller.$t("common.typeValueHint");
-          if (type === "numeric") hint = this.controller.$t("common.typeNumberHint");
-          else if (type === "date") hint = this.controller.$t("common.typeDateHint");
-          if (type === "date" || !listHint) return hint;
-          return `${hint}. ${listHint}`;
+      // Plain words for what to type; no list syntax ([1,2], null). Several values: "is any of"
+      // with commas, or add the column again.
+      const {key, operator: picked} = this.controller.pending;
+      if (this.controller.stage === "value" && key && needsTypedValue(this.controller.schema, key)) {
+        const operator = picked || defaultOperator(this.controller.schema, key);
+        const t = this.controller.$t.bind(this.controller);
+        const type = this.controller.schema[key].type;
+        if (type === "date") return t("common.typeDateHint");
+        if (type === "datetime") {
+          return t(operator === ".." ? "common.typeDateTimeRangeHint" : "common.typeDateTimeHint");
         }
+        if (operator === "%") return t("common.typeAnyOfHint");
+        if (operator === "!=") return t("common.typeExcludeHint");
+        if (operator === "~") return t("common.typeContainsHint");
+        return t(type === "numeric" ? "common.typeNumberHint" : "common.typeValueHint");
       }
       if (this.controller.tokens.length > 0 || this.controller.pending.key) return "";
       return this.controller.hasSchema ? this.controller.$t("common.searchOrFilter") : (this.controller.placeholder || this.controller.$t("common.typeToFilter"));

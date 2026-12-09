@@ -14,7 +14,7 @@
 </template>
 <script>
 
-import { OPERATOR_LABELS, OPERATOR_LABEL_KEYS, keyLabel, operatorsFor, PENDING_TOKEN_PATTERN } from "../searchTokens.js";
+import { OPERATOR_LABELS, OPERATOR_HINTS, DATE_OPERATOR_HINTS, keyLabel, operatorsFor, PENDING_TOKEN_PATTERN } from "../searchTokens.js";
 import LoadIcon from "@/basic/Icon.vue";
 
 export default {
@@ -24,10 +24,12 @@ inject:{controller:{from:"tableSearchController"}},
 computed:{
 pendingLabel() {
       if (!this.controller.pending.key) return "";
-      const operator = this.controller.pending.operator
-        ? (OPERATOR_LABEL_KEYS[this.controller.pending.operator]
-          ? this.controller.$t(OPERATOR_LABEL_KEYS[this.controller.pending.operator])
-          : (OPERATOR_LABELS[this.controller.pending.operator] || this.controller.pending.operator))
+      // Words, like the chip it becomes: "Level is", "Created on or after", "Time between".
+      const type = this.controller.schema[this.controller.pending.key]?.type;
+      const hints = type === "date" || type === "datetime" ? DATE_OPERATOR_HINTS : OPERATOR_HINTS;
+      const op = this.controller.pending.operator;
+      const operator = op
+        ? (hints[op] ? this.controller.$t(hints[op]) : (OPERATOR_LABELS[op] || op))
         : "";
       return `${keyLabel(this.controller.schema, this.controller.pending.key)} ${operator}`.trim();
     }},

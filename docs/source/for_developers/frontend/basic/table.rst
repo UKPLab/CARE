@@ -1,9 +1,15 @@
 Table
 =====
 
-The basic table component allows you to render corporate design tables using a dictionary-based configuration.  
-Two dictionaries are required: the ``columns`` description and the ``options`` for the table.  
-After these are defined, any data can be passed and the table will render accordingly.  
+The basic table component allows you to render corporate design tables using a dictionary-based configuration.
+Two dictionaries are required: the ``columns`` description and the ``options`` for the table.
+After these are defined, any data can be passed and the table will render accordingly.
+
+.. seealso::
+
+    ``BasicTable`` works on rows that are already in the browser (usually a Vuex table loaded with
+    ``subscribeTable``). For lists paged and searched on the server, with filter chips, see
+    :doc:`backend_table`.
 
 **Columns**
 

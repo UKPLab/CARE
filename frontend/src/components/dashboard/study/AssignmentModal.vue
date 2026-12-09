@@ -105,17 +105,8 @@ export default {
     DistributionStep,
     ConfirmationStep,
   },
+  // Documents come from the document picker (BackendTable / queryTable), not from Vuex.
   subscribeTable: [
-    {
-      table: "document",
-      filter: [{ key: "readyForReview", value: true }],
-      inject: [{
-        type: "parent",
-        table: "user",
-        by: "userId",
-        fields: ["firstName", "lastName", "userName"],
-      }],
-    },
     { table: "assignment" },
     { table: "study", filter: [{ key: "template", value: true }] },
     { table: "template" },
@@ -192,9 +183,9 @@ export default {
     roles() {
       return this.$store.getters["admin/getSystemRoles"] || [];
     },
-    // Query-table selections (submissions, sessions) may count select-all rows not loaded here.
+    // Query-table selections (documents, submissions, sessions) may count select-all rows not loaded here.
     assignmentCount() {
-      return (this.assignmentType !== "document" && this.assignmentSelection.count) || this.assignmentModalValue.length;
+      return this.assignmentSelection.count || this.assignmentModalValue.length;
     },
     reviewerCount() {
       return this.reviewerQuerySelection.count || this.selectedReviewer.length;
@@ -260,7 +251,6 @@ export default {
     },
     onAssignmentSelection(selection) {
       const panel = this.stepContent[this.activeStep];
-      if (panel === "assignment-selection" && this.assignmentType !== "submission") return;
       if (panel !== "session-selection" && panel !== "assignment-selection") return;
       this.assignmentSelection = cloneSelection(selection);
     },
@@ -298,14 +288,12 @@ export default {
     },
     /**
      * Query-table selections (select-all included) from the mounted steps, else those stored when the
-     * steps were left. Documents are plain row arrays, so only submissions and sessions carry one.
+     * steps were left. Documents, submissions and sessions are all paged on the server.
      */
     liveSelections() {
       const live = stepRef => this.$refs[stepRef]?.getSelection?.();
       return {
-        ...(this.assignmentType !== "document" && {
-          assignmentSelection: {...(live("assignmentSelectionStep") || this.assignmentSelection)},
-        }),
+        assignmentSelection: {...(live("assignmentSelectionStep") || this.assignmentSelection)},
         reviewerQuerySelection: {...(live("reviewerSelectionStep") || this.reviewerQuerySelection)},
       };
     },

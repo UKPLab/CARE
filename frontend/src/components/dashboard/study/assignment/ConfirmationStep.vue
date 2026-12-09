@@ -96,8 +96,9 @@ export default {
   },
   emits: ["settled"],
   computed: {
+    /** Picked documents (document path) with name and owner names; documents are not in Vuex. */
     documents() {
-      return this.$store.getters["table/document/getFiltered"](d => d.readyForReview);
+      return this.assignmentType === "document" ? this.selectedAssignments : [];
     },
     // Document path only. Submissions get their step document on the server (createAssignment).
     workflowStepsAssignments() {

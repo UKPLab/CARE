@@ -183,7 +183,7 @@ export default {
       default: false,
     },
   },
-  emits: ["action", "update:modelValue", "selectionChange", "total-change"],
+  emits: ["action", "update:modelValue", "selectionChange", "total-change", "searchChange"],
   data() {
     return {
       ...backendTableData.call(this),
@@ -301,6 +301,16 @@ export default {
     },
     setSearchQuery(value) {
       this.searchQuery = value;
+    },
+    /**
+     * Tell the parent which search the rows now follow (typed, chips, or applySearch), e.g. so
+     * statistics next to the table can use the same query.
+     */
+    emitSearchChange() {
+      this.$emit("searchChange", {
+        search: (this.search || "").trim(),
+        columnFilters: {...this.activeColumnFilters},
+      });
     },
     // TableSurface.vue
     holdQueryMode(...args) { return this.tableRefs.TableSurface.holdQueryMode(...args); },

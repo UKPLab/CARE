@@ -9,6 +9,7 @@
         <span
           v-else
           class="badge rounded-pill token-chip d-inline-flex align-items-center gap-1"
+          :title="chipTitle(token)"
           @click.stop="expandToken(index, 'end')"
         >
           {{ chipLabel(token) }}
@@ -47,8 +48,12 @@ watch:{
       this.controller.emitUpdate();
     }},
 methods:{
+/** Copyable text of a chip (`level:%[warn,error]`), shown on hover next to the readable label. */
+chipTitle(token) {
+      return serializeToken(this.controller.schema, token);
+    },
 chipLabel(token) {
-      return tokenLabel(this.controller.schema, token, this.controller.$t.bind(this.controller));
+      return tokenLabel(this.controller.schema, token, this.controller.$t.bind(this.controller), this.controller.$i18n?.locale);
     },
 expandToken(index, caret = "end") {
       const uid = this.controller.tokens[index]?.uid;

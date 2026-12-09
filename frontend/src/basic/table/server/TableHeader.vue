@@ -138,6 +138,7 @@ applySearch(query) {
       this.controller.searchQuery = next;
       this.controller.currentPage = 1;
       this.controller.fetchQueryPage({nav: {}});
+      this.controller.emitSearchChange();
     },
 getSelection() {
       const payload = this.controller.buildQueryPayload();

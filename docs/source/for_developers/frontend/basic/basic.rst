@@ -26,6 +26,7 @@ This structure mirrors the actual code layout.
    modal
    navigation
    table
+   backend_table
    service
 
 -----
@@ -573,6 +574,12 @@ The table component renders data using a declarative ``columns`` description and
      - For server-side pagination
 
 For the full API (types, filters, client/server pagination), see :doc:`Table <table>`.
+
+.. tip::
+
+    For large lists that should be paged, sorted, searched and filtered on the server, use
+    ``BackendTable`` instead. It takes the same ``columns`` and ``buttons``. See
+    :doc:`Backend Table <backend_table>`.
 
 Timer
 -----

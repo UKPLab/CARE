@@ -38,6 +38,7 @@ For a live demo, visit https://demo.care.ukp.informatik.tu-darmstadt.de. Join ou
    :caption: For Researchers
 
    for_researchers/basics
+   for_researchers/dashboard_search
    for_researchers/interface_language
    for_researchers/ai_features
    for_researchers/triggers

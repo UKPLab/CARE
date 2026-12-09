@@ -1,6 +1,51 @@
 {
     "logs":{
         "title": "Logs",
+        "stats": {
+            "periods": {
+                "24h": "24 hours",
+                "7d": "7 days",
+                "30d": "30 days",
+                "365d": "12 months"
+            },
+            "delta": "{change} vs. previous {period}",
+            "deltaNew": "New: none in the previous {period}",
+            "deltaSame": "Same as previous {period}",
+            "topWarnService": "Most warnings",
+            "topWarnServiceNote": "{count} warnings",
+            "noWarnings": "No warnings",
+            "periodLine": "This period: {current}, compared with: {previous}",
+            "periodOnly": "Period: {current}",
+            "deltaAny": "{change} vs. previous period",
+            "deltaNewAny": "New: none in the previous period",
+            "deltaSameAny": "Same as previous period",
+            "totalEntries": "{count} log entries in this period ({info} info, {debug} debug)",
+            "title": "Statistics",
+            "rangeLabel": "Time range",
+            "ranges": {
+                "24h": "24 hours",
+                "7d": "7 days",
+                "30d": "30 days",
+                "365d": "12 months",
+                "all": "All time",
+                "custom": "Custom"
+            },
+            "refresh": "Refresh",
+            "loadFailed": "Could not load log statistics",
+            "errors": "Errors",
+            "warnings": "Warnings",
+            "topService": "Most errors",
+            "topServiceNote": "{count} errors",
+            "noErrors": "No errors",
+            "filterHint": "Click to show them in the table",
+            "overTime": "Errors and warnings over time",
+            "byService": "Errors and warnings by service",
+            "noService": "(no service)",
+            "otherServices": "Other services ({count})",
+            "empty": "No errors or warnings in this period",
+            "weekOf": "Week of {date}",
+            "chartSummary": "{errors} errors and {warnings} warnings in the selected range"
+        },
     "columns": {
         "level": "Level",
         "time": "Time",

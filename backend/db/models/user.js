@@ -2,7 +2,7 @@
 
 const TranslatableError = require("../../utils/TranslatableError");
 const MetaModel = require("../MetaModel.js");
-const {Op, literal, where} = require("sequelize");
+const {Op, literal, where, cast} = require("sequelize");
 const {genSalt, genPwdHash, genPwd} = require("../../webserver/auth/utils.js");
 const {generateAnimalUsername} = require("../../utils/helper/generator");
 const SequelizeSimpleCache = require("sequelize-simple-cache");
@@ -617,8 +617,8 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
-         * Reviewer picker scope: optionally restrict to users behind a session or submission
-         * selection ("from previous selected") or an explicit id list (document path).
+         * Reviewer picker scope: optionally restrict to users behind a session, submission or
+         * document selection ("from previous selected") or an explicit id list.
          *
          * @param {Object} scope
          * @param {Object} [scope.assignmentReviewer]
@@ -655,6 +655,10 @@ module.exports = (sequelize, DataTypes) => {
             } else if (reviewer.fromSubmissions && typeof ctx.resolveQueryTableIds === "function") {
                 conditions.push(await User.usersBehindSelection(
                     ctx, "submission", reviewer.fromSubmissions, '"submission"."userId"'
+                ));
+            } else if (reviewer.fromDocuments && typeof ctx.resolveQueryTableIds === "function") {
+                conditions.push(await User.usersBehindSelection(
+                    ctx, "document", reviewer.fromDocuments, '"document"."userId"'
                 ));
             }
 
@@ -707,7 +711,7 @@ module.exports = (sequelize, DataTypes) => {
             const canSearch = typeof ctx.canSearch === "function" ? ctx.canSearch : () => false;
             return Object.entries(User.assignmentReviewerColumnSql())
                 .filter(([key]) => canSearch(key))
-                .map(([, sql]) => includesCondition(literal(sql), needle));
+                .map(([, sql]) => includesCondition(cast(literal(sql), "TEXT"), needle));
         }
 
         /**
@@ -719,7 +723,8 @@ module.exports = (sequelize, DataTypes) => {
                 && await ctx.hasAccess("frontend.dashboard.studies.view.userPrivateInfo");
             const spec = {
                 id: {type: "numeric", operators: NUMERIC_OPERATORS},
-                rolesNames: {type: "text", sql: columns.rolesNames},
+                // "student, user": `Roles is not student` = the user does not have that role at all.
+                rolesNames: {type: "text", list: true, sql: columns.rolesNames},
             };
             if (await User.canReadReviewerCounts(ctx)) {
                 spec.studySessions = {

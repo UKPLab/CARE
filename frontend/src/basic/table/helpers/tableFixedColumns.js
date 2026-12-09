@@ -356,6 +356,7 @@ export const backendTableWatch = {
           this.resetSelection();
           this.currentPage = 1;
           this.fetchQueryPage({nav: {}});
+          this.emitSearchChange();
         }, 300);
       },
       deep: true,

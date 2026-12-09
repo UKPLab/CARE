@@ -204,4 +204,12 @@ from the list page. Full recipe (row buttons, filters, soft delete):
     </script>
 
 Of course, you can add more columns and more complex components to the table.
-See also ``Tags.vue`` and ``Projects.vue`` in the repository.
+See also ``Projects.vue`` in the repository.
+
+.. tip::
+
+    If the table can grow large, do not subscribe it. Use ``BackendTable`` with
+    ``table="example_table"``: rows are paged, sorted and searched on the server, and the search
+    bar can offer filter chips. The model from step 2 already works with it
+    (``autoTable = true``). See :doc:`../frontend/basic/backend_table`; ``Tags.vue`` is a
+    complete example.

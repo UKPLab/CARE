@@ -7,11 +7,11 @@
     >
       <LoadIcon
         v-if="column.sortable"
-        :class="sortColumn === column.key ? 'table-sort-icon--active' : 'table-sort-icon--idle'"
-        :icon-name="sortColumn === column.key ? sortIcon : 'sort-down'"
+        :class="sortColumn === sortKey ? 'table-sort-icon--active' : 'table-sort-icon--idle'"
+        :icon-name="sortColumn === sortKey ? sortIcon : 'sort-down'"
         class="table-sort-icon me-1"
         style="cursor: pointer"
-        @click="$emit('sort', 'sortKey' in column ? column.sortKey : column.key)"
+        @click="$emit('sort', sortKey)"
       />
     </span>
     <span v-if="filter && column.filter && hasFilterableData">
@@ -136,6 +136,10 @@ export default {
   },
   emits: ["sort", "filter-checkbox-change", "filter-numeric-change"],
   computed: {
+    /** Key sent to the server: `sortKey` when the shown cell is a formatted copy. */
+    sortKey() {
+      return "sortKey" in this.column ? this.column.sortKey : this.column.key;
+    },
     // Writable computeds keep native v-model semantics (incl. type="number" casting) without mutating the prop
     numericOperator: {
       get() {

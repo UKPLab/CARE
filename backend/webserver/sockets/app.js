@@ -5,9 +5,15 @@ const {v4: uuidv4} = require("uuid");
 const {mergeFilter} = require("../../utils/helper/data.js");
 const {mergeInjects} = require("../../utils/helper/data");
 const {generateError} = require("../../utils/helper/generic.js");
-const {col} = require("sequelize");
+const {col, literal} = require("sequelize");
 const {makePaginateLazy} = require("sequelize-cursor-pagination");
-const {paginateJoinSort, serializeCursor, withCopiedFindAll} = require("../../utils/helper/queryTableJoinSort.js");
+const {
+    paginateJoinSort,
+    paginateExpressionSort,
+    EXPRESSION_SORT_ALIAS,
+    serializeCursor,
+    withCopiedFindAll,
+} = require("../../utils/helper/queryTableJoinSort.js");
 const TranslatableError = require("../../utils/TranslatableError");
 
 // Upper bound for one queryTable page. The infinite-scroll window asks for its whole
@@ -534,9 +540,18 @@ class AppSocket extends Socket {
         if (sortDirection !== "ASC" && sortDirection !== "DESC") {
             sortDirection = "ASC";
         }
-        const derivedSortSpec = typeof model.getQueryTableSortColumns === "function"
-            ? (model.getQueryTableSortColumns() || {})[sortColumn]
+        // Derived sort: `{field}` reads the sidecar view, `{sql}` orders by a model-owned expression.
+        const sortColumns = typeof model.getQueryTableSortColumns === "function"
+            ? (await model.getQueryTableSortColumns(scope.injectCtx)) || {}
+            : {};
+        const derivedSortSpec = sortColumn && Object.hasOwn(sortColumns, sortColumn)
+            ? sortColumns[sortColumn]
             : null;
+        // Rows whose WHERE / ORDER reads other tables must not come from the model cache: that cache
+        // is only cleared by writes to this model, so a renamed study or closed study would linger.
+        const readModel = (scope.crossTable || derivedSortSpec?.sql) && typeof model.noCache === "function"
+            ? model.noCache()
+            : model;
         // Fallback to id unless the requested key is a derived sort column, or a model attribute the
         // viewer is actually allowed to read
         const canSortByColumn = !!sortColumn
@@ -562,13 +577,30 @@ class AppSocket extends Socket {
 
         const viewJoin = await this.applyViewJoin({
             model,
-            needed: Boolean(derivedSortSpec) || scope.needsViewJoin,
+            // `{sql}` sorts do not read the sidecar view; only `{field}` sorts do.
+            needed: Boolean(derivedSortSpec?.field) || scope.needsViewJoin,
             usesStateView: derivedSortSpec?.field === "stateRank" || scope.usesStateView,
         });
 
-        if (derivedSortSpec) {
+        if (derivedSortSpec?.sql) {
+            const expressionPage = await paginateExpressionSort({
+                model: readModel,
+                where: allFilter,
+                attributes: allAttributes,
+                sql: derivedSortSpec.sql,
+                sortDirection,
+                after,
+                before,
+                fromEnd,
+                offset,
+                limit: limit + 1,
+                ...(viewJoin ? {join: viewJoin.join} : {}),
+            });
+            edges = expressionPage.edges;
+            total = expressionPage.total;
+        } else if (derivedSortSpec) {
             const joinPage = await paginateJoinSort({
-                model,
+                model: viewJoin && typeof model.noCache === "function" ? model.noCache() : readModel,
                 sortModel: viewJoin.sortModel,
                 where: allFilter,
                 attributes: allAttributes,
@@ -591,9 +623,11 @@ class AppSocket extends Socket {
             const reversedOrder = forwardOrder.map(([col, dir]) => [col, dir === "ASC" ? "DESC" : "ASC"]);
 
             const joinOptions = viewJoin ? viewJoin.join : {};
-            // Sessions and state live on the sort view and change without saving the study.
+            // The view and cross-table WHERE change without a write to this model.
             // Skip the cache, or this page keeps the old rows.
-            const pageModel = viewJoin ? model.noCache() : model;
+            const pageModel = (viewJoin || readModel !== model) && typeof model.noCache === "function"
+                ? model.noCache()
+                : model;
 
             if (offset > 0) {
                 // Cursor payload here is built exactly like sequelize-cursor-pagination's
@@ -647,6 +681,9 @@ class AppSocket extends Socket {
             const row = (node && typeof node.get === "function") ? node.get({plain: true}) : node;
             if (row && row.dashboardSort) {
                 delete row.dashboardSort;
+            }
+            if (row && Object.hasOwn(row, EXPRESSION_SORT_ALIAS)) {
+                delete row[EXPRESSION_SORT_ALIAS];
             }
             return row;
         });
@@ -712,18 +749,26 @@ class AppSocket extends Socket {
         }
 
         const scope = await this.resolveQueryTableScope({table, filter, query, scope: scopeParams});
+        // Entries are a column name, or `{key, sql}` for a value behind another table (e.g. a
+        // session's study workflow). The SQL is model-owned; a plain column must also be readable.
         const distinctColumns = typeof scope.model.getQueryTableDistinctColumns === "function"
             ? (await scope.model.getQueryTableDistinctColumns(scope.injectCtx)) || []
             : [];
-        if (!distinctColumns.includes(column) || !scope.allowedAttributeNames.includes(column)) {
+        const entry = distinctColumns
+            .map((item) => (typeof item === "string" ? {key: item, sql: null} : item))
+            .find((item) => item && item.key === column);
+        if (!entry || (!entry.sql && !scope.allowedAttributeNames.includes(column))) {
             throw new TranslatableError("errors.queryTable.columnNotDistinct", {column});
         }
+        const expression = entry.sql
+            ? literal(`(${entry.sql})`)
+            : col(`${scope.model.tableName}.${column}`);
 
         const findOptions = {
             where: scope.where,
-            attributes: [[col(`${scope.model.tableName}.${column}`), "value"]],
-            group: [col(`${scope.model.tableName}.${column}`)],
-            order: [[col(`${scope.model.tableName}.${column}`), "ASC"]],
+            attributes: [[expression, "value"]],
+            group: [expression],
+            order: [[expression, "ASC"]],
             limit: MAX_DISTINCT_VALUES,
             raw: true,
         };
@@ -736,8 +781,10 @@ class AppSocket extends Socket {
             Object.assign(findOptions, viewJoin.join);
         }
 
-        // Joined view columns change without a study write; skip the never-expiring cache.
-        const queryModel = viewJoin ? scope.model.noCache() : scope.model;
+        // A joined view or a value from another table changes without a write to this model.
+        const queryModel = (viewJoin || scope.crossTable || entry.sql) && typeof scope.model.noCache === "function"
+            ? scope.model.noCache()
+            : scope.model;
         const rows = await queryModel.findAll(findOptions);
         return {values: rows.map((row) => row.value).filter((value) => value !== null && value !== undefined)};
     }
