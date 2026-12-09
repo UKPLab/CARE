@@ -39,7 +39,6 @@
         "idRequiredNoPeriod": "Configuration ID is required",
         "contentRequiredNoPeriod": "Configuration content is required",
         "notFound": "Configuration not found.",
-        "accessDenied": "Access denied",
         "createForOtherUsersDenied": "You do not have permission to create configurations for other users."
     },
     "validation": {
@@ -377,6 +376,7 @@
     },
     "element": {
         "invalidInput": "The input is invalid.",
+        "pastDate": "Choose a date and time that are not in the past.",
         "fieldRequired": "This field is required."
     },
     "collaboration": {
@@ -389,7 +389,6 @@
         "emptyValue": "Empty value found for {key} at index {index}",
         "duplicateId": "Duplicate id found: {extId} at index {index}",
         "duplicateEmail": "Duplicate email found: {email} at index {index}",
-        "rolesNotCommaSeparated": "Roles not comma-separated for id {id} at index {index}",
         "invalidEmailFormat": "Invalid email format for id {id} at index {index}: {email}",
         "parseError": "Error parsing file: {message}"
     },
@@ -549,6 +548,7 @@
         "cancelInvalidStatus": "Only pending or running queue items can be cancelled.",
         "noLongerCancellable": "The queue item can no longer be cancelled.",
         "runningCannotRetry": "A running queue item cannot be retried.",
+        "invalidBulkAction": "The requested bulk trigger log action is not supported.",
         "executionTimedOut": "The trigger execution timed out.",
         "email": {
             "unsupportedRecipient": "The email recipient \"{recipient}\" is not supported.",
@@ -607,5 +607,22 @@
     "common": {
         "resourceNotFound": "The requested resource does not exist or has been deleted.",
         "accessDenied": "You do not have rights to access this data."
+    },
+    "problemReport": {
+    "detailsExpired": "The collected details have expired. Review the refreshed details and submit again.",
+        "problemTypeRequired": "Select at least one problem type.",
+        "descriptionRequired": "Describe what happened.",
+        "descriptionTooLong": "The description can have at most {max} characters.",
+        "invalidAttachment": "An attachment could not be read.",
+        "tooManyAttachments": "You can attach at most {max} files.",
+        "attachmentTooLarge": "Each attachment can be at most {maxMb} MB.",
+        "attachmentsTooLarge": "All attachments together can be at most {maxMb} MB.",
+        "unsupportedAttachmentType": "This file type is not allowed. Attach one of the allowed image or video formats.",
+        "attachmentsDisabled": "Attachments are turned off for problem reports.",
+        "invalidRequest": "The report could not be submitted. Reload the page and try again.",
+        "rateLimited": "You can submit at most {max} reports per hour. Please try again later.",
+        "noAccess": "Only administrators can view problem reports.",
+        "attachmentNotFound": "The attachment was not found.",
+        "disabled": "Problem reports are turned off."
     }
 }
