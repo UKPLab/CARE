@@ -50,7 +50,8 @@ const STUDY_FIELDS = [
 ];
 
 /**
- * Whether the caller may change a study: its owner, or anyone with studies.fullAccess on the token.
+ * Whether the caller may change a study: who created it (see ownsStudyRecord), or anyone with
+ * studies.fullAccess on the token. Every manage check of the REST API goes through here.
  *
  * @param {Function} can checks a right of the token
  * @param {number} userId the token owner's user id
@@ -61,7 +62,7 @@ async function userCanManageStudy(can, userId, study) {
     if (!study) {
         return false;
     }
-    return study.userId === userId || await can(STUDIES_FULL_ACCESS);
+    return ownsStudyRecord(userId, study) || await can(STUDIES_FULL_ACCESS);
 }
 
 /**
@@ -155,6 +156,30 @@ async function studyVisibleInList(models, userId, study, can) {
 async function assertCanManageStudy(options, userId, study, errorKey) {
     if (!(await userCanManageStudy(canOf(options), userId, study))) {
         throw new TranslatableError(errorKey);
+    }
+}
+
+/**
+ * Throw when a study may not use the tag set: it must exist, not be deleted, and be the caller's own
+ * or public, the same tag sets GET /rest/v1/tag-sets lists. No tag set (null) is always fine.
+ *
+ * @param {Object} models the database models
+ * @param {number} userId the token owner's user id
+ * @param {number|null|undefined} tagSetId the tag set id from the request
+ * @param {Object} [transaction] the Sequelize transaction
+ * @returns {Promise<void>}
+ * @throws {TranslatableError} errors.rest.tagSetNotFound or errors.rest.tagSetNoAccess
+ */
+async function assertUsableTagSet(models, userId, tagSetId, transaction) {
+    if (tagSetId === null || tagSetId === undefined) {
+        return;
+    }
+    const tagSet = await models['tag_set'].getById(tagSetId, {transaction});
+    if (!tagSet || tagSet.deleted) {
+        throw new TranslatableError('errors.rest.tagSetNotFound');
+    }
+    if (!tagSet.public && tagSet.userId !== userId) {
+        throw new TranslatableError('errors.rest.tagSetNoAccess');
     }
 }
 
@@ -347,7 +372,7 @@ async function applyAiLimits(models, userId, studyId, aiLimits, transaction) {
  * @param {Object} [data.aiLimits] the AI cost limits; the template's when not given
  * @param {Object} options the REST options (models, transaction, can)
  * @returns {Promise<Object>} the new study
- * @throws {TranslatableError} when the template is missing, not visible, or not a template, or the name is empty
+ * @throws {TranslatableError} when the template is missing, not visible, or not a template, the name is empty, or the tag set may not be used
  */
 async function createStudy({userId, templateId, fields, stepDocuments, aiLimits = {}}, options) {
     const models = options.models;
@@ -362,6 +387,8 @@ async function createStudy({userId, templateId, fields, stepDocuments, aiLimits 
         throw new TranslatableError('errors.rest.notAStudyTemplate');
     }
 
+    // Only the tag set the caller sends is checked; the template's own one was chosen by its owner.
+    await assertUsableTagSet(models, userId, pickStudyFields(fields).tagSetId, options.transaction);
     const payload = {
         ...pickStudyFields(template),
         ...pickStudyFields(fields),
@@ -398,7 +425,7 @@ async function createStudy({userId, templateId, fields, stepDocuments, aiLimits 
  * @param {Object} [data.aiLimits] the AI cost limits to change
  * @param {Object} options the REST options (models, transaction, can)
  * @returns {Promise<Object|null>} the updated study (the new version when step documents changed), or null when it does not exist
- * @throws {TranslatableError} errors.studies.notAllowedToSeeStudy or errors.rest.studyNotEditable
+ * @throws {TranslatableError} errors.studies.notAllowedToSeeStudy, errors.rest.studyNotEditable, or a tag set error (see assertUsableTagSet)
  */
 async function updateStudyFields({userId, studyId, fields, stepDocuments, aiLimits = {}}, options) {
     const models = options.models;
@@ -412,6 +439,10 @@ async function updateStudyFields({userId, studyId, fields, stepDocuments, aiLimi
     }
 
     const allowed = pickStudyFields(fields);
+    // Checked only when it changes, so sending the study back unchanged is never refused.
+    if (allowed.tagSetId !== undefined && allowed.tagSetId !== study.tagSetId) {
+        await assertUsableTagSet(models, userId, allowed.tagSetId, options.transaction);
+    }
     const context = {currentUserId: userId};
     if (Array.isArray(stepDocuments)) {
         context.stepDocuments = await checkedStepDocuments(models, userId, stepDocuments, canOf(options));
@@ -439,6 +470,7 @@ module.exports = {
     publicStudiesWithLimits,
     STUDY_FIELDS,
     assertCanManageStudy,
+    assertUsableTagSet,
     checkedStepDocuments,
     createStudy,
     listStudies,
