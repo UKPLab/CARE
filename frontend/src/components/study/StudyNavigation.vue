@@ -34,10 +34,9 @@
       </TopBarButton>
 
       <TopBarButton v-if="timeLeft > 0" class="btn mb-1">
-        <LoadIcon :size="21" class="me-1 mb-1 middle" icon-name="stopwatch"/>
+        <LoadIcon :size="21" class="me-1 mb-1" icon-name="stopwatch"/>
         <span
             :class="{ 'text-danger': timeLeft < 5 * 60 }"
-            class="middle"
         ><b>{{ $t('studies.timeLeft') }}:</b> {{ timeLeftHuman }}</span
         >
       </TopBarButton>
@@ -113,13 +112,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.me-3 {
-  margin-right: 1rem;
-}
-
-.ms-3 {
-  margin-left: 1rem;
-}
-</style>

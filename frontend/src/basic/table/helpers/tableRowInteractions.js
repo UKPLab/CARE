@@ -225,6 +225,7 @@ applyQueryResult(result, {highlightNewFrom = null, requestedNav = {}} = {}) {
       const items = (result.items || []).map((row) => this.applyEnrich(row));
       this.queryItems = items;
       this.queryMeta = result.meta || this.queryMeta;
+      this.$emit("total-change", this.queryMeta.total);
       // Remember the cursors that produced THIS page, so delta refetch/backfill
       // re-requests the exact same window (keyset boundary, not a page index).
       this.currentQuery = {

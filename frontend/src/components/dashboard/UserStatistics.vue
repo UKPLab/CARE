@@ -1,20 +1,10 @@
 <template>
-  <Card :title="$t('users.title')">
+  <Card
+    class="dashboard-page mb-3"
+    :title="$t('users.title')"
+  >
     <template #headerElements>
-      <div class="btn-group gap-2">
-        <BasicButton
-            class="btn btn-sm btn-secondary"
-            :title="$t('users.stats.exportCsv')"
-            icon="cloud-arrow-down"
-            @click="downloadBehaviourData('csv')"
-        />
-        <BasicButton
-            class="btn btn-sm btn-secondary"
-            :title="$t('users.stats.exportJson')"
-            icon="cloud-arrow-down"
-            @click="downloadBehaviourData('json')"
-        />
-      </div>
+      <HeaderActions :actions="headerActions" />
     </template>
     <template #body>
       <BasicTable
@@ -27,20 +17,19 @@
       />
     </template>
   </Card>
-  <hr>
   <DashboardListPage
       :title="$t('users.stats.userStatsTitle', { count: selectedUsers ? selectedUsers.length : 0 })"
       :columns="statsTableColumns"
       :data="stats"
       :table-options="stats_table.options"
-      :max-table-height="'25vh'"
+      :max-table-height="'30vh'"
   />
 </template>
 
 <script>
 import BasicTable from "@/basic/Table.vue";
-import BasicButton from "@/basic/Button.vue";
 import Card from "@/basic/dashboard/card/Card.vue";
+import HeaderActions from "@/basic/dashboard/HeaderActions.vue";
 import DashboardListPage from "@/basic/dashboard/ListPage.vue";
 import {downloadObjectsAs, formatLocalizedDate} from "@/assets/utils";
 
@@ -58,7 +47,7 @@ import {downloadObjectsAs, formatLocalizedDate} from "@/assets/utils";
  */
 export default {
   name: "UserStatistics",
-  components: {BasicTable, BasicButton, Card, DashboardListPage},
+  components: {BasicTable, Card, HeaderActions, DashboardListPage},
   subscribeTable: ["user"],
   props: {
     'admin': {
@@ -90,10 +79,17 @@ export default {
           pagination: 20
         },
       },
-      selectedUsers: []
+      selectedUsers: [],
     }
   },
   computed: {
+    /** Header buttons; collapse into "..." when the header is too narrow. */
+    headerActions() {
+      return [
+        {key: "exportCsv", text: this.$t('users.stats.exportCsv'), icon: "cloud-arrow-down", onClick: () => this.downloadBehaviourData('csv')},
+        {key: "exportJson", text: this.$t('users.stats.exportJson'), icon: "cloud-arrow-down", onClick: () => this.downloadBehaviourData('json')},
+      ];
+    },
     userTableColumns() {
       return [
         {name: this.$t('users.stats.columns.user'), key: "userName", sortable: true},

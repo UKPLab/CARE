@@ -2,7 +2,7 @@
   <div class="setup-wizard">
     <div class="col-md-10 mx-auto my-4">
       <div class="text-center mb-4">
-        <IconAsset :height="160" name="logo" />
+        <LogoSvg :height="56" />
       </div>
 
       <SetupWizardProgress :display-steps="displaySteps" :current-step="currentStep" />
@@ -91,15 +91,15 @@
 </template>
 
 <script>
-import SetupWizardImportModal from '@/components/wizard/SetupWizardImportModal.vue';
-import SetupWizardProgress from '@/components/wizard/SetupWizardProgress.vue';
 /**
  * First-time setup wizard: Admin, General (optional Moodle + JSON import), Mail, Registration, Summary.
  * Loads /setup/config (steps, wizardStepTypes, and wizardSettings). On Finish uses POST /setup/complete.
  *
  * @author Mohammad Elwan
  */
-import IconAsset from "@/basic/icon/IconAsset.vue";
+import LogoSvg from "@/basic/icon/LogoSvg.vue";
+import SetupWizardImportModal from "@/components/wizard/SetupWizardImportModal.vue";
+import SetupWizardProgress from "@/components/wizard/SetupWizardProgress.vue";
 import SetupWizardAdminStep from "@/components/wizard/SetupWizardAdminStep.vue";
 import SetupWizardGeneralStep from "@/components/wizard/SetupWizardGeneralStep.vue";
 import SetupWizardMailStep from "@/components/wizard/SetupWizardMailStep.vue";
@@ -112,7 +112,7 @@ import {downloadObjectsAs} from "@/assets/utils";
 export default {
   name: "SetupWizard",
   components: {
-    IconAsset,
+    LogoSvg,
     SetupWizardImportModal,
     SetupWizardProgress,
     SetupWizardAdminStep,
@@ -142,7 +142,6 @@ export default {
     allSettingsLoaded() {
       return Array.isArray(this.allSettingsFromDb);
     },
-
     displaySteps() {
       const stepKeys = ["admin", "general", "mail", "registration", "summary"];
       let filtered = this.steps.filter((s) => stepKeys.includes(s.key));
@@ -154,7 +153,6 @@ export default {
       }
       return filtered;
     },
-
     currentStepKey() {
       return this.displaySteps[this.currentStep]?.key;
     },
@@ -215,15 +213,9 @@ export default {
     }
   },
   methods: {
-    openImportModal() {this.$refs.importModal.open();},
     async createAdmin() {return this.$refs.adminStep.createAccount();},
     setWizardError(message) {this.showError = !!message; this.errorMessage = message;},
     onAdminNext() {this.showError=false; this.errorMessage=''; this.currentStep++;},
-    applyImportedSettings(settings) {
-      this.settingsFromFile=settings; this.showError=false;
-      const summary=this.displaySteps.findIndex(step=>step.key==='summary');
-      this.currentStep=summary>=0 ? summary : Math.max(this.displaySteps.length-1,0);
-    },
     wizardValueToFormString(v) {
       if (v === null || v === undefined) return "";
       if (typeof v === "boolean") return v ? "true" : "false";
@@ -251,7 +243,6 @@ export default {
     setAdminField(field, value) {
       this.formData[field] = value;
     },
-
     onPrevious() {
       if (this.displaySteps[this.currentStep]?.key === "summary") {
         this.clearImport();
@@ -280,7 +271,9 @@ export default {
       this.showError = false;
       this.currentStep++;
     },
-
+    openImportModal() {
+      this.$refs.importModal.open();
+    },
     downloadImportTemplate() {
       const serialize = (v) => {
         if (v === null || v === undefined) return "";
@@ -298,11 +291,20 @@ export default {
       }
       downloadObjectsAs(flat, "care-settings-template", "json");
     },
-
+    /**
+     * Uses the settings of an imported file and goes to the summary.
+     * @param {Object} settings - Accepted settings, by key
+     */
+    applyImportedSettings(settings) {
+      this.settingsFromFile = settings;
+      this.showError = false;
+      const nextSteps = this.displaySteps || [];
+      const summaryIndex = nextSteps.findIndex((s) => s?.key === "summary");
+      this.currentStep = summaryIndex >= 0 ? summaryIndex : Math.max(nextSteps.length - 1, 0);
+    },
     clearImport() {
       this.settingsFromFile = null;
     },
-
   },
 };
 </script>
@@ -314,5 +316,4 @@ export default {
   overflow-y: auto;
   overflow-x: hidden;
 }
-
 </style>

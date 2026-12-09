@@ -4,6 +4,7 @@
 
     <DashboardListPage
       :title="$t('ai.models.modelsTitle')"
+      :empty-action="emptyModelAction"
       :columns="modelColumns"
       :data="modelRows"
       :buttons="modelButtons"
@@ -69,6 +70,14 @@ export default {
     AIOverview,
   },
   computed: {
+    /** Same as the header create button; offered while the table is empty. */
+    emptyModelAction() {
+      return {
+        label: this.$t('ai.models.addModel'),
+        icon: "plus-lg",
+        handler: () => this.openModelModal(),
+      };
+    },
     modelColumns() {
       return [
         { name: this.$t("ai.common.name"), key: "name", sortable: true },

@@ -19,6 +19,14 @@ import deepEqual from "deep-equal";
  */
 
 import debounce from "lodash.debounce";
+import { viewport } from "@/assets/viewport.js";
+import { rowActionSlots } from "@/basic/table/helpers/rowActionsLayout.js";
+
+/*
+ * On compact screens (viewport.compact, < 768px) nothing is pinned: sticky columns
+ * would take most of a phone's width and leave no room to read the table. The
+ * header row stays sticky at the top (table.css); only the horizontal pinning goes.
+ */
 
 /** Default width when a column has neither an explicit width nor a rendered header. */
 const DEFAULT_COLUMN_WIDTH = 150;
@@ -96,7 +104,7 @@ export const tableFixedColumnsMethods = {
     this.debouncedComputeFixedColumns?.cancel();
   },
   getManageColumnClass() {
-    if (!this.shouldFixManageColumn) return null;
+    if (viewport.compact || !this.shouldFixManageColumn) return null;
 
     return {
       "table-fixed": true,
@@ -105,11 +113,11 @@ export const tableFixedColumnsMethods = {
     };
   },
   getFixedColumnStyle(column) {
-    if (!column?.key || !column?.fixed) return null;
+    if (viewport.compact || !column?.key || !column?.fixed) return null;
     return this.fixedColumnStyles[column.key] || null;
   },
   getFixedColumnClass(column, index) {
-    if (!column?.fixed) return null;
+    if (viewport.compact || !column?.fixed) return null;
 
     const { lastLeft, firstRight } = this.fixedColumnIndices;
     const isLastLeft = column.fixed === "left" && index === lastLeft;
@@ -138,18 +146,18 @@ export const tableFixedColumnsMethods = {
       this.hasHorizontalOverflow = hasOverflow;
     }
 
-    // Early return if no fixed columns needed
-    if (!this.hasFixedColumns && !this.shouldFixManageColumn) {
+    // Early return if no fixed columns needed (or the screen is too narrow to pin any)
+    if (viewport.compact || (!this.hasFixedColumns && !this.shouldFixManageColumn)) {
       this.fixedColumnStyles = {};
       this.manageColumnStyle = {};
       return;
     }
 
     const styles = {};
+    // Background comes from table.css (--table-bg / --table-head-bg) so pages can theme it.
     const baseStyle = {
       position: "sticky",
       zIndex: 2,
-      background: "var(--bs-body-bg, #fff)",
     };
 
     // Compute left-fixed columns
@@ -224,7 +232,8 @@ export const tableFixedColumnsMethods = {
 
 export const backendtableFixedColumnsMethods = {
 getManageColumnFallbackWidth() {
-      return Math.round((this.buttons.length || 1) * 32.8 + 16);
+      const count = rowActionSlots(this.buttons.length, this.options?.rowActions);
+      return Math.round((count || 1) * 32.8 + 16);
     }
 };
 
@@ -236,7 +245,8 @@ manageColumnActive() {
       return this.queryItems.some((row) => this.rowButtons(row).length > 0);
     },
 manageColumnMinWidth() {
-      const n = this.buttons.length;
+      // Only the icons ButtonGroup actually shows (inline + "more"), not every action
+      const n = rowActionSlots(this.buttons.length, this.options?.rowActions);
       if (!n) return null;
       return `calc(${n} * 2.05rem + 1rem)`;
     },
@@ -332,8 +342,15 @@ export const backendTableWatch = {
       handler(value) {
         const next = this.searchQueryKey(value);
         clearTimeout(this.searchDebounceTimer);
-        if (next === this.appliedSearchKey) return;
+        if (next === this.appliedSearchKey) {
+          this.searchPending = false;
+          return;
+        }
+        // Rows on screen belong to the previous search until the debounced fetch answers.
+        // fetchQueryPage sets queryLoading synchronously, so resultsLoading has no gap.
+        this.searchPending = true;
         this.searchDebounceTimer = setTimeout(() => {
+          this.searchPending = false;
           if (next === this.appliedSearchKey) return;
           this.appliedSearchKey = next;
           this.resetSelection();

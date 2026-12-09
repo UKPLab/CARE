@@ -94,9 +94,10 @@
     "studySessionErrorTitle": "Fehler in der Studiensitzung",
     "cannotFinishSession": "Sitzung kann nicht beendet werden",
     "cannotGoNext": "Nächster Schritt nicht möglich",
-    "assessmentIncomplete": "Die Studie kann nicht beendet werden, solange nicht jedes Assessment-Kriterium gespeichert ist. Noch offen: {criteria}.",
+    "assessmentIncomplete": "Die Studie kann nicht beendet werden, solange nicht jedes Assessment-Kriterium gespeichert ist.",
     "assessmentIncompleteGeneric": "Die Studie kann nicht beendet werden, solange das Assessment in der Seitenleiste nicht abgeschlossen ist.",
-    "assessmentIncompleteNext": "Der nächste Schritt ist erst möglich, wenn jedes Assessment-Kriterium gespeichert ist. Noch offen: {criteria}.",
+    "assessmentIncompleteNext": "Der nächste Schritt ist erst möglich, wenn jedes Assessment-Kriterium gespeichert ist.",
+    "assessmentStillOpen": "Noch offen ({count}):",
     "assessmentIncompleteNextGeneric": "Der nächste Schritt ist erst möglich, wenn das Assessment in der Seitenleiste abgeschlossen ist.",
     "studyClosedAutoTerminated": "Die Studie wurde geschlossen. Sitzungen werden automatisch beendet, wenn eine Studie geschlossen wird."
   },
@@ -137,10 +138,20 @@
       "title": "Geschlossene Studiensitzungen",
       "noSessions": "Sie haben keine geschlossenen Studiensitzungen."
     },
-    "studyTitle": "Studie: {name}",
-    "studyTitleWithAuthor": "Studie: {name} (von {author})",
     "noName": "<kein Name>",
-    "noDueDate": "keine Frist"
+    "title": "Meine Sitzungen",
+    "showSessions": "Sitzungen anzeigen",
+    "hideSessions": "Sitzungen ausblenden",
+    "inProgress": "In Bearbeitung",
+    "finished": "Abgeschlossen",
+    "notStartedYet": "Noch nicht gestartet",
+    "startedOn": "Gestartet {date}",
+    "noSessionsInStudy": "Sie haben keine Sitzungen in dieser Studie.",
+    "finishedCount": "{count} abgeschlossen",
+    "copiedFrom": "Kopie von Sitzung #{id}",
+    "resumable": "Fortsetzbar",
+    "dueIn": "noch {time}",
+    "closedOn": "Geschlossen {date}"
   },
   "modalTitle": {
     "createTemplate": "Vorlage erstellen",
@@ -198,7 +209,8 @@
       "help": "Wählen Sie ein Tag-Set für die Studie aus."
     },
     "stepDocuments": {
-      "label": "Dokumente Workflow-Schritten zuweisen:"
+      "label": "Dokumente Workflow-Schritten zuweisen:",
+      "empty": "Wählen Sie einen Workflow, um Dokumente den Schritten zuzuweisen."
     },
     "description": {
       "label": "Beschreibung der Studie:",
@@ -264,6 +276,27 @@
   },
   "values": {
     "unlimited": "unbegrenzt"
+  },
+  "cards": {
+    "viewToggle": "Ansicht wechseln",
+    "cardView": "Kartenansicht",
+    "tableView": "Tabellenansicht",
+    "open": "Öffnen",
+    "perUser": "Max. {limit} Sitzung pro Teilnehmer | Max. {limit} Sitzungen pro Teilnehmer",
+    "perUserUnlimited": "Keine Begrenzung pro Teilnehmer",
+    "emails": "E-Mails",
+    "closesOn": "Endet am {date}",
+    "opensOn": "Beginnt am {date}",
+    "endedOn": "Beendet am {date}",
+    "noNewSessionsSince": "Sitzungen können nach dem {date} nicht starten",
+    "noEndDate": "Kein Enddatum",
+    "empty": {
+      "searchTitle": "Keine Studie passt zu",
+      "filterTitle": "Keine Studie passt zu diesen Filtern",
+      "create": "Studie erstellen"
+    },
+    "emptyTitle": "Noch keine Studien",
+    "emptyHint": "Erstellen Sie Ihre erste Studie mit \"Hinzufügen\" oder passen Sie die Suche an."
   },
   "githubStarModal": {
     "saveFailed": "Ihre Einstellung konnte nicht gespeichert werden. Sie können es nach Ihrer nächsten Studie erneut versuchen.",

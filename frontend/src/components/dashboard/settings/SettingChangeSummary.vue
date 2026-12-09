@@ -1,7 +1,5 @@
 <template>
   <div class="mb-3">
-    <h6>{{ $t('common.confirm') }}</h6>
-
     <div class="alert alert-info">
       <strong>{{ $t('dashboard.projects.summary') }}</strong><br />
       {{ $t('dashboard.settings.settingLabel') }} <strong>{{ settingKey }}</strong><br />

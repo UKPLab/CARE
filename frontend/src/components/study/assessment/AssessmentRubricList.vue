@@ -3,7 +3,7 @@
     <div
         v-for="(rubric, groupIndex) in rubrics"
         :key="rubric.name || groupIndex"
-        class="criteria-group-card card mb-2"
+        class="mb-2"
     >
       <AssessmentRubric
           :ref="el => { if (el) rubricRefs[groupIndex] = el; }"
@@ -11,6 +11,8 @@
           :group-index="groupIndex"
           :is-expanded="!!expandedGroups[groupIndex]"
           :assessment-state="assessmentState"
+          :info-pinned="isPinned"
+          :pinned-item="selectedCriterion"
           :read-only="readOnly"
           :rubric-scores="rubricScores"
           @toggle-group="toggleGroup"
@@ -31,6 +33,7 @@
         :is-pinned="isPinned"
         position="left"
         @close-requested="closeInfoPanel"
+        @dismiss="dismissInfoPanel"
     />
   </div>
 </template>
@@ -40,7 +43,7 @@
  * Rubrics of an assessment
  *
  * Lists the rubrics as an accordion (one open at a time; finishing a rubric opens the next one) and shows the
- * description of a rubric or criterion in a floating panel on hover, pinned on click until a click elsewhere.
+ * description of a rubric or criterion in a floating panel on hover, pinned on click until a click elsewhere or Esc.
  *
  * @author Akash Gundapuneni, Dennis Zyska
  */
@@ -70,9 +73,11 @@ export default {
   },
   mounted() {
     document.addEventListener("mousedown", this.handleClickOutsideInfoPanel);
+    document.addEventListener("keydown", this.handleInfoPanelKeydown);
   },
   beforeUnmount() {
     document.removeEventListener("mousedown", this.handleClickOutsideInfoPanel);
+    document.removeEventListener("keydown", this.handleInfoPanelKeydown);
   },
   methods: {
     toggleGroup(groupIndex) {
@@ -83,8 +88,13 @@ export default {
       });
       this.expandedGroups[groupIndex] = !this.expandedGroups[groupIndex];
     },
+    isSameInfoTarget(a, b) {
+      if (!a || !b) return false;
+      if (a === b) return true;
+      return a.name === b.name && Array.isArray(a.criteria) === Array.isArray(b.criteria);
+    },
     openInfoPanel(target) {
-      if (!target) return;
+      if (!target || this.isPinned) return;
       this.selectedCriterion = target;
       this.selectedElement = "#sidepane";
       this.showInfoPanel = true;
@@ -95,20 +105,31 @@ export default {
       this.selectedCriterion = null;
       this.selectedElement = null;
     },
+    dismissInfoPanel() {
+      this.isPinned = false;
+      this.showInfoPanel = false;
+      this.selectedCriterion = null;
+      this.selectedElement = null;
+    },
     toggleInfoPanelPin(target) {
-      if (this.isPinned) {
-        this.isPinned = false;
-        this.closeInfoPanel();
-      } else {
-        this.isPinned = true;
-        this.openInfoPanel(target);
+      if (!target) return;
+      if (this.isPinned && this.isSameInfoTarget(this.selectedCriterion, target)) {
+        this.dismissInfoPanel();
+        return;
       }
+      this.isPinned = true;
+      this.selectedCriterion = target;
+      this.selectedElement = "#sidepane";
+      this.showInfoPanel = true;
+    },
+    handleInfoPanelKeydown(event) {
+      if (event.key === "Escape" && this.showInfoPanel) this.dismissInfoPanel();
     },
     handleClickOutsideInfoPanel(event) {
       if (!this.showInfoPanel) return;
 
       const infoPanel = this.$refs.infoPanel?.$el;
-      if (infoPanel && infoPanel.contains && infoPanel.contains(event.target)) return;
+      if (infoPanel && infoPanel.contains(event.target)) return;
 
       const infoIcon = event.target.closest(".info-icon");
       if (infoIcon) return;
@@ -134,10 +155,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.criteria-group-card {
-  border: 1px solid var(--bs-border-color, #dee2e6);
-  border-radius: 8px;
-}
-</style>

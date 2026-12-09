@@ -91,9 +91,10 @@
         "studySessionErrorTitle": "Erreur de session d'étude",
         "cannotFinishSession": "Impossible de terminer la session",
         "cannotGoNext": "Impossible de passer à l'étape suivante",
-        "assessmentIncomplete": "L'étude ne peut pas être terminée tant que chaque critère d'évaluation n'est pas enregistré. Encore ouvert : {criteria}.",
+        "assessmentIncomplete": "L'étude ne peut pas être terminée tant que chaque critère d'évaluation n'est pas enregistré.",
         "assessmentIncompleteGeneric": "L'étude ne peut pas être terminée tant que l'évaluation dans la barre latérale n'est pas complète.",
-        "assessmentIncompleteNext": "Vous ne pouvez pas passer à l'étape suivante tant que chaque critère d'évaluation n'est pas enregistré. Encore ouvert : {criteria}.",
+        "assessmentIncompleteNext": "Vous ne pouvez pas passer à l'étape suivante tant que chaque critère d'évaluation n'est pas enregistré.",
+        "assessmentStillOpen": "Encore ouverts ({count}) :",
         "assessmentIncompleteNextGeneric": "Vous ne pouvez pas passer à l'étape suivante tant que l'évaluation dans la barre latérale n'est pas complète.",
         "studyClosedAutoTerminated": "L'étude a été clôturée. Les sessions sont automatiquement terminées lorsqu'une étude est clôturée."
     },
@@ -134,10 +135,20 @@
             "title": "Sessions d'étude clôturées",
             "noSessions": "Vous n'avez aucune session d'étude clôturée."
         },
-        "studyTitle": "Étude : {name}",
-        "studyTitleWithAuthor": "Étude : {name} (de {author})",
         "noName": "<sans nom>",
-        "noDueDate": "pas de date limite"
+        "title": "Mes sessions",
+        "showSessions": "Afficher les sessions",
+        "hideSessions": "Masquer les sessions",
+        "inProgress": "En cours",
+        "finished": "Terminée",
+        "notStartedYet": "Pas encore commencée",
+        "startedOn": "Commencée {date}",
+        "noSessionsInStudy": "Vous n'avez aucune session dans cette étude.",
+        "finishedCount": "{count} terminée(s)",
+        "copiedFrom": "Copie de la session #{id}",
+        "resumable": "Reprenable",
+        "dueIn": "{time} restant",
+        "closedOn": "Clôturée {date}"
     },
     "modalTitle": {
         "createTemplate": "Créer un modèle",
@@ -195,7 +206,8 @@
             "help": "Sélectionnez la liste d'étiquettes à utiliser dans l'étude."
         },
         "stepDocuments": {
-            "label": "Attribuer des documents aux étapes du processus :"
+            "label": "Attribuer des documents aux étapes du processus :",
+            "empty": "Sélectionnez un processus pour attribuer des documents à ses étapes."
         },
         "description": {
             "label": "Description de l'étude :",
@@ -261,6 +273,27 @@
     },
     "values": {
         "unlimited": "illimité"
+    },
+    "cards": {
+        "viewToggle": "Changer de vue",
+        "cardView": "Vue en cartes",
+        "tableView": "Vue en tableau",
+        "open": "Ouvrir",
+        "perUser": "Max. {limit} session par participant | Max. {limit} sessions par participant",
+        "perUserUnlimited": "Pas de limite par participant",
+        "emails": "E-mails",
+        "closesOn": "Se termine le {date}",
+        "opensOn": "Commence le {date}",
+        "endedOn": "Terminée le {date}",
+        "noNewSessionsSince": "Les sessions ne peuvent plus démarrer après le {date}",
+        "noEndDate": "Pas de date de fin",
+        "empty": {
+            "searchTitle": "Aucune étude ne correspond à",
+            "filterTitle": "Aucune étude ne correspond à ces filtres",
+            "create": "Créer une étude"
+        },
+        "emptyTitle": "Aucune étude pour l'instant",
+        "emptyHint": "Créez votre première étude avec « Ajouter », ou modifiez la recherche."
     },
     "githubStarModal": {
         "title": "Soutenir CARE sur GitHub",

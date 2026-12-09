@@ -35,6 +35,7 @@
           :model-value="controller.formDateValue"
           :options="controller.formDatePickerOptions"
           date-only
+          inline
           @update:model-value="onFormDatePicked"
         />
       </div>
@@ -196,66 +197,161 @@ pickSuggestion(suggestion) {
 </script>
 
 <style scoped>
+/* Suggestions (filter key → operator → value), opened under the bar */
 .token-suggestions {
   --bs-dropdown-padding-y: 0;
   --bs-dropdown-padding-x: 0;
+  /* Frosted glass like the toasts (Toast.vue): the page shows through, blurred, under a soft
+     wash of the theme accent (--care-primary: blue in light, warm in dark) from the top, so the menu belongs to the bar instead of a native popup. */
+  --_menu-bg: color-mix(in srgb, var(--bs-body-bg) 78%, transparent);
+  --_menu-wash: color-mix(in srgb, var(--care-primary) 9%, transparent);
+  --_menu-edge: rgb(255 255 255 / 0.6);
+  --bs-dropdown-bg: var(--_menu-bg);
+  --bs-dropdown-border-color: color-mix(in srgb, var(--care-primary) 22%, var(--bs-border-color-translucent));
   position: absolute;
   top: calc(100% + 0.25rem);
   left: var(--token-menu-left, 0px);
   z-index: 1000;
-  max-height: 16rem;
-  margin: 0;
-  padding: 0;
+  min-width: 15rem;
+  max-height: 18rem;
+  margin: 0.3rem 0 0;
+  padding: 0.4rem;
   overflow-x: hidden;
   overflow-y: auto;
+  font-size: 0.85rem;
   list-style: none;
+  background:
+    linear-gradient(180deg, var(--_menu-wash) 0%, transparent 60%),
+    var(--_menu-bg);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid var(--bs-dropdown-border-color);
+  border-radius: var(--care-radius-lg);
+  /* Inner top highlight gives the glass an edge; outer shadow lifts it off the table */
+  box-shadow: inset 0 1px 0 var(--_menu-edge), var(--care-shadow-3);
   scrollbar-width: thin;
+  scrollbar-color: rgba(var(--bs-secondary-rgb), 0.35) transparent;
   scrollbar-gutter: stable;
+  transform-origin: top left;
+  animation: token-menu-in 0.18s var(--care-ease) both;
 }
+
+[data-bs-theme="dark"] .token-suggestions {
+  --_menu-bg: color-mix(in srgb, color-mix(in srgb, var(--bs-body-bg) 88%, #ffffff 12%) 80%, transparent);
+  --_menu-wash: color-mix(in srgb, var(--care-primary) 10%, transparent);
+  --_menu-edge: rgb(255 255 255 / 0.07);
+  --bs-dropdown-border-color: color-mix(in srgb, var(--care-primary) 18%, var(--bs-border-color-translucent));
+}
+
+/* Without backdrop blur a translucent menu would be unreadable over table rows */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .token-suggestions,
+  [data-bs-theme="dark"] .token-suggestions {
+    --_menu-bg: var(--bs-body-bg);
+  }
+}
+
+.token-suggestions::-webkit-scrollbar {
+  width: 8px;
+}
+
+.token-suggestions::-webkit-scrollbar-thumb {
+  background: rgba(var(--bs-secondary-rgb), 0.3);
+  border: 2px solid transparent;
+  border-radius: var(--care-radius-pill);
+  background-clip: padding-box;
+}
+
 .token-suggestions > li {
   margin: 0;
-  padding: 0 10px 0 0;
+  padding: 0;
 }
+
 .token-suggestions .dropdown-item {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
   margin: 0;
-  color: inherit;
+  padding: 0.42rem 0.65rem;
+  font-weight: 500;
+  color: var(--bs-body-color);
   background-color: transparent;
+  border-radius: var(--care-radius-md);
   box-shadow: none;
+  transition: background-color var(--care-dur-fast) var(--care-ease), color var(--care-dur-fast) var(--care-ease);
 }
-.token-suggestion-symbol {
-  font-family: var(--bs-font-monospace, monospace);
-}
-.token-suggestion-hint {
-  margin-left: auto;
-  color: var(--bs-secondary-color, #6c757d);
-}
+
+/* Mouse and keyboard share one look: a soft tint of the theme accent; keyboard adds an accent bar. */
 .token-suggestions .dropdown-item:hover,
-.token-suggestions .dropdown-item.hovered {
-  color: inherit;
-  background-color: transparent;
-  box-shadow: inset 0 0 0 2px #222;
-  border-radius: 0.25rem;
-}
+.token-suggestions .dropdown-item.hovered,
 .token-suggestions .dropdown-item.keyboard-focus,
 .token-suggestions .dropdown-item.keyboard-focus:focus {
-  color: inherit;
-  background-color: #e0e0e0;
-  box-shadow: inset 2px 0 0 #222;
-  border-radius: 0;
+  color: var(--bs-emphasis-color);
+  background-color: color-mix(in srgb, var(--care-primary) 14%, transparent);
+  box-shadow: none;
 }
-.token-suggestions .dropdown-item.keyboard-focus:hover,
-.token-suggestions .dropdown-item.keyboard-focus.hovered {
-  color: inherit;
-  background-color: #e0e0e0;
-  box-shadow: inset 2px 0 0 #222, inset 0 0 0 2px #222;
-  border-radius: 0.25rem;
+
+.token-suggestions .dropdown-item.keyboard-focus::before {
+  content: "";
+  position: absolute;
+  left: 0.2rem;
+  top: 25%;
+  bottom: 25%;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--care-primary);
 }
+
+.token-suggestion-symbol {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.9rem;
+  padding: 0.05rem 0.35rem;
+  font-family: var(--bs-font-monospace);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--care-primary);
+  background: color-mix(in srgb, var(--care-primary) 12%, transparent);
+  border-radius: var(--care-radius-sm);
+}
+
+.token-suggestion-hint {
+  margin-left: auto;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--bs-secondary-color);
+}
+
+/* The calendar must be fully visible: no inner scrollbar, unlike the suggestion lists */
 .token-suggestions-form-date {
-  padding: 0.5rem 0.65rem;
-  min-width: 18rem;
+  padding: 0.75rem;
+  width: 19rem;
+  max-width: calc(100vw - 1.5rem);
+  max-height: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
+}
+
+@keyframes token-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .token-suggestions .dropdown-item {
+    transition: none;
+  }
+
+  .token-suggestions {
+    animation: none;
+  }
 }
 </style>

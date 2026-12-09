@@ -30,7 +30,6 @@
         </div>
       </div>
     </div>
-
   </div>
 </template>
 
@@ -325,5 +324,4 @@ export default {
 .assessment-content-container {
   padding-right: 5px;
 }
-
 </style>

@@ -198,7 +198,7 @@ export default {
 
 <style scoped>
 .validation-group {
-  background: var(--bs-tertiary-bg, #f8f9fa);
+  background: var(--bs-tertiary-bg);
 }
 
 .form-label {

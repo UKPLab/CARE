@@ -1,102 +1,93 @@
 <template>
-  <div class="container">
-    <NavTabs
-      v-model="activeTab"
-      :tabs="assignmentTabs"
-    />
-    <div v-if="activeTab === 'active' && activeAssignments.length === 0">
-      <p class="fs-6">
-        {{ $t('assignments.dashboard.submissions.noActive') }}
-      </p>
-    </div>
-    <div v-else-if="activeTab === 'active'">
-      <hr>
-      <div
-        v-for="assignment in activeAssignments"
-        :key="`active-${assignment.id}`"
-      >
-        <Card
-          :title="assignment.name"
-          collapsable
-          collapsed
+  <Card
+    class="dashboard-page"
+    :title="$t('sidebar.nav.submissions')"
+  >
+    <template #body>
+      <div class="sessions-page">
+        <NavTabs
+          v-model="activeTab"
+          :tabs="assignmentTabs"
+        />
+        <section
+          v-for="section in visibleSections"
+          :key="section.key"
+          class="sessions-section"
         >
-          <template #headerElements>
-            <div class="d-flex align-items-center gap-2">
-              <span
-                v-if="!canUploadForOthers"
-                :class="['badge', 'd-inline-flex', 'align-items-center', 'gap-1', submissionsBadgeClass(assignment)]"
-              >
-                <LoadIcon icon-name="file-earmark-check" size="14" />
-                {{ remainingSubmissionsLabel(assignment) }}
-              </span>
-              <span :class="['badge', 'd-inline-flex', 'align-items-center', 'gap-1', timeBadgeClass(assignment)]">
-                <LoadIcon icon-name="clock" size="14" />
-                {{ timeBadgeText(assignment) }}
-              </span>
-              <BasicButton
-                class="btn btn-primary btn-sm"
-                :title="$t('dashboard.uploadModal.title')"
-                :text="$t('dashboard.uploadModal.title')"
-                icon="file-earmark-arrow-up"
-                :disabled="!canUploadSubmissionForAssignment(assignment)"
-                @click="openUploadModalForAssignment(assignment)"
+          <div
+            v-if="section.items.length === 0"
+            class="sessions-empty"
+          >
+            <span
+              class="sessions-empty-icon"
+              aria-hidden="true"
+            >
+              <LoadIcon
+                :icon-name="section.emptyIcon"
+                :size="22"
               />
-            </div>
-          </template>
-          <template #body>
-            <AssignmentSubmissionsTable
-              :assignment-id="assignment.id"
-            />
-          </template>
-        </Card>
-        <hr>
-      </div>
-    </div>
-    <div v-else-if="closedAssignments.length === 0">
-      <p class="fs-6">
-        {{ $t('assignments.dashboard.submissions.noClosed') }}
-      </p>
-    </div>
-    <div v-else>
-      <hr>
-      <div
-        v-for="assignment in closedAssignments"
-        :key="`closed-${assignment.id}`"
-      >
-        <Card
-          :title="assignment.name"
-          collapsable
-          collapsed
-        >
-          <template #headerElements>
-            <div class="d-flex align-items-center gap-2">
-              <span
-                v-if="!canUploadForOthers"
-                :class="['badge', 'd-inline-flex', 'align-items-center', 'gap-1', submissionsBadgeClass(assignment)]"
+            </span>
+            <p>{{ section.empty }}</p>
+          </div>
+
+          <div
+            v-else
+            class="status-card-grid status-card-grid--list"
+          >
+            <StatusCard
+              v-for="(assignment, index) in section.items"
+              :key="section.key + '-' + assignment.id"
+              :index="index"
+              :tone="assignmentTone(assignment)"
+              :state-label="$t(`assignments.dashboard.status.${getAssignmentStatus(assignment)}`)"
+              :locked="getAssignmentStatus(assignment) === 'closed'"
+              :item-id="assignment.id"
+              :title="assignment.name"
+              title-clickable
+              card-clickable
+              :expanded="isOpen(assignment.id)"
+              :controls="'submissions-of-' + assignment.id"
+              :meta="metaItems(assignment, section.key)"
+              @title-click="toggle(assignment.id)"
+            >
+              <template #footer>
+                <div class="status-card-foot-cluster">
+                  <BasicButton
+                    class="btn btn-primary btn-sm"
+                    :title="$t('dashboard.uploadModal.title')"
+                    :text="$t('dashboard.uploadModal.title')"
+                    icon="file-earmark-arrow-up"
+                    :disabled="!canUploadSubmissionForAssignment(assignment)"
+                    @click="openUploadModalForAssignment(assignment)"
+                  />
+                  <BasicButton
+                    class="status-card-primary status-card-primary--ghost"
+                    :aria-expanded="isOpen(assignment.id) ? 'true' : 'false'"
+                    :aria-controls="'submissions-of-' + assignment.id"
+                    @click="toggle(assignment.id)"
+                  >
+                    {{ isOpen(assignment.id) ? $t('common.showLess') : $t('common.details') }}
+                    <LoadIcon
+                      class="status-card-chevron"
+                      icon-name="chevron-down"
+                      :size="13"
+                    />
+                  </BasicButton>
+                </div>
+              </template>
+
+              <template
+                v-if="isOpen(assignment.id)"
+                #details
               >
-                <LoadIcon icon-name="file-earmark-check" size="14" />
-                {{ remainingSubmissionsLabel(assignment) }}
-              </span>
-              <BasicButton
-                class="btn btn-primary btn-sm"
-                :title="$t('dashboard.uploadModal.title')"
-                :text="$t('dashboard.uploadModal.title')"
-                icon="file-earmark-arrow-up"
-                :disabled="!canUploadSubmissionForAssignment(assignment)"
-                @click="openUploadModalForAssignment(assignment)"
-              />
-            </div>
-          </template>
-          <template #body>
-            <AssignmentSubmissionsTable
-              :assignment-id="assignment.id"
-            />
-          </template>
-        </Card>
-        <hr>
+                <AssignmentSubmissionsTable :assignment-id="assignment.id" />
+              </template>
+            </StatusCard>
+          </div>
+        </section>
       </div>
-    </div>
-  </div>
+    </template>
+  </Card>
 
   <AssignmentUploadModal ref="uploadModal" />
   <ConfirmModal ref="deleteConf" />
@@ -110,32 +101,48 @@ import LoadIcon from "@/basic/Icon.vue";
 import AssignmentUploadModal from "@/components/dashboard/assignments/AssignmentUploadModal.vue";
 import AssignmentSubmissionsTable from "@/components/dashboard/assignments/AssignmentSubmissionsTable.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
-import { getTimeDiffString } from "@/assets/utils";
+import StatusCard from "@/basic/dashboard/card/StatusCard.vue";
+import { getTimeDiffString, isListedAssignment } from "@/assets/utils";
 import { isAssignmentPastDeadline } from "@/assets/assignmentDeadline.js";
 
 export default {
   name: "DashboardSubmission",
   subscribeTable: ["assignment", "submission", "user", "document"],
-  components: { Card, NavTabs, BasicButton, LoadIcon, AssignmentUploadModal, AssignmentSubmissionsTable, ConfirmModal },
+  components: { Card, NavTabs, BasicButton, LoadIcon, AssignmentUploadModal, AssignmentSubmissionsTable, ConfirmModal, StatusCard },
   data() {
     return {
       activeTab: "active",
+      openAssignmentIds: [],
     };
   },
   computed: {
-    assignmentTabs() {
+    sections() {
       return [
         {
           key: "active",
-          label: this.$t("assignments.dashboard.submissions.activeTitle"),
-          count: this.activeAssignments.length,
+          title: this.$t("assignments.dashboard.submissions.activeTitle"),
+          empty: this.$t("assignments.dashboard.submissions.noActive"),
+          emptyIcon: "inbox",
+          items: this.activeAssignments,
         },
         {
           key: "closed",
-          label: this.$t("assignments.dashboard.submissions.closedTitle"),
-          count: this.closedAssignments.length,
+          title: this.$t("assignments.dashboard.submissions.closedTitle"),
+          empty: this.$t("assignments.dashboard.submissions.noClosed"),
+          emptyIcon: "archive",
+          items: this.closedAssignments,
         },
       ];
+    },
+    assignmentTabs() {
+      return this.sections.map((section) => ({
+        key: section.key,
+        label: section.title,
+        count: section.items.length,
+      }));
+    },
+    visibleSections() {
+      return this.sections.filter((section) => section.key === this.activeTab);
     },
     canUploadForOthers() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.assignments.uploadForOthers");
@@ -145,7 +152,7 @@ export default {
     },
     assignments() {
       return this.$store.getters["table/assignment/getFiltered"](
-        (assignment) => assignment.userId === this.userId || !assignment.disable
+        (assignment) => isListedAssignment(assignment, this.userId)
       ) || [];
     },
     assignmentTimes() {
@@ -164,6 +171,35 @@ export default {
     },
   },
   methods: {
+    isOpen(assignmentId) {
+      return this.openAssignmentIds.includes(assignmentId);
+    },
+    toggle(assignmentId) {
+      const index = this.openAssignmentIds.indexOf(assignmentId);
+      if (index >= 0) {
+        this.openAssignmentIds.splice(index, 1);
+      } else {
+        this.openAssignmentIds.push(assignmentId);
+      }
+    },
+    /** StatusCard tone: open green, not started amber (as on Studies), closed violet. */
+    assignmentTone(assignment) {
+      return {
+        open: "success",
+        notStarted: "warning",
+        closed: "violet",
+      }[this.getAssignmentStatus(assignment)] || "neutral";
+    },
+    metaItems(assignment, sectionKey) {
+      const items = [];
+      if (!this.canUploadForOthers) {
+        items.push({ key: "remaining", icon: "file-earmark-check", text: this.remainingSubmissionsLabel(assignment) });
+      }
+      if (sectionKey === "active") {
+        items.push({ key: "due", icon: "clock", text: this.timeBadgeText(assignment) });
+      }
+      return items;
+    },
     getAssignmentStatus(assignment) {
       if (assignment.closed) {
         return "closed";
@@ -245,23 +281,8 @@ export default {
       }
       return this.$t("assignments.dashboard.submissions.remainingLeft", { count: remaining });
     },
-    submissionsBadgeClass(assignment) {
-      return this.remainingSubmissionsCount(assignment) === 0
-        ? "bg-success text-white"
-        : "bg-body-tertiary text-body border";
-    },
     isAssignmentOverdue(assignment) {
       return isAssignmentPastDeadline(assignment);
-    },
-    isAssignmentClosingSoon(assignment) {
-      if (!assignment.end) return false;
-      const msLeft = new Date(assignment.end) - new Date();
-      return msLeft > 0 && msLeft <= 24 * 60 * 60 * 1000;
-    },
-    timeBadgeClass(assignment) {
-      if (this.isAssignmentOverdue(assignment)) return "bg-danger text-white";
-      if (this.isAssignmentClosingSoon(assignment)) return "bg-warning text-dark";
-      return "bg-body-tertiary text-body border";
     },
     timeBadgeText(assignment) {
       if (!assignment.end) {

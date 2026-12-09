@@ -1,43 +1,5 @@
 <template>
-  <div class="btn-group gap-2">
-    <BasicButton
-        class="btn-secondary btn-sm"
-        :title="$t('studies.savedTemplates')"
-        :text="$t('studies.savedTemplates')"
-        icon="folder"
-        @click="$emit('saved-templates')"
-    />
-    <BasicButton
-        v-if="canManageStudies"
-        class="btn-secondary btn-sm"
-        :title="$t('studies.manageStudies')"
-        :text="$t('studies.manageStudies')"
-        icon="gear-fill"
-        @click="$emit('manage-studies')"
-    />
-    <BasicButton
-      class="btn-secondary btn-sm"
-      :title="$t('submission.publishAssessment.title')"
-      :text="$t('submission.publishAssessment.title')"
-      icon="clipboard-data"
-      @click="$emit('publish-assessment')"
-    />
-    <BasicButton
-        v-if="canAddBulkAssignments"
-        class="btn-secondary btn-sm"
-        :title="$t('studies.addBulkAssignments')"
-        :text="$t('studies.addBulkAssignments')"
-        icon="stack"
-        @click="$emit('add-bulk-assignment')"
-    />
-    <BasicButton
-        v-if="isAdmin"
-        class="btn-secondary btn-sm"
-        :title="$t('studies.addSingleAssignment')"
-        :text="$t('studies.addSingleAssignment')"
-        icon="plus-square"
-        @click="$emit('add-single-assignment')"
-    />
+  <HeaderActions :actions="headerActions">
     <BasicButton
         class="btn-primary btn-sm"
         :title="$t('common.add')"
@@ -45,11 +7,12 @@
         icon="plus"
         @click="$emit('add')"
     />
-  </div>
+  </HeaderActions>
 </template>
 
 <script>
 import BasicButton from "@/basic/Button.vue";
+import HeaderActions from "@/basic/dashboard/HeaderActions.vue";
 
 /**
  * Header actions of the studies dashboard. Each button is shown according to
@@ -59,17 +22,27 @@ import BasicButton from "@/basic/Button.vue";
  */
 export default {
   name: "StudyToolbar",
-  components: { BasicButton },
+  components: { BasicButton, HeaderActions },
   emits: ["saved-templates", "manage-studies", "publish-assessment", "add-bulk-assignment", "add-single-assignment", "add"],
   computed: {
+    /**
+     * Secondary header buttons. The ones that do not fit next to the title
+     * collapse into the "..." menu (HeaderActions); "Add" always stays visible.
+     */
+    headerActions() {
+      return [
+        {key: "savedTemplates", text: this.$t('studies.savedTemplates'), icon: "folder", onClick: () => this.$emit('saved-templates')},
+        this.canManageStudies && {key: "manageStudies", text: this.$t('studies.manageStudies'), icon: "gear-fill", onClick: () => this.$emit('manage-studies')},
+        {key: "publishAssessment", text: this.$t('submission.publishAssessment.title'), icon: "clipboard-data", onClick: () => this.$emit('publish-assessment')},
+        this.canAddBulkAssignments && {key: "addBulkAssignments", text: this.$t('studies.addBulkAssignments'), icon: "stack", onClick: () => this.$emit('add-bulk-assignment')},
+        this.isAdmin && {key: "addSingleAssignment", text: this.$t('studies.addSingleAssignment'), icon: "plus-square", onClick: () => this.$emit('add-single-assignment')},
+      ].filter(Boolean);
+    },
     isAdmin() {
       return this.$store.getters['auth/isAdmin'];
     },
     canAddBulkAssignments() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.addBulkAssignments");
-    },
-    canAddSingleAssignments() {
-      return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.addSingleAssignments");
     },
     canManageStudies() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.canManageStudies");

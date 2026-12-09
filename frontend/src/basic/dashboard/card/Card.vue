@@ -1,12 +1,15 @@
 <template>
-  <div class="card">
+  <!-- dashboard-page: the shared look of dashboard pages (global.css, "Dashboard page shell") -->
+  <div class="card dashboard-page">
     <div
       class="card-header d-flex justify-content-between align-items-center"
       :style="{cursor: collapsable ? 'pointer' : 'auto'}"
       @click="toggleCollabs()"
     >
       <h5 class="card-title">
-        {{ title }}
+        <slot name="title">
+          {{ title }}
+        </slot>
       </h5>
       <div class="d-flex align-items-center gap-2">
         <div
@@ -49,6 +52,8 @@ import LoadIcon from "@/basic/Icon.vue";
  * Basic card component for layouting
  *
  * Use this component to show a card with extra features including e.g. collapsing. Provides slots.
+ * It is the frame of a dashboard page, so it always carries the dashboard page look (`dashboard-page`):
+ * a page built on it, also one that comes in from another branch, matches the other dashboards.
  *
  * @param {String} title - title of the card
  * @param {Boolean} collapsable - whether the card is collapsable or not

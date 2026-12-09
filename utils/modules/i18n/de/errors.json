@@ -282,6 +282,7 @@
     "duplicatePlaceholderOptions": "Diese Vorlage enthält doppelte Optionen an einem Platzhalter: {tokens}. Jeder Optionsname (z. B. wordRange) darf pro Platzhalter höchstens einmal vorkommen."
   },
   "settings": {
+    "footerLinksInvalid": "Footer-Links: Jeder Link braucht eine http(s)- oder mailto-Adresse und ein Symbol, höchstens 5 Links, ein hochgeladenes Symbol muss kleiner als 50 KB sein.",
     "errorLoading": "Fehler beim Laden der Einstellungen",
     "errorSaving": "Fehler beim Speichern der Einstellungen",
     "failedToImport": "Import der Einstellungen fehlgeschlagen",
@@ -364,7 +365,8 @@
   },
   "page": {
     "notFoundTitle": "404 - Nicht gefunden",
-    "notFoundMessage": "Die Seite, die Sie suchen, existiert nicht."
+    "notFoundMessage": "Die Seite, die Sie suchen, existiert nicht.",
+    "goToDashboard": "Zum Dashboard"
   },
   "download": {
     "abortedTitle": "Download abgebrochen",

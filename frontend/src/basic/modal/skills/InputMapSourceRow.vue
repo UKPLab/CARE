@@ -1,6 +1,6 @@
 <template>
   <div class="mb-2">
-    <label class="form-label">{{ input }}:</label>
+    <label class="form-label fw-bold">{{ input }}:</label>
     <FormSelect
         :model-value="modelValue"
         :options="{ options: sources }"
@@ -109,9 +109,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.form-label {
-  font-weight: bold;
-}
-</style>

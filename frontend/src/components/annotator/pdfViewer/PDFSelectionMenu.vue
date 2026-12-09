@@ -38,7 +38,8 @@
         <BasicButton
           v-for="t in filteredTags"
           :key="t.name"
-          :class="`btn-${t.colorCode} text-truncate`"
+          class="adder-tag text-truncate"
+          :style="{ '--tag-color': tagColorVar(t.colorCode) }"
           :title="t.description"
           :text="t.name"
           data-placement="top"
@@ -60,6 +61,7 @@
 
 <script>
 import BasicButton from "@/basic/Button.vue";
+import { tagColorVar } from "@/assets/utils";
 
 /** Positions and filters the annotation tag menu and remembers which tags were used most recently. */
 export default {
@@ -148,6 +150,7 @@ export default {
     }
   },
   methods: {
+    tagColorVar,
     /**
      * Emits the chosen tag; with recency sorting on, moves it to the front of the usage history (max. 20 entries).
      * @param {Object} tag - the chosen tag
@@ -194,18 +197,23 @@ export default {
       const pdfToolbarRect = /** @type {Element} */ (document.getElementById("pdfToolbar-" + this.documentId)).getBoundingClientRect();
       const width = adder.getBoundingClientRect().width;
       const height = adder.getBoundingClientRect().height;
-      // calculate position of adder: slightly up from the event position
-      y = y - height;
-
-      const relativeX = x - pdfContainerRect.left;
+      // All of this is in viewport coordinates (like the mouse event).
+      // Below and to the right of the pointer, so the menu does not cover the selected text.
+      // Not enough room below: open above the pointer instead.
+      const OFFSET = 12;
+      x = x + OFFSET;
+      y = y + OFFSET;
+      if (y + height > window.innerHeight) {
+        y = y - OFFSET * 2 - height;
+      }
       // check if adder will overlap to the right
-      if (relativeX + width > pdfContainerRect.width) {
-        x = pdfContainerRect.width - width;
+      if (x + width > pdfContainerRect.right) {
+        x = pdfContainerRect.right - width;
       }
       //restrict the adder from being generated too far up
       // or too far left after repositioning because of overlap
       y = Math.max(pdfToolbarRect.bottom, y);
-      x = Math.max(0, x);
+      x = Math.max(pdfContainerRect.left, x);
 
       // get max z index
       const maxZIndex = Math.max(
@@ -215,10 +223,15 @@ export default {
           0,
       );
 
-      // move to position
+      // move to position. The menu is position:absolute inside the PDF container
+      // (position:relative, see PDFViewer.vue), so the viewport point is converted to that
+      // container's content coordinates, including its scroll. Then the menu opens at the
+      // selection after the document was scrolled, and scrolls along with it.
+      const parent = adder.offsetParent || document.documentElement;
+      const parentRect = parent.getBoundingClientRect();
       Object.assign(adder.style, {
-        left: x.toString() + 'px',
-        top: y.toString() + 'px',
+        left: (x - parentRect.left - parent.clientLeft + parent.scrollLeft) + 'px',
+        top: (y - parentRect.top - parent.clientTop + parent.scrollTop) + 'px',
         zIndex: maxZIndex + 1,
       });
     },
@@ -227,18 +240,20 @@ export default {
 </script>
 
 <style scoped>
-
 #adder {
-  border-radius: 5px;
-  box-shadow: 2px 3px #CCCCCC;
+  border-radius: var(--care-radius-lg);
+  box-shadow: 0 12px 24px -6px rgb(var(--care-shadow-rgb) / .16), 0 4px 8px -4px rgb(var(--care-shadow-rgb) / .08);
   position: absolute;
   top: 0;
   left: 0;
-  padding: 2px;
-  background-color: white;
+  padding: 4px;
+  background-color: var(--bs-tertiary-bg);
   white-space: nowrap;
   width: fit-content;
-  max-width: 150px;
+  max-width: 180px;
+}
+html[data-bs-theme="light"] #adder {
+  background-color: var(--bs-secondary-bg);
 }
 #adder.is-extended {
   max-width: 250px;
@@ -246,17 +261,44 @@ export default {
 .btn-group-vertical {
   width: 100%;
   max-width: inherit;
+  gap: 0;
 }
-.btn {
-  text-align: center;
+#adder .btn-group-vertical > .btn {
+  margin-top: 0;
+  border: 0;
+}
+#adder .btn {
   max-width: inherit;
+  border-radius: var(--care-radius-sm);
+  box-shadow: none;
+}
+.adder-tag {
+  padding: 7px 10px;
+  border: 0;
+  text-align: left;
+  font-weight: 500;
+  color: var(--bs-body-color);
+  background: transparent;
+}
+.adder-tag:hover {
+  color: var(--bs-body-color);
+  background: color-mix(in srgb, var(--tag-color) 18%, transparent);
+}
+.adder-tag::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--tag-color);
 }
 .scrollable-menu-wrapper {
   max-height: 150px;
   overflow-x: hidden;
   overflow-y: auto;
   max-width: inherit;
-  border-radius: 5px;
+  border-radius: var(--care-radius-md);
 }
 .scrollable-menu-wrapper.is-extended {
   max-height: 250px;
@@ -264,12 +306,14 @@ export default {
 }
 .expand-btn {
   width: 100%;
-  background-color: var(--bs-secondary-bg, lightgrey);
-  border-radius: 5px;
-  padding: 5px;
+  margin-top: 4px;
+  padding: 4px;
+  background-color: var(--bs-secondary-bg);
 }
 .menu-search-bar {
   width: 100%;
 }
-
+.adder-ask-ai {
+  margin-bottom: 4px;
+}
 </style>

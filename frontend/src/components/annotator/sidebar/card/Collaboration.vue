@@ -149,7 +149,10 @@ export default {
 </script>
 
 <style scoped>
-/* Pencil of a card or comment someone else is editing */
+.fading {
+  animation: flickerAnimation 2s infinite;
+}
+
 @keyframes flickerAnimation {
   0% {
     opacity: 1;
@@ -160,9 +163,5 @@ export default {
   100% {
     opacity: 1;
   }
-}
-
-.fading {
-  animation: flickerAnimation 2s infinite;
 }
 </style>
