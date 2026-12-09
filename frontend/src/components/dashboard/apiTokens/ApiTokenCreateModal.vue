@@ -3,7 +3,7 @@
     ref="modal"
     name="apiTokenCreate"
     size="lg"
-    :disable-keyboard="secretUnhandled"
+    :close-guard="hasSecretOnScreen"
     @close-requested="onCloseRequested"
   >
     <template #title>
@@ -160,12 +160,13 @@ import getServerURL from "@/assets/serverUrl";
 import {resolveApiMessage} from "@/assets/utils";
 
 /**
- * Create an API token: name it, tick the rights it may use, then copy the secret once.
- * A new token starts with nothing ticked. Presets tick "all my rights" or one role's rights.
+ * Create an API key: name it, tick the rights it may use, then copy the secret once.
+ * A new key starts with nothing ticked. Presets tick "all my rights" or one role's rights.
  * The secret starts hidden; the eye button shows it and the clipboard button copies it without showing
- * it. Closing before either asks once, because the secret cannot be shown again.
+ * it. While the secret is on screen, every way of closing (Close button, header X, Escape, backdrop click)
+ * asks first, because the secret cannot be shown again once the dialog is closed.
  *
- * @emits created after a token was created, so the list can reload
+ * @emits created after a key was created, so the list can reload
  */
 export default {
   name: "ApiTokenCreateModal",
@@ -176,7 +177,6 @@ export default {
       name: "",
       createdSecret: "",
       secretVisible: false,
-      secretHandled: false,
       creating: false,
       availableRights: [],
       rolePresets: [],
@@ -218,9 +218,6 @@ export default {
         {value: 0, name: this.$t("dashboard.apiTokens.expiryNever")},
       ];
     },
-    secretUnhandled() {
-      return this.createdSecret !== "" && !this.secretHandled;
-    },
     canCreate() {
       return this.name.trim() !== "" && this.selectedRights.length > 0;
     },
@@ -230,14 +227,16 @@ export default {
       this.name = "";
       this.createdSecret = "";
       this.secretVisible = false;
-      this.secretHandled = false;
-      // Least privilege: a new token starts with nothing ticked.
+      // Least privilege: a new key starts with nothing ticked.
       this.preset = "none";
       this.selectedRights = [];
       this.expiryDays = 90;
       this.$refs.modal.open();
       this.loadRightChoices();
     },
+    /**
+     * Closes the modal. Clears the secret first, so the close guard lets the close through.
+     */
     close() {
       this.createdSecret = "";
       this.secretVisible = false;
@@ -245,13 +244,20 @@ export default {
     },
     toggleSecret() {
       this.secretVisible = !this.secretVisible;
-      this.secretHandled = true;
     },
     /**
-     * Close, but ask once first if the secret was neither copied nor shown.
+     * Close guard for the modal, evaluated on every close attempt.
+     *
+     * @returns {boolean} true while the secret is on screen, so closing has to be confirmed
+     */
+    hasSecretOnScreen() {
+      return this.createdSecret !== "";
+    },
+    /**
+     * Close, but ask first while the secret is on screen, whether or not it was shown or copied.
      */
     requestClose() {
-      if (!this.secretUnhandled) {
+      if (!this.hasSecretOnScreen()) {
         this.close();
         return;
       }
@@ -266,9 +272,11 @@ export default {
         }
       );
     },
+    /**
+     * Handles the header X and every close the guard blocked (Escape, backdrop click) like the Close button.
+     */
     onCloseRequested() {
-      // The header X goes through the same check as the Close button.
-      if (this.secretUnhandled) {
+      if (this.hasSecretOnScreen()) {
         this.$refs.modal.markCloseRequestHandled();
         this.requestClose();
       }
@@ -328,7 +336,6 @@ export default {
     async copySecret() {
       try {
         await navigator.clipboard.writeText(this.createdSecret);
-        this.secretHandled = true;
         this.eventBus.emit("toast", {
           title: this.$t("dashboard.apiTokens.toasts.copied"),
           variant: "success",
