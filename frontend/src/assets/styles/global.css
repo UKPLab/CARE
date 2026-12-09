@@ -1121,9 +1121,10 @@ html .modal .editor-wrapper .ql-container {
 /* ===== 9. Dashboard page shell =====
    The canvas behind every dashboard page, and the one container style for
    dashboard pages: Studies, My Sessions, Submissions and every ListPage
-   (Templates, Documents, ...). Put class="dashboard-page" on the page's
-   <Card> instead of styling a shell per component. Panels placed inside it
-   use the --care-card-* tokens. */
+   (Templates, Documents, ...). basic/dashboard/card/Card.vue always sets
+   class="dashboard-page", so every page built on <Card> gets it; do not
+   style a shell per component. Panels placed inside it use the
+   --care-card-* tokens. */
 
 html .dashboard-wrapper {
   background-color: color-mix(in srgb, var(--bs-tertiary-bg) 60%, var(--bs-secondary-bg));
