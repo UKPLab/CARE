@@ -30,7 +30,7 @@ const SUBSECTION_ORDER = {
     "LDAP login",
     "SAML login",
     "Two-factor authentication",
-    "API tokens",
+    "API keys",
     "Auth redirects",
   ],
   mail: ["Mail service", "Sendmail", "SMTP", "Base URL and verification", "Email templates"],

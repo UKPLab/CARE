@@ -9,7 +9,7 @@ module.exports = {
         const now = new Date();
         await queryInterface.bulkInsert('user_right', [{
             name: VIEW_RIGHT,
-            description: 'access to view API tokens in the dashboard',
+            description: 'access to view API keys in the dashboard',
             createdAt: now,
             updatedAt: now,
         }]);

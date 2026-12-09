@@ -1,24 +1,24 @@
 'use strict';
 
 /**
- * API token settings: the switch that allows personal tokens, the per-minute request budgets for
- * the REST API (counted per user across their tokens; the general budget covers every request, the
- * heavy one uploads, bulk writes, and imports), and the per-IP budget for requests with a bad token.
+ * API key settings: the switch that allows personal API keys, the per-minute request budgets for
+ * the REST API (counted per user across their keys; the general budget covers every request, the
+ * heavy one uploads, bulk writes, and imports), and the per-IP budget for requests with a bad key.
  */
 const settings = [
     {
         key: 'system.auth.apiTokens.enabled',
         value: 'false',
         type: 'boolean',
-        description: 'Allow non-guest users to create personal API tokens for the REST API',
-        displayName: 'Enable API tokens',
+        description: 'Allow non-guest users to create personal API keys for the REST API',
+        displayName: 'Enable API keys',
         onlyAdmin: false,
     },
     {
         key: 'system.auth.apiTokens.rateLimitPerMinute',
         value: '120',
         type: 'number',
-        description: 'Requests per minute one user may send to the REST API, across all their tokens',
+        description: 'Requests per minute one user may send to the REST API, across all their keys',
         displayName: 'API requests per minute',
         onlyAdmin: true,
     },
@@ -34,8 +34,8 @@ const settings = [
         key: 'system.auth.apiTokens.failedAuthPerMinute',
         value: '60',
         type: 'number',
-        description: 'Requests with a missing, wrong, or expired API token one IP address may send per minute before it is blocked for the rest of the minute',
-        displayName: 'Failed API token requests per IP per minute',
+        description: 'Requests with a missing, wrong, or expired API key one IP address may send per minute before it is blocked for the rest of the minute',
+        displayName: 'Failed API key requests per IP per minute',
         onlyAdmin: true,
     },
 ];
@@ -47,7 +47,7 @@ module.exports = {
         await queryInterface.bulkInsert('setting', settings.map((setting) => ({
             ...setting,
             displayGroup: 'General',
-            displaySubsection: 'API tokens',
+            displaySubsection: 'API keys',
             createdAt: now,
             updatedAt: now,
         })));
