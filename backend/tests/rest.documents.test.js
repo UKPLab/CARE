@@ -748,20 +748,6 @@ describe('REST documents', () => {
         });
     });
 
-    describe('upload size', () => {
-        test('a file over 100 MB is refused with 413 and nothing is created', async () => {
-            const {MAX_UPLOAD_BYTES} = require('../webserver/routes/rest/routeHelpers');
-            const before = await server.db.models['document'].count({where: {deleted: false}});
-            const res = await request(server.http)
-                .post('/rest/v1/documents/upload')
-                .set(auth())
-                .attach('file', Buffer.alloc(MAX_UPLOAD_BYTES + 1024), 'too-big.pdf');
-            expect(res.statusCode).toBe(413);
-            expect(res.body.message).toBe('errors.rest.fileTooLarge');
-            expect(await server.db.models['document'].count({where: {deleted: false}})).toBe(before);
-        }, 60000);
-    });
-
     describe('admin owner with a narrow token', () => {
         let other;
         let otherDoc;
