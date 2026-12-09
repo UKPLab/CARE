@@ -1132,4 +1132,41 @@ describe('REST studies', () => {
             expect(res.body.message).toBe('errors.rest.tagSetNoAccess');
         });
     });
+
+    describe('number checks', () => {
+        const TOO_BIG = 99999999999;
+
+        test('templateId must be a whole number that fits an id: true and too large are 400', async () => {
+            for (const templateId of [true, TOO_BIG, '1.5']) {
+                const res = await bearerPost({templateId, name: 'REST bad template id'});
+                expect(res.statusCode).toBe(400);
+                expect(res.body.message).toBe('errors.rest.invalidTemplateId');
+            }
+        });
+
+        test('a number field refuses true, an empty string, and too large; a string of digits is fine', async () => {
+            const study = await createStudy('REST number fields');
+            const patch = (body) => request(server.http).patch('/rest/v1/studies/' + study.id).set(auth()).send(body);
+            try {
+                for (const limitSessions of [true, '', TOO_BIG]) {
+                    const res = await patch({limitSessions});
+                    expect(res.statusCode).toBe(400);
+                    expect(res.body.message).toBe('errors.rest.invalidStudyField');
+                }
+                const ok = await patch({limitSessions: '3'});
+                expect(ok.statusCode).toBe(200);
+                expect(ok.body.study.limitSessions).toBe(3);
+            } finally {
+                await server.db.models['study'].deleteById(study.id);
+            }
+        });
+
+        test('an id too large for the column is 404 in a path and 400 in a bulk list, not a server error', async () => {
+            const got = await request(server.http).get('/rest/v1/studies/' + TOO_BIG).set(auth());
+            expect(got.statusCode).toBe(404);
+            const bulk = await request(server.http).post('/rest/v1/studies/close').set(auth()).send({ids: [TOO_BIG]});
+            expect(bulk.statusCode).toBe(400);
+            expect(bulk.body.message).toBe('errors.rest.invalidStudyIds');
+        });
+    });
 });
