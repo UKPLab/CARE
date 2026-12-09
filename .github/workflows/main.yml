@@ -65,6 +65,8 @@ jobs:
         with:
           submodules: recursive
       - name: Log in to Docker Hub
+        # Fork PRs get no secrets: skip the login there, images are pulled anonymously.
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USER }}

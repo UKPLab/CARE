@@ -20,9 +20,16 @@
 
     <template v-else>
       <slot />
-      <BasicButton v-if="followLatest && !followingLatest" class="btn-sm btn-outline-secondary jump-to-latest" @click="scrollToBottom({force: true})">
-        {{ $t("ai.chat.jumpToLatest") }}
-      </BasicButton>
+      <!-- Round arrow button floating at the bottom right (dev: icon instead of text), in CARE's icon button style -->
+      <BasicButton
+          v-if="followLatest && !followingLatest"
+          class="btn-icon btn-sm jump-to-latest"
+          text=""
+          icon="arrow-down-short"
+          :tooltip="$t('ai.chat.jumpToLatest')"
+          :aria-label="$t('ai.chat.jumpToLatest')"
+          @click="scrollToBottom({force: true})"
+      />
     </template>
   </div>
 </template>
@@ -111,12 +118,27 @@ export default {
 
 <style scoped>
 /* Floats over the messages, so it needs a solid background. */
-.jump-to-latest {
+/* Floats over the messages: a round icon button with its own surface, so it stays visible */
+.jump-to-latest.btn-icon {
   --bs-btn-bg: var(--bs-body-bg);
+  --bs-btn-hover-bg: var(--bs-secondary-bg);
+  --bs-btn-active-bg: var(--bs-secondary-bg);
   position: sticky;
-  bottom: 0;
-  display: block;
+  bottom: .5rem;
+  display: flex;
+  width: 2rem;
+  height: 2rem;
   margin-left: auto;
+  margin-right: .5rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 50%;
+  box-shadow: var(--care-shadow-1);
+}
+
+[data-bs-theme="dark"] .jump-to-latest.btn-icon {
+  --bs-btn-bg: color-mix(in srgb, var(--bs-body-bg) 88%, #ffffff 12%);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--bs-body-bg) 80%, #ffffff 20%);
+  --bs-btn-active-bg: color-mix(in srgb, var(--bs-body-bg) 80%, #ffffff 20%);
 }
 
 .conversation-body {

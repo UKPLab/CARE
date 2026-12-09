@@ -146,5 +146,12 @@
       "displayName": "GitHub-Stern-Hinweis nach einer Studie anzeigen",
       "description": "Bittet Teilnehmende nach Abschluss einer Studie, CARE mit einem Stern auf GitHub zu unterstützen. Benutzer können den Hinweis weiterhin mit „Nicht mehr anzeigen“ für sich ausblenden."
     }
+  },
+  "aiService": {
+    "litellm": "LiteLLM",
+    "litellmTimeout": {
+      "displayName": "Zeitlimit für LiteLLM-Anfragen (Sekunden)",
+      "description": "Maximale Wartezeit in Sekunden auf eine LiteLLM-RPC-Antwort vor einem Zeitlimitfehler (höchstens 3600). Wirkt sofort bei der nächsten Anfrage ohne Serverneustart."
+    }
   }
 }

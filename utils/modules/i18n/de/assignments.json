@@ -167,6 +167,11 @@
         "description": {
           "label": "Submission-Beschreibung",
           "placeholder": "Kurze Beschreibung hinzufügen"
+        },
+        "sendNotificationEmails": {
+          "label": "Bei erneutem Hochladen benachrichtigen",
+          "option": "E-Mail-Benachrichtigungen senden",
+          "help": "Wenn aktiviert, werden die üblichen E-Mails zum erneuten Hochladen gesendet."
         }
       },
       "toasts": {

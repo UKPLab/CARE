@@ -146,5 +146,12 @@
       "displayName": "Show GitHub star prompt after a study",
       "description": "After finishing a study, ask participants to support CARE with a star on GitHub. Users can still hide the prompt for themselves with \"Do not show again\"."
     }
+  },
+  "aiService": {
+    "litellm": "LiteLLM",
+    "litellmTimeout": {
+      "displayName": "LiteLLM request timeout (seconds)",
+      "description": "Maximum time in seconds to wait for a LiteLLM RPC response before timing out (at most 3600). Takes effect on the next request without restarting the server."
+    }
   }
 }

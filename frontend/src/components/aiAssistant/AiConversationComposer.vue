@@ -3,6 +3,17 @@
     <div v-if="errorMessage" class="alert alert-danger py-2 mb-2">
       {{ errorMessage }}
     </div>
+    <div
+        v-if="contextNotice && !readOnly"
+        class="alert py-2 px-3 mb-2 small d-flex align-items-center gap-2"
+        :class="contextNotice === 'tooLong' ? 'alert-danger' : 'alert-warning'"
+        role="alert"
+    >
+      <span>{{ $t(contextNotice === 'tooLong' ? 'ai.chat.contextTooLong' : 'ai.chat.contextNearLimit') }}</span>
+      <BasicButton class="btn btn-sm btn-outline-secondary ms-auto text-nowrap" :disabled="isBusy" @click="$emit('new')">
+        {{ $t('ai.chat.startNew') }}
+      </BasicButton>
+    </div>
 
     <div class="composer-box">
       <div v-if="quote" class="composer-quote">
@@ -97,6 +108,11 @@ export default {
       required: false,
       default: "",
     },
+    contextNotice: {
+      type: String,
+      required: false,
+      default: "",
+    },
     isBusy: {
       type: Boolean,
       required: false,
@@ -124,7 +140,7 @@ export default {
       default: false,
     },
   },
-  emits: ["update:selectedModelId", "send", "abort", "stat"],
+  emits: ["update:selectedModelId", "send", "abort", "stat", "new"],
   data() {
     return {
       draft: "",

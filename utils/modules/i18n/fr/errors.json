@@ -515,6 +515,7 @@
         "cancelInvalidStatus": "Seuls les éléments de file d'attente en attente ou en cours peuvent être annulés.",
         "noLongerCancellable": "L'élément de file d'attente ne peut plus être annulé.",
         "runningCannotRetry": "Un élément de file d'attente en cours ne peut pas être relancé.",
+        "invalidBulkAction": "L'action groupée demandée pour les rapports de déclencheurs n'est pas prise en charge.",
         "executionTimedOut": "L'exécution du déclencheur a expiré.",
         "email": {
             "unsupportedRecipient": "Le destinataire d'e-mail « {recipient} » n'est pas pris en charge.",

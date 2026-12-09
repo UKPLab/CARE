@@ -251,6 +251,13 @@ export default {
           case 4: // Dialogue
             if (stepIndex === currentWorkflowStepIndex && this.isHook) {
               this.appendResolvedDocSources(sources, stepIndex);
+              // Filled only when the Dialogue was copied here for grading
+              sources.push({
+                value: "dialogue_conversation_step" + stepIndex,
+                name: this.$t('nlp.inputMap.sources.dialogueConversation', { step: stepIndex + 1 }),
+                stepIndex: stepIndex,
+                type: 'dialogue',
+              });
             }
             break;
         }

@@ -58,30 +58,32 @@
           />
         </template>
         <div class="care-native-menu__group">{{ $t('ai.chat.recentChats') }}</div>
-        <BasicButton
-            v-for="conversation in conversations"
-            :key="conversation.id"
-            class="popup-menu-item"
-            role="menuitemradio"
-            :aria-checked="Number(conversation.id) === activeConversationId"
-            :title="title(conversation)"
-            @click="$emit('select', Number(conversation.id))"
-        >
-          <span class="conversation-item flex-grow-1">
-            <span class="d-block text-truncate">{{ title(conversation) }}</span>
-            <span class="d-block text-truncate small text-muted">
-              <template v-if="conversation.includeContext === false">{{ $t('ai.chat.fresh') }} · </template>{{ dateLabel(conversation) }}
+        <div class="conversation-history-list">
+          <BasicButton
+              v-for="conversation in conversations"
+              :key="conversation.id"
+              class="popup-menu-item"
+              role="menuitemradio"
+              :aria-checked="Number(conversation.id) === activeConversationId"
+              :title="title(conversation)"
+              @click="$emit('select', Number(conversation.id))"
+          >
+            <span class="conversation-item flex-grow-1">
+              <span class="d-block text-truncate">{{ title(conversation) }}</span>
+              <span class="d-block text-truncate small text-muted">
+                <template v-if="conversation.includeContext === false">{{ $t('ai.chat.fresh') }} · </template>{{ dateLabel(conversation) }}
+              </span>
             </span>
-          </span>
-          <BasicIcon
-              v-if="Number(conversation.id) === activeConversationId"
-              icon-name="check2"
-              :size="16"
-          />
-        </BasicButton>
-        <BasicButton v-if="conversations.length === 0" class="popup-menu-item" disabled>
-          {{ $t('ai.chat.noChats') }}
-        </BasicButton>
+            <BasicIcon
+                v-if="Number(conversation.id) === activeConversationId"
+                icon-name="check2"
+                :size="16"
+            />
+          </BasicButton>
+          <BasicButton v-if="conversations.length === 0" class="popup-menu-item" disabled>
+            {{ $t('ai.chat.noChats') }}
+          </BasicButton>
+        </div>
       </BasicPopupMenu>
     </div>
   </div>
@@ -166,5 +168,12 @@ export default {
 .conversation-item {
   max-width: 19rem;
   line-height: 1.3;
+}
+
+/* Many past chats: the list scrolls within half the screen height (dev #604) */
+.conversation-history-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 </style>
