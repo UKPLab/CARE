@@ -221,38 +221,33 @@ export default {
     loading() {
       return !!this.annotationId && !this.annotation;
     },
+    /**
+     * Saves the card's comment. For an annotation card the server saves the annotation in the same
+     * transaction, so the annotation is not sent separately, and the card works before the
+     * annotation has reached the store.
+     * @returns {void}
+     */
     save() {
       if (this.$refs.main_comment && this.$refs.main_comment.acceptText() === false) {
         return;
       }
-      if (this.annotationId && this.annotation) {
-        this.$socket.emit('annotationUpdate', {
-          "annotationId": this.annotation.id,
-          "tagId": this.annotation.tagId,
-        }, (res) => {
-          if (!res.success) {
-            this.eventBus.emit("toast", {
-              title: this.$t('errors.annotator.annotationUpdateFailed'),
-              message: resolveApiMessage(res),
-              variant: "danger",
-            });
-            return //to ensure we dont save the comment if the annotation update fails
-          }
-        });
-      }
       this.$refs.main_comment?.save();
       this.$refs.collab?.removeCollab();
     },
-    /** Discards the edit: a draft is deleted, otherwise the stored annotation or comment is fetched again. */
+    /**
+     * Discards the edit: a draft is deleted, otherwise the stored annotation or comment is fetched again.
+     * Uses the card's comment, which the server keeps in step with its annotation, so it works before the annotation has loaded.
+     * @returns {void}
+     */
     cancel() {
       if (!this.annotationId) {
         // The card's own comment knows how to discard its edit
         this.$refs.main_comment?.cancel();
-      } else if (this.annotation.draft) {
+      } else if (this.comment.draft) {
         this.remove();
       } else {
         this.$socket.emit('annotationGet', {
-          "annotationId": this.annotation.id,
+          "annotationId": this.annotationId,
           "documentId": this.documentId
         }, (result) => {
           if (!result.success) {
@@ -267,14 +262,18 @@ export default {
       this.$refs.collab.removeCollab();
       this.edit_mode = null;
     },
+    /**
+     * Deletes the card: a document note deletes its comment; an annotation card deletes the annotation,
+     * and the server then deletes its comments. Uses the annotation id from the comment, so it works before the annotation has loaded.
+     * @returns {void}
+     */
     remove() {
       if (!this.annotationId) {
         this.$refs.main_comment?.remove();
         return;
       }
       this.$socket.emit('annotationUpdate', {
-        "annotationId": this.annotation.id,
-        "tagId": this.annotation.tagId,
+        "annotationId": this.annotationId,
         "deleted": true
       }, (res) => {
         if (!res.success) {
