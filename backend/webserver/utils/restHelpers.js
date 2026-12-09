@@ -81,6 +81,21 @@ function errorKey(err) {
 }
 
 /**
+ * The REST error key of an error: its i18n key, renamed by the route's map.
+ *
+ * @param {Error} err the error
+ * @param {Object} [map] the route's error map (rename)
+ * @returns {string|null} the key, or null for an error without one
+ */
+function restErrorKey(err, map = {}) {
+    const key = errorKey(err);
+    if (!key) {
+        return null;
+    }
+    return (map.rename && map.rename[key]) || key;
+}
+
+/**
  * Answer a known error: 404 for keys in notFound, 403 for keys in forbidden, 400 for any other key.
  * `rename` maps a socket error key to the REST key the docs promise.
  *
@@ -93,11 +108,10 @@ function errorKey(err) {
  * @returns {boolean} false when the error has no key, so the caller answers 500
  */
 function sendKnownError(res, err, map = {}) {
-    let key = errorKey(err);
+    const key = restErrorKey(err, map);
     if (!key) {
         return false;
     }
-    key = (map.rename && map.rename[key]) || key;
     const status = map.notFound?.has(key) ? 404 : map.forbidden?.has(key) ? 403 : 400;
     res.status(status).json(err.params ? {message: key, params: err.params} : {message: key});
     return true;
@@ -153,6 +167,6 @@ function countActive(model, where, options = {}) {
 }
 
 module.exports = {
-    canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, sendKnownError,
+    canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, restErrorKey, sendKnownError,
     notDeleted, findActive, findOneActive, countActive,
 };

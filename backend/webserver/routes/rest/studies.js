@@ -7,7 +7,7 @@ const {runWrite, runRead, restOptions} = require('./routeHelpers');
 const {listStudies, listStudyTemplates, createStudy, updateStudyFields, publicStudiesWithLimits} = require('../../rest/studies');
 const {closeStudies, openStudies, deleteStudies} = require('../../rest/studyActions');
 const {saveStudyAsTemplate, exportStudy, importStudies} = require('../../rest/studyTransfer');
-const {STUDY_ERRORS, sendRestError, listedStudy, existingStudy, readStudyIds, readStudyFields, readImportStudies, exportFormat, readImportItems} = require('./studyInput');
+const {STUDY_ERRORS, failedStudies, sendRestError, listedStudy, existingStudy, readStudyIds, readStudyFields, readImportStudies, exportFormat, readImportItems} = require('./studyInput');
 
 const STUDIES_VIEW = 'frontend.dashboard.studies.view';
 const STUDIES_MANAGE = 'frontend.dashboard.studies.canManageStudies';
@@ -28,7 +28,8 @@ function registerRestStudyRoutes(server) {
 
     /**
      * Bulk open, close, and delete commit one study at a time (one failing study does not undo the
-     * others) and refresh dashboards once at the end, like the dashboard's bulk actions.
+     * others) and refresh dashboards once at the end, like the dashboard's bulk actions. The answer
+     * lists each study that failed under `failed`, with its error.
      *
      * @param {Object} req express request
      * @param {Object} res express response
@@ -81,19 +82,19 @@ function registerRestStudyRoutes(server) {
                 studyIds,
                 notifySessions: req.body?.notifySessions === true,
             }, options);
-            return {closedCount: result.closedCount, studies: await shown(options, result.studies)};
+            return {closedCount: result.closedCount, studies: await shown(options, result.studies), failed: failedStudies(result.failed)};
         }));
 
     server.app.post('/rest/v1/studies/open', needManage, heavyRateLimit(server), (req, res) =>
         bulk(req, res, 'bulk open studies', async (studyIds, options) => {
             const result = await openStudies({userId: req.apiUserId, studyIds}, options);
-            return {openedCount: result.openedCount, studies: await shown(options, result.studies)};
+            return {openedCount: result.openedCount, studies: await shown(options, result.studies), failed: failedStudies(result.failed)};
         }));
 
     server.app.post('/rest/v1/studies/delete', needManage, heavyRateLimit(server), (req, res) =>
         bulk(req, res, 'bulk delete studies', async (studyIds, options) => {
             const result = await deleteStudies({userId: req.apiUserId, studyIds}, options);
-            return {deletedCount: result.deletedCount};
+            return {deletedCount: result.deletedCount, failed: failedStudies(result.failed)};
         }));
 
     server.app.post('/rest/v1/studies', needManage, (req, res) => {

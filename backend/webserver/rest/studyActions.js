@@ -35,12 +35,12 @@ function normalizeStudyIds(studyIds) {
 
 /**
  * Run an action for each study. Inside a transaction all run in it; otherwise each study gets its own
- * transaction, and a failed study is logged and skipped (one study alone throws instead).
+ * transaction, and a failed study is skipped and returned with its error (one study alone throws instead).
  *
  * @param {Array} studyIds the study ids
  * @param {Object} options the REST options (models, transaction, startTransaction, logger)
  * @param {Function} action receives the study id and a transaction, returns the changed study
- * @returns {Promise<Array<Object>>} the studies that were changed
+ * @returns {Promise<Object>} {studies, failed}: the changed studies, and {id, error} for each study that failed
  */
 async function runForEachStudy(studyIds, options, action) {
     const ids = normalizeStudyIds(studyIds);
@@ -49,11 +49,12 @@ async function runForEachStudy(studyIds, options, action) {
         for (const id of ids) {
             studies.push(await action(id, options.transaction));
         }
-        return studies;
+        return {studies, failed: []};
     }
 
     const sequelize = options.models['study'].sequelize;
     const studies = [];
+    const failed = [];
     for (const id of ids) {
         const transaction = options.startTransaction
             ? await options.startTransaction()
@@ -74,9 +75,10 @@ async function runForEachStudy(studyIds, options, action) {
             if (options.logger) {
                 options.logger.error(err);
             }
+            failed.push({id, error: err});
         }
     }
-    return studies;
+    return {studies, failed};
 }
 
 /**
@@ -194,13 +196,13 @@ async function closeOneStudy(studyId, {userId, notifySessions}, options, transac
  * @param {number[]} data.studyIds the study ids
  * @param {boolean} [data.notifySessions] email users with open sessions
  * @param {Object} options the REST options (models, can, logger)
- * @returns {Promise<Object>} {closedCount, studies}
+ * @returns {Promise<Object>} {closedCount, studies, failed}
  */
 async function closeStudies({userId, studyIds, notifySessions}, options) {
-    const studies = await runForEachStudy(studyIds, options, (id, transaction) => {
+    const {studies, failed} = await runForEachStudy(studyIds, options, (id, transaction) => {
         return closeOneStudy(id, {userId, notifySessions: notifySessions === true}, options, transaction);
     });
-    return {closedCount: studies.length, studies};
+    return {closedCount: studies.length, studies, failed};
 }
 
 /**
@@ -236,13 +238,13 @@ async function openOneStudy(studyId, userId, options, transaction) {
  * @param {number} data.userId the token owner's user id
  * @param {number[]} data.studyIds the study ids
  * @param {Object} options the REST options (models, can, logger)
- * @returns {Promise<Object>} {openedCount, studies}
+ * @returns {Promise<Object>} {openedCount, studies, failed}
  */
 async function openStudies({userId, studyIds}, options) {
-    const studies = await runForEachStudy(studyIds, options, (id, transaction) => {
+    const {studies, failed} = await runForEachStudy(studyIds, options, (id, transaction) => {
         return openOneStudy(id, userId, options, transaction);
     });
-    return {openedCount: studies.length, studies};
+    return {openedCount: studies.length, studies, failed};
 }
 
 /**
@@ -275,13 +277,13 @@ async function deleteOneStudy(studyId, userId, options, transaction) {
  * @param {number} data.userId the token owner's user id
  * @param {number[]} data.studyIds the study ids
  * @param {Object} options the REST options (models, can, logger)
- * @returns {Promise<Object>} {deletedCount, studies}
+ * @returns {Promise<Object>} {deletedCount, studies, failed}
  */
 async function deleteStudies({userId, studyIds}, options) {
-    const studies = await runForEachStudy(studyIds, options, (id, transaction) => {
+    const {studies, failed} = await runForEachStudy(studyIds, options, (id, transaction) => {
         return deleteOneStudy(id, userId, options, transaction);
     });
-    return {deletedCount: studies.length, studies};
+    return {deletedCount: studies.length, studies, failed};
 }
 
 module.exports = {

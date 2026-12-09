@@ -2,11 +2,12 @@
 
 /**
  * Reading and checking study request bodies for routes/rest/studies.js: study fields, step documents,
- * bulk ids, and import content, plus the error map and two loaders the study routes share.
+ * bulk ids, and import content, plus the error map, the bulk failure list, and two loaders the study routes share.
  */
 
 const TranslatableError = require('../../../utils/TranslatableError');
-const {sendKnownError, errorKey} = require('../../utils/restHelpers');
+const {sendKnownError, errorKey, restErrorKey} = require('../../utils/restHelpers');
+const {restErrorBody} = require('../../middleware/restErrorText');
 const {is} = require('./routeHelpers');
 const {AI_LIMIT_FIELDS, STUDY_FIELDS, loadStudyByIdOrHash, studyVisibleInList} = require('../../rest/studies');
 const {parseStudyImport} = require('../../rest/studyTransfer');
@@ -24,7 +25,7 @@ const STUDY_ERRORS = {
         'errors.studies.studyIdRequired': 'errors.rest.studyIdsRequired',
     },
     notFound: new Set(['errors.rest.studyNotFound', 'errors.rest.templateNotFound']),
-    forbidden: new Set(['errors.rest.studyNoAccess', 'errors.rest.documentNoAccess']),
+    forbidden: new Set(['errors.rest.studyNoAccess', 'errors.rest.documentNoAccess', 'errors.rest.tagSetNoAccess']),
 };
 
 const BOOLEAN_FIELDS = new Set([
@@ -54,6 +55,20 @@ const MAX_BULK_STUDY_IDS = 100;
  */
 function sendRestError(res, err) {
     return sendKnownError(res, err, STUDY_ERRORS);
+}
+
+/**
+ * The studies a bulk action could not change, for its answer: the id with the error key and its
+ * English text, as a single-study request would answer it. An error without a key is unknownError.
+ *
+ * @param {Array<Object>} failed {id, error} for each failed study
+ * @returns {Array<Object>} {id, message, error, params} for each failed study
+ */
+function failedStudies(failed) {
+    return failed.map(({id, error}) => {
+        const key = restErrorKey(error, STUDY_ERRORS);
+        return key ? {id, ...restErrorBody(key, error.params)} : {id, ...restErrorBody('errors.server.unknownError')};
+    });
 }
 
 /**
@@ -294,6 +309,7 @@ function readImportItems(body) {
 
 module.exports = {
     STUDY_ERRORS,
+    failedStudies,
     sendRestError,
     listedStudy,
     existingStudy,
