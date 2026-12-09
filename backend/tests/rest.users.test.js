@@ -62,6 +62,18 @@ describe('REST users lookup', () => {
         expect(res.body.message).toBe('errors.rest.invalidUserLookup');
     });
 
+    test('an extId too large for the id column is 400, not a server error', async () => {
+        const res = await lookup({extId: '99999999999'});
+        expect(res.statusCode).toBe(400);
+        expect(res.body.message).toBe('errors.rest.invalidUserLookup');
+    });
+
+    test('several emails in one request return several users', async () => {
+        const res = await lookup({email: `${alice.email},nobody.at.all@example.test`});
+        expect(res.statusCode).toBe(200);
+        expect(res.body.users.map((user) => user.id)).toEqual([alice.id]);
+    });
+
     test('more than 100 keys is 400', async () => {
         const emails = Array.from({length: 101}, (_, index) => `nobody${index}@example.test`).join(',');
         const res = await lookup({email: emails});
@@ -69,12 +81,12 @@ describe('REST users lookup', () => {
         expect(res.body.message).toBe('errors.rest.userLookupTooMany');
     });
 
-    test('finds a user by email and returns only id, name, roles, and the email asked for', async () => {
+    test('finds a user by email and returns only id, roles, and the email asked for, no names', async () => {
         const res = await lookup({email: alice.email});
         expect(res.statusCode).toBe(200);
         expect(res.body.users).toHaveLength(1);
         const user = res.body.users[0];
-        expect(Object.keys(user).sort()).toEqual(['email', 'firstName', 'id', 'lastName', 'roles']);
+        expect(Object.keys(user).sort()).toEqual(['email', 'id', 'roles']);
         expect(user.id).toBe(alice.id);
         expect(user.roles).toContain('user');
     });
