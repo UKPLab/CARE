@@ -129,13 +129,49 @@ function readStudyIds(body) {
 }
 
 /**
+ * Read a study description as editor data, the format the dashboard's rich-text editor saves:
+ * {ops: [{insert, attributes?}, ...]}, where insert is a string or an object (an embed) and
+ * attributes an object. Other op keys and top-level keys are dropped. Plain text is rejected,
+ * because the dashboard editor shows it as an empty field.
+ *
+ * @param {*} value the description from the body
+ * @param {boolean} allowJsonString also accept a JSON string of editor data (study exports store it so)
+ * @returns {string|null} the editor data as a JSON string, the way the dashboard stores it, or null when invalid
+ */
+function readStudyDescription(value, allowJsonString) {
+    let data = value;
+    if (allowJsonString && typeof value === 'string') {
+        try {
+            data = JSON.parse(value);
+        } catch (err) {
+            return null;
+        }
+    }
+    if (!is.object(data) || !Array.isArray(data.ops)) {
+        return null;
+    }
+    const ops = [];
+    for (const op of data.ops) {
+        if (!is.object(op) || !(typeof op.insert === 'string' || is.object(op.insert))) {
+            return null;
+        }
+        if (op.attributes !== undefined && !is.object(op.attributes)) {
+            return null;
+        }
+        ops.push(op.attributes === undefined ? {insert: op.insert} : {insert: op.insert, attributes: op.attributes});
+    }
+    return JSON.stringify({ops});
+}
+
+/**
  * Read and type-check the study fields, AI cost limits, and step documents of a create or update.
- * Keys that are not study fields are ignored.
+ * Keys that are not study fields are ignored. The description must be editor data (see readStudyDescription).
  *
  * @param {Object} body request body
+ * @param {boolean} [descriptionAsJsonString] also accept the description as a JSON string of editor data (import)
  * @returns {Object} {fields, stepDocuments, aiLimits}, or {error} with the error key to answer with 400
  */
-function readStudyFields(body) {
+function readStudyFields(body, descriptionAsJsonString = false) {
     const fields = {};
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
         return {fields};
@@ -144,13 +180,20 @@ function readStudyFields(body) {
         if (body[key] === undefined) {
             continue;
         }
-        if (key === 'name' || key === 'description') {
+        if (key === 'name') {
             if (typeof body[key] !== 'string') {
                 return {error: 'errors.rest.invalidStudyField'};
             }
-            fields[key] = key === 'name' ? body[key].trim() : body[key];
-            if (key === 'name' && !fields[key]) {
+            fields[key] = body[key].trim();
+            if (!fields[key]) {
                 return {error: 'errors.rest.studyNameRequired'};
+            }
+            continue;
+        }
+        if (key === 'description') {
+            fields[key] = readStudyDescription(body[key], descriptionAsJsonString);
+            if (fields[key] === null) {
+                return {error: 'errors.rest.invalidStudyDescription'};
             }
             continue;
         }
@@ -232,6 +275,7 @@ function readStepDocuments(raw) {
 
 /**
  * Type-check each imported study the same way POST and PATCH do. Null values are treated as not set.
+ * The description may also be a JSON string of editor data, as study exports (REST and dashboard) store it.
  *
  * @param {Array} items the parsed import entries
  * @returns {Object} {items} with the studies to create, or {error} with the error key to answer with 400
@@ -246,7 +290,7 @@ function readImportStudies(items) {
         const present = Object.fromEntries(Object.entries(item)
             .filter(([, value]) => value !== null)
             .map(([key, value]) => [key, value instanceof Date ? value.toISOString() : value]));
-        const parsed = readStudyFields(present);
+        const parsed = readStudyFields(present, true);
         if (parsed.error) {
             return {error: parsed.error};
         }

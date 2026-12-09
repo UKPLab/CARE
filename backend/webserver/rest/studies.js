@@ -23,13 +23,62 @@ const STUDY_PUBLIC_FIELDS = [
 ];
 
 /**
- * The study fields REST returns.
+ * A stored study description as editor data. The dashboard stores the editor's {ops} as a JSON string.
+ *
+ * @param {string|null} stored the description column
+ * @returns {Object|null} {ops}, or null when the stored value is empty or not editor data
+ */
+function descriptionData(stored) {
+    if (typeof stored !== 'string' || !stored) {
+        return null;
+    }
+    try {
+        const data = JSON.parse(stored);
+        return data && typeof data === 'object' && Array.isArray(data.ops) ? {ops: data.ops} : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+/**
+ * The plain text of editor data: the string inserts joined, without the editor's closing line break.
+ * Unlike extractTextFromDelta in utils/helper/templateResolver.js, the final line break is dropped.
+ *
+ * @param {Object|null} data editor data {ops}
+ * @returns {string|null} the text, or null without editor data
+ */
+function descriptionText(data) {
+    if (!data) {
+        return null;
+    }
+    return data.ops
+        .filter((op) => op && typeof op.insert === 'string')
+        .map((op) => op.insert)
+        .join('')
+        .replace(/\n$/, '');
+}
+
+/**
+ * The description fields REST returns for a study or template: description as editor data
+ * ({ops}, or null when the stored value is not editor data) and descriptionText as plain text.
+ *
+ * @param {string|null} stored the description column
+ * @returns {Object} {description, descriptionText}
+ */
+function publicDescription(stored) {
+    const description = descriptionData(stored);
+    return {description, descriptionText: descriptionText(description)};
+}
+
+/**
+ * The study fields REST returns, with the description as editor data plus descriptionText.
  *
  * @param {Object} study the study row
  * @returns {Object} the public fields
  */
 function publicStudy(study) {
-    return pickFields(study, STUDY_PUBLIC_FIELDS);
+    const fields = pickFields(study, STUDY_PUBLIC_FIELDS);
+    return {...fields, ...publicDescription(fields.description)};
 }
 
 const STUDY_FIELDS = [
@@ -273,6 +322,7 @@ async function listStudies({userId}, options) {
 
 /**
  * Study templates the caller may create studies and assignments from. Same rule createStudy applies.
+ * The description is returned as editor data plus descriptionText, as in publicStudy.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -287,7 +337,7 @@ async function listStudyTemplates({userId}, options) {
     });
     return templates
         .filter((template) => seeAll || ownsStudyRecord(userId, template))
-        .map(({createdByUserId, ...template}) => template);
+        .map(({createdByUserId, ...template}) => ({...template, ...publicDescription(template.description)}));
 }
 
 // Study-level AI cost limits. They are not study columns: the study model stores them as ai_budget

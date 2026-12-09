@@ -145,7 +145,8 @@ function parseStudyImport(content, format) {
 }
 
 /**
- * Mirrors the dashboard export modal for study and study_step. Same file shape.
+ * Mirrors the dashboard export modal for study and study_step. Same file shape: the description
+ * stays the stored JSON string of editor data, which POST /rest/v1/studies/import accepts.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
