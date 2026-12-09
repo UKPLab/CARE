@@ -61,6 +61,8 @@ export default {
       suggestionsOpen: false,
       stage: "key", // key → operator → value
       pending: {key: null, operator: null},
+      // Value stage collects several values: the draft is shown in [ ] and read as `[draft]`.
+      listMode: false,
       highlight: -1, // keyboard focus in the suggestion list; 
       hoverIndex: -1, // pointer hover;
       editIndex: null, // token currently expanded to its raw form
@@ -226,6 +228,7 @@ export default {
     closeSuggestions(...args) { return this.searchRefs.SuggestionsMenu.closeSuggestions(...args); },
     moveHighlight(...args) { return this.searchRefs.SuggestionsMenu.moveHighlight(...args); },
     pickSuggestion(...args) { return this.searchRefs.SuggestionsMenu.pickSuggestion(...args); },
+    startList(...args) { return this.searchRefs.SuggestionsMenu.startList(...args); },
   },
 };
 </script>

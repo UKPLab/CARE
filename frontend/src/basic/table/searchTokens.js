@@ -203,6 +203,55 @@ export function optionsFor(schema, key, t) {
   return [];
 }
 
+// Date chips use the calendar; the server ignores `null` in a date list.
+const NO_LIST_VALUE_TYPES = new Set(["date", "datetime"]);
+
+/**
+ * Whether the value menu may offer "Empty" (`null`) for this column and operator.
+ * @param {Object} schema
+ * @param {string} key
+ * @param {string} operator
+ * @returns {boolean}
+ */
+export function acceptsEmpty(schema, key, operator) {
+  const entry = ownEntry(schema, key);
+  if (!entry || NO_LIST_VALUE_TYPES.has(entry.type)) return false;
+  return isListOperator(operator) && operatorsFor(schema, key).includes(operator);
+}
+
+/**
+ * Operator a typed list of values (`[a, b]`, "Select multiple") uses, or null when this column
+ * and operator take one value. `=` on a plain column becomes "is any of" (`%`): `=` with a list
+ * means "exactly these" and only fits multi-value cells (`list: true`, e.g. roles), as does `~`.
+ * @param {Object} schema
+ * @param {string} key
+ * @param {string} operator
+ * @returns {string|null}
+ */
+export function listOperatorFor(schema, key, operator) {
+  const entry = ownEntry(schema, key);
+  if (!entry || NO_LIST_VALUE_TYPES.has(entry.type) || entry.type === "boolean") return null;
+  const ops = operatorsFor(schema, key);
+  if (!ops.includes(operator)) return null;
+  if (operator === "%" || operator === "!=") return operator;
+  if (operator === "=") {
+    if (entry.list) return "=";
+    return ops.includes("%") ? "%" : null;
+  }
+  if (operator === "~") return entry.list ? "~" : null;
+  return null;
+}
+
+/**
+ * Whether a list may mix "Empty" with values: "any of" and "none of" can, "exactly" / "has all
+ * of" cannot (see mixedMissingInvalid).
+ * @param {string} operator
+ * @returns {boolean}
+ */
+export function listAcceptsEmpty(operator) {
+  return operator === "%" || operator === "!=";
+}
+
 /** Strip wrapping quotes so `state:="not started"` keeps the space in the value. */
 export function unquote(value) {
   const text = String(value ?? "").trim();
