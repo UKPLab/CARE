@@ -942,4 +942,194 @@ describe('REST studies', () => {
             }
         });
     });
+
+    describe('second review: who may change a study', () => {
+        let other;
+        let narrow;
+
+        beforeAll(async () => {
+            other = (await addResearcherUser(server.db.models)).user;
+            // No studies.fullAccess: only the creator rule decides.
+            const created = await request(server.http)
+                .post('/auth/api-tokens')
+                .set('Cookie', cookie)
+                .send({name: 'creator rule studies', rights: [STUDIES_VIEW, 'frontend.dashboard.studies.canManageStudies']});
+            expect(created.statusCode).toBe(201);
+            narrow = created.body;
+        });
+
+        afterAll(async () => {
+            await request(server.http).delete('/auth/api-tokens/' + narrow.token.id).set('Cookie', cookie);
+            await server.db.models['user'].deleteById(other.id);
+        });
+
+        function narrowCall(method, path, body) {
+            const req = request(server.http)[method](path).set('Authorization', 'Bearer ' + narrow.secret);
+            return body === undefined ? req : req.send(body);
+        }
+
+        function addStudy(name, userId, createdByUserId) {
+            return server.db.models['study'].add({
+                name, workflowId: workflow.id, userId, createdByUserId, template: false,
+            }, {context: {stepDocuments: []}});
+        }
+
+        test('the creator of an assignment study may change it, though userId is someone else', async () => {
+            // Like a review study: the teacher (token owner) created it, userId is the assignment user.
+            const study = await addStudy('REST created by me', other.id, ownerId);
+            const templates = [];
+            try {
+                expect((await narrowCall('patch', '/rest/v1/studies/' + study.id, {name: 'renamed by creator'})).statusCode).toBe(200);
+                expect((await narrowCall('post', '/rest/v1/studies/' + study.id + '/close', {})).statusCode).toBe(200);
+                expect((await narrowCall('post', '/rest/v1/studies/' + study.id + '/open', {})).statusCode).toBe(200);
+                const saved = await narrowCall('post', '/rest/v1/studies/' + study.id + '/template', {});
+                expect(saved.statusCode).toBe(201);
+                templates.push(saved.body.study.id);
+                expect((await narrowCall('delete', '/rest/v1/studies/' + study.id)).statusCode).toBe(200);
+            } finally {
+                for (const id of templates) {
+                    await server.db.models['study'].deleteById(id);
+                }
+                await server.db.models['study'].deleteById(study.id);
+            }
+        });
+
+        test('bulk close, open, and delete list each study that failed, with its error', async () => {
+            const mine = await addStudy('REST bulk mine', ownerId, null);
+            const theirs = await addStudy('REST bulk theirs', other.id, null);
+            const ids = [mine.id, theirs.id, 99999999];
+            const expectFailed = (failed) => {
+                expect(failed).toEqual([
+                    {id: theirs.id, message: 'errors.rest.studyNoAccess', error: expect.any(String)},
+                    {id: 99999999, message: 'errors.rest.studyNotFound', error: expect.any(String)},
+                ]);
+            };
+            try {
+                const closed = await narrowCall('post', '/rest/v1/studies/close', {ids});
+                expect(closed.statusCode).toBe(200);
+                expect(closed.body.closedCount).toBe(1);
+                expect(closed.body.studies.map((study) => study.id)).toEqual([mine.id]);
+                expectFailed(closed.body.failed);
+
+                const opened = await narrowCall('post', '/rest/v1/studies/open', {ids});
+                expect(opened.body.openedCount).toBe(1);
+                expectFailed(opened.body.failed);
+
+                const deleted = await narrowCall('post', '/rest/v1/studies/delete', {ids});
+                expect(deleted.body.deletedCount).toBe(1);
+                expectFailed(deleted.body.failed);
+                expect((await server.db.models['study'].getById(theirs.id)).deleted).toBe(false);
+
+                // Nothing failed: the list is there, and empty.
+                const fine = await addStudy('REST bulk fine', ownerId, null);
+                const allGood = await narrowCall('post', '/rest/v1/studies/close', {ids: [fine.id]});
+                expect(allGood.body.failed).toEqual([]);
+                await server.db.models['study'].deleteById(fine.id);
+            } finally {
+                await server.db.models['study'].deleteById(mine.id);
+                await server.db.models['study'].deleteById(theirs.id);
+            }
+        });
+
+        test('the userId person of a study someone else created may not change it', async () => {
+            const study = await addStudy('REST created by other', ownerId, other.id);
+            try {
+                expect((await narrowCall('patch', '/rest/v1/studies/' + study.id, {name: 'taken over'})).statusCode).toBe(403);
+                expect((await narrowCall('post', '/rest/v1/studies/' + study.id + '/close', {})).statusCode).toBe(403);
+                expect((await narrowCall('post', '/rest/v1/studies/' + study.id + '/open', {})).statusCode).toBe(403);
+                expect((await narrowCall('post', '/rest/v1/studies/' + study.id + '/template', {})).statusCode).toBe(403);
+                expect((await narrowCall('delete', '/rest/v1/studies/' + study.id)).statusCode).toBe(403);
+                const unchanged = await server.db.models['study'].getById(study.id);
+                expect(unchanged.name).toBe('REST created by other');
+                expect(unchanged.deleted).toBe(false);
+            } finally {
+                await server.db.models['study'].deleteById(study.id);
+            }
+        });
+    });
+
+    describe('second review: tag sets a study may use', () => {
+        let other;
+        const sets = {};
+
+        beforeAll(async () => {
+            const models = server.db.models;
+            other = (await addResearcherUser(models)).user;
+            sets.own = await models['tag_set'].add({name: 'REST own tag set', userId: ownerId, public: false});
+            sets.otherPublic = await models['tag_set'].add({name: 'REST other public tag set', userId: other.id, public: true});
+            sets.otherPrivate = await models['tag_set'].add({name: 'REST other private tag set', userId: other.id, public: false});
+            sets.deleted = await models['tag_set'].add({name: 'REST deleted tag set', userId: ownerId, public: false});
+            await models['tag_set'].deleteById(sets.deleted.id);
+        });
+
+        afterAll(async () => {
+            for (const set of Object.values(sets)) {
+                await server.db.models['tag_set'].deleteById(set.id);
+            }
+            await server.db.models['user'].deleteById(other.id);
+        });
+
+        test('create accepts an own or public tag set, refuses a private, deleted, or unknown one', async () => {
+            const made = [];
+            try {
+                for (const set of [sets.own, sets.otherPublic]) {
+                    const ok = await bearerPost({templateId: template.id, name: 'REST tag set ok', tagSetId: set.id});
+                    expect(ok.statusCode).toBe(201);
+                    expect(ok.body.study.tagSetId).toBe(set.id);
+                    made.push(ok.body.study.id);
+                }
+                const foreign = await bearerPost({templateId: template.id, name: 'REST tag set foreign', tagSetId: sets.otherPrivate.id});
+                expect(foreign.statusCode).toBe(403);
+                expect(foreign.body.message).toBe('errors.rest.tagSetNoAccess');
+                for (const id of [sets.deleted.id, 99999999]) {
+                    const missing = await bearerPost({templateId: template.id, name: 'REST tag set missing', tagSetId: id});
+                    expect(missing.statusCode).toBe(400);
+                    expect(missing.body.message).toBe('errors.rest.tagSetNotFound');
+                }
+            } finally {
+                for (const id of made) {
+                    await server.db.models['study'].deleteById(id);
+                }
+            }
+        });
+
+        test('edit checks the tag set only when it changes', async () => {
+            // Another user's study with their private tag set; the admin key has studies.fullAccess.
+            const theirs = await server.db.models['study'].add({
+                name: 'REST their tag set study', workflowId: workflow.id, userId: other.id, template: false, tagSetId: sets.otherPrivate.id,
+            }, {context: {stepDocuments: []}});
+            const patch = (body) => request(server.http).patch('/rest/v1/studies/' + theirs.id).set(auth()).send(body);
+            try {
+                const same = await patch({name: 'REST renamed, same tag set', tagSetId: sets.otherPrivate.id});
+                expect(same.statusCode).toBe(200);
+                expect(same.body.study.tagSetId).toBe(sets.otherPrivate.id);
+                const own = await createStudy('REST switch tag set');
+                try {
+                    const switched = await request(server.http).patch('/rest/v1/studies/' + own.id).set(auth())
+                        .send({tagSetId: sets.otherPrivate.id});
+                    expect(switched.statusCode).toBe(403);
+                    expect(switched.body.message).toBe('errors.rest.tagSetNoAccess');
+                    const toPublic = await request(server.http).patch('/rest/v1/studies/' + own.id).set(auth())
+                        .send({tagSetId: sets.otherPublic.id});
+                    expect(toPublic.statusCode).toBe(200);
+                } finally {
+                    await server.db.models['study'].deleteById(own.id);
+                }
+                const removed = await patch({tagSetId: null});
+                expect(removed.statusCode).toBe(200);
+                expect(removed.body.study.tagSetId).toBe(null);
+            } finally {
+                await server.db.models['study'].deleteById(theirs.id);
+            }
+        });
+
+        test('import refuses another user private tag set', async () => {
+            const res = await request(server.http)
+                .post('/rest/v1/studies/import')
+                .set(auth())
+                .send([{name: 'REST import foreign tag set', workflowId: workflow.id, tagSetId: sets.otherPrivate.id}]);
+            expect(res.statusCode).toBe(403);
+            expect(res.body.message).toBe('errors.rest.tagSetNoAccess');
+        });
+    });
 });
