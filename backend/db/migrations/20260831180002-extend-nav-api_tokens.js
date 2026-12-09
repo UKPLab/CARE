@@ -2,10 +2,10 @@
 
 const navElements = [
     {
-        name: 'API Tokens',
-        groupId: 'Home',
+        name: 'API Keys',
+        groupId: 'Manage',
         icon: 'key',
-        order: 4,
+        order: 5,
         admin: false,
         path: 'api_tokens',
         component: 'ApiTokens',
@@ -39,7 +39,7 @@ module.exports = {
     async down(queryInterface) {
         await queryInterface.bulkDelete(
             'nav_element',
-            {name: navElements.map((element) => element.name)},
+            {path: navElements.map((element) => element.path)},
             {}
         );
     },
