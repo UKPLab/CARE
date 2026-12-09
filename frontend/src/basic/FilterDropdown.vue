@@ -215,17 +215,37 @@ export default {
         const labels = menu.querySelectorAll(".care-filter__option-label");
         let text = 0;
         labels.forEach((el) => { text = Math.max(text, el.scrollWidth); });
-        const option = menu.querySelector(".care-filter__option");
-        const label = option?.querySelector(".care-filter__option-label");
-        const extra = option && label
-          ? option.getBoundingClientRect().width - label.getBoundingClientRect().width
-          : 56;
-        if (text > 0) width = Math.max(width, Math.ceil(text + extra + 2));
+        if (text > 0) width = Math.max(width, Math.ceil(text + this.menuChromeWidth(menu) + 2));
       }
       width = Math.min(width, maxWidth);
 
       const { style } = placePopup(rect, menu, { width, gap: 6, margin });
       this.menuStyle = { ...style, maxWidth: `${Math.round(maxWidth)}px` };
+    },
+    /**
+     * Width the menu needs next to the longest label: option padding, the gap and check mark,
+     * the menu's padding and border, and its scrollbar. Read from styles, not from the current
+     * menu width: an option fills the menu, so "option width - label width" grew the menu on
+     * every reposition (scroll) until it spanned the screen.
+     * @param {HTMLElement} menu
+     * @returns {number}
+     */
+    menuChromeWidth(menu) {
+      const px = (value) => parseFloat(value) || 0;
+      const menuStyle = getComputedStyle(menu);
+      const border = px(menuStyle.borderLeftWidth) + px(menuStyle.borderRightWidth);
+      let width = px(menuStyle.paddingLeft) + px(menuStyle.paddingRight) + border
+        // Scrollbar: whatever the box loses besides the border.
+        + Math.max(0, menu.offsetWidth - menu.clientWidth - border);
+      const option = menu.querySelector(".care-filter__option");
+      if (option) {
+        const optionStyle = getComputedStyle(option);
+        width += px(optionStyle.paddingLeft) + px(optionStyle.paddingRight);
+        // Room for the check mark of the selected option, so no label is cut when it is picked.
+        const check = menu.querySelector(".care-filter__check");
+        width += px(optionStyle.columnGap) + (check ? check.getBoundingClientRect().width : 13);
+      }
+      return width;
     },
     /**
      * @param {number} index
