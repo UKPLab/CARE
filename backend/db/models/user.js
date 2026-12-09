@@ -2,7 +2,7 @@
 
 const TranslatableError = require("../../utils/TranslatableError");
 const MetaModel = require("../MetaModel.js");
-const {Op, literal, where} = require("sequelize");
+const {Op, literal, where, cast} = require("sequelize");
 const {genSalt, genPwdHash, genPwd} = require("../../webserver/auth/utils.js");
 const {generateAnimalUsername} = require("../../utils/helper/generator");
 const SequelizeSimpleCache = require("sequelize-simple-cache");
@@ -705,7 +705,7 @@ module.exports = (sequelize, DataTypes) => {
             const canSearch = typeof ctx.canSearch === "function" ? ctx.canSearch : () => false;
             return Object.entries(User.assignmentReviewerColumnSql())
                 .filter(([key]) => canSearch(key))
-                .map(([, sql]) => includesCondition(literal(sql), needle));
+                .map(([, sql]) => includesCondition(cast(literal(sql), "TEXT"), needle));
         }
 
         /**
