@@ -1,12 +1,14 @@
 <template>
-  <div class="container-fluid">
-    <h1>{{ $t('dashboard.sessionOverview.title') }}</h1>
-    <div class="filters-container mb-3">
-      <div class="d-flex-col align-items-center gap-3">
-        <div class="form-check form-switch">
-          <label class="form-check-label" for="showOpenStudiesSwitch">
-            {{ $t('dashboard.sessionOverview.showOnlyOpenStudies') }}
-          </label>
+  <DashboardListPage
+    :title="$t('dashboard.sessionOverview.title')"
+    :columns="columns"
+    :data="filteredStudySessions"
+    :table-options="tableOptions"
+    @action="handleAction"
+  >
+    <template #headerActions>
+      <div class="dashboard-filters">
+        <div class="form-check form-switch mb-0">
           <input
             id="showOpenStudiesSwitch"
             v-model="filters.showOpenStudies"
@@ -14,40 +16,38 @@
             type="checkbox"
             role="switch"
           >
+          <label class="form-check-label" for="showOpenStudiesSwitch">
+            {{ $t('dashboard.sessionOverview.showOnlyOpenStudies') }}
+          </label>
         </div>
-        <div class="d-flex align-items-center gap-2">
-          <label for="workflowSelect" class="mb-0">{{ $t('dashboard.sessionOverview.filterWorkflowType') }}</label>
-          <select
-            id="workflowSelect"
-            v-model="filters.workflowType"
-            class="form-select form-select-sm"
-            style="width: auto;"
-          >
-            <option value="all">{{ $t('dashboard.sessionOverview.allWorkflows') }}</option>
-            <option
-              v-for="workflow in workflowTypes"
-              :key="workflow.id"
-              :value="workflow.id.toString()"
-            >
-              {{ workflow.name }}
-            </option>
-          </select>
-        </div>
+        <BasicFilterDropdown
+          v-model="filters.workflowType"
+          :label="$t('dashboard.sessionOverview.filterWorkflowType')"
+          icon="diagram-3"
+          :options="workflowFilterOptions"
+        />
       </div>
-    </div>
-    <BasicTable
-      :columns="columns"
-      :data="filteredStudySessions"
-      :options="tableOptions"
-      :max-table-height="'70vh'"
-      @action="handleAction"
-    />
-  </div>
+    </template>
+  </DashboardListPage>
 </template>
 
 <script>
-import BasicTable from "@/basic/Table.vue";
+import DashboardListPage from "@/basic/dashboard/ListPage.vue";
+import BasicFilterDropdown from "@/basic/FilterDropdown.vue";
+import { DEFAULT_DASHBOARD_TABLE_OPTIONS } from "@/basic/dashboard/constants.js";
 import { translateMaybeKey } from "@/assets/utils";
+import { tableRowsSnapshot } from "@/store/utils";
+
+// Same output as `new Date(value).toLocaleString()` (browser locale, date + time), but one
+// formatter for all rows instead of a new one per call.
+const BROWSER_DATE_TIME = new Intl.DateTimeFormat(undefined, {
+  year: "numeric", month: "numeric", day: "numeric",
+  hour: "numeric", minute: "numeric", second: "numeric",
+});
+function formatBrowserDateTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Invalid Date" : BROWSER_DATE_TIME.format(date);
+}
 
 /**
  * Dashboard page showing an overview of all study sessions
@@ -56,7 +56,7 @@ import { translateMaybeKey } from "@/assets/utils";
  */
 export default {
   name: "SessionOverview",
-  components: { BasicTable },
+  components: { DashboardListPage, BasicFilterDropdown },
   subscribeTable: ["study_session", "study", "workflow", "user", "study_step"],
   data() {
     return {
@@ -65,11 +65,7 @@ export default {
         workflowType: "all"
       },
       tableOptions: {
-        striped: true,
-        hover: true,
-        bordered: false,
-        borderless: false,
-        small: false,
+        ...DEFAULT_DASHBOARD_TABLE_OPTIONS,
         pagination: 20,
         search: true,
       },
@@ -97,7 +93,7 @@ export default {
               Finished: this.$t('common.finished'),
             },
             classMapping: {
-              Running: "bg-primary",
+              Running: "badge-care-primary",
               Finished: "bg-success",
             }
           }
@@ -110,29 +106,55 @@ export default {
         name: translateMaybeKey(workflow.name),
       }));
     },
+    workflowFilterOptions() {
+      return [
+        { value: "all", label: this.$t('dashboard.sessionOverview.allWorkflows') },
+        ...this.workflowTypes.map((wf) => ({ value: wf.id.toString(), label: wf.name })),
+      ];
+    },
+    /**
+     * One row per session. Lookups go through maps built once per recompute: the previous
+     * version ran studies.find() and a filter over all study steps for every session, i.e.
+     * sessions x studies work (tens of thousands of studies), each access tracked by Vue's
+     * reactivity, and redone on any change of the five subscribed tables. On a slow CPU that
+     * froze the page for tens of seconds.
+     */
     studySessions() {
-      const sessions = this.$store.getters["table/study_session/getAll"] || [];
-      const studies = this.$store.getters["table/study/getAll"] || [];
+      // Snapshots instead of getAll: the study table holds tens of thousands of rows, and
+      // getAll made Vue track every one of them (seconds per data batch on a slow CPU).
+      const sessions = tableRowsSnapshot(this.$store, "study_session");
+      const studies = tableRowsSnapshot(this.$store, "study");
+      const steps = tableRowsSnapshot(this.$store, "study_step");
+
+      const studyById = new Map();
+      for (const study of studies) studyById.set(study.id, study);
+      const stepNumberById = new Map();
+      const stepCountByStudy = new Map();
+      for (const step of steps) {
+        stepNumberById.set(step.id, step.stepNumber);
+        stepCountByStudy.set(step.studyId, (stepCountByStudy.get(step.studyId) || 0) + 1);
+      }
 
       return sessions.map((session) => {
-        const study = studies.find(s => s.id === session.studyId);
-        const currentStepIndex = this.$store.getters["table/study_step/get"](session.studyStepIdMax)?.stepNumber ?? null;
-        const studySteps = this.$store.getters["table/study_step/getFiltered"](
-          (step) => step.studyId === session.studyId
-        );
+        const study = studyById.get(session.studyId);
+        const currentStepIndex = stepNumberById.get(session.studyStepIdMax) ?? null;
+        const user = this.getUserName(session.userId);
 
         return {
           id: session.id,
           studyId: session.studyId,
-          studyName: study.name,
-          firstName: this.getUserName(session.userId).firstName,
-          lastName: this.getUserName(session.userId).lastName,
+          // For filteredStudySessions (kept out of the columns).
+          studyClosed: study ? study.closed : undefined,
+          studyWorkflowId: study?.workflowId,
+          studyName: study?.name,
+          firstName: user.firstName,
+          lastName: user.lastName,
           currentStep: currentStepIndex !== null
             ? this.$t('dashboard.sessionOverview.step', { number: currentStepIndex })
             : this.$t('common.na'),
-          createdAt: new Date(session.createdAt).toLocaleString(),
-          updatedAt: new Date(session.updatedAt).toLocaleString(),
-          numSteps: studySteps.length,
+          createdAt: formatBrowserDateTime(session.createdAt),
+          updatedAt: formatBrowserDateTime(session.updatedAt),
+          numSteps: stepCountByStudy.get(session.studyId) || 0,
           status: session.end === null ? "Running" : "Finished",
           hash: session.hash,
         };
@@ -140,18 +162,18 @@ export default {
     },
     filteredStudySessions() {
       return this.studySessions.filter(session => {
-        const study = this.$store.getters["table/study/get"](session.studyId);
-        if (!study) return false;
+        // Study fields come with the row (studySessions); undefined = study not loaded.
+        if (session.studyClosed === undefined) return false;
 
-        if (this.filters.showOpenStudies && study.closed !== null) {
+        if (this.filters.showOpenStudies && session.studyClosed !== null) {
           return false;
         }
-        if (!this.filters.showOpenStudies && study.closed === null) {
+        if (!this.filters.showOpenStudies && session.studyClosed === null) {
           return false;
         }
 
         if (this.filters.workflowType !== "all" &&
-            study.workflowId.toString() !== this.filters.workflowType) {
+            String(session.studyWorkflowId) !== this.filters.workflowType) {
           return false;
         }
 
@@ -192,9 +214,10 @@ export default {
 </script>
 
 <style scoped>
-.filters-container {
-  padding: 1rem;
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  border-radius: 0.25rem;
+.dashboard-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1rem;
 }
 </style>

@@ -254,10 +254,10 @@ export default {
 
 <style scoped>
 .mapping-panel {
-  border: 1px dashed var(--bs-border-color, #b9b9b9);
+  border: 1px dashed var(--bs-border-color);
   border-radius: 0.5rem;
   padding: 0.9rem;
-  background: var(--bs-tertiary-bg, #fafafa);
+  background: var(--bs-tertiary-bg);
 }
 
 .mapping-panel-header {
@@ -275,7 +275,7 @@ export default {
   flex: 1;
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--bs-body-color, #555);
+  color: var(--bs-body-color);
   padding: 0 0.125rem;
 }
 
@@ -301,7 +301,7 @@ export default {
 }
 
 .mapping-arrow {
-  color: var(--bs-secondary-color, #6c757d);
+  color: var(--bs-secondary-color);
   font-size: 1rem;
   line-height: 1;
   padding-top: 0.1rem;

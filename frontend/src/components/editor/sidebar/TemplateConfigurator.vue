@@ -27,31 +27,38 @@
         </ul>
         {{ $t("templates.placeholders.options.notIncludedHelp") }}
       </div>
-
-      <div class="card shadow mb-4 configurator">
-        <div class="card-header bg-body">
-          <h3 class="card-title fw-bold mb-0">{{ $t("sidebar.placeholders") }}</h3>
-        </div>
-        <div class="card-body p-0">
-          <ul class="list-group list-group-flush">
-            <TemplatePlaceholderCard
-              v-for="placeholder in availablePlaceholders"
-              :key="placeholder.id"
-              :placeholder="placeholder"
-              :count="placeholderCounts[placeholder.id] || 0"
-              :template-type="templateType"
-              @insert="handlePlaceholderClick"
-              @clear-warnings="optionApplyWarnings = []"
-            />
-          </ul>
-        </div>
-      </div>
+  
+      <ul class="list-group list-group-flush configurator">
+        <TemplatePlaceholderCard
+          v-for="placeholder in availablePlaceholders"
+          :key="placeholder.id"
+          :placeholder="placeholder"
+          :count="placeholderCounts[placeholder.id] || 0"
+          :info-pressed="isInfoPressed(placeholder)"
+          @info-toggle="toggleInfo(placeholder)"
+          @info-open="openInfo(placeholder)"
+          @info-close="closeInfo"
+          @insert="handlePlaceholderClick"
+          @clear-warnings="optionApplyWarnings = []"
+        />
+      </ul>
+      <FloatingInfoPanel
+        ref="infoPanel"
+        :show="showInfo"
+        :selected-item="infoItem"
+        reference-element="#sidepane"
+        :is-pinned="infoPinned"
+        position="left"
+        @close-requested="closeInfo"
+        @dismiss="dismissInfo"
+      />
     </div>
   </template>
-
+  
   <script>
-  import TemplatePlaceholderCard from "./TemplatePlaceholderCard.vue";
   import { resolveApiMessage, translateMaybeKey } from "@/assets/utils";
+  import TemplatePlaceholderCard from "@/components/editor/sidebar/TemplatePlaceholderCard.vue";
+  import FloatingInfoPanel from "@/components/common/FloatingInfoPanel.vue";
   import {
     countPlaceholdersByKey,
     formatDuplicatePlaceholderToken,
@@ -75,6 +82,7 @@
     name: "TemplateConfigurator",
     components: {
       TemplatePlaceholderCard,
+      FloatingInfoPanel,
     },
     inject: {
       templateId: {
@@ -102,6 +110,9 @@
         duplicatePlaceholders: [],
         optionApplyWarnings: [],
         lastEditorContent: "",
+        showInfo: false,
+        infoPinned: false,
+        infoItem: null,
       };
     },
     computed: {
@@ -145,9 +156,11 @@
       },
     },
     mounted() {
+      document.addEventListener("mousedown", this.onInfoPointerDown);
+      document.addEventListener("keydown", this.onInfoKeydown);
       // Initialize placeholder counts
       this.initializePlaceholderCounts();
-
+      
       // Listen for editor content updates
       this.editorContentHandler = (data) => {
         if (data.templateId === this.templateId) {
@@ -170,7 +183,7 @@
               required: ph.required === true,
               placeholderOptions: Array.isArray(ph.placeholderOptions) ? ph.placeholderOptions : [],
             }));
-
+            
             if (this.templateType && this.placeholderConfigs[this.templateType]) {
               this.placeholderConfigs[this.templateType].placeholders = fetchedPlaceholders;
               this.initializePlaceholderCounts();
@@ -187,78 +200,55 @@
 
     },
     unmounted() {
+      document.removeEventListener("mousedown", this.onInfoPointerDown);
+      document.removeEventListener("keydown", this.onInfoKeydown);
       this.eventBus.off("editorContentUpdated", this.editorContentHandler);
     },
     methods: {
-      /**
-       * Whether this placeholder has a non-empty `placeholderOptions` list from the database.
-       *
-       * @param {Object} placeholder - Sidebar placeholder
-       * @returns {boolean}
-       */
-
-      /**
-       * Pending option rows for a placeholder key (creates an empty list if none).
-       *
-       * @param {string} placeholderKey - Placeholder key (`placeholder.id`)
-       * @returns {Array} Rows with `name`, `value`, `from`, `to`
-       */
-
-      /**
-       * Append an empty option row for the placeholder.
-       *
-       * @param {string} placeholderKey - Placeholder key
-       * @returns {void}
-       */
-
-      /**
-       * Remove one pending option row and clear insert notices.
-       *
-       * @param {string} placeholderKey - Placeholder key
-       * @param {number} rowIndex - Index in the pending-row list
-       * @returns {void}
-       */
-
-      /**
-       * Whether the named option uses From/To inputs (`valueType` is `positiveIntegerRange`).
-       *
-       * @param {Object} placeholder - Sidebar placeholder
-       * @param {string} optionName - Option name
-       * @returns {boolean}
-       */
-
-      /**
-       * Whether this option name is already selected on another pending row.
-       *
-       * @param {Object} placeholder - Sidebar placeholder
-       * @param {string} optionName - Option name
-       * @param {number} currentRowIndex - Row that owns the dropdown
-       * @returns {boolean}
-       */
-
-      /**
-       * Display label for an option name, or the name if no definition exists.
-       *
-       * @param {Object} placeholder - Sidebar placeholder
-       * @param {string} optionName - Option name
-       * @returns {string}
-       */
-
-      /**
-       * Option definition for `optionName` on this placeholder, or undefined.
-       *
-       * @param {Object} placeholder - Sidebar placeholder
-       * @param {string} optionName - Option name
-       * @returns {Object|undefined}
-       */
-
-      /**
-       * Build the option map for insert from pending rows. Duplicate names keep the first row.
-       *
-       * @param {Object} placeholder - Sidebar placeholder
-       * @returns {Object} `{ selectedOptions, applyWarnings }`
-       */
-
+      infoTarget(placeholder) {
+        return {
+          id: placeholder.id,
+          name: translateMaybeKey(placeholder.label),
+          description: this.getPlaceholderHelp(placeholder),
+        };
+      },
+      isInfoPressed(placeholder) {
+        return this.showInfo && this.infoItem?.id === placeholder.id;
+      },
+      openInfo(placeholder) {
+        if (this.infoPinned) return;
+        this.infoItem = this.infoTarget(placeholder);
+        this.showInfo = true;
+      },
+      closeInfo() {
+        if (this.infoPinned) return;
+        this.showInfo = false;
+        this.infoItem = null;
+      },
+      dismissInfo() {
+        this.infoPinned = false;
+        this.showInfo = false;
+        this.infoItem = null;
+      },
+      toggleInfo(placeholder) {
+        if (this.infoPinned && this.infoItem?.id === placeholder.id) {
+          this.dismissInfo();
+          return;
+        }
+        this.infoPinned = true;
+        this.infoItem = this.infoTarget(placeholder);
+        this.showInfo = true;
+      },
+      onInfoKeydown(event) {
+        if (event.key === "Escape" && this.showInfo) this.dismissInfo();
+      },
+      onInfoPointerDown(event) {
+        if (!this.showInfo) return;
+        const panel = this.$refs.infoPanel?.$el;
+        if (panel && panel.contains(event.target)) return;
+        if (event.target.closest(".info-icon")) return;
+        this.dismissInfo();
+      },
       /**
        * Validate option names and values on a parsed token (including typed duplicates).
        *
@@ -295,14 +285,29 @@
 
         return errors;
       },
-      translateMaybeKey,
       /**
        * Tooltip from templates.json (`templates.placeholders.help.<typeSlug>.<key>`), or translated description.
        *
        * @param {Object} placeholder - Sidebar placeholder
        * @returns {string}
        */
-
+      getPlaceholderHelp(placeholder) {
+        const typeSlug = {
+          1: "emailGeneral",
+          2: "emailStudySession",
+          3: "emailAssignment",
+          6: "emailStudyClose",
+          7: "emailSubmissionUpload",
+          8: "prompt",
+        }[this.templateType];
+        if (typeSlug && placeholder.id) {
+          const helpKey = `templates.placeholders.help.${typeSlug}.${placeholder.id}`;
+          if (this.$te(helpKey)) {
+            return this.$t(helpKey);
+          }
+        }
+        return translateMaybeKey(placeholder.description);
+      },
       /**
        * Reset per-placeholder insert counts to 0.
        *
@@ -374,12 +379,12 @@
           .map((entry) => formatDuplicatePlaceholderToken(entry));
       },
       /**
-       * Insert `~key[N]{options}~` at the next index and clear pending option rows.
+       * Insert `~key[N]{options}~` at the next index.
        *
-       * @param {Object} placeholder - Sidebar placeholder
+       * @param {Object} insert - Placeholder, selectedOptions and applyWarnings from its card
        * @returns {void}
        */
-      handlePlaceholderClick({placeholder, selectedOptions, applyWarnings}) {
+      handlePlaceholderClick({ placeholder, selectedOptions, applyWarnings }) {
         this.optionApplyWarnings = [...new Set(applyWarnings)];
 
         const nextIndex = getNextPlaceholderIndex(this.lastEditorContent || "", placeholder.id);
@@ -388,7 +393,6 @@
           templateId: this.templateId,
           text: formatPlaceholderToken(placeholder.id, nextIndex, optionsToInsert),
         });
-
       },
       /**
        * Sidebar icon for a placeholder row. Seeded types are `link` and `text`;
@@ -403,10 +407,3 @@
     },
   };
   </script>
-
-  <style scoped>
-.configurator {
-    --bg-color: var(--bs-secondary-bg, rgb(219, 234, 254));
-    --icon-container-size: 36px;
-  }
-</style>

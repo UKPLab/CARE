@@ -1,76 +1,75 @@
 <template>
-  <form
-      class="row g-3 needs-validation"
-      novalidate
-      @submit.prevent="checkForm"
-  >
-    <div class="col-md-8 mx-auto my-4">
-      <div class="col-md-8 mx-auto">
-        <div
-            class="text-center"
-            style="margin-bottom: 20px"
-        >
-          <LogoSvg
-              :height="200"
-          />
+  <AuthLayout :title="$t('auth.login')">
+    <template #header-action>
+      <a
+        v-if="showRegisterButton"
+        class="btn btn-link btn-sm"
+        @click="toRegister"
+      >{{ $t('auth.register') }}</a>
+    </template>
+    <form
+        class="needs-validation"
+        novalidate
+        @submit.prevent="checkForm"
+    >
+      <p
+          v-if="showError"
+          class="text-danger text-center"
+      >
+        {{ errorMessage }}
+      </p>
+      <AuthInputField
+          v-model="formData.username"
+          :label="$t('auth.username')"
+          :input="{ id: 'username', type: 'text', autocomplete: 'username', autofocus: true, required: true, placeholder: $t('auth.usernameOrEmail') }"
+          :invalid="validity['username'] && !validUsername"
+          @blur="checkVal('username')"
+      >
+        {{ $t('errors.validation.auth.provideUsername') }}
+      </AuthInputField>
+
+      <AuthInputField
+          v-model="formData.password"
+          :label="$t('auth.password')"
+          :input="{ id: 'password', name: 'password', type: 'password', autocomplete: 'current-password', required: true, placeholder: $t('auth.password') }"
+          :invalid="validity['password'] && !validPassword"
+          @blur="checkVal('password')"
+      >
+        {{ $t('errors.validation.auth.providePassword') }}
+      </AuthInputField>
+
+      <div class="mt-4">
+        <BasicButton
+            class="btn btn-primary w-100"
+            type="submit"
+            :loading="isSubmitting"
+            :text="isSubmitting ? $t('auth.signingIn') : $t('auth.login')"
+        />
+        <div class="d-flex justify-content-between mt-2">
+          <a
+              v-if="showGuestLogin"
+              class="btn btn-link btn-sm px-0"
+              @click="login_guest()"
+          >{{ $t('auth.loginAsGuest') }}</a>
+          <a
+            v-if="showForgotPassword"
+            class="btn btn-link btn-sm px-0 ms-auto"
+            @click="$refs.forgotPasswordModal.open()"
+          >{{ $t('auth.forgotPassword') }}</a>
         </div>
-
-        <div class="card">
-          <div class="card-header d-flex justify-content-between align-items-center">
-            {{ $t('auth.login') }}
-            <a
-              v-if="showRegisterButton"
-              class="btn btn-sm btn-primary"
-              @click="toRegister"
-            >{{ $t('auth.register') }}</a>
-          </div>
-
-          <div class="card-body mx-4 my-4">
-            <p
-                v-if="showError"
-                class="text-danger text-center"
-            >
-              {{ errorMessage }}
-            </p>
-            <AuthInputField
-              v-model="formData.username" :label="$t('auth.username')"
-              :input="{ id: 'username',  type: 'text',
-                autocomplete: 'username', autofocus: true, required: true,
-                placeholder: $t('auth.usernameOrEmail') }"
-              :invalid="validity.username && !validUsername" @blur="checkVal('username')"
-            >{{ $t('errors.validation.auth.provideUsername') }}</AuthInputField>
-            <AuthInputField
-              v-model="formData.password" :label="$t('auth.password')"
-              :input="{ id: 'password', name: 'password', type: 'password',
-                autocomplete: 'current-password',  required: true,
-                placeholder: $t('auth.password') }"
-              :invalid="validity.password && !validPassword" @blur="checkVal('password')"
-            >{{ $t('errors.validation.auth.providePassword') }}</AuthInputField>
-            <div class="col-md-6 offset-md-4 my-4">
-              <BasicButton
-                  class="btn btn-primary btn-block"
-                  type="submit"
-                  :loading="isSubmitting"
-                  :text="isSubmitting ? $t('auth.signingIn') : $t('auth.login')"
-              />
-              <a
-                  v-if="showGuestLogin"
-                  class="btn btn-link"
-                  @click="login_guest()"
-              >{{ $t('auth.loginAsGuest') }}</a>
-              <a
-                v-if="showForgotPassword"
-                class="btn btn-link"
-                @click="$refs.forgotPasswordModal.open()"
-              >{{ $t('auth.forgotPassword') }}</a>
-            </div>
-
-            <ExternalLoginOptions />          </div>
-        </div>
-        <AuthLinksFooter />
       </div>
-    </div>
-  </form>
+
+      <ExternalLoginOptions />
+    </form>
+    <template
+        v-if="showVersion"
+        #card-footer
+    >
+      <div>
+        {{ $t('common.appVersion') }}: {{ version }}
+      </div>
+    </template>
+  </AuthLayout>
 
   <!-- Forgot Password Modal Component -->
   <ForgotPasswordModal ref="forgotPasswordModal" />
@@ -87,22 +86,20 @@
  *
  * @author: Dennis Zyska, Nils Dycke, Carly Gettinger
  */
-import LogoSvg from "@/basic/icon/LogoSvg.vue";
+import AuthLayout from "@/auth/AuthLayout.vue";
+import AuthInputField from "@/auth/AuthInputField.vue";
+import ExternalLoginOptions from "@/auth/ExternalLoginOptions.vue";
 import BasicButton from "@/basic/Button.vue";
 import ForgotPasswordModal from "@/auth/ForgotPasswordModal.vue";
 import EmailVerificationModal from "@/auth/EmailVerificationModal.vue";
+import { navigateWithAuthTransition } from "@/auth/authTransition";
 import axios from "axios";
 import getServerURL from "@/assets/serverUrl";
 import { resolveApiMessage } from "@/assets/utils";
 
-import AuthLinksFooter from './AuthLinksFooter.vue';
-import ExternalLoginOptions from './ExternalLoginOptions.vue';
-
-import AuthInputField from "./AuthInputField.vue";
-
 export default {
   name: "AuthLogin",
-  components: {AuthInputField,AuthLinksFooter, ExternalLoginOptions,LogoSvg, BasicButton, ForgotPasswordModal, EmailVerificationModal},
+  components: {AuthLayout, AuthInputField, ExternalLoginOptions, BasicButton, ForgotPasswordModal, EmailVerificationModal},
   data() {
     return {
       showError: false,
@@ -115,21 +112,20 @@ export default {
       },
       validity: null,
       isSubmitting: false,
+      version: APP_VERSION,
+      showVersion: (process.env.NODE_ENV !== 'production'),
     }
   },
   computed: {
-
     showGuestLogin() {
       return window.config['app.login.guest'] === 'true';
     },
-
     showForgotPassword() {
       return window.config['app.login.forgotPassword'] === 'true';
     },
     showRegisterButton() {
       return window.config['app.register.enabled'] === 'true';
     },
-
     validUsername() {
       return this.formData.username !== "";
     },
@@ -223,7 +219,7 @@ export default {
       }
     },
     toRegister() {
-      this.$router.push({name: "register", query: {redirectedFrom: this.$route.query.redirectedFrom}});
+      navigateWithAuthTransition(this.$router, {name: "register", query: {redirectedFrom: this.$route.query.redirectedFrom}}, "forward");
     },
     async login_guest() {
       try {
@@ -295,45 +291,12 @@ export default {
         return { completedLogin: true };
       }
     },
-
     showEmailVerificationModal(email) {
       this.$refs.emailVerificationModal.open(email);
     },
     verifyEmail(token) {
       return this.$refs.emailVerificationModal.verifyEmail(token);
     },
-
   }
 }
 </script>
-
-<style scoped>
-form {
-  height: 100vh;
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.feedback-invalid {
-  font-size: 0.75em;
-  color: firebrick;
-  visibility: hidden;
-  padding-top: 4px;
-}
-
-.feedback-invalid.invalid {
-  visibility: visible;
-}
-
-input.custom-invalid {
-  border: transparent;
-  outline: 1px solid firebrick;
-  border-radius: 1px;
-}
-
-input:focus.custom-invalid {
-  outline: none;
-  border: 1px solid var(--bs-border-color, #ced4da);
-  border-radius: 0.25rem;
-}
-</style>

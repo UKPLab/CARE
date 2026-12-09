@@ -1,64 +1,46 @@
 <template>
-  <div class="row g-3">
-    <div class="col-md-8 mx-auto my-4">
-      <div class="col-md-8 mx-auto">
-        <div
-            class="text-center"
-            style="margin-bottom: 20px"
-        >
-          <LogoSvg
-              :height="200"
-          />
-        </div>
-
-        <div class="card">
-          <div class="card-header">
-            {{ $t('auth.resetPassword') }}
-          </div>
-
-          <div class="card-body mx-4 my-4">
-            <!-- Loading State -->
-            <div v-if="validatingToken" class="text-center">
-              <span class="text-primary" role="status"><BasicIcon icon-name="loading" /><span class="visually-hidden">{{ $t('common.loading') }}</span></span>
-              <p class="mt-3">{{ $t('auth.messages.validatingResetToken') }}</p>
-            </div>
-
-            <!-- Error State -->
-            <p
-                v-if="showError"
-                :class="isSuccess ? 'text-success' : 'text-danger'"
-                class="text-center"
-            >
-              {{ errorMessage }}
-            </p>
-
-            <!-- Form - only show when token is validated and not successful yet -->
-            <div v-if="!isSuccess && tokenValidated && !validatingToken">
-              <BasicForm
-                ref="resetForm"
-                v-model="formData"
-                :fields="fields"
-              />
-            </div>
-
-              <BasicButton
-                  v-if="!isSuccess && tokenValidated && !validatingToken"
-                  class="btn btn-primary w-full max-w-xs mt-4 "
-                  :text="$t('auth.resetPassword')"
-                  @click="checkForm"
-              />
-
-              <BasicButton
-                  v-if="isSuccess || (showError && !tokenValidated && !validatingToken)"
-                  :class="isSuccess ? 'btn btn-success w-full max-w-xs' : 'btn btn-secondary w-full max-w-xs'"
-                  :text="isSuccess ? $t('auth.returnToLogin') : $t('auth.backToLogin')"
-                  @click="toLogin"
-              />
-          </div>
-        </div>
-      </div>
+  <AuthLayout :title="$t('auth.resetPassword')">
+    <!-- Loading State -->
+    <div v-if="validatingToken" class="text-center">
+      <span class="text-primary" role="status">
+        <BasicIcon icon-name="loading" />
+        <span class="visually-hidden">{{ $t('common.loading') }}</span>
+      </span>
+      <p class="mt-3">{{ $t('auth.messages.validatingResetToken') }}</p>
     </div>
-  </div>
+
+    <!-- Error State -->
+    <p
+        v-if="showError"
+        :class="isSuccess ? 'text-success' : 'text-danger'"
+        class="text-center"
+    >
+      {{ errorMessage }}
+    </p>
+    
+    <!-- Form - only show when token is validated and not successful yet -->
+    <div v-if="!isSuccess && tokenValidated && !validatingToken">
+      <BasicForm
+        ref="resetForm"
+        v-model="formData"
+        :fields="fields"
+      />
+    </div>
+
+    <BasicButton
+        v-if="!isSuccess && tokenValidated && !validatingToken"
+        class="btn btn-primary w-100 mt-4"
+        :text="$t('auth.resetPassword')"
+        @click="checkForm"
+    />
+
+    <BasicButton
+        v-if="isSuccess || (showError && !tokenValidated && !validatingToken)"
+        :class="isSuccess ? 'btn btn-primary w-100' : 'btn btn-outline-secondary w-100'"
+        :text="isSuccess ? $t('auth.returnToLogin') : $t('auth.backToLogin')"
+        @click="toLogin"
+    />
+  </AuthLayout>
 </template>
 
 <script>
@@ -69,18 +51,17 @@
  *
  * @author: Karim Ouf
  */
-import LogoSvg from "@/basic/icon/LogoSvg.vue";
+import AuthLayout from "@/auth/AuthLayout.vue";
 import BasicForm from "@/basic/Form.vue";
 import BasicButton from "@/basic/Button.vue";
+import BasicIcon from "@/basic/Icon.vue";
 import axios from "axios";
 import getServerURL from "@/assets/serverUrl";
 import { resolveApiMessage } from "@/assets/utils";
 
-import BasicIcon from "@/basic/Icon.vue";
-
 export default {
   name: "AuthResetPassword",
-  components: { BasicIcon,LogoSvg, BasicForm, BasicButton},
+  components: {AuthLayout, BasicForm, BasicButton, BasicIcon},
   data() {
     return {
       showError: false,
@@ -147,7 +128,7 @@ export default {
       this.validatingToken = false;
       return;
     }
-
+    
     // Validate token using axios call
     await this.validateResetToken();
   },
@@ -161,7 +142,7 @@ export default {
             return status === 200 || status === 400 || status === 404;
           }
         });
-
+        
         if (response.status === 200) {
           this.tokenValidated = true;
         } else {
@@ -183,7 +164,7 @@ export default {
         this.errorMessage = this.$t('errors.auth.invalidResetToken');
         return;
       }
-
+      
       // Validate using BasicForm's validation
       if (this.$refs.resetForm && this.$refs.resetForm.validate) {
         if (!this.$refs.resetForm.validate()) {
@@ -192,7 +173,7 @@ export default {
           return;
         }
       }
-
+      
       // Additional custom validation
       if (this.validForm && this.resetToken) {
         await this.resetPassword();
@@ -203,8 +184,8 @@ export default {
     },
     async resetPassword() {
       try {
-        const response = await axios.post(getServerURL() + '/auth/reset-password',
-          {
+        const response = await axios.post(getServerURL() + '/auth/reset-password', 
+          { 
             token: this.resetToken,
             newPassword: this.formData.newPassword
           },
@@ -217,7 +198,7 @@ export default {
         );
 
         if (response.status === 200) {
-
+          
           this.isSuccess = true;
           this.showError = true; // Using this to show success message
           this.errorMessage = resolveApiMessage(response.data, 'auth.messages.passwordResetSuccess');
@@ -237,10 +218,3 @@ export default {
   }
 }
 </script>
-
-<style scoped>
-/* BasicForm handles most styling, only custom styles needed here */
-.text-center {
-  text-align: center;
-}
-</style>

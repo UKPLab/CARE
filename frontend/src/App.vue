@@ -20,10 +20,10 @@ import PostLoginPrompts from './auth/PostLoginPrompts.vue';
 import Toast from "@/basic/Toast.vue";
 import TopBar from "@/basic/navigation/Topbar.vue";
 import ProblemReportLauncher from "@/components/problem_report/ProblemReportLauncher.vue";
-import { applyTheme, getContrastColor, resolveTheme, shadeColor } from "@/assets/utils";
+import { applyTheme, getContrastColor, hexToRgbChannels, resolveTheme, shadeColor } from "@/assets/utils";
 import ConnectionStatus from "@/basic/ConnectionStatus.vue";
 import ApplicationLoading from "@/basic/ApplicationLoading.vue";
-import {createTable} from "@/store/utils";
+import {createTables} from "@/store/utils";
 import axios from "axios";
 import getServerURL from "@/assets/serverUrl";
 
@@ -31,7 +31,7 @@ import BehaviorLogger from "@/assets/behaviorLogger";
 import { clearActivity, recordActivity } from "@/assets/activityTrail.js";
 import { clearDiagnostics } from "@/assets/diagnostics.js";
 import {computed} from "vue";
-import { i18n } from "@/main.js";
+import { i18n } from "@/i18n.js";
 import {
   applyLocale,
   clearCachedLocale,
@@ -88,9 +88,8 @@ export default {
       });
     },
     appTables: function (data) {
-      data.forEach((table) => {
-        createTable(this.$store, table);
-      });
+      // One registration for all tables instead of one per table (see createTables).
+      createTables(this.$store, data);
       this.loaded.tables = true;
     },
     appUser: function (data) {
@@ -177,9 +176,15 @@ export default {
         }
         const accent = this.$store.getters["settings/getValue"]("theme.dark.accentColor");
         if (accent) {
+          const accentHover = shadeColor(accent, 0.12);
           document.documentElement.style.setProperty("--care-accent", accent);
+          // An invalid value keeps the tokens.css default, so links never get an invalid colour.
+          const accentRgb = hexToRgbChannels(accent);
+          if (accentRgb) document.documentElement.style.setProperty("--care-accent-rgb", accentRgb);
           document.documentElement.style.setProperty("--care-on-accent", getContrastColor(accent));
-          document.documentElement.style.setProperty("--care-accent-hover", shadeColor(accent, 0.12));
+          document.documentElement.style.setProperty("--care-accent-hover", accentHover);
+          const accentHoverRgb = hexToRgbChannels(accentHover);
+          if (accentHoverRgb) document.documentElement.style.setProperty("--care-accent-hover-rgb", accentHoverRgb);
           document.documentElement.style.setProperty("--care-accent-active", shadeColor(accent, 0.2));
           const knob = `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23${accent.replace('#','')}'/%3e%3c/svg%3e")`;
           document.documentElement.style.setProperty("--care-switch-knob", knob);
@@ -340,7 +345,7 @@ html, body {
 }
 
 .top-padding {
-  padding-top: 52.5px;
+  padding-top: var(--care-top-bar-height);
 }
 
 .overlay {

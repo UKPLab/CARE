@@ -1,5 +1,5 @@
 import "file-saver"; // DO NOT delete this import, required for window.saveAs to work
-import { i18n } from '../main.js';
+import { i18n } from '@/i18n.js';
 
 // Detects key-like messages such as "errors.server.notFound".
 // This prevents missing translation keys from being shown as raw text,
@@ -96,6 +96,54 @@ function toValidDate(value) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
+// Date.prototype.toLocale*String builds a new Intl.DateTimeFormat on every call, which is slow
+// (the table formats every date cell on each render; ~2 % of all main-thread time in a
+// throttled trace). One cached formatter per kind + locale + options instead. The defaults below
+// reproduce what toLocaleString / toLocaleDateString / toLocaleTimeString add when the options
+// name no date or time field (ECMA-402 ToDateTimeOptions), so the output stays identical.
+const DATE_FIELDS = ["weekday", "year", "month", "day"];
+const TIME_FIELDS = ["dayPeriod", "hour", "minute", "second", "fractionalSecondDigits"];
+const DATE_DEFAULTS = {year: "numeric", month: "numeric", day: "numeric"};
+const TIME_DEFAULTS = {hour: "numeric", minute: "numeric", second: "numeric"};
+const formatterCache = new Map();
+
+function withDefaults(kind, options) {
+    // toLocaleDateString rejects timeStyle, toLocaleTimeString rejects dateStyle: keep that error.
+    if (kind === "date" && options.timeStyle) return null;
+    if (kind === "time" && options.dateStyle) return null;
+    if (options.dateStyle || options.timeStyle) return options;
+    const hasDate = DATE_FIELDS.some((k) => options[k] !== undefined);
+    const hasTime = TIME_FIELDS.some((k) => options[k] !== undefined);
+    if (kind === "date") return hasDate ? options : {...options, ...DATE_DEFAULTS};
+    if (kind === "time") return hasTime ? options : {...options, ...TIME_DEFAULTS};
+    return hasDate || hasTime ? options : {...options, ...DATE_DEFAULTS, ...TIME_DEFAULTS};
+}
+
+function cachedFormatter(kind, locale, options) {
+    const key = `${kind}|${locale ?? ""}|${JSON.stringify(options)}`;
+    let formatter = formatterCache.get(key);
+    if (!formatter) {
+        try {
+            const resolved = withDefaults(kind, options);
+            formatter = resolved ? new Intl.DateTimeFormat(locale, resolved) : null;
+        } catch {
+            formatter = null; // invalid locale / options: fall back to the uncached call
+        }
+        if (formatterCache.size > 200) formatterCache.clear();
+        formatterCache.set(key, formatter);
+    }
+    return formatter;
+}
+
+function formatWith(kind, date, options) {
+    const locale = getCurrentLocale();
+    const formatter = cachedFormatter(kind, locale, options || {});
+    if (formatter) return formatter.format(date);
+    if (kind === "date") return date.toLocaleDateString(locale, options);
+    if (kind === "time") return date.toLocaleTimeString(locale, options);
+    return date.toLocaleString(locale, options);
+}
+
 /**
  * Formats a date using the current app locale (date only, no time).
  *
@@ -106,7 +154,7 @@ function toValidDate(value) {
 export function formatLocalizedDate(value, options = {}) {
     const date = toValidDate(value);
     if (!date) return "";
-    return date.toLocaleDateString(getCurrentLocale(), options);
+    return formatWith("date", date, options);
 }
 
 /**
@@ -119,7 +167,7 @@ export function formatLocalizedDate(value, options = {}) {
 export function formatLocalizedTime(value, options = {}) {
     const date = toValidDate(value);
     if (!date) return "";
-    return date.toLocaleTimeString(getCurrentLocale(), options);
+    return formatWith("time", date, options);
 }
 
 /**
@@ -132,7 +180,7 @@ export function formatLocalizedTime(value, options = {}) {
 export function formatLocalizedDateTime(value, options = {}) {
     const date = toValidDate(value);
     if (!date) return "";
-    return date.toLocaleString(getCurrentLocale(), options);
+    return formatWith("any", date, options);
 }
 
 /**
@@ -250,6 +298,46 @@ export function getTimeDiffString(start, end) {
     } else {
         return i18n.global.t("common.timeDiff.seconds", { count: seconds });
     }
+}
+
+/**
+ * Whether a document belongs in the user's own document list on the dashboard.
+ * @param doc document row from the store
+ * @param userId current user
+ * @param projectId current project
+ * @returns {boolean}
+ */
+export function isOwnListedDocument(doc, userId, projectId) {
+    return doc.projectId === projectId
+        && doc.userId === userId
+        && doc.parentDocumentId === null
+        && doc.hideInFrontend === false
+        && doc.type !== 3
+        && doc.type !== 4;
+}
+
+const TAG_COLOR_CODES = ["info", "warning", "success", "danger"];
+
+/**
+ * Bootstrap colour token for a tag. Unknown values fall back to secondary
+ * so a stored colour cannot point the browser at an outside address.
+ * @param {string} colorCode
+ * @returns {string} CSS color, as a variable reference
+ */
+export function tagColorVar(colorCode) {
+    const color = TAG_COLOR_CODES.includes(colorCode) ? colorCode : "secondary";
+    return `var(--bs-${color})`;
+}
+
+/**
+ * Assignments shown on the dashboard lists (Submissions, Assignments for
+ * users who cannot view all, and the Home submissions tile).
+ * @param assignment assignment row from the store
+ * @param userId current user
+ * @returns {boolean}
+ */
+export function isListedAssignment(assignment, userId) {
+    return assignment.userId === userId || !assignment.disable;
 }
 
 /**
@@ -447,6 +535,20 @@ export function shadeColor(hexColor, amount) {
         isDark ? Math.round(c + (255 - c) * amount) : Math.round(c * (1 - amount))
     );
     return "#" + shifted.map((c) => c.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Converts a colour to the "r, g, b" channel list CSS needs for
+ * rgba(var(--x-rgb), alpha), e.g. Bootstrap's --bs-link-color-rgb.
+ *
+ * @param {string} hexColor - The colour as "#RRGGBB" or "#RGB"
+ * @returns {string|null} The channels as "r, g, b", or null if the value is not a hex colour
+ */
+export function hexToRgbChannels(hexColor) {
+    let hex = (hexColor || "").replace(/^#/, "");
+    if (/^[0-9a-f]{3}$/i.test(hex)) hex = hex.replace(/./g, (c) => c + c);
+    if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
+    return [0, 2, 4].map((i) => parseInt(hex.substring(i, i + 2), 16)).join(", ");
 }
 
 /**

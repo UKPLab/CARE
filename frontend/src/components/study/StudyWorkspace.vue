@@ -210,7 +210,9 @@ export default {
     },
     canFinish() {
       return !!(!this.readOnly && this.studySession && !this.studySessionFinished && this.lastStep &&
-          this.currentStudyStep && this.currentStudyStep.stepType !== 3 && this.studySession.studyStepId === this.lastStep.id);
+          this.currentStudyStep && this.currentStudyStep.stepType !== 3 && this.studySession.studyStepId === this.lastStep.id &&
+          // Study.vue may show a step before the server has saved it
+          this.currentStudyStepId === this.lastStep.id);
     },
     isCurrentStepReady() {
       if (this.currentStudyStepId in this.stepsReady) {
@@ -266,11 +268,16 @@ export default {
       const isNext = action === "next";
       const title = this.$t(isNext ? "studies.messages.cannotGoNext" : "studies.messages.cannotFinishSession");
       const message = missing.length
-          ? this.$t(isNext ? "studies.messages.assessmentIncompleteNext" : "studies.messages.assessmentIncomplete", { criteria: missing.join(", ") })
+          ? this.$t(isNext ? "studies.messages.assessmentIncompleteNext" : "studies.messages.assessmentIncomplete")
           : this.$t(isNext ? "studies.messages.assessmentIncompleteNextGeneric" : "studies.messages.assessmentIncompleteGeneric");
+      // Missing criteria go into the toast as a list, one per line.
       this.eventBus.emit("toast", {
         title,
         message,
+        items: missing,
+        itemsTitle: missing.length
+            ? this.$t("studies.messages.assessmentStillOpen", { count: missing.length })
+            : "",
         variant: "warning",
       });
       return true;

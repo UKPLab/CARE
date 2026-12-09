@@ -12,8 +12,12 @@
 </template>
 
 <script>
+import { defineAsyncComponent } from "vue"
 import FormElement from "@/basic/form/Element.vue"
-import Editor from "@/basic/editor/Editor.vue"
+
+// Quill is ~200 KB and FormFields (so every form, also those in the always-present top bar
+// modals) imports this file. Load the editor only when an editor field is actually shown.
+const Editor = defineAsyncComponent(() => import("@/basic/editor/Editor.vue"))
 
 export default {
   name: "FormEditor",
@@ -55,10 +59,10 @@ export default {
 
 <style scoped>
 .editor-wrapper {
-  min-height: 150px;
-  max-height: 300px;
-  overflow-y: auto;
-  border: 1px solid var(--bs-border-color, #ced4da);
-  border-radius: 0.375rem;
+  min-height: 0;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  background: transparent;
 }
 </style>

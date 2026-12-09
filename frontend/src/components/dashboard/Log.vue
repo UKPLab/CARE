@@ -1,11 +1,15 @@
 <template>
-  <Card :title="$t('components.logs.title')">
+  <Card
+    class="dashboard-page"
+    :title="$t('components.logs.title')"
+  >
     <template #body>
       <!-- FIXME: Long error message would lead to very wide table. Try to limit the width. -->
       <BasicTable
         :columns="columns"
         :data="data"
         :options="options"
+        :loading="loading"
         :max-table-height="'65vh'"
         @pagination-update="paginationUpdate"
       />
@@ -28,6 +32,8 @@ export default {
   components: {Card, BasicTable},
   data() {
     return {
+      // Waiting for logAll: loader instead of "Nothing here yet".
+      loading: true,
       options: {
         striped: true,
         hover: true,
@@ -69,6 +75,7 @@ export default {
   },
   sockets: {
     logAll: function (data) {
+      this.loading = false;
       this.options.pagination.total = data.count;
       this.data = data.rows.map(d => {
         d.icon = {
@@ -85,6 +92,7 @@ export default {
   methods: {
     paginationUpdate(data) {
       this.data = [];
+      this.loading = true;
       this.$socket.emit("logGetAll", data);
     },
     getBugColor(level) {

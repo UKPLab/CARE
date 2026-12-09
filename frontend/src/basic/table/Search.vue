@@ -219,8 +219,7 @@ export default {
 };
 </script>
 
-<style scoped>
-.table-search {
-  position: relative;
-}
+<!-- Search bar styles, also used by the small table search (Table.vue, see the note there) -->
+<style>
+@import "./searchBar.css";
 </style>

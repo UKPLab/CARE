@@ -14,6 +14,17 @@
  * Register the routes for the config
  * @param {Server} server main server instance
  */
+const { parseFooterLinks } = require("../../utils/helper/footerLinks");
+
+/**
+ * @param {Server} server
+ * @returns {Promise<Array|null>}
+ */
+async function footerLinks(server) {
+    const value = await server.db.models['setting'].get("app.footer.links");
+    return value === null || value === undefined ? null : parseFooterLinks(value).links;
+}
+
 module.exports = function (server) {
     server.app.get('/config.js', async (req, res) => {
         const config = {
@@ -38,6 +49,9 @@ module.exports = function (server) {
             "app.landing.linkProject": await server.db.models['setting'].get("app.landing.linkProject"),
             "app.landing.showFeedback": await server.db.models['setting'].get("app.landing.showFeedback"),
             "app.landing.linkFeedback": await server.db.models['setting'].get("app.landing.linkFeedback"),
+            // Only valid entries reach the page (http/https/mailto links, known icon formats).
+            // null when the setting does not exist yet: the footer then shows its built-in links.
+            "app.footer.links": await footerLinks(server),
         };
         res.set('Content-Type', 'application/javascript');
         res.send(`window.config = JSON.parse(${JSON.stringify(JSON.stringify(config))})`);

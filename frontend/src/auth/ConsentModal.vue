@@ -1,6 +1,7 @@
 <template>
   <Modal
     ref="modal"
+    lazy
     size="xl"
     name="terms"
     disable-keyboard
@@ -16,14 +17,18 @@
           class="terms-container"
           @scroll="checkScrollPosition"
         >
-          <BasicEditor :model-value="terms" :read-only="true" />
+          <!-- Loaded async: measure again once the terms are actually in. -->
+          <BasicEditor
+            :model-value="terms"
+            :read-only="true"
+            @vue:updated="$nextTick(checkScrollPosition)"
+          />
         </div>
       </div>
       <div v-if="combineResearchConsent" class="consent-item">
         <label class="consent-label">
           <input
             v-model="acceptResearch"
-            class="consent-input"
             type="checkbox"
           />
           {{ $t('auth.acceptResearch') }}
@@ -36,7 +41,6 @@
         <label class="consent-label">
           <input
             v-model="acceptDataSharing"
-            class="consent-input"
             type="checkbox"
           />
           {{ $t('auth.acceptDataSharing') }}
@@ -49,7 +53,6 @@
         <label class="consent-label">
           <input
             v-model="acceptStats"
-            class="consent-input"
             type="checkbox"
           />
           {{ $t('auth.acceptStatsBehavior') }}
@@ -83,10 +86,14 @@
  */
 import Modal from "@/basic/Modal.vue";
 import BasicButton from "@/basic/Button.vue";
+import { defineAsyncComponent } from "vue";
 import axios from "axios";
 import getServerURL from "@/assets/serverUrl";
-import BasicEditor from "@/basic/editor/Editor.vue";
 import { resolveApiMessage } from "@/assets/utils";
+
+// Quill is ~200 KB. This modal is part of every page, but the editor is only needed while the
+// terms are shown, so its chunk is fetched and parsed on first open, not on every page load.
+const BasicEditor = defineAsyncComponent(() => import("@/basic/editor/Editor.vue"));
 
 export default {
   name: "ConsentModal",
@@ -244,25 +251,11 @@ export default {
   border-radius: 4px;
 }
 
-.consent-item {
-  margin-bottom: 10px;
-}
-
-.consent-label {
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-}
-
-.consent-input {
-  margin-right: 0.5rem;
-}
-
 .error-message {
   margin: 0;
   margin-left: 0.75em;
   font-size: 0.75em;
   line-height: 0.75em;
-  color: firebrick;
+  color: var(--bs-form-invalid-color);
 }
 </style>

@@ -22,6 +22,13 @@ import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import AssignUserModal from "@/components/dashboard/study/AssignUserStudySessionModal.vue";
 import { dashboardRowAction, confirmSoftDelete } from "@/basic/dashboard/actions.js";
 import { DEFAULT_DASHBOARD_TABLE_OPTIONS } from "@/basic/dashboard/constants.js";
+import { isStudyOpen, ownSessionActions } from "./studyCardHelpers.js";
+import { markRaw } from "vue";
+import { presencePeople } from "@/assets/presence.js";
+import SessionPresenceIconComponent from "./SessionPresenceIcon.vue";
+
+/** Rendered by the table cells; raw, so the column list does not make the component reactive */
+const SessionPresenceIcon = markRaw(SessionPresenceIconComponent);
 
 /**
  * Table of study session with management buttons
@@ -75,9 +82,27 @@ export default {
         },
       },
       hasCopiedSessions: false,
+      /** People in each session right now, by session id (from the server) */
+      sessionPresence: {},
+      watchingSessions: false,
     };
   },
+  sockets: {
+    sessionPresence(data) {
+      if (!this.watchingSessions || Number(data?.studyId) !== Number(this.studyId)) return;
+      this.sessionPresence = data.sessions || {};
+    },
+    // After a reconnect the server forgot what this table watches
+    ready() {
+      if (this.watchingSessions) this.watchSessions();
+    },
+  },
   computed: {
+    /** Inspect Sessions of a collaborative study, for its owner or an admin (the server checks it again) */
+    watchesPresence() {
+      if (this.currentUserOnly || !this.studyRecord?.collab) return false;
+      return this.$store.getters["auth/isAdmin"] || this.studyRecord.userId === this.userId;
+    },
     canReadPrivateInformation() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view.userPrivateInfo");
     },
@@ -94,6 +119,22 @@ export default {
 
       if (this.hasCopiedSessions) {
         columns.push({ name: this.$t('studies.columns.parentSessionId'), key: "parentStudySessionId" });
+      }
+
+      // Who works in each session now: a count, hover lists everyone (owner and admins, collaborative)
+      if (this.watchesPresence) {
+        columns.push({
+          name: this.$t('common.presence.workingNow'),
+          key: "presence",
+          type: "component",
+          typeOptions: {
+            component: SessionPresenceIcon,
+            props: (row) => ({
+              label: this.$t('common.presence.sessionLabel', { id: row.id }),
+              people: presencePeople(this.sessionPresence[row.id], this.$t),
+            }),
+          },
+        });
       }
 
       if (this.currentUserOnly) {
@@ -183,43 +224,66 @@ export default {
       return this.studyRecord ? this.studyRecord.resumable : false;
     },
     studyClosed() {
-      if (this.studyRecord) {
-        if (this.studyRecord.closed) {
-          return true;
-        }
-        if (!this.studyRecord.multipleSubmit && this.studyRecord.end && new Date(this.studyRecord.end) < Date.now()) {
-          return true;
-        }
-      }
-      return false;
+      return !!this.studyRecord && !isStudyOpen(this.studyRecord);
     },
   },
   watch: {
     studyId() {
       this.refreshCopiedColumn();
     },
+    watchesPresence() {
+      this.watchSessions();
+    },
   },
   mounted() {
     this.refreshCopiedColumn();
+    this.watchSessions();
+  },
+  beforeUnmount() {
+    this.stopWatchingSessions();
   },
   methods: {
+    /** Asks the server who works in each session of this study now and keeps it up to date */
+    watchSessions() {
+      this.sessionPresence = {};
+      if (!this.watchesPresence) {
+        this.stopWatchingSessions();
+        return;
+      }
+      this.watchingSessions = true;
+      this.$socket.emit("presenceWatchSessions", { studyId: this.studyId });
+    },
+    /** Stops the live updates; only if this table started them, so other tables keep theirs */
+    stopWatchingSessions() {
+      if (!this.watchingSessions) return;
+      this.watchingSessions = false;
+      this.sessionPresence = {};
+      this.$socket.emit("presenceWatchSessions", { studyId: 0 });
+    },
+    /**
+     * Display fields and button flags for one session row.
+     * @param {Object} session raw study_session row
+     * @returns {Object}
+     */
     processSession(session) {
       const processedSession = { ...session };
 
       processedSession.startParsed = this.formatDate(session.start);
       processedSession.finished = session.end !== null;
       processedSession.parentStudySessionId = session.parentStudySessionId ?? "-";
+      // The presence cell shows live data (sessionPresence); the key only has to exist for the table
+      processedSession.presence = session.id;
       if (this.currentUserOnly) {
-
-        // True only when study is closed, session is not finished, and was copied from a parent session
-        const canResumeOrStart = this.studyClosed && session.end === null && session.parentStudySessionId !== null;
+        const actions = ownSessionActions(session, this.studyRecord, {
+          studyClosed: this.studyClosed,
+          showClosed: this.showClosed,
+          userId: this.userId,
+        });
         processedSession.resumable = this.studyResumable;
-
-        const hasStarted = session.start !== undefined && session.start !== null;
-        processedSession.showResumeButton = this.studyResumable && hasStarted && (!this.studyClosed || canResumeOrStart);
-        processedSession.showDeleteButton = this.userId === this.studyRecord.createdByUserId && this.userId !== this.studyRecord.userId;
-        processedSession.showStartButton = (!session.start && !this.studyClosed) || (!session.start && canResumeOrStart);
-        processedSession.showInspectButton = this.showClosed && !canResumeOrStart;
+        processedSession.showResumeButton = actions.resume;
+        processedSession.showDeleteButton = actions.delete;
+        processedSession.showStartButton = actions.start;
+        processedSession.showInspectButton = actions.inspect;
       } else {
         processedSession.showDeleteButton =
           this.userId === this.studyRecord.createdByUserId || this.$store.getters["auth/isAdmin"];

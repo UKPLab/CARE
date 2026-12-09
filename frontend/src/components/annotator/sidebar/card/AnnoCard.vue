@@ -46,7 +46,8 @@
             ref="actions"
             :comment="comment"
             :editing="editedByMyself"
-            :save-title="$t('common.save')"
+            :save-title="$t('components.comment.saveCommand')"
+            :edit-title="comment.text != null && comment.text.length > 0 ? $t('annotator.card.editComment') : $t('annotator.card.addComment')"
             :stats-props="$props"
             @save="save"
             @cancel="cancel"
@@ -54,6 +55,17 @@
             @delete="moveFocusToNextCard(); remove()"
             @replied="$refs.replies.expandForNewReply()"
         >
+          <template #start>
+            <BasicButton
+                v-if="numberReplies > 0"
+                ref="repliesToggle"
+                class="btn btn-sm btn-link"
+                :icon="showReplies ? 'eye-slash' : 'eye'"
+                :aria-expanded="showReplies ? 'true' : 'false'"
+                :text="showReplies ? $t('common.hideReplies', { count: numberReplies }) : $t('common.showReplies', { count: numberReplies })"
+                @click="showReplies = !showReplies; maxComments = defaultNumComments"
+            />
+          </template>
           <template #before-vote>
             <AnnotationSummarize
                 :annotation-id="annotationId"
@@ -67,27 +79,9 @@
                 :loading="false"
                 :props="$props"
                 icon="tag"
-                :title="$t('tags.editMainTag')"
+                :title="$t('annotator.card.changeTag')"
                 @click="$refs.annotationTag.toggleEditTag()"
             />
-          </template>
-          <template #end>
-            <!-- Last in the footer, so keyboard users reach it after the actions and can skip the thread -->
-            <div class="col-auto text-end">
-              <BasicButton
-                  v-if="numberReplies > 0"
-                  ref="repliesToggle"
-                  class="btn btn-light btn-sm"
-                  :aria-expanded="showReplies ? 'true' : 'false'"
-                  data-placement="top"
-                  data-toggle="tooltip"
-                  :title="$t('common.reply')"
-                  :text="showReplies
-                    ? $t('common.hideRepliesCount', { count: numberReplies })
-                    : $t('common.showReplies', { count: numberReplies })"
-                  @click="showReplies = !showReplies; maxComments = defaultNumComments"
-              />
-            </div>
           </template>
         </CommentActions>
       </template>
@@ -95,7 +89,6 @@
       <template #thread>
         <AnnotationReplies
             ref="replies"
-            class="d-grid gap-1 my-2"
             :comment-id="commentId"
             :show-replies="showReplies"
             :max-comments="maxComments"
@@ -193,7 +186,9 @@ export default {
       if (newVal) return;
       // Runs before the editor closes: if the keyboard was in this card, land on the Edit button again
       if (this.$el && this.$el.contains && this.$el.contains(document.activeElement)) {
-        this.$nextTick(() => this.$refs.actions?.focusEdit());
+        this.$nextTick(() => {
+          if (this.$refs.actions) this.$refs.actions.focusTrigger();
+        });
       }
     },
     showReplies(newVal) {
@@ -233,6 +228,9 @@ export default {
      * @returns {void}
      */
     save() {
+      if (this.$refs.main_comment && this.$refs.main_comment.acceptText() === false) {
+        return;
+      }
       this.$refs.main_comment?.save();
       this.$refs.collab?.removeCollab();
     },
@@ -308,11 +306,3 @@ export default {
   }
 }
 </script>
-
-<style>
-.card-header {
-  font-size: smaller;
-  color: var(--bs-secondary-color, #929292);
-  transition: background-color 0.2s ease;
-}
-</style>

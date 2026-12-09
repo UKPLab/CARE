@@ -239,7 +239,6 @@
     },
     "upload": {
       "help": "Upload a metadata file in `.json` or `.csv` format. CARE will extract the available fields so you can define the target and mappings in the next steps.",
-      "loadedFile": "Loaded file:",
       "parsedSummary": "Parsed {rows} rows with {fields} fields.",
       "errors": {
         "unsupportedFormat": "Unsupported file format. Please upload .json or .csv.",

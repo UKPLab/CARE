@@ -12,11 +12,10 @@
         <p class="mb-2">
           {{ $t('settings.importDescription') }}
         </p>
-        <input
+        <FileDropzone
             ref="fileInput"
-            type="file"
-            class="form-control"
             accept=".json"
+            :file-name="uploadFile && uploadFile.name"
             @change="onUploadFileChange"
         />
       </div>
@@ -44,6 +43,7 @@
 <script>
 import Modal from "@/basic/Modal.vue";
 import BasicButton from "@/basic/Button.vue";
+import FileDropzone from "@/basic/form/FileDropzone.vue";
 
 /**
  * Dialog for importing settings from a JSON file. Validates that the file is a
@@ -53,7 +53,7 @@ import BasicButton from "@/basic/Button.vue";
  */
 export default {
   name: "SettingsImportModal",
-  components: { Modal, BasicButton },
+  components: { Modal, BasicButton, FileDropzone },
   emits: ["import"],
   data() {
     return {
@@ -71,18 +71,14 @@ export default {
       this.uploadFile = null;
       this.uploading = false;
 
-      // clear the file input so old filename disappears
-      if (this.$refs.fileInput) {
-        this.$refs.fileInput.value = null;
-      }
+      this.$refs.fileInput?.clear();
 
       if (this.$refs.modal) {
         this.$refs.modal.waiting = false;
         this.$refs.modal.open();
       }
     },
-    onUploadFileChange(event) {
-      const file = event.target.files && event.target.files[0];
+    onUploadFileChange(file) {
       this.uploadFile = file || null;
     },
     async importSettings() {
