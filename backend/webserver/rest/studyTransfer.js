@@ -9,7 +9,7 @@
 
 const TranslatableError = require("../../utils/TranslatableError");
 const yaml = require('js-yaml');
-const {assertCanManageStudy, checkedStepDocuments, pickStudyFields, stepDocumentsFromStudy, studyAiLimits, userCanViewStudy} = require('./studies');
+const {assertCanManageStudy, assertUsableTagSet, checkedStepDocuments, pickStudyFields, stepDocumentsFromStudy, studyAiLimits, userCanViewStudy} = require('./studies');
 const {canOf} = require('../utils/restHelpers');
 
 // ExportFormatModal strips these from child rows. The parent row only drops id.
@@ -182,7 +182,7 @@ async function exportStudy({userId, studyId, format}, options) {
  * @param {Array<Object>} data.items the checked import entries
  * @param {Object} options the REST options (models, transaction, can)
  * @returns {Promise<Array<Object>>} the new templates
- * @throws {TranslatableError} errors.rest.importContentRequired
+ * @throws {TranslatableError} errors.rest.importContentRequired, errors.rest.tagSetNotFound, or errors.rest.tagSetNoAccess
  */
 async function importStudies({userId, items}, options) {
     if (!Array.isArray(items) || items.length === 0) {
@@ -194,6 +194,7 @@ async function importStudies({userId, items}, options) {
             throw new TranslatableError('errors.rest.importContentRequired');
         }
         // Allow-list: an imported file must not set owner, closed state, parent, or other columns.
+        await assertUsableTagSet(options.models, userId, pickStudyFields(item).tagSetId, options.transaction);
         const stepDocuments = Array.isArray(item.stepDocuments)
             ? await checkedStepDocuments(options.models, userId, item.stepDocuments, canOf(options))
             : [];
