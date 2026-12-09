@@ -135,6 +135,8 @@ function buildConfig(args) {
         concurrency: parseInt(args.concurrency, 10) || 10,
         duration: parseDuration(args.duration) || 60000,  // default 60s
         sampleInterval: parseDuration(args['sample-interval']) || 0,  // 0 = back-to-back
+        // undefined = not given (soak picks a default), null = unparseable
+        rampUp: args['ramp-up'] === undefined ? undefined : parseDuration(args['ramp-up']),
     };
 }
 
@@ -151,6 +153,8 @@ function validateConfig(cfg) {
     if (!Number.isFinite(cfg.latencyThreshold) || cfg.latencyThreshold <= 0) errors.push('--latency-threshold must be a positive number');
     if (!Number.isFinite(cfg.failThreshold) || cfg.failThreshold < 0 || cfg.failThreshold > 100) errors.push('--fail-threshold must be a percentage between 0 and 100');
     if (cfg.timingMode !== 'fast' && cfg.timingMode !== 'realtime') errors.push('--timing-mode must be "fast" or "realtime"');
+    if (cfg.rampUp === null) errors.push('--ramp-up must be a duration such as 30s, 2m or 0');
+    if (Number.isFinite(cfg.rampUp) && cfg.rampUp > cfg.duration) errors.push('--ramp-up must not be longer than --duration');
     if (!cfg.password) errors.push('admin password required: pass --password or set PERF_ADMIN_PASSWORD');
     return errors;
 }

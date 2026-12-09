@@ -594,6 +594,8 @@
         "provideRecordingsOrSessions": "Provide recordings (DB replay) or sessions (file replay)",
         "singleLevelNotInteger": "Single level must be an integer",
         "singleLevelOutOfRange": "Single level must be between 1 and {max}",
+        "holdOutOfRange": "Hold time must be between 1 second and {max} hours",
+        "rampUpOutOfRange": "Ramp-up must be a whole number of milliseconds between 0 and the hold time",
         "maxIterationsOutOfRange": "Max iterations must be an integer between 1 and {max}",
         "noReplayableSessions": "No replayable sessions found in the selected recordings",
         "peakConcurrencyExceeded": "Peak concurrency {peak} ({iterations} iterations x {sessions} sessions) exceeds the limit of {limit}. Reduce the number of iterations or use fewer recordings.",

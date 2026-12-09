@@ -10,7 +10,7 @@
  * @author Ilyas Mohammed
  */
 
-const { percentile, levelMetrics, stopConditionsMet } = require("../scripts/perf/utils/summary");
+const { percentile, levelMetrics, windowMetrics, stopConditionsMet } = require("../scripts/perf/utils/summary");
 const { MetricSampler } = require("../scripts/perf/utils/metrics");
 
 /**
@@ -84,6 +84,41 @@ describe("levelMetrics", () => {
         const clean = session({ passed: 1 }, [1]);
         const m = levelMetrics([retried, neverConnected, clean], 1000);
         expect(m).toMatchObject({ connectRetried: 1, connectFailed: 1, connectRetries: 4 });
+    });
+});
+
+describe("windowMetrics", () => {
+    // One session whose requests were sent at the given times (ms after start).
+    const timed = ({ ok = [], failed = [], noAck = [] }) => ({
+        total: ok.length + failed.length + noAck.length,
+        passed: ok.length,
+        failed: failed.length,
+        noAck: noAck.length,
+        latencies: ok.map(ts => ({ action: "a", latency: 5, ts })),
+        errors: failed.map(ts => ({ action: "a", message: "x", ts })),
+        noAckTraces: noAck.map(ts => ({ action: "a", ts })),
+    });
+
+    test("counts each request in the window it was sent in", () => {
+        // A session that spans both windows counts in both.
+        const rows = windowMetrics([
+            timed({ ok: [100, 9000, 12000], failed: [15000] }),
+            timed({ ok: [500], noAck: [19999] }),
+        ], 0, 20000, 10000);
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toMatchObject({ window: 1, fromSec: 0, toSec: 10, sessions: 2, sent: 3, ok: 3, failed: 0, noAck: 0 });
+        expect(rows[1]).toMatchObject({ window: 2, fromSec: 10, toSec: 20, sessions: 2, sent: 3, ok: 1, failed: 1, noAck: 1 });
+    });
+
+    test("leaves out requests after the end and connect failures without a time", () => {
+        const neverConnected = { ...timed({}), failed: 3, total: 3, errors: [{ action: "connect", message: "x" }] };
+        const rows = windowMetrics([timed({ ok: [100, 25000] }), neverConnected], 0, 20000, 10000);
+        expect(rows.map(r => r.sent)).toEqual([1, 0]);
+    });
+
+    test("the last window is cut at the end", () => {
+        const rows = windowMetrics([timed({ ok: [100] })], 0, 25000, 10000);
+        expect(rows.map(r => [r.fromSec, r.toSec])).toEqual([[0, 10], [10, 20], [20, 25]]);
     });
 });
 

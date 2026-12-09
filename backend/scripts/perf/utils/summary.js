@@ -84,6 +84,55 @@ function levelMetrics(results, durationMs) {
 }
 
 /**
+ * Split a continuous run into time windows and summarise each one.
+ * Every replayed request carries the time it was sent (ts), so each request
+ * is counted in the window it was sent in, even when its session started in
+ * an earlier window or finished in a later one. "sessions" is how many
+ * sessions sent at least one request in that window. Requests without a
+ * timestamp (a session that never connected) are left out of the windows;
+ * the whole-run totals still count them.
+ * @param {Array<Object>} results - Session results from replayUserTraces
+ * @param {number} startMs - When the run started (same clock as the ts values)
+ * @param {number} endMs - Where the last window ends
+ * @param {number} windowMs - Length of one window in ms
+ * @returns {Array<Object>} One entry per window: {window, fromSec, toSec} plus levelMetrics for the window
+ */
+function windowMetrics(results, startMs, endMs, windowMs) {
+    const rows = [];
+    let window = 0;
+    for (let from = startMs; from < endMs; from += windowMs) {
+        window++;
+        const to = Math.min(from + windowMs, endMs);
+        const inWindow = (t) => t && t.ts >= from && t.ts < to;
+        const perSession = [];
+        for (const s of (results || [])) {
+            const latencies = (s.latencies || []).filter(inWindow);
+            const errors = (s.errors || []).filter(inWindow);
+            const noAckTraces = (s.noAckTraces || []).filter(inWindow);
+            const sent = latencies.length + errors.length + noAckTraces.length;
+            if (sent === 0) {
+                continue;
+            }
+            perSession.push({
+                total: sent,
+                passed: latencies.length,
+                failed: errors.length,
+                noAck: noAckTraces.length,
+                latencies,
+                errors,
+            });
+        }
+        rows.push({
+            window,
+            fromSec: Math.round((from - startMs) / 1000),
+            toSec: Math.round((to - startMs) / 1000),
+            ...levelMetrics(perSession, to - from),
+        });
+    }
+    return rows;
+}
+
+/**
  * List which stop conditions one level met.
  * @param {Object} m - The level's metrics from levelMetrics
  * @param {number} poolWaitFull - Peak requests waiting for a DB connection while the pool was full, during the level
@@ -239,6 +288,7 @@ function pad(v, w) {
 module.exports = {
     percentile,
     levelMetrics,
+    windowMetrics,
     stopConditionsMet,
     printLevelHeader,
     printLevelRow,

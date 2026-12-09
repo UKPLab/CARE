@@ -559,6 +559,8 @@
         "provideRecordingsOrSessions": "Indiquez des enregistrements (relecture depuis la base) ou des sessions (relecture depuis un fichier)",
         "singleLevelNotInteger": "Le niveau unique doit être un entier",
         "singleLevelOutOfRange": "Le niveau unique doit être compris entre 1 et {max}",
+        "holdOutOfRange": "La durée de maintien doit être comprise entre 1 seconde et {max} heures",
+        "rampUpOutOfRange": "La durée de montée en charge doit être un nombre entier de millisecondes compris entre 0 et la durée de maintien",
         "maxIterationsOutOfRange": "Le nombre maximal d'itérations doit être un entier compris entre 1 et {max}",
         "noReplayableSessions": "Aucune session rejouable trouvée dans les enregistrements sélectionnés",
         "peakConcurrencyExceeded": "Le pic de simultanéité {peak} ({iterations} itérations x {sessions} sessions) dépasse la limite de {limit}. Réduisez le nombre d'itérations ou utilisez moins d'enregistrements.",

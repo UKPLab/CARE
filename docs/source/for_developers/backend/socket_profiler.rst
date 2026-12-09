@@ -178,8 +178,14 @@ conditions stopped the climb, and the highest concurrency at which none of them 
     npm run perf -- --mode ceiling --recordings 12 --step 5 --latency-threshold 1000
 
 **soak** holds a fixed concurrency for a fixed duration and reports how requests and server vitals
-change over time: the first third of the batches is compared with the last third for latency,
-failures, unanswered requests and throughput.
+change over time. A new session starts as soon as one finishes, so the load stays at
+``--concurrency`` the whole time, also with ``--timing-mode realtime``. The run is split into time
+windows, each request counted in the window it was sent in, and the first third of the windows is
+compared with the last third for latency, failures, unanswered requests and throughput. After the
+duration no new session starts; the running ones finish, and that tail is in the totals but not in
+the windows.
+The first sessions start spread over ``--ramp-up``, so they do not all log in at the same moment.
+If the CLI loses its connection, the server starts no new session; the running ones finish.
 
 .. code-block:: bash
 
@@ -269,15 +275,19 @@ Option reference
     * - ``--concurrency``
       - *10*
       - soak
-      - Sessions replayed in parallel
+      - Sessions kept running at the same time
     * - ``--duration``
       - *60s*
       - soak
-      - Run length, accepts *30s*, *5m*, *1h*
+      - How long new sessions keep starting, accepts *30s*, *5m*, *1h*
     * - ``--sample-interval``
       - *0*
       - soak
-      - Gap between iterations, *0* means back-to-back
+      - Window length of the over-time table, *0* means the run length / 12 (between 10 s and 5 min)
+    * - ``--ramp-up``
+      - *1s per session*
+      - soak
+      - Start the first sessions spread over this time instead of all at once, at most ``--duration``; *0* starts them all at once. Default: one second per session, at most a quarter of ``--duration``
 
 The *inspect* mode reads no options beyond the source flags, since it does not replay.
 

@@ -11,6 +11,7 @@ const TranslatableError = require('../../utils/TranslatableError');
 // than a test.
 const MAX_ITERATIONS = 100;
 const MAX_CONCURRENCY = 500;
+const MAX_HOLD_HOURS = 24;
 
 /**
  * Handles replaying recorded socket events for stress testing.
@@ -47,6 +48,8 @@ class ReplayerSocket extends Socket {
      * @param {number} [data.latencyThreshold=Infinity] - Stop if a level's p95 latency exceeds this (ms)
      * @param {number} [data.singleLevel=null] - Run one level at this concurrency instead of scaling
      * @param {boolean} [data.notifyOnStop=true] - Send a toast when a run stops early; CLI callers pass false
+     * @param {number} [data.holdMs=null] - With singleLevel: keep that many sessions running for this long, starting the next session as soon as one finishes (results stream back as replayResults)
+     * @param {number} [data.rampUpMs=0] - With holdMs: start the first sessions spread evenly over this many ms instead of all at once
      * @param {Object} options - Additional configuration parameter
      * @returns {Promise<Array<Object>|Object>} Iteration results, or one level's result when singleLevel is set
      * @throws {Error} If the caller is not an admin, if neither or both of recordingIds/sessions are given, if maxIterations is invalid, or if the pool is empty
@@ -67,6 +70,8 @@ class ReplayerSocket extends Socket {
             singleLevel = null,
             sequential = false,
             notifyOnStop = true,
+            holdMs = null,
+            rampUpMs = 0,
         } = data;
 
         const hasIds = Array.isArray(recordingIds) && recordingIds.length > 0;
@@ -82,6 +87,12 @@ class ReplayerSocket extends Socket {
         }
         if (Number.isInteger(singleLevel) && (singleLevel < 1 || singleLevel > MAX_CONCURRENCY)) {
             throw new TranslatableError("errors.socketProfiler.singleLevelOutOfRange", { max: MAX_CONCURRENCY });
+        }
+        if (holdMs !== null && (singleLevel === null || !Number.isInteger(holdMs) || holdMs < 1000 || holdMs > MAX_HOLD_HOURS * 3600000)) {
+            throw new TranslatableError("errors.socketProfiler.holdOutOfRange", { max: MAX_HOLD_HOURS });
+        }
+        if (rampUpMs !== 0 && (holdMs === null || !Number.isInteger(rampUpMs) || rampUpMs < 0 || rampUpMs > holdMs)) {
+            throw new TranslatableError("errors.socketProfiler.rampUpOutOfRange");
         }
         if (singleLevel === null && (!Number.isInteger(maxIterations) || maxIterations < 1 || maxIterations > MAX_ITERATIONS)) {
             throw new TranslatableError("errors.socketProfiler.maxIterationsOutOfRange", { max: MAX_ITERATIONS });
@@ -118,6 +129,10 @@ class ReplayerSocket extends Socket {
         // server isn't on localhost or uses a non-standard host/port.
         const serverUrl = process.env.REPLAY_TARGET_URL
             || `http://localhost:${process.env.CONTENT_SERVER_PORT || 3001}`;
+
+        if (Number.isInteger(singleLevel) && singleLevel > 0 && holdMs !== null) {
+            return await this.runHeldLevel(pool, serverUrl, timingMode, singleLevel, ackTimeout, holdMs, rampUpMs, progressId);
+        }
 
         if (Number.isInteger(singleLevel) && singleLevel > 0) {
             return await this.runOneLevel(pool, serverUrl, timingMode, singleLevel, ackTimeout, progressId);
@@ -378,6 +393,104 @@ class ReplayerSocket extends Socket {
         );
         progress.flush();
         return { sessions: concurrency, results, duration: Date.now() - start };
+    }
+
+    /**
+     * Keep `concurrency` sessions running for `holdMs`: each of the
+     * `concurrency` slots starts its next session as soon as its last one
+     * finishes, so the load stays constant. Running one batch after another
+     * instead leaves slots idle while each batch waits for its slowest
+     * session, which in realtime timing can be most of the batch.
+     *
+     * No new session starts after holdMs; sessions already running finish.
+     * No new session starts either once the caller's socket disconnects, so
+     * a CLI that dropped does not leave the server replaying for hours.
+     * With rampUpMs, slot i starts its first session i * rampUpMs / concurrency
+     * ms after the start, so the sessions do not all log in at the same moment.
+     * Finished sessions are sent to the caller every few seconds as
+     * replayResults events instead of in the ack, so a long run never has to
+     * fit into one message, and a run that loses its connection keeps what
+     * it already sent.
+     * @param {{sessions: Array, userMap: Map}} pool - Session pool
+     * @param {string} serverUrl - Replay target URL
+     * @param {string} timingMode - "realtime" or "fast"
+     * @param {number} concurrency - How many sessions to keep running
+     * @param {number} ackTimeout - Max ms to wait for each trace's ack
+     * @param {number} holdMs - How long to keep starting new sessions, in ms
+     * @param {number} [rampUpMs=0] - Spread the slots' first sessions evenly over this many ms; 0 starts them all at once
+     * @param {string} [progressId=null] - Id the progressUpdate and replayResults events carry
+     * @returns {Promise<{sessions: number, sessionsRun: number, holdMs: number, rampUpMs: number, startedAt: number, duration: number, stoppedEarly: boolean}>} Counts only; the results came as replayResults events (startedAt is the server's clock, which the trace timestamps also use; stoppedEarly is true when the caller disconnected)
+     * @throws {Error} If concurrency is not an integer between 1 and MAX_CONCURRENCY
+     */
+    async runHeldLevel(pool, serverUrl, timingMode, concurrency, ackTimeout, holdMs, rampUpMs = 0, progressId = null) {
+        if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_CONCURRENCY) {
+            throw new TranslatableError('errors.socketProfiler.concurrencyOutOfRange', { max: MAX_CONCURRENCY });
+        }
+        const start = Date.now();
+        const deadline = start + holdMs;
+        // Shared across every session, as in runSessions.
+        const observedHashes = new Map();
+        let pending = [];
+        let sessionsRun = 0;
+        // Set when the caller's socket drops: slots then start no new session.
+        let stopped = !this.socket.connected;
+        const onDisconnect = () => {
+            stopped = true;
+        };
+        this.socket.once('disconnect', onDisconnect);
+
+        const sendResults = () => {
+            if (pending.length === 0) {
+                return;
+            }
+            this.socket.emit('replayResults', { id: progressId, startedAt: start, results: pending });
+            pending = [];
+        };
+        const report = setInterval(() => {
+            sendResults();
+            if (progressId) {
+                this.socket.emit('progressUpdate', {
+                    id: progressId,
+                    current: Math.min(Date.now() - start, holdMs),
+                    total: holdMs,
+                    startedAt: start,
+                    sessionsRun,
+                });
+            }
+        }, 5000);
+
+        // Slot i replays pool sessions i, i + concurrency, i + 2*concurrency, …
+        // (with wraparound), so the slots together cycle through the pool.
+        const runSlot = async (slot) => {
+            let k = slot;
+            const delay = Math.round(slot * rampUpMs / concurrency);
+            if (delay > 0) {
+                await new Promise((resolve) => setTimeout(resolve, delay));
+            }
+            while (!stopped && Date.now() < deadline) {
+                const session = pool.sessions[k % pool.sessions.length];
+                k += concurrency;
+                const user = pool.userMap.get(session.userId);
+                const result = await replayUserTraces(this.server, user, session.traces, serverUrl, timingMode, ackTimeout, null, session.recordedHashes, observedHashes);
+                pending.push({
+                    ...result,
+                    slot,
+                    sessionKey: session.sessionKey,
+                    recordingId: session.recordingId,
+                    recordingName: session.recordingName,
+                });
+                sessionsRun++;
+            }
+        };
+
+        try {
+            await Promise.all(Array.from({ length: concurrency }, (_, slot) => runSlot(slot)));
+        } finally {
+            clearInterval(report);
+            this.socket.off('disconnect', onDisconnect);
+            sendResults();
+        }
+        return { sessions: concurrency, sessionsRun, holdMs, rampUpMs, startedAt: start, duration: Date.now() - start, stoppedEarly: stopped };
     }
 
     /**

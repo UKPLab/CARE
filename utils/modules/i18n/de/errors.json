@@ -594,6 +594,8 @@
     "provideRecordingsOrSessions": "Geben Sie Aufzeichnungen (DB-Replay) oder Sitzungen (Datei-Replay) an",
     "singleLevelNotInteger": "Single Level muss eine ganze Zahl sein",
     "singleLevelOutOfRange": "Single Level muss zwischen 1 und {max} liegen",
+    "holdOutOfRange": "Die Haltezeit muss zwischen 1 Sekunde und {max} Stunden liegen",
+    "rampUpOutOfRange": "Die Anlaufzeit muss eine ganze Zahl von Millisekunden zwischen 0 und der Haltezeit sein",
     "maxIterationsOutOfRange": "Max. Iterationen muss eine ganze Zahl zwischen 1 und {max} sein",
     "noReplayableSessions": "In den ausgewählten Aufzeichnungen wurden keine abspielbaren Sitzungen gefunden",
     "peakConcurrencyExceeded": "Spitzenparallelität {peak} ({iterations} Iterationen x {sessions} Sitzungen) überschreitet das Limit von {limit}. Reduzieren Sie die Anzahl der Iterationen oder verwenden Sie weniger Aufzeichnungen.",
