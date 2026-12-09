@@ -243,8 +243,8 @@ finishInfiniteDeletes() {
   flex: 0 0 14px;
   position: relative;
   margin-left: 6px;
-  background: #dee2e6;
-  border: 1px solid #ced4da;
+  background: var(--bs-secondary-bg);
+  border: 1px solid var(--bs-border-color);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -252,14 +252,14 @@ finishInfiniteDeletes() {
   position: absolute;
   left: 2px;
   right: 2px;
-  background: #6c757d;
+  background: rgba(var(--bs-emphasis-color-rgb), 0.4);
   border-radius: 6px;
 }
 .infinite-scrollbar-thumb:hover {
-  background: #495057;
+  background: rgba(var(--bs-emphasis-color-rgb), 0.55);
 }
 .infinite-scrollbar:active .infinite-scrollbar-thumb,
 .infinite-scrollbar-thumb:active {
-  background: #343a40;
+  background: rgba(var(--bs-emphasis-color-rgb), 0.7);
 }
 </style>

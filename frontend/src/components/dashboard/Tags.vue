@@ -1,6 +1,7 @@
 <template>
   <DashboardListPage
     :title="$t('tags.title')"
+    :empty-action="emptyAction"
     :columns="columns"
     :data="tagSets"
     :buttons="buttons"
@@ -8,28 +9,14 @@
     @action="action"
   >
     <template #headerActions>
-      <div class="btn-group gap-2">
-        <BasicButton
-          class="btn-secondary btn-sm"
-          :title="$t('common.import')"
-          :text="$t('common.import')"
-          icon="upload"
-          @click="$refs.importFormatModal.open('tag_set')"
-        />
-        <BasicButton
-          class="btn-secondary btn-sm"
-          :title="$t('modals.importExport.wiring.tags.exportAllTooltip')"
-          :text="$t('common.exportAll')"
-          icon="download"
-          @click="$refs.exportFormatModal.open(null, 'tag_set', 'tag', null, { key: 'tags' })"
-        />
+      <HeaderActions :actions="headerActions">
         <BasicButton
           class="btn-primary btn-sm"
           :title="$t('tags.addNewTagSet')"
           icon="plus"
           @click="$refs.tagSetModal.open(0)"
         />
-      </div>
+      </HeaderActions>
     </template>
   </DashboardListPage>
   <TagSetModal
@@ -56,6 +43,7 @@ import ImportFormatModal from "@/basic/modal/ImportFormatModal.vue";
 import {mapGetters} from "vuex";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import DashboardListPage from "@/basic/dashboard/ListPage.vue";
+import HeaderActions from "@/basic/dashboard/HeaderActions.vue";
 import {dashboardRowAction, DASHBOARD_BADGES, confirmSoftDelete} from "@/basic/dashboard/actions.js";
 import {DEFAULT_DASHBOARD_TABLE_OPTIONS} from "@/basic/dashboard/constants.js";
 import { resolveApiMessage } from "@/assets/utils";
@@ -63,7 +51,7 @@ import { resolveApiMessage } from "@/assets/utils";
 export default {
   name: "DashboardTags",
   subscribeTable: ["tag_set", "tag"],
-  components: {ConfirmModal, DashboardListPage, BasicButton, TagSetModal, ExportFormatModal, ImportFormatModal},
+  components: {ConfirmModal, DashboardListPage, HeaderActions, BasicButton, TagSetModal, ExportFormatModal, ImportFormatModal},
   props: {
     'admin': {
       type: Boolean,
@@ -77,8 +65,24 @@ export default {
     }
   },
   computed: {
+    /** Secondary header buttons; collapse into "..." when the header is too narrow. */
+    headerActions() {
+      return [
+        {key: "import", text: this.$t('common.import'), icon: "upload", onClick: () => this.$refs.importFormatModal.open('tag_set')},
+        {key: "exportAll", text: this.$t('common.exportAll'), title: this.$t('modals.importExport.wiring.tags.exportAllTooltip'), icon: "download", onClick: () => this.$refs.exportFormatModal.open(null, 'tag_set', 'tag', null, { key: 'tags' })},
+      ];
+    },
+    /** Same as the header create button; offered while the table is empty. */
+    emptyAction() {
+      return {
+        label: this.$t('tags.addNewTagSet'),
+        icon: "plus-lg",
+        handler: () => this.$refs.tagSetModal.open(0),
+      };
+    },
     ...mapGetters({
       userId: 'auth/getUserId',
+      username: 'auth/getUsername',
       isAdmin: 'auth/isAdmin',
     }),
     columns() {
@@ -148,9 +152,10 @@ export default {
             text: newD.public || newD.userId === null ? this.$t('common.yes') : this.$t('common.no'),
             class: DASHBOARD_BADGES.publicPrivate[!!(newD.public || newD.userId === null)],
           };
-          newD.user = {
-            text: newD.creator_name
-          };
+          const owner = this.tagSetOwner(newD);
+          newD.user = owner
+            ? { text: owner, class: "bg-secondary" }
+            : "";
           newD.select = {
             icon: (newD.id === this.selectedTagset) ? "star-fill" : "star",
             title: this.$t('tags.selectAsDefault'),
@@ -177,6 +182,15 @@ export default {
     },
   },
   methods: {
+    /**
+     * Owner shown in the User column. No creator_name stays blank.
+     * A live row can arrive before that name, so a set you just added uses your name.
+     */
+    tagSetOwner(row) {
+      if (row.creator_name) return row.creator_name;
+      if (row.userId != null && row.userId === this.userId) return this.username;
+      return "";
+    },
     action(data) {
       switch (data.action) {
         case "copyTagSet":

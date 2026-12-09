@@ -2,6 +2,7 @@
   <div>
     <DashboardListPage
       :title="$t('ai.models.credentialsTitle')"
+      :empty-action="emptyCredentialAction"
       :columns="credentialColumns"
       :data="credentialRows"
       :buttons="credentialButtons"
@@ -46,6 +47,14 @@ export default {
     AICredential,
   },
   computed: {
+    /** Same as the header create button; offered while the table is empty. */
+    emptyCredentialAction() {
+      return {
+        label: this.$t("ai.models.addCredential"),
+        icon: "plus-lg",
+        handler: () => this.openCredentialModal(),
+      };
+    },
     credentialColumns() {
       return [
         { name: this.$t("ai.common.name"), key: "name", sortable: true },

@@ -110,4 +110,8 @@ export default {
 };
 </script>
 
-<style scoped src="./sidebar.css"></style>
+<style scoped>
+.sidebar-highlight {
+  box-shadow: var(--care-focus-ring);
+}
+</style>

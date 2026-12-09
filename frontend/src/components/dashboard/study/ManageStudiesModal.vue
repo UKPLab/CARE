@@ -23,7 +23,7 @@
           :fields="modeSelectionFields"
         />
       </div>
-
+      
     </template>
 
     <template #step-2>
@@ -34,6 +34,7 @@
       />
     </template>
 
+    <!-- Confirmation step -->
     <template #step-3>
       <ManageStudiesConfirmStep
         v-model:notification-settings="notificationSettings"
@@ -131,6 +132,7 @@ export default {
           key: "mode",
           type: "checkbox",
           selectionMode: "single",
+          class: "form-check-pill",
           options: [
             { value: "bulkClose", label: this.$t("dashboard.study.closeStudies") },
             { value: "bulkOpen", label: this.$t("dashboard.study.openStudies") },
@@ -277,13 +279,13 @@ export default {
 <style scoped>
 .mode-selection-container {
   padding: 1.5rem;
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
+  background-color: var(--bs-tertiary-bg);
   border-radius: 0.25rem;
   border-left: 4px solid var(--care-primary);
 }
 
 .mode-selection-container h5 {
-  color: var(--bs-body-color, #333);
+  color: var(--bs-body-color);
   font-weight: 600;
 }
 </style>

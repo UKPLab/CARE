@@ -46,6 +46,7 @@
               <TButtonGroup
                 :buttons="controller.buttons"
                 :params="controller.manageSizerParams"
+                :layout="controller.options && controller.options.rowActions"
               />
             </div>
           </th>

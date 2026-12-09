@@ -12,8 +12,6 @@
     },
     "import": {
         "title": "Importer un enregistrement",
-        "selectFile": "Sélectionnez un fichier d'enregistrement (JSON) :",
-        "selected": "Sélectionné : {name}",
         "previewIntro": "Importer l'enregistrement suivant depuis",
         "traceCount": "Nombre de traces",
         "exportedAt": "Exporté le",

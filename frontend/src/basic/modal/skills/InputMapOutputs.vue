@@ -1,8 +1,8 @@
 <template>
   <div>
-    <h6 class="text-secondary mt-4">{{ $t('nlp.inputMap.outputMapping') }}</h6>
+    <h6 class="text-muted mt-4">{{ $t('nlp.inputMap.outputMapping') }}</h6>
     <div v-for="output in outputs" :key="output" class="mb-2">
-      <label class="form-label">{{ output }}:</label>
+      <label class="form-label fw-bold">{{ output }}:</label>
       <FormSelect
           :model-value="mappings[output]"
           :options="{ options: destinations }"
@@ -56,13 +56,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.form-label {
-  font-weight: bold;
-}
-
-.text-secondary {
-  color: var(--bs-secondary-color, #6c757d) !important;
-}
-</style>

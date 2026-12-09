@@ -8,19 +8,26 @@
       @action="action"
   >
     <template #headerActions>
-      <span v-if="!waitForStatus" class="badge" :class="onlineStatus? 'bg-success' : 'bg-danger'">
+      <span
+        v-if="!waitForStatus"
+        class="status-chip"
+        :class="onlineStatus ? 'is-online' : 'is-offline'"
+      >
+        <span class="status-chip-dot" aria-hidden="true" />
         {{ onlineStatus ? $t('nlp.skills.status.online') : $t('nlp.skills.status.offline') }}
       </span>
       <BasicIcon v-else icon-name="loading" :size="12" />
-      <div class="btn-group gap-2 ms-3">
-        <BasicButton
-            class="btn-primary btn-sm"
-            :title="$t('common.refresh')"
-            :text="$t('common.refresh')"
-            icon="arrow-clockwise"
-            @click="load"
-        />
-      </div>
+      <span
+        class="dashboard-header-sep"
+        aria-hidden="true"
+      />
+      <BasicButton
+          class="btn-primary btn-sm"
+          :title="$t('common.refresh')"
+          :text="$t('common.refresh')"
+          icon="arrow-clockwise"
+          @click="load"
+      />
     </template>
   </DashboardListPage>
   <NlpSkillModal ref="nlpSkillModal"/>
@@ -178,4 +185,38 @@ export default {
 </script>
 
 <style scoped>
+/* Connection state of the NLP service in the page header. */
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .2rem .65rem .2rem .5rem;
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  border-radius: var(--care-radius-pill);
+  border: 1px solid var(--bs-border-color);
+  background: var(--bs-tertiary-bg);
+  color: var(--bs-secondary-color);
+}
+
+.status-chip.is-online {
+  color: var(--bs-success-text-emphasis);
+  background: var(--bs-success-bg-subtle);
+  border-color: color-mix(in srgb, var(--bs-success) 28%, var(--bs-border-color));
+}
+
+.status-chip.is-offline {
+  color: var(--bs-danger-text-emphasis);
+  background: var(--bs-danger-bg-subtle);
+  border-color: color-mix(in srgb, var(--bs-danger) 28%, var(--bs-border-color));
+}
+
+.status-chip-dot {
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
 </style>

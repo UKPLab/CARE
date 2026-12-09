@@ -35,7 +35,14 @@
     "reload": "Recharger",
     "loading": "Chargement...",
     "appVersion": "Version de l'application",
-    "noData": "Aucune donnée",
+    "emptyState": {
+      "searchTitle": "Rien ne correspond à",
+      "filterTitle": "Rien ne correspond à ces filtres",
+      "searchHint": "Notre loupe est revenue bredouille. Essayez un mot plus court, vérifiez l'orthographe ou retirez un filtre.",
+      "noDataTitle": "Rien pour l'instant",
+      "noDataHint": "Cette liste est encore vide.",
+      "noDataHintCreate": "Ajoutez la première entrée pour commencer."
+    },
     "success": "Succès",
     "error": "Erreur",
     "accessDenied": "Accès refusé",
@@ -64,6 +71,9 @@
     "dataExisting": "Données existantes",
     "loadingFromServer": "Chargement des données depuis le serveur...",
     "typeToFilter": "Saisissez du texte pour filtrer le tableau...",
+    "moreActions": "Plus d'actions",
+    "scrollTableLeft": "Faire défiler le tableau vers la gauche",
+    "scrollTableRight": "Faire défiler le tableau vers la droite pour voir plus de colonnes",
     "submitText": "Envoyer",
     "baseFileType": "Sélectionnez le type de fichier de base :",
     "example": "Exemple",
@@ -82,6 +92,50 @@
     "project": "Projet",
     "language": "Langue",
     "reset": "Réinitialiser",
+    "datePicker": {
+        "placeholder": "Choisir une date",
+        "today": "Aujourd'hui",
+        "done": "Terminé",
+        "previousMonth": "Mois précédent",
+        "nextMonth": "Mois suivant",
+        "previousYear": "Année précédente",
+        "nextYear": "Année suivante",
+        "selectMonth": "Choisir le mois",
+        "selectYear": "Choisir l'année",
+        "hour": "Heure",
+        "minute": "Minute",
+        "time": "Heure",
+        "timeZone": "Fuseau horaire",
+        "summerTime": "Heure d'été",
+        "winterTime": "Heure d'hiver",
+        "clockChange": "Changement d'heure ce jour-là ({from} → {to})",
+        "timeAdjusted": "{requested} n'existe pas ce jour-là à cause du changement d'heure. Réglé sur {actual}.",
+        "presets": {
+            "edit": "Modifier les heures rapides",
+            "title": "Heures rapides",
+            "hint": "Faites glisser ou utilisez les flèches pour changer l'ordre",
+            "drag": "Glisser pour réordonner",
+            "timeLabel": "Heure rapide {n}",
+            "timePlaceholder": "HH:MM",
+            "sort": "Trier par ordre croissant",
+            "remove": "Supprimer",
+            "empty": "Aucune heure rapide",
+            "add": "Ajouter une heure",
+            "reset": "Rétablir par défaut",
+            "invalid": "Format HH:MM, p. ex. 14:00",
+            "duplicate": "Cette heure est déjà dans la liste"
+        },
+        "zones": {
+            "change": "Changer de fuseau horaire",
+            "hint": "Les heures choisies sont dans ce fuseau",
+            "search": "Ville, région ou décalage UTC",
+            "device": "Cet appareil",
+            "custom": "Modifié",
+            "suggested": "Suggestions",
+            "all": "Tous les fuseaux horaires",
+            "results": "Résultats"
+        }
+    },
     "na": "N/D",
     "time": {
         "seconds": "{sec} s",
@@ -97,16 +151,255 @@
     },
     "reply": "Répondre",
     "showMore": "Afficher plus",
+    "showMoreCount": "Afficher plus ({count})",
     "showLess": "Afficher moins",
     "hideMore": "Masquer",
     "summarize": "Résumer",
     "apply": "Appliquer",
     "unknown": "Inconnu",
     "selectPlaceholder": "Sélectionner...",
+    "rangeFrom": "de",
+    "rangeTo": "à",
+    "presence": {
+        "title": "Également ici",
+        "viewing": "consulte",
+        "oneViewing": "{name} consulte ce document",
+        "two": "{first} et {second} sont ici",
+        "many": "{name} et {count} autres sont ici",
+        "workingNow": "actifs maintenant",
+        "sessionLabel": "Session {id}",
+        "search": "Rechercher des personnes",
+        "noMatches": "Aucun résultat",
+        "andMore": "et {count} autres regardent aussi",
+        "anonymousName": "{role} {adjective}",
+        "roles": {
+            "physicist": {
+                "name": "physicienne",
+                "gender": "f"
+            },
+            "chemist": {
+                "name": "chimiste",
+                "gender": "m"
+            },
+            "astronomer": {
+                "name": "astronome",
+                "gender": "f"
+            },
+            "botanist": {
+                "name": "botaniste",
+                "gender": "m"
+            },
+            "geologist": {
+                "name": "géologue",
+                "gender": "f"
+            },
+            "biologist": {
+                "name": "biologiste",
+                "gender": "m"
+            },
+            "mathematician": {
+                "name": "mathématicienne",
+                "gender": "f"
+            },
+            "linguist": {
+                "name": "linguiste",
+                "gender": "m"
+            },
+            "historian": {
+                "name": "historienne",
+                "gender": "f"
+            },
+            "archaeologist": {
+                "name": "archéologue",
+                "gender": "m"
+            },
+            "geneticist": {
+                "name": "généticienne",
+                "gender": "f"
+            },
+            "neuroscientist": {
+                "name": "neuroscientifique",
+                "gender": "m"
+            },
+            "oceanographer": {
+                "name": "océanographe",
+                "gender": "f"
+            },
+            "meteorologist": {
+                "name": "météorologue",
+                "gender": "m"
+            },
+            "ecologist": {
+                "name": "écologue",
+                "gender": "f"
+            },
+            "statistician": {
+                "name": "statisticien",
+                "gender": "m"
+            },
+            "cartographer": {
+                "name": "cartographe",
+                "gender": "f"
+            },
+            "cryptographer": {
+                "name": "cryptographe",
+                "gender": "m"
+            },
+            "epidemiologist": {
+                "name": "épidémiologiste",
+                "gender": "f"
+            },
+            "philosopher": {
+                "name": "philosophe",
+                "gender": "m"
+            },
+            "engineer": {
+                "name": "ingénieure",
+                "gender": "f"
+            },
+            "computerScientist": {
+                "name": "informaticien",
+                "gender": "m"
+            },
+            "economist": {
+                "name": "économiste",
+                "gender": "f"
+            },
+            "anthropologist": {
+                "name": "anthropologue",
+                "gender": "m"
+            },
+            "ornithologist": {
+                "name": "ornithologue",
+                "gender": "f"
+            },
+            "volcanologist": {
+                "name": "volcanologue",
+                "gender": "m"
+            },
+            "glaciologist": {
+                "name": "glaciologue",
+                "gender": "f"
+            },
+            "seismologist": {
+                "name": "sismologue",
+                "gender": "m"
+            },
+            "microbiologist": {
+                "name": "microbiologiste",
+                "gender": "f"
+            },
+            "archivist": {
+                "name": "archiviste",
+                "gender": "m"
+            },
+            "scientist": {
+                "name": "scientifique",
+                "gender": "f"
+            }
+        },
+        "adjectives": {
+            "curious": {
+                "m": "curieux",
+                "f": "curieuse"
+            },
+            "patient": {
+                "m": "patient",
+                "f": "patiente"
+            },
+            "meticulous": {
+                "m": "méticuleux",
+                "f": "méticuleuse"
+            },
+            "bold": {
+                "m": "audacieux",
+                "f": "audacieuse"
+            },
+            "thoughtful": {
+                "m": "réfléchi",
+                "f": "réfléchie"
+            },
+            "inventive": {
+                "m": "inventif",
+                "f": "inventive"
+            },
+            "careful": {
+                "m": "soigneux",
+                "f": "soigneuse"
+            },
+            "keen": {
+                "m": "passionné",
+                "f": "passionnée"
+            },
+            "diligent": {
+                "m": "assidu",
+                "f": "assidue"
+            },
+            "rigorous": {
+                "m": "rigoureux",
+                "f": "rigoureuse"
+            },
+            "skeptical": {
+                "m": "sceptique",
+                "f": "sceptique"
+            },
+            "creative": {
+                "m": "créatif",
+                "f": "créative"
+            },
+            "focused": {
+                "m": "concentré",
+                "f": "concentrée"
+            },
+            "observant": {
+                "m": "observateur",
+                "f": "observatrice"
+            },
+            "methodical": {
+                "m": "méthodique",
+                "f": "méthodique"
+            },
+            "insightful": {
+                "m": "perspicace",
+                "f": "perspicace"
+            },
+            "quiet": {
+                "m": "discret",
+                "f": "discrète"
+            },
+            "tireless": {
+                "m": "infatigable",
+                "f": "infatigable"
+            },
+            "brilliant": {
+                "m": "brillant",
+                "f": "brillante"
+            },
+            "precise": {
+                "m": "précis",
+                "f": "précise"
+            },
+            "daring": {
+                "m": "intrépide",
+                "f": "intrépide"
+            },
+            "wise": {
+                "m": "sage",
+                "f": "sage"
+            },
+            "swift": {
+                "m": "vif",
+                "f": "vive"
+            },
+            "calm": {
+                "m": "serein",
+                "f": "sereine"
+            }
+        }
+    },
     "use": "Utiliser",
-    "hideReplies": "Masquer les réponses",
+    "hideReplies": "Masquer les réponses ({count})",
     "showReplies": "Afficher les réponses ({count})",
-    "hideRepliesCount": "Masquer les réponses ({count})",
     "connecting": "Connexion...",
     "loadingProgress": "Chargement : {appLoadStep} ({percent} %)",
     "duplicate": "Dupliquer",
@@ -174,5 +467,9 @@
     },
     "search": "Rechercher...",
     "searchOptions": "Options de recherche",
-    "noMatches": "Aucun résultat"
+    "noMatches": "Aucun résultat",
+    "dropzone": {
+        "title": "Glissez un fichier ici ou cliquez pour l'ajouter",
+        "replace": "Cliquez pour remplacer"
+    }
 }

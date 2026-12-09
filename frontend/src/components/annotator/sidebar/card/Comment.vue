@@ -1,31 +1,50 @@
 <template>
   <div
     v-if="level >= 1"
-    class="mb-1"
+    class="anno-reply-head"
   >
-    <div class="container-fluid">
-      <div class="row">
-        <div class="col">
-          <LoadIcon
-            :icon-name="(collapseComment) ? 'chevron-right' : 'chevron-down'"
-            :size="12"
-            @click="collapseComment = !collapseComment; maxComments = defaultNumComments"
-          />
-
-          {{ comment.creator_name }}
-          <Collaboration
-            ref="collab"
-            :document-id="documentId"
-            :target-id="commentId"
-            target-type="comment"
-            @collab-status="toEditMode"
-          />
-        </div>
-        <div class="col text-end">
-          {{ formatLocalizedDate(comment.updatedAt) }}
-        </div>
+    <div class="anno-reply-who">
+      <div
+        class="card-focusable care-focus-ring d-inline-flex"
+        role="button"
+        tabindex="0"
+        :aria-expanded="!collapseComment"
+        @click="collapseComment = !collapseComment; maxComments = defaultNumComments"
+        @keydown.enter.exact.prevent="collapseComment = !collapseComment; maxComments = defaultNumComments"
+        @keydown.space.exact.prevent="collapseComment = !collapseComment; maxComments = defaultNumComments"
+      >
+        <LoadIcon
+          :icon-name="(collapseComment) ? 'chevron-right' : 'chevron-down'"
+          :size="14"
+        />
       </div>
+      <span class="anno-reply-avatar" aria-hidden="true">{{ authorInitial }}</span>
+      <span class="anno-reply-name">{{ comment.creator_name }}</span>
+      <Collaboration
+        ref="collab"
+        :document-id="documentId"
+        :target-id="commentId"
+        target-type="comment"
+        @collab-status="toEditMode"
+      />
     </div>
+    <span
+      class="anno-reply-date"
+      :title="fullDate(comment.updatedAt)"
+    >{{ cardDate(comment.updatedAt) }}</span>
+    <CommentActions
+      v-if="!editedByMyself"
+      ref="actions"
+      :comment="comment"
+      placement="bottom"
+      :save-title="$t('components.comment.saveCommand')"
+      :edit-title="$t('annotator.card.editReply')"
+      :can-delete-others="myBotRequest"
+      :stats-props="$props"
+      @edit="editComment"
+      @delete="moveFocusToNextCard(); remove()"
+      @replied="showNewReply"
+    />
   </div>
   <CommentBody
     ref="body"
@@ -33,36 +52,45 @@
     :collapsed="collapseComment"
     :editing="edit || editedByMyself"
     :edit="edit"
+    :level="level"
+    :text-error="textError"
+    @update:text-error="textError = $event"
     @submit="saveOnDeactivated(false)"
     @escape="cancelOnEscape"
   >
-    <CommentActions
-      v-if="level >= 1 && (!editedByMyself || !readOnly)"
-      ref="actions"
-      :comment="comment"
-      :editing="editedByMyself"
-      :save-title="$t('components.comment.saveCommand')"
-      :can-delete-others="myBotRequest"
-      :stats-props="$props"
-      @save="save"
-      @cancel="cancel"
-      @edit="editComment"
-      @delete="moveFocusToNextCard(); remove()"
-      @replied="$refs.replies.expandForNewReply()"
-    />
+    <div
+      v-if="level >= 1 && editedByMyself && !readOnly"
+      class="d-flex justify-content-end align-items-center gap-2"
+      @click.stop
+    >
+      <BasicButton
+        class="btn btn-link btn-sm"
+        :text="$t('common.cancel')"
+        :title="$t('common.cancel')"
+        aria-keyshortcuts="Escape"
+        @click="cancel"
+      />
+      <BasicButton
+        class="btn btn-primary btn-sm"
+        :text="$t('common.save')"
+        :title="$t('components.comment.saveCommand')"
+        aria-keyshortcuts="Meta+Enter Control+Enter"
+        @click="save"
+      />
+    </div>
     <AnnotationReplies
       v-if="level >= 1"
       ref="replies"
-      v-model:max-comments="maxComments"
       :comment-id="commentId"
-      :level="level + 1"
       :show-replies="!collapseComment"
+      :max-comments="maxComments"
+      :level="level + 1"
       @update:show-replies="collapseComment = !$event"
+      @update:max-comments="maxComments = $event"
     >
-      <template #default="{reply}">
-        <hr class="hr">
+      <template #default="{reply: childReply}">
         <CommentCard
-          :comment-id="reply.id"
+          :comment-id="childReply.id"
           :level="level + 1"
         />
       </template>
@@ -73,31 +101,55 @@
 <script>
 import LoadIcon from "@/basic/Icon.vue"
 import Collaboration from "@/components/annotator/sidebar/card/Collaboration.vue"
-import CommentBody from "./CommentBody.vue";
+import { focusNextAnnotationCard, formatLocalizedDate, formatLocalizedDateTime, resolveApiMessage } from "@/assets/utils";
+import BasicButton from "@/basic/Button.vue";
 import CommentActions from "./CommentActions.vue";
+import CommentBody from "./CommentBody.vue";
 import AnnotationReplies from "./AnnotationReplies.vue";
-import { focusNextAnnotationCard, formatLocalizedDate, resolveApiMessage } from "@/assets/utils";
 
 /**
  * Comment card in the sidebar
  *
- * The main comment of an annotation card (level 0) or a reply in its thread (level 1 and deeper), with its
- * own header, actions and replies. Edits are saved when the card loses focus, on Ctrl+Enter, or on Save.
+ * The main comment of an annotation card (level 0) or a reply in its thread (level 1 and deeper).
+ * Edits are saved when the card loses focus, on Ctrl+Enter, or on Save. An empty reply is not kept.
  *
  * @author: Nils Dycke, Dennis Zyska
  */
 export default {
   name: "CommentCard",
-  components: {LoadIcon, Collaboration, CommentBody, CommentActions, AnnotationReplies},
+  components: {LoadIcon, Collaboration, BasicButton, CommentActions, CommentBody, AnnotationReplies},
   inject: {
     currentStudyStep: {default: null},
-    documentId: {default: null},
-    studySessionId: {default: null},
-    studyStepId: {default: null},
-    readOnly: {default: false},
-    listenOnActive: {from: "listenOnActive"},
-    unlistenOnActive: {from: "unlistenOnActive"},
-    acceptStats: {default: () => false},
+    documentId: {
+      type: Number,
+      required: true,
+    },
+    studySessionId: {
+      type: Number,
+      required: false,
+      default: null,
+    },
+    studyStepId: {
+      type: Number,
+      required: false,
+      default: null,
+    },
+    readOnly: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    listenOnActive: {
+      type: Function,
+      required: true,
+    },
+    unlistenOnActive: {
+      type: Function,
+      required: true,
+    },
+    acceptStats: {
+      default: () => false
+    }
   },
   props: {
     'commentId': {
@@ -111,7 +163,7 @@ export default {
     },
     level: {
       type: Number,
-      require: false,
+      required: false,
       default: 1,
     }
   },
@@ -121,9 +173,11 @@ export default {
       editMode: false,
       collapseComment: true,
       listeningToFocus: false,
+      pendingEdit: false,
       maxComments: 1,
       commentTextBeforeEdit: null,
       returnFocusEl: null,
+      textError: false,
     }
   },
   computed: {
@@ -133,24 +187,46 @@ export default {
     comment() {
       return this.$store.getters["table/comment/get"](this.commentId);
     },
+    authorInitial() {
+      const name = (this.comment?.creator_name || "").trim();
+      return name ? name.charAt(0).toUpperCase() : "?";
+    },
     myBotRequest() {
       return this.comment.creator_name === "Bot"
-        && this.$store.getters["table/comment/get"](this.comment.parentCommentId).userId === this.$store.getters["auth/getUserId"];
+        && this.$store.getters["table/comment/get"](this.comment.parentCommentId)?.userId === this.userId;
+    },
+    userId() {
+      return this.$store.getters["auth/getUserId"];
     },
     editedByMyself() {
       return (this.comment) ? this.comment.draft || this.editMode || this.edit : false;
     },
+    // Annotation comments may be empty. Replies and document notes need text.
+    requiresText() {
+      const comment = this.comment;
+      if (!comment) return false;
+      if (this.level >= 1 || comment.parentCommentId) return true;
+      return !comment.annotationId;
+    },
     openedTextarea() {
       return !this.collapseComment && (this.edit || this.editedByMyself)
-    },
+    }
   },
   watch: {
+    collapseComment(collapsed) {
+      if (!collapsed || !this.pendingEdit || !this.comment) return;
+      if (!(this.requiresText && !this.hasCommentText())) return;
+      this.pendingEdit = false;
+      if (this.comment.draft) this.remove();
+      else this.restoreComment();
+    },
     openedTextarea(newVal) {
       if (newVal) {
         this.commentTextBeforeEdit = this.comment?.text || "";
+        // Remember what opened the editor (e.g. the Reply button) to return focus there
         const opener = document.activeElement;
         this.returnFocusEl = opener && opener !== document.body ? opener : null;
-        this.$refs.body.focusText();
+        this.$refs.body?.focusText();
       } else {
         // Runs before the editor closes, so we can tell if the keyboard was in this comment
         const body = this.$refs.body?.$el;
@@ -161,12 +237,14 @@ export default {
           this.$nextTick(() => {
             // Back to the button that opened the editor; Edit is replaced while editing, so use the new one
             if (opener && opener.isConnected) opener.focus();
-            else this.$refs.actions?.focusEdit();
+            else if (this.$refs.actions) this.$refs.actions.focusTrigger();
           });
         }
       }
     },
     editedByMyself(newVal) {
+      if (newVal) this.pendingEdit = true;
+      if (!newVal) this.textError = false;
       if (newVal && !this.listeningToFocus) {
         this.listenOnActive({action: this.saveOnDeactivated, id: this.commentId, level: this.level});
         this.listeningToFocus = true;
@@ -182,6 +260,7 @@ export default {
     }
 
     if (this.editedByMyself) {
+      this.pendingEdit = true;
       this.commentTextBeforeEdit = this.comment?.text || "";
       this.listenOnActive({action: this.saveOnDeactivated, id: this.commentId, level: this.level});
       this.listeningToFocus = true;
@@ -189,17 +268,55 @@ export default {
     this.maxComments = this.defaultNumComments;
   },
   beforeUnmount() {
-    if (this.editedByMyself) {
-      this.saveOnDeactivated(false);
-
-      if (this.listeningToFocus) {
-        this.unlistenOnActive({id: this.commentId, level: this.level});
-      }
+    this.leaveEdit();
+    if (this.listeningToFocus) {
+      this.unlistenOnActive({id: this.commentId, level: this.level});
     }
   },
   methods: {
     formatLocalizedDate,
+    cardDate(value) {
+      return formatLocalizedDate(value, { day: "numeric", month: "short", year: "numeric" });
+    },
+    fullDate(value) {
+      return formatLocalizedDateTime(value);
+    },
+    /**
+     * Replies and document notes need text. Returns false and shows the field error when they do not.
+     * @returns {boolean}
+     */
+    acceptText() {
+      if (!this.requiresText || this.hasCommentText()) {
+        this.textError = false;
+        return true;
+      }
+      this.textError = true;
+      return false;
+    },
+    hasCommentText() {
+      const text = this.comment && this.comment.text;
+      return typeof text === "string" && text.trim().length > 0;
+    },
+    /**
+     * The editor is closing. An empty required draft is deleted.
+     * A saved note with its text cleared is reloaded. Anything with text is saved.
+     * @returns {void}
+     */
+    leaveEdit() {
+      if (!this.pendingEdit || !this.comment) return;
+      this.pendingEdit = false;
+      if (this.requiresText && !this.hasCommentText()) {
+        if (this.comment.draft) this.remove();
+        else this.restoreComment();
+        return;
+      }
+      this.save();
+    },
     save() {
+      if (!this.acceptText()) {
+        return false;
+      }
+      this.pendingEdit = false;
       if (this.commentId && this.comment) {
         const previousText = this.commentTextBeforeEdit === null ? this.comment.text : this.commentTextBeforeEdit;
         const updatedText = this.comment.text;
@@ -225,54 +342,56 @@ export default {
         this.$refs.body?.analyzeSentiment();
       }
     },
-    /** Saves the edit when the card loses focus; the card's main comment (level 0) is saved by the card. */
     saveOnDeactivated(active) {
       if (!active) {
         if (this.level === 0) {
-          this.$emit("saveCard");
+          this.saveCard();
         } else {
           this.save();
         }
       }
     },
     cancel() {
+      this.pendingEdit = false;
+      this.commentTextBeforeEdit = null;
       if (this.comment.draft) {
         this.remove();
       } else {
-        this.$socket.emit('commentGet', {
-          "commentId": this.comment.id,
-        }, (res) => {
-          if (!res.success) {
-              this.eventBus.emit("toast", {
-                title: this.$t('errors.annotator.commentsNotRetrieved'),
-                message: resolveApiMessage(res),
-                variant: "danger",
-              });
-            }
-        });
+        this.restoreComment();
       }
       if (this.$refs.collab) {
         this.$refs.collab.removeCollab();
       }
-      this.commentTextBeforeEdit = null;
       this.editMode = null;
     },
     /**
      * Cancels the edit from the keyboard, mirroring the mouse Cancel button.
      * The card's main comment (level 0) is cancelled by the parent card,
      * the same route saveCard uses; replies cancel themselves.
-     * Drafts are ignored so a single key press cannot delete a new comment.
+     * An empty draft is removed, the same as Cancel.
      * @returns {void}
      */
     cancelOnEscape() {
-      if (this.comment.draft) {
-        return;
-      }
+      this.pendingEdit = false;
       if (this.level === 0) {
         this.$emit("cancelCard");
       } else {
         this.cancel();
       }
+    },
+    restoreComment() {
+      if (!this.comment?.id) return;
+      this.$socket.emit('commentGet', {
+        "commentId": this.comment.id,
+      }, (res) => {
+        if (!res.success) {
+          this.eventBus.emit("toast", {
+            title: this.$t('errors.annotator.commentsNotRetrieved'),
+            message: resolveApiMessage(res),
+            variant: "danger",
+          });
+        }
+      });
     },
     remove() {
       this.$socket.emit('commentUpdate', {
@@ -296,13 +415,20 @@ export default {
      * @returns {void}
      */
     moveFocusToNextCard() {
-      const body = this.$refs.body?.$el;
-      if (body && body.contains && body.contains(document.activeElement)) {
-        focusNextAnnotationCard(body);
+      const from = document.activeElement;
+      if (from && from.closest && from.closest('li[role="article"]')) {
+        focusNextAnnotationCard(from);
       }
     },
     toEditMode(status) {
       this.editMode = status;
+    },
+    showNewReply() {
+      this.collapseComment = false;
+      this.$nextTick(() => this.$refs.replies?.expandForNewReply());
+    },
+    saveCard() {
+      this.$emit("saveCard");
     },
     /**
      * Logs saved comment text changes.
@@ -316,7 +442,7 @@ export default {
       this.$socket.emit("stats", {
         action: "commentUpdated",
         data: {
-          ...(this.currentStudyStep?.id ? {currentStudyStepId: this.currentStudyStep?.id} : {}),
+          ...(this.currentStudyStep?.id ? {currentStudyStepId: this.currentStudyStep.id} : {}),
           documentId: this.documentId,
           studySessionId: this.studySessionId,
           studyStepId: this.studyStepId,
@@ -330,3 +456,50 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.anno-reply-head {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .5rem;
+}
+
+.anno-reply-who {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.anno-reply-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  font-size: .7rem;
+  font-weight: 600;
+  background: var(--bs-secondary-bg);
+  color: var(--bs-body-color);
+}
+
+.anno-reply-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--bs-body-color);
+}
+
+.anno-reply-date {
+  flex: none;
+  font-size: .75rem;
+  color: var(--bs-secondary-color);
+}
+
+</style>

@@ -42,13 +42,12 @@
     </template>
     <template v-if="!infoOnly" #footer>
       <div class="btn-group">
-      <BasicButton
-          class="btn btn-outline-secondary"
-          :text="$t('studies.returnToDashboard')"
-          @click="returnToDashboard"
-      />
+        <BasicButton
+            class="btn btn-outline-secondary"
+            :text="$t('studies.returnToDashboard')"
+            @click="returnToDashboard"
+        />
       </div>
-      <vr/>
       <div
           v-if="showSessions"
           class="btn-group"
@@ -61,7 +60,7 @@
       </div>
       <div
           v-else
-          class="btn-group"
+          class="btn-group study-start-actions"
       >
         <BasicButton
             v-if="studySessions.length > 0 && !studyClosed && studySessionId === 0"
@@ -134,25 +133,21 @@ export default {
       hash: null,
       documentId: 0,
       showSessions: false,
-
     }
   },
   computed: {
-
     study() {
       if (this.studyId !== 0) {
         return this.$store.getters['table/study/get'](this.studyId)
       }
       return null;
     },
-
     studySession() {
       if (this.studySessionId !== 0) {
         return this.$store.getters['table/study_session/get'](this.studySessionId);
       }
       return null;
     },
-
     studySessions() {
       if (!this.studyId) return [];
       return this.$store.getters["table/study_session/getByKey"]("studyId", this.studyId)
@@ -281,5 +276,16 @@ export default {
 }
 </script>
 
-<style scoped>
+<style>
+/* The start dialog keeps the dev footer: buttons packed to the right.
+   Side padding is 40px, so the default 500px dialog wraps that row. */
+.modal-dialog:not(.modal-lg):not(.modal-xl):has(.study-start-actions) {
+  max-width: min(36rem, calc(100vw - 2rem));
+}
+
+.modal-footer:has(.study-start-actions) {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  padding-top: 1.15rem;
+}
 </style>

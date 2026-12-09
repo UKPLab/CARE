@@ -9,12 +9,18 @@
     class="has-transparent-text-layer"
     @copy="onCopy"
   >
-    <!-- Toolbar -->
-    <PDFViewControls
-      v-model="scale"
-      v-model:pdf-dark-mode="pdfDarkMode"
-      :document-id="documentId"
-    />
+    <!-- Toolbar: rendered outside the scrolling column (slot lives in Annotator.vue),
+         otherwise it scrolls sideways with zoomed pages. -->
+    <Teleport
+      :to="'#pdfToolbarSlot-' + documentId + '-' + (studyStepId ?? 0)"
+      defer
+    >
+      <PDFViewControls
+        v-model="scale"
+        v-model:pdf-dark-mode="pdfDarkMode"
+        :document-id="documentId"
+      />
+    </Teleport>
 
     <PDFPage
       v-for="page in pdf.pageCount"
@@ -335,6 +341,13 @@ export default {
   .pdf-document {
     position: static;
   }
+}
+
+/* Positioning context of the tag menu (Adder.vue): it then scrolls with the pages
+   instead of staying where it was opened. The pages are position:relative themselves,
+   so nothing else inside changes. */
+.has-transparent-text-layer {
+  position: relative;
 }
 
 #pdfContainer {

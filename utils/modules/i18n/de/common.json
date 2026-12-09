@@ -35,7 +35,14 @@
     "reload": "Neu laden",
     "loading": "Wird geladen...",
     "appVersion": "App-Version",
-    "noData": "Keine Daten",
+    "emptyState": {
+      "searchTitle": "Nichts passt zu",
+      "filterTitle": "Nichts passt zu diesen Filtern",
+      "searchHint": "Unsere Lupe kam mit leeren Händen zurück. Versuchen Sie ein kürzeres Wort, prüfen Sie die Schreibweise oder entfernen Sie einen Filter.",
+      "noDataTitle": "Hier ist noch nichts",
+      "noDataHint": "Diese Liste ist noch leer.",
+      "noDataHintCreate": "Fügen Sie den ersten Eintrag hinzu, um loszulegen."
+    },
     "success": "Erfolg",
     "error": "Fehler",
     "accessDenied": "Zugriff verweigert",
@@ -64,6 +71,9 @@
     "dataExisting": "Daten vorhanden",
     "loadingFromServer": "Lade Daten vom Server...",
     "typeToFilter": "Tippen zum Filtern...",
+    "moreActions": "Weitere Aktionen",
+    "scrollTableLeft": "Tabelle nach links scrollen",
+    "scrollTableRight": "Tabelle nach rechts scrollen, um weitere Spalten zu sehen",
     "submitText": "Absenden",
     "baseFileType": "Basis-Datentyp wählen:",
     "example": "Beispiel",
@@ -82,6 +92,50 @@
     "project": "Projekt",
     "language": "Sprache",
     "reset": "Zurücksetzen",
+    "datePicker": {
+        "placeholder": "Datum wählen",
+        "today": "Heute",
+        "done": "Fertig",
+        "previousMonth": "Vorheriger Monat",
+        "nextMonth": "Nächster Monat",
+        "previousYear": "Vorheriges Jahr",
+        "nextYear": "Nächstes Jahr",
+        "selectMonth": "Monat wählen",
+        "selectYear": "Jahr wählen",
+        "hour": "Stunde",
+        "minute": "Minute",
+        "time": "Uhrzeit",
+        "timeZone": "Zeitzone",
+        "summerTime": "Sommerzeit",
+        "winterTime": "Winterzeit",
+        "clockChange": "An diesem Tag wird die Uhr umgestellt ({from} → {to})",
+        "timeAdjusted": "{requested} gibt es an diesem Tag wegen der Zeitumstellung nicht. Auf {actual} gesetzt.",
+        "presets": {
+            "edit": "Schnellzeiten bearbeiten",
+            "title": "Schnellzeiten",
+            "hint": "Zum Sortieren ziehen oder die Pfeile nutzen",
+            "drag": "Zum Sortieren ziehen",
+            "timeLabel": "Schnellzeit {n}",
+            "timePlaceholder": "HH:MM",
+            "sort": "Aufsteigend sortieren",
+            "remove": "Entfernen",
+            "empty": "Noch keine Schnellzeiten",
+            "add": "Uhrzeit hinzufügen",
+            "reset": "Standard wiederherstellen",
+            "invalid": "Format HH:MM, z. B. 14:00",
+            "duplicate": "Diese Uhrzeit ist schon in der Liste"
+        },
+        "zones": {
+            "change": "Zeitzone ändern",
+            "hint": "Gewählte Uhrzeiten gelten in dieser Zone",
+            "search": "Stadt, Region oder UTC-Versatz",
+            "device": "Dieses Gerät",
+            "custom": "Geändert",
+            "suggested": "Vorschläge",
+            "all": "Alle Zeitzonen",
+            "results": "Ergebnisse"
+        }
+    },
     "na": "k.A.",
     "time": {
         "seconds": "{sec}s",
@@ -97,16 +151,255 @@
     },
     "reply": "Antworten",
     "showMore": "Mehr anzeigen",
+    "showMoreCount": "Mehr anzeigen ({count})",
     "showLess": "Weniger anzeigen",
     "hideMore": "Mehr verbergen",
     "summarize": "Zusammenfassen",
     "apply": "Anwenden",
     "unknown": "Unbekannt",
     "selectPlaceholder": "Auswählen...",
+    "rangeFrom": "von",
+    "rangeTo": "bis",
+    "presence": {
+        "title": "Ebenfalls hier",
+        "viewing": "sieht zu",
+        "oneViewing": "{name} sieht sich das an",
+        "two": "{first} und {second} sind hier",
+        "many": "{name} und {count} weitere sind hier",
+        "workingNow": "gerade aktiv",
+        "sessionLabel": "Sitzung {id}",
+        "search": "Personen suchen",
+        "noMatches": "Keine Treffer",
+        "andMore": "und {count} weitere sehen auch zu",
+        "anonymousName": "{adjective} {role}",
+        "roles": {
+            "physicist": {
+                "name": "Physikerin",
+                "gender": "f"
+            },
+            "chemist": {
+                "name": "Chemiker",
+                "gender": "m"
+            },
+            "astronomer": {
+                "name": "Astronomin",
+                "gender": "f"
+            },
+            "botanist": {
+                "name": "Botaniker",
+                "gender": "m"
+            },
+            "geologist": {
+                "name": "Geologin",
+                "gender": "f"
+            },
+            "biologist": {
+                "name": "Biologe",
+                "gender": "m"
+            },
+            "mathematician": {
+                "name": "Mathematikerin",
+                "gender": "f"
+            },
+            "linguist": {
+                "name": "Linguist",
+                "gender": "m"
+            },
+            "historian": {
+                "name": "Historikerin",
+                "gender": "f"
+            },
+            "archaeologist": {
+                "name": "Archäologe",
+                "gender": "m"
+            },
+            "geneticist": {
+                "name": "Genetikerin",
+                "gender": "f"
+            },
+            "neuroscientist": {
+                "name": "Neurowissenschaftler",
+                "gender": "m"
+            },
+            "oceanographer": {
+                "name": "Ozeanografin",
+                "gender": "f"
+            },
+            "meteorologist": {
+                "name": "Meteorologe",
+                "gender": "m"
+            },
+            "ecologist": {
+                "name": "Ökologin",
+                "gender": "f"
+            },
+            "statistician": {
+                "name": "Statistiker",
+                "gender": "m"
+            },
+            "cartographer": {
+                "name": "Kartografin",
+                "gender": "f"
+            },
+            "cryptographer": {
+                "name": "Kryptograf",
+                "gender": "m"
+            },
+            "epidemiologist": {
+                "name": "Epidemiologin",
+                "gender": "f"
+            },
+            "philosopher": {
+                "name": "Philosoph",
+                "gender": "m"
+            },
+            "engineer": {
+                "name": "Ingenieurin",
+                "gender": "f"
+            },
+            "computerScientist": {
+                "name": "Informatiker",
+                "gender": "m"
+            },
+            "economist": {
+                "name": "Ökonomin",
+                "gender": "f"
+            },
+            "anthropologist": {
+                "name": "Anthropologe",
+                "gender": "m"
+            },
+            "ornithologist": {
+                "name": "Ornithologin",
+                "gender": "f"
+            },
+            "volcanologist": {
+                "name": "Vulkanologe",
+                "gender": "m"
+            },
+            "glaciologist": {
+                "name": "Glaziologin",
+                "gender": "f"
+            },
+            "seismologist": {
+                "name": "Seismologe",
+                "gender": "m"
+            },
+            "microbiologist": {
+                "name": "Mikrobiologin",
+                "gender": "f"
+            },
+            "archivist": {
+                "name": "Archivar",
+                "gender": "m"
+            },
+            "scientist": {
+                "name": "Forscherin",
+                "gender": "f"
+            }
+        },
+        "adjectives": {
+            "curious": {
+                "m": "neugieriger",
+                "f": "neugierige"
+            },
+            "patient": {
+                "m": "geduldiger",
+                "f": "geduldige"
+            },
+            "meticulous": {
+                "m": "akribischer",
+                "f": "akribische"
+            },
+            "bold": {
+                "m": "kühner",
+                "f": "kühne"
+            },
+            "thoughtful": {
+                "m": "nachdenklicher",
+                "f": "nachdenkliche"
+            },
+            "inventive": {
+                "m": "erfinderischer",
+                "f": "erfinderische"
+            },
+            "careful": {
+                "m": "sorgfältiger",
+                "f": "sorgfältige"
+            },
+            "keen": {
+                "m": "eifriger",
+                "f": "eifrige"
+            },
+            "diligent": {
+                "m": "fleißiger",
+                "f": "fleißige"
+            },
+            "rigorous": {
+                "m": "gründlicher",
+                "f": "gründliche"
+            },
+            "skeptical": {
+                "m": "skeptischer",
+                "f": "skeptische"
+            },
+            "creative": {
+                "m": "kreativer",
+                "f": "kreative"
+            },
+            "focused": {
+                "m": "konzentrierter",
+                "f": "konzentrierte"
+            },
+            "observant": {
+                "m": "aufmerksamer",
+                "f": "aufmerksame"
+            },
+            "methodical": {
+                "m": "methodischer",
+                "f": "methodische"
+            },
+            "insightful": {
+                "m": "scharfsinniger",
+                "f": "scharfsinnige"
+            },
+            "quiet": {
+                "m": "stiller",
+                "f": "stille"
+            },
+            "tireless": {
+                "m": "unermüdlicher",
+                "f": "unermüdliche"
+            },
+            "brilliant": {
+                "m": "brillanter",
+                "f": "brillante"
+            },
+            "precise": {
+                "m": "präziser",
+                "f": "präzise"
+            },
+            "daring": {
+                "m": "wagemutiger",
+                "f": "wagemutige"
+            },
+            "wise": {
+                "m": "weiser",
+                "f": "weise"
+            },
+            "swift": {
+                "m": "flinker",
+                "f": "flinke"
+            },
+            "calm": {
+                "m": "gelassener",
+                "f": "gelassene"
+            }
+        }
+    },
     "use": "Verwenden",
-    "hideReplies": "Antworten verbergen",
+    "hideReplies": "Antworten verbergen ({count})",
     "showReplies": "Antworten anzeigen ({count})",
-    "hideRepliesCount": "Antworten verbergen ({count})",
     "connecting": "Verbinden...",
     "loadingProgress": "Lade {appLoadStep} ({percent}%)",
     "duplicate": "Duplizieren",
@@ -174,5 +467,9 @@
     },
     "search": "Suchen...",
     "searchOptions": "Optionen durchsuchen",
-    "noMatches": "Keine Treffer"
+    "noMatches": "Keine Treffer",
+    "dropzone": {
+        "title": "Datei hierher ziehen oder klicken zum Hinzufügen",
+        "replace": "Klicken zum Ersetzen"
+    }
 }

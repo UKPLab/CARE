@@ -118,7 +118,7 @@ export default {
 
 <style scoped>
 .look-back-header .badge {
-  background-color: var(--look-back-accent);
-  color: var(--look-back-on-accent);
+  background-color: var(--care-primary);
+  color: var(--care-on-primary);
 }
 </style>

@@ -1,5 +1,5 @@
 import "file-saver"; // DO NOT delete this import, required for window.saveAs to work
-import { i18n } from '../main.js';
+import { i18n } from '@/i18n.js';
 
 // Detects key-like messages such as "errors.server.notFound".
 // This prevents missing translation keys from being shown as raw text,
@@ -253,6 +253,46 @@ export function getTimeDiffString(start, end) {
 }
 
 /**
+ * Whether a document belongs in the user's own document list on the dashboard.
+ * @param doc document row from the store
+ * @param userId current user
+ * @param projectId current project
+ * @returns {boolean}
+ */
+export function isOwnListedDocument(doc, userId, projectId) {
+    return doc.projectId === projectId
+        && doc.userId === userId
+        && doc.parentDocumentId === null
+        && doc.hideInFrontend === false
+        && doc.type !== 3
+        && doc.type !== 4;
+}
+
+const TAG_COLOR_CODES = ["info", "warning", "success", "danger"];
+
+/**
+ * Bootstrap colour token for a tag. Unknown values fall back to secondary
+ * so a stored colour cannot point the browser at an outside address.
+ * @param {string} colorCode
+ * @returns {string} CSS color, as a variable reference
+ */
+export function tagColorVar(colorCode) {
+    const color = TAG_COLOR_CODES.includes(colorCode) ? colorCode : "secondary";
+    return `var(--bs-${color})`;
+}
+
+/**
+ * Assignments shown on the dashboard lists (Submissions, Assignments for
+ * users who cannot view all, and the Home submissions tile).
+ * @param assignment assignment row from the store
+ * @param userId current user
+ * @returns {boolean}
+ */
+export function isListedAssignment(assignment, userId) {
+    return assignment.userId === userId || !assignment.disable;
+}
+
+/**
  * Downloads a document as a file.
  * @param content the written content inside of the document
  * @param fileName the name of the file
@@ -447,6 +487,20 @@ export function shadeColor(hexColor, amount) {
         isDark ? Math.round(c + (255 - c) * amount) : Math.round(c * (1 - amount))
     );
     return "#" + shifted.map((c) => c.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Converts a colour to the "r, g, b" channel list CSS needs for
+ * rgba(var(--x-rgb), alpha), e.g. Bootstrap's --bs-link-color-rgb.
+ *
+ * @param {string} hexColor - The colour as "#RRGGBB" or "#RGB"
+ * @returns {string|null} The channels as "r, g, b", or null if the value is not a hex colour
+ */
+export function hexToRgbChannels(hexColor) {
+    let hex = (hexColor || "").replace(/^#/, "");
+    if (/^[0-9a-f]{3}$/i.test(hex)) hex = hex.replace(/./g, (c) => c + c);
+    if (!/^[0-9a-f]{6}$/i.test(hex)) return null;
+    return [0, 2, 4].map((i) => parseInt(hex.substring(i, i + 2), 16)).join(", ");
 }
 
 /**

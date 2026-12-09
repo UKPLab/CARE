@@ -890,7 +890,7 @@ module.exports = class Socket {
             : "";
         let searchColumns = null;
         if (search) {
-            const injects = await this.resolveQueryTableInjects(model, this.userId, this.rolesUpdatedAt);
+            const injects = await this.resolveQueryTableInjects(model, this.userId, this.rolesUpdatedAt, scope);
             searchColumns = typeof model.getQueryTableSearchColumns === "function"
                 ? await model.getQueryTableSearchColumns(injectCtx)
                 : null;
@@ -1167,15 +1167,17 @@ module.exports = class Socket {
      * @param {Object} model Sequelize model
      * @param {number} userId
      * @param {Date} rolesUpdatedAt
+     * @param {Object} [scope] queryTable scope from the client, when this read is one query
      * @returns {Promise<Array<Object>>}
      */
-    async resolveQueryTableInjects(model, userId, rolesUpdatedAt) {
+    async resolveQueryTableInjects(model, userId, rolesUpdatedAt, scope = null) {
         if (typeof model.getQueryTableInjects !== "function") {
             return [];
         }
         return model.getQueryTableInjects({
             userId,
             rolesUpdatedAt,
+            scope,
             hasAccess: (right) => this.hasAccess(right, userId, rolesUpdatedAt),
         });
     }
@@ -1187,14 +1189,15 @@ module.exports = class Socket {
      * @param {number} userId viewer
      * @param {Date} rolesUpdatedAt
      * @param {import("sequelize").Transaction} [transaction] share the caller's transaction; omit for a plain read
+     * @param {Object} [scope] queryTable scope from the client, when this read is one query
      * @returns {Promise<Object[]>}
      */
-    async enrichQueryTableItems(tableName, items, userId, rolesUpdatedAt, transaction = null) {
+    async enrichQueryTableItems(tableName, items, userId, rolesUpdatedAt, transaction = null, scope = null) {
         if (!items?.length) {
             return items || [];
         }
         const model = this.models[tableName];
-        const injects = await this.resolveQueryTableInjects(model, userId, rolesUpdatedAt);
+        const injects = await this.resolveQueryTableInjects(model, userId, rolesUpdatedAt, scope);
         if (!injects.length) {
             return items;
         }
@@ -1368,7 +1371,7 @@ module.exports = class Socket {
                     attributes: {exclude: excludedAttributes},
                 });
 
-                this.emit(fTable.table + "Refresh", fdata, true);
+                await this.emit(fTable.table + "Refresh", fdata, true);
 
                 // recurse into foreign table’s related tables
                 if (fdata.length > 0) {
@@ -1403,7 +1406,7 @@ module.exports = class Socket {
                     attributes: {exclude: excludedAttributes},
                 });
 
-                this.emit(pTable.table + "Refresh", pdata, true);
+                await this.emit(pTable.table + "Refresh", pdata, true);
 
                 // recurse into parent table’s related tables
                 if (pdata.length > 0) {
@@ -1465,7 +1468,9 @@ module.exports = class Socket {
         // send additional data if needed
         await this.sendRelatedTablesRecursive(tableName, data, defaultExcludes);
 
-        this.emit(tableName + "Refresh", data, true);
+        // Awaited: emit() looks up creator names first, so without it the subscription ack
+        // reaches the client before the rows (the study edit window then built empty steps).
+        await this.emit(tableName + "Refresh", data, true);
         return data;
 
     }
@@ -1740,7 +1745,13 @@ module.exports = class Socket {
     async broadcastTable(tableName, data, operation = null) {
         const sockets = await this.io.fetchSockets();
         if (!sockets) return;
-        const rows = Array.isArray(data) ? data : [data];
+        let rows = Array.isArray(data) ? data : [data];
+        // creator_name is not a column. A full load adds it in emit(); a live update has to as well,
+        // or the name stays blank until the page is reloaded.
+        const namedRows = await this.updateCreatorName(rows);
+        if (Array.isArray(namedRows)) {
+            rows = namedRows;
+        }
         // Who committed: FE uses this on Delta/Stale (own tab applies now, others may banner).
         const originSocketId = this.socket?.id || null;
         // One allow-list per user for this broadcast. Several tabs share a userId.
@@ -1787,9 +1798,26 @@ module.exports = class Socket {
                     });
                     return;
                 }
-                const enrichedRows = await this.enrichQueryTableItems(
-                    tableName, project(filteredRows), userId, rolesUpdatedAt
-                );
+                // Inject the fields every mounted view's scope asks for, each field once.
+                const scopes = [...(socket.queryTableScopes?.[tableName]?.values() || [])];
+                const injects = [];
+                const injectKeys = new Set();
+                for (const scope of scopes.length ? scopes : [null]) {
+                    const scopeInjects = await this.resolveQueryTableInjects(
+                        this.models[tableName], userId, rolesUpdatedAt, scope
+                    );
+                    for (const inject of scopeInjects) {
+                        const key = inject.as ?? JSON.stringify(inject);
+                        if (!injectKeys.has(key)) {
+                            injectKeys.add(key);
+                            injects.push(inject);
+                        }
+                    }
+                }
+                const projectedRows = project(filteredRows);
+                const enrichedRows = injects.length
+                    ? await this.handleInjections(injects, projectedRows.map((row) => ({...row})))
+                    : projectedRows;
                 // One Delta per row so bulk same-op (multi-delete) can animate / bump
                 // immediately for on-page and next-page rows without a Stale banner.
                 for (const row of enrichedRows) {
