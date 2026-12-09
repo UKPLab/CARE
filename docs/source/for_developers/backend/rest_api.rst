@@ -1,15 +1,16 @@
-REST API (API tokens)
-=====================
+REST API (API keys)
+===================
 
-Scripts talk to CARE over HTTP with a personal API token. The Vue app still uses
-Socket.IO and the session cookie. This page describes the slice that exists
+Scripts talk to CARE over HTTP with a personal API key. Create an API key in the
+dashboard and send it as a Bearer token in the Authorization header. The Vue app
+still uses Socket.IO and the session cookie. This page describes the slice that exists
 today. Update it when a route is added or changed.
 
 Enable the feature
 ------------------
 
-Set **Enable API tokens** in System Settings (key ``system.auth.apiTokens.enabled``).
-Default is off. When off, the API Tokens page is hidden and both cookie minting
+Set **Enable API keys** in System Settings (key ``system.auth.apiTokens.enabled``).
+Default is off. When off, the API Keys page is hidden and both cookie minting
 and Bearer ``/rest/v1`` return ``errors.rest.apiTokensDisabled``.
 
 Two doors
@@ -49,8 +50,8 @@ Where the code is
 Rate limits
 -----------
 
-Each user has two per-minute budgets, shared by all of that user's tokens, so
-creating more tokens does not give more budget:
+Each user has two per-minute budgets, shared by all of that user's keys, so
+creating more keys does not give more budget:
 
 * every REST request: ``system.auth.apiTokens.rateLimitPerMinute`` (default 120);
 * expensive writes, which also count against the first budget:
@@ -61,15 +62,15 @@ creating more tokens does not give more budget:
   ``POST /sessions/:idOrHash/copy``, and the bulk ``POST /studies/close``,
   ``/studies/open``, and ``/studies/delete``.
 
-Before token auth, each IP address also has a budget for requests whose token is
-missing, wrong, expired, or revoked: ``system.auth.apiTokens.failedAuthPerMinute``
+Before the key is checked, each IP address also has a budget for requests whose
+API key is missing, wrong, expired, or revoked: ``system.auth.apiTokens.failedAuthPerMinute``
 (default 60). Only those ``401`` answers count, so working scripts never use it up;
 once it is used up, every request from that address is ``429`` for the rest of
 the minute. Behind a reverse proxy such as nginx, set ``TRUST_PROXY=1`` in
 ``.env`` so CARE sees the client's address and not the proxy's; otherwise all
 clients share this budget.
 
-Admins change these under Settings, General, API tokens. Over budget is ``429``
+Admins change these under Settings, General, API keys. Over budget is ``429``
 ``errors.rest.rateLimitExceeded`` until the minute is over. Every response
 carries ``RateLimit`` and ``RateLimit-Policy`` headers with the remaining count.
 Each expensive route adds ``heavyRateLimit(server)`` from
@@ -112,15 +113,15 @@ optional ``Idempotency-Key`` header (1 to 255 visible ASCII characters, for
 example a random UUID):
 
 * the first request runs normally, and a successful answer is kept for 24 hours;
-* a repeat from the same token with the same key, route, and body returns that
+* a repeat from the same API key with the same idempotency key, route, and body returns that
   answer with the header ``Idempotent-Replayed: true`` and does nothing again;
-* the same key for another route or body, or from another token of the same
-  user, is ``422`` ``errors.rest.idempotencyKeyReused``;
+* the same idempotency key for another route or body, or from another API key of
+  the same user, is ``422`` ``errors.rest.idempotencyKeyReused``;
 * a repeat while the first is still running waits for it and then gets its
   answer;
 * a failed request keeps nothing, so it can be retried with the same key.
 
-The key is checked after the route's right checks, so a token that has lost the
+The idempotency key is checked after the route's right checks, so an API key that has lost the
 route's right gets ``403``, not a stored answer. For uploads the body means the
 form fields plus each file's field, name, and content (its md5): the same key
 with another file is ``422``, so a corrected file needs a new key.
@@ -148,19 +149,19 @@ broadcasts nothing. Every REST write opens its transaction with
 a script gets it, open dashboards already have the change. Notification emails
 are sent after the answer and do not delay it.
 
-Rights are checked on the token
--------------------------------
+Rights are checked on the key
+-----------------------------
 
 Every right check under ``/rest/v1`` asks one question: is the right on the
-token, and does the owner still have it. The routes pass that check to the
+key, and does the owner still have it. The routes pass that check to the
 REST functions as ``options.can`` (``tokenCan`` in
 ``middleware/bearerAuth.js``). The functions never look at the owner's roles
 directly.
 
-Being an admin gives a token nothing by itself. A token owned by an admin that
+Being an admin gives a key nothing by itself. A key owned by an admin that
 carries only ``frontend.dashboard.documents.view`` sees the admin's own
 documents and nothing else. Reach beyond the owner's own objects always comes
-from a named right on the token:
+from a named right on the key:
 
 * all documents (list, get, link into a study or assignment) —
   ``frontend.dashboard.assignments.viewAll``
@@ -171,33 +172,33 @@ from a named right on the token:
 
 Writing to another user's document is not possible over REST at all. Rename,
 publish, delete, and file replace work on the caller's own documents only, with
-any token. Those actions on someone else's document stay in the dashboard.
+any key. Those actions on someone else's document stay in the dashboard.
 
-A token only has the rights listed when it was created. There is no implicit
+A key only has the rights listed when it was created. There is no implicit
 "every right", for the dashboard form and the cookie API alike.
 
 Cookie paths
 ------------
 
-All four need the API tokens page right ``frontend.dashboard.api_tokens.view``
+All four need the API keys page right ``frontend.dashboard.api_tokens.view``
 (admins hold every right); without it they are ``403``
 ``errors.rest.apiTokensNoAccess``.
 
-* ``GET /auth/api-tokens`` — own tokens. Admins see all (including ``userId``).
+* ``GET /auth/api-tokens`` — own keys. Admins see all (including ``userId``).
 * ``POST /auth/api-tokens`` — body ``{ "name": "...", "rights": ["..."] }``.
   ``rights`` is required and not empty (``400`` ``errors.rest.tokenRightsRequired``),
   and may only hold rights the owner can attach (``403``). Optional
-  ``expiresAt``, an ISO date in the future; without it the token does not expire.
-  An expired token is ``401`` ``errors.rest.expiredBearer`` on ``/rest/v1``. The
+  ``expiresAt``, an ISO date in the future; without it the key does not expire.
+  An expired key is ``401`` ``errors.rest.expiredBearer`` on ``/rest/v1``. The
   dashboard form offers 30, 90 (default), or 365 days, or never. Guest-only
-  accounts cannot create keys. A user may hold at most 25 unexpired tokens
+  accounts cannot create keys. A user may hold at most 25 unexpired keys
   (``400`` ``errors.rest.tooManyTokens``). The body must be JSON (``415``
-  ``errors.rest.jsonRequired`` otherwise), so another site cannot create tokens
-  through a hidden form. When a user is deleted, their tokens are revoked; a
-  token whose owner is deleted is ``401`` ``errors.rest.tokenOwnerDeleted``.
+  ``errors.rest.jsonRequired`` otherwise), so another site cannot create keys
+  through a hidden form. When a user is deleted, their keys are revoked; a
+  key whose owner is deleted is ``401`` ``errors.rest.tokenOwnerDeleted``.
 * ``GET /auth/api-tokens/rights`` — what the create form offers: the rights the
   user can attach, with descriptions, and one preset per role (the role's rights
-  cut down to what the user can attach). Token rows in the list and create
+  cut down to what the user can attach). Key rows in the list and create
   responses include their ``rights``. The dashboard form starts with nothing
   ticked and needs at least one right.
 * ``DELETE /auth/api-tokens/:id`` — owner or admin. Non-admins cannot revoke
@@ -206,7 +207,7 @@ All four need the API tokens page right ``frontend.dashboard.api_tokens.view``
 REST documents
 --------------
 
-Needs token right ``frontend.dashboard.documents.view``. The ``:idOrHash``
+Needs key right ``frontend.dashboard.documents.view``. The ``:idOrHash``
 parameter accepts the numeric id or the document hash.
 
 A document is returned with these fields only: ``id``, ``hash``, ``name``,
@@ -218,14 +219,14 @@ there. The routes call REST-only functions in ``backend/webserver/rest/``
 methods in ``sockets/document.js`` are separate and unchanged.
 
 * ``GET /rest/v1/documents`` — list. The owner's documents, or all documents
-  with ``frontend.dashboard.assignments.viewAll`` on the token.
+  with ``frontend.dashboard.assignments.viewAll`` on the key.
 * ``POST /rest/v1/documents`` — JSON. Blank HTML (``type`` 1, default) or modal
   (``type`` 2). Body ``{ "name": "..." }``. Optional ``projectId``,
   ``templateId``. ``uploadedByUserId`` stays null (same as UI Create). PDF/ZIP
   types are rejected here. The project and the template must be the caller's
   own or public; otherwise the request is ``400``.
 * ``POST /rest/v1/documents/upload`` — multipart field ``file`` (``.pdf``,
-  ``.zip``, ``.delta``). Same as UI Upload (``addDocument``). Also needs token
+  ``.zip``, ``.delta``). Same as UI Upload (``addDocument``). Also needs key
   right ``frontend.dashboard.documents.upload``, like the dashboard. Optional
   ``projectId`` follows the same rule. Optional ``type`` may only be 1 or 2 and
   only matters for a ``.delta`` file. One file per request. A request over
@@ -251,18 +252,18 @@ methods in ``sockets/document.js`` are separate and unchanged.
   return ``errors.rest.documentHasNoBinaryFile``.
 * ``PUT /rest/v1/documents/:idOrHash/file`` — replace PDF/ZIP bytes of an own
   document. Needs ``frontend.dashboard.assignments.replaceDeleteSubmissions``
-  on the token. Id and hash stay the same. If the new file cannot be moved into
+  on the key. Id and hash stay the same. If the new file cannot be moved into
   place after the cleared annotations were saved, the answer is ``500``
   ``errors.rest.replacePromoteFailed``; the new file stays on the server and the
   log says where.
 
 Missing document: ``404`` ``errors.rest.documentNotFound``. Document exists but
-the token must not see or change it: ``403`` ``errors.rest.documentNoAccess``.
+the key must not see or change it: ``403`` ``errors.rest.documentNoAccess``.
 
 REST studies
 ------------
 
-List and get need token right ``frontend.dashboard.studies.view``. Create,
+List and get need key right ``frontend.dashboard.studies.view``. Create,
 patch, open, close, delete, template, import, and export need
 ``frontend.dashboard.studies.canManageStudies``. The ``:idOrHash`` parameter
 accepts the numeric id or the study hash. A study is returned with the fields in
@@ -270,6 +271,24 @@ accepts the numeric id or the study hash. A study is returned with the fields in
 or ``userIdClosed``), plus the study's AI cost limits ``aiCostLimitTotal``,
 ``aiCostLimitPerSession``, and ``aiCostLimitPerUser`` (a number, or ``null`` for
 no limit).
+
+The study ``description`` is a rich-text editor field in the dashboard, so REST
+reads and writes it as editor data (the Quill delta the dashboard editor saves),
+the same way template content works: an object ``{ "ops": [...] }`` where each
+op is an object with an ``insert`` (a string, or an object for an embed) and an
+optional ``attributes`` object. Other keys are dropped. Example::
+
+    { "description": { "ops": [ { "insert": "Your text\n" } ] } }
+
+The server stores it as a JSON string, as the dashboard does. Plain text, an
+empty string, ``null``, or an object without an ``ops`` list is rejected with
+``400`` ``errors.rest.invalidStudyDescription``. An empty description is
+``{ "ops": [ { "insert": "\n" } ] }`` (what the dashboard editor saves) or
+``{ "ops": [] }``. Every answer that returns a study or study template has
+``description`` as that object (``null`` when the stored value is not editor
+data) and ``descriptionText``, the plain text: the string inserts joined,
+without the editor's closing line break.
+
 The routes call REST-only functions in ``rest/studies.js``,
 ``rest/studyActions.js``, and ``rest/studyTransfer.js``. The socket methods are
 separate and unchanged. Live bulk progress stays on the
@@ -280,8 +299,8 @@ dashboards once at the end.
   templates, limited to the caller's default project (their own
   ``projects.default``, else the system one), filtered by the same rule as the
   Studies dashboard (``Study.getQueryTableScopeFilter``).
-  A token with ``frontend.dashboard.studies.fullAccess`` sees those studies.
-  Other tokens see studies their owner created.
+  A key with ``frontend.dashboard.studies.fullAccess`` sees those studies.
+  Other keys see studies their owner created.
 * ``GET /rest/v1/studies/:idOrHash`` — one study as JSON. A template is not
   part of this list, so it is ``403``.
 * ``POST /rest/v1/studies`` — create from a study template via ``study.add``.
@@ -323,7 +342,8 @@ dashboards once at the end.
   (``studySaveAsTemplate``).
 * ``GET /rest/v1/studies/:idOrHash/export?format=json`` — the study plus
   ``study_step`` rows, JSON or ``format=yaml``. Same shape as the dashboard
-  export modal.
+  export modal. The ``description`` in the file stays the stored JSON string, as
+  in the dashboard export.
 * ``POST /rest/v1/studies/import`` — that same JSON array, or
   ``{ "format": "yaml", "content": "..." }``. Creates templates the way the
   dashboard import does (``studySaveAsTemplate`` with ``onlyTemplate``).
@@ -334,9 +354,12 @@ dashboards once at the end.
   linked document must exist here and be accessible, else ``400``
   ``errors.rest.stepDocumentNotFound`` or ``403`` ``errors.rest.documentNoAccess``.
   A ``tagSetId`` is checked as in ``POST /rest/v1/studies``.
+  Because exports store the description as a JSON string, import also accepts
+  ``description`` as a JSON string of editor data; ``POST`` and ``PATCH`` accept
+  only the object.
 
 Who may change a study (edit, open, close, delete, save as template, copy a
-session): whoever created it, or a token with
+session): whoever created it, or a key with
 ``frontend.dashboard.studies.fullAccess``. "Created" is ``createdByUserId``,
 falling back to ``userId`` for studies without it. A review study made from an
 assignment has the teacher in ``createdByUserId`` and the assignment user in
@@ -344,7 +367,7 @@ assignment has the teacher in ``createdByUserId`` and the assignment user in
 is the same rule as the study list and session delete.
 
 Missing study: ``404`` ``errors.rest.studyNotFound``. Study exists but the
-token must not see or change it: ``403`` ``errors.rest.studyNoAccess``.
+key must not see or change it: ``403`` ``errors.rest.studyNoAccess``.
 
 Subscribe and the live bulk progress channel are not in REST.
 
@@ -418,7 +441,7 @@ A successful write is ``201`` with
 Everything in one request is one transaction: if one item fails, nothing is
 created.
 
-Token rights follow the dashboard: one item in mode ``everyReviewer``, or adding
+Key rights follow the dashboard: one item in mode ``everyReviewer``, or adding
 reviewers, needs ``frontend.dashboard.studies.addSingleAssignments``. Anything
 else needs ``frontend.dashboard.studies.addBulkAssignments``.
 
@@ -444,7 +467,7 @@ on ownership. Starting and finishing need ``frontend.dashboard.my_sessions.view`
   a study the caller may see.
 * ``GET /rest/v1/studies/:idOrHash/sessions`` — sessions of one study. Someone
   who may see the study (owner, or ``frontend.dashboard.studies.fullAccess`` on
-  the token) gets all of them; anyone else gets only their own.
+  the key) gets all of them; anyone else gets only their own.
 * ``POST /rest/v1/studies/:idOrHash/sessions`` — start a new session in that
   study for the caller (``studySessionStart``). ``201``. A closed study is
   ``400`` ``errors.studies.studyClosed``; the study's session limits and start
@@ -484,7 +507,7 @@ is ``404``. Someone else's session is ``403`` ``errors.rest.sessionNoAccess``.
   ``{ "studyStepId", "documentId", "sessions": [ { ...session, "scores": { "<criterion>": <points> } } ] }``.
   The sessions are the ones the caller may see, by the same rule as the session
   list. Scores saved for a session win; otherwise scores saved on the step's
-  document are used. Same token rights as the session list. The function is
+  document are used. Same key rights as the session list. The function is
   ``studyAssessmentScores`` in ``rest/assessments.js``.
 
 REST templates
@@ -521,7 +544,7 @@ Editing own templates (not email templates):
 * ``DELETE /rest/v1/templates/:id``.
 
 Email templates are system settings. They are never returned, created, or
-changed over REST, whatever the token's rights. Placeholder definitions stay in
+changed over REST, whatever the key's rights. Placeholder definitions stay in
 the dashboard.
 
 REST submissions
@@ -531,7 +554,7 @@ The functions are in ``rest/submissions.js``. All routes need
 ``frontend.dashboard.submissions.view``.
 
 * ``GET /rest/v1/submissions`` — the caller's submissions, or all with
-  ``frontend.dashboard.assignments.viewAll`` on the token. Each comes with its
+  ``frontend.dashboard.assignments.viewAll`` on the key. Each comes with its
   ``documents`` (id, hash, name, type).
 * ``GET /rest/v1/submissions/:id`` — one submission.
 * ``DELETE /rest/v1/submissions/:id`` — soft-delete. Own submissions, or any
@@ -564,7 +587,7 @@ REST annotations and comments (read-only)
 * ``GET /rest/v1/documents/:idOrHash/comments``
 
 Both need ``frontend.dashboard.documents.view`` and access to the document.
-With ``frontend.dashboard.studies.fullAccess`` on the token every note of the
+With ``frontend.dashboard.studies.fullAccess`` on the key every note of the
 document is returned. Otherwise the caller gets their own notes and the notes
 made in sessions of studies they own. Drafts are never returned. On an
 anonymous note that is not the caller's own, ``userId`` is ``null``. The
@@ -577,17 +600,17 @@ REST lookups
 
 Read-only routes that return the ids other calls need.
 
-* ``GET /rest/v1/me`` — any valid token. Returns
+* ``GET /rest/v1/me`` — any valid API key. Returns
   ``{ "token": { "id", "name", "prefix", "createdAt", "lastUsedAt", "expiresAt" }, "user": { "id", "userName", "firstName", "lastName", "roles" }, "rights": [ ... ] }``.
-  ``rights`` are the rights on the token that the owner still has, which is
-  exactly what the token can use. ``lastUsedAt`` is updated at most once a
-  minute per token.
+  ``token`` describes the API key the request was sent with. ``rights`` are the
+  rights on the key that the owner still has, which is exactly what the key can
+  use. ``lastUsedAt`` is updated at most once a minute per key.
 * ``GET /rest/v1/study-templates`` — study templates the caller may create
   studies and assignments from: their own, or all with
-  ``frontend.dashboard.studies.fullAccess`` on the token. Needs
+  ``frontend.dashboard.studies.fullAccess`` on the key. Needs
   ``frontend.dashboard.studies.view``.
 * ``GET /rest/v1/roles`` — role ids and names, for review-assignment mode ``byRole``.
-  Any valid token.
+  Any valid API key.
 
 The functions are ``listStudyTemplates`` in ``rest/studies.js``, ``listRoles``
 in ``rest/users.js``, and ``describeToken`` in ``utils/apiTokenAuth.js``.
@@ -618,7 +641,7 @@ All routes need ``frontend.dashboard.assignments.view``. Functions are in
   (``errors.rest.assignmentHasSubmissions``); close it otherwise.
 
 Changing, closing, and deleting work on own assignments, or any with
-``frontend.dashboard.assignments.edit`` on the token, as in the dashboard.
+``frontend.dashboard.assignments.edit`` on the key, as in the dashboard.
 
 REST projects
 -------------
@@ -701,7 +724,7 @@ Assessment rubrics and criteria, validation schemas, and dialogue plans.
 Functions are in ``rest/configurations.js``.
 
 * ``GET /rest/v1/configurations`` and ``GET /rest/v1/configurations/:id`` —
-  any valid token: configurations that are not hidden, and the caller's own.
+  any valid API key: configurations that are not hidden, and the caller's own.
 * ``POST /rest/v1/configurations`` — ``{ "name", "description", "type", "content", "hideInFrontend" }``,
   ``type`` is ``assessment``, ``validation``, or ``dialoguePlan`` (or 0, 1, 2).
 * ``PATCH /rest/v1/configurations/:id`` — ``name``, ``description``, ``content``,
@@ -725,11 +748,11 @@ REST users
   ``email`` or ``extId`` the caller asked with.
 
 There is no route that lists all users. A request without ``email`` or
-``extId`` is ``400``. A user is returned only when the token and its owner hold
+``extId`` is ``400``. A user is returned only when the key and its owner hold
 ``backend.socket.user.getUsers.<role>`` for one of that user's roles, or
 ``backend.socket.user.getUsers.all``. Users the caller may not see are left out
 without an error. The function is ``findUsers`` in ``rest/users.js``.
 
-The token is rejected if the owner is guest-only, even if the key still exists.
+The key is rejected if the owner is guest-only, even if it was not revoked.
 
 Error keys live under ``errors.rest.*`` in ``utils/modules/i18n/*/errors.json``.
