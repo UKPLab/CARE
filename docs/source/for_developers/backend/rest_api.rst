@@ -289,9 +289,13 @@ dashboards once at the end.
   ``description``, ``workflowId``, ``tagSetId``, limits, dates, switches,
   ``stepDocuments``, and the three AI cost limits). ``userId`` in the body is
   ignored. Without AI cost limits the study keeps the template's, as in the
-  dashboard form.
+  dashboard form. A ``tagSetId`` must be the caller's own or a public tag set,
+  the ones ``GET /rest/v1/tag-sets`` lists: another user's private one is
+  ``403`` ``errors.rest.tagSetNoAccess``, a missing or deleted one ``400``
+  ``errors.rest.tagSetNotFound``.
 * ``PATCH /rest/v1/studies/:idOrHash`` — those same fields. A closed study or a
-  template is rejected. AI cost limits are changed in place, so money already
+  template is rejected. ``tagSetId`` is checked as above only when it changes,
+  so sending a study back with its current tag set is never refused. AI cost limits are changed in place, so money already
   spent still counts; ``0`` or ``null`` removes a limit. An AI cost limit must be
   a number of at least ``0`` or ``null`` (``400`` ``errors.rest.invalidStudyField``).
   In both routes each ``stepDocuments`` entry is
@@ -308,7 +312,13 @@ dashboards once at the end.
 * ``POST /rest/v1/studies/delete`` — body ``{ "ids": [1, 2] }``.
   Open, close, and delete each call one function. The item route passes a
   single id. The bulk route passes the array, at most 100 ids (``400``
-  ``errors.rest.tooManyStudyIds``).
+  ``errors.rest.tooManyStudyIds``). Each study is changed on its own, so one
+  that fails does not undo the others. The answer lists the failed ones with
+  the error a single-study request would get, for example
+  ``{ "closedCount": 1, "studies": [...], "failed": [{ "id": 6, "message":
+  "errors.rest.studyNoAccess", "error": "..." }] }``. ``failed`` is empty when
+  every study changed. A bulk request with a single id answers its error
+  directly instead.
 * ``POST /rest/v1/studies/:idOrHash/template`` — save that study as a template
   (``studySaveAsTemplate``).
 * ``GET /rest/v1/studies/:idOrHash/export?format=json`` — the study plus
@@ -323,6 +333,15 @@ dashboards once at the end.
   rows, as the dashboard import does, so an export imports with its steps; every
   linked document must exist here and be accessible, else ``400``
   ``errors.rest.stepDocumentNotFound`` or ``403`` ``errors.rest.documentNoAccess``.
+  A ``tagSetId`` is checked as in ``POST /rest/v1/studies``.
+
+Who may change a study (edit, open, close, delete, save as template, copy a
+session): whoever created it, or a token with
+``frontend.dashboard.studies.fullAccess``. "Created" is ``createdByUserId``,
+falling back to ``userId`` for studies without it. A review study made from an
+assignment has the teacher in ``createdByUserId`` and the assignment user in
+``userId``, so the teacher may change it and the assignment user may not. This
+is the same rule as the study list and session delete.
 
 Missing study: ``404`` ``errors.rest.studyNotFound``. Study exists but the
 token must not see or change it: ``403`` ``errors.rest.studyNoAccess``.
@@ -432,7 +451,13 @@ on ownership. Starting and finishing need ``frontend.dashboard.my_sessions.view`
   date apply too (``400``). REST checks these itself, because the dashboard only
   hides its Start button.
 * ``POST /rest/v1/sessions/:idOrHash/start`` — set the start time of an own
-  session that was assigned but not started.
+  session that was assigned but not started. The study checks of a new session
+  apply (a template is ``400`` ``errors.rest.studyNotEditable``, a closed study
+  ``errors.studies.studyClosed``, a study before its start date
+  ``errors.studies.studyNotStarted``), and a finished session is ``400``
+  ``errors.studies.studySession.alreadyFinished``. The session limits are not
+  checked, since the session is already counted in them. A session that already
+  started comes back unchanged; its start time is kept.
 * ``POST /rest/v1/sessions/:idOrHash/finish`` — finish an own session. A
   finished session, or a closed study, is ``400``.
 * ``POST /rest/v1/sessions/:idOrHash/copy`` — body ``{ "userIds": [7, 8] }``.
