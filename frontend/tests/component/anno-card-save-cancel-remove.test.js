@@ -30,9 +30,10 @@ const {methods} = loadAnnoCardOptions()
 /**
  * Builds a card with a recording socket and main comment, in the state the given computed values describe.
  * @param {Object} computed Values of the card's computed properties, e.g. annotationId, annotation and comment.
+ * @param {boolean} [hasText] Whether the main comment's text is accepted; false for an empty reply or note.
  * @returns {{card: Object, socketEvents: Array, mainCommentCalls: string[]}} The card and what it sent.
  */
-function createCard(computed) {
+function createCard(computed, hasText = true) {
     const socketEvents = []
     const mainCommentCalls = []
     const card = {
@@ -42,6 +43,7 @@ function createCard(computed) {
         $socket: {emit: (event, data) => socketEvents.push([event, data])},
         $refs: {
             main_comment: {
+                acceptText: () => hasText,
                 save: () => mainCommentCalls.push('save'),
                 cancel: () => mainCommentCalls.push('cancel'),
                 remove: () => mainCommentCalls.push('remove'),
@@ -66,6 +68,18 @@ test('save sends only the main comment; the server saves the annotation with it'
 
     assert.deepEqual(mainCommentCalls, ['save'])
     assert.deepEqual(socketEvents, [])
+})
+
+test('save with empty required text sends nothing and keeps the card in edit mode', () => {
+    const {card, socketEvents, mainCommentCalls} = createCard({annotationId: null, annotation: undefined, comment: {id: 22, draft: true}}, false)
+    let collabRemoved = false
+    card.$refs.collab.removeCollab = () => { collabRemoved = true }
+
+    card.save()
+
+    assert.deepEqual(mainCommentCalls, [])
+    assert.deepEqual(socketEvents, [])
+    assert.equal(collabRemoved, false)
 })
 
 test('cancel on a draft card deletes its annotation before the annotation has loaded', () => {
