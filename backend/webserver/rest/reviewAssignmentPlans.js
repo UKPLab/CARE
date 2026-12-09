@@ -117,7 +117,7 @@ async function loadRoleGroups(models, roles, reviewerIds, transaction, can) {
             memberIds = memberIds.filter((id) => reviewerIds.includes(id));
         }
         const users = memberIds.length === 0 ? []
-            : await models['user'].getAllByKey('id', memberIds, {attributes: ['id', 'firstName', 'lastName'], transaction});
+            : await models['user'].getAllByKey('id', memberIds, {attributes: ['id'], transaction});
         groups.push({roleName: role.name, needed, users});
     }
     return groups;
@@ -148,8 +148,9 @@ function planByRole(items, groups) {
         }
         for (const user of queue) {
             if (items.filter((item) => item.userId !== user.id).length < needed) {
+                // The reviewer is named by id, not by name: REST answers carry no personal names.
                 throw new TranslatableError('errors.assignment.notEnoughDocumentsForReviewer', {
-                    reviewerName: `${user.firstName} ${user.lastName}`,
+                    reviewerName: `user ${user.id}`,
                 });
             }
         }
@@ -191,7 +192,7 @@ function planByRole(items, groups) {
                 }
                 if (!swapped) {
                     throw new TranslatableError('errors.assignment.unableToAssignEnoughDocuments', {
-                        reviewerName: `${user.firstName} ${user.lastName}`,
+                        reviewerName: `user ${user.id}`,
                         roleName,
                     });
                 }

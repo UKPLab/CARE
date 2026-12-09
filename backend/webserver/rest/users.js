@@ -35,14 +35,14 @@ async function listRoles(options) {
  * @param {Object} models the database models
  * @param {number[]} ids the user ids
  * @param {Object} [transaction] the Sequelize transaction
- * @returns {Promise<Array<Object>>} the users (id, firstName, lastName)
+ * @returns {Promise<Array<Object>>} the users (id only; no names, which a script does not need)
  * @throws {TranslatableError} errors.rest.reviewerNotFound for the first id that has no user
  */
 async function loadUsersByIds(models, ids, transaction) {
     if (ids.length === 0) {
         return [];
     }
-    const users = await models['user'].getAllByKey('id', ids, {attributes: ['id', 'firstName', 'lastName'], transaction});
+    const users = await models['user'].getAllByKey('id', ids, {attributes: ['id'], transaction});
     for (const id of ids) {
         if (!users.some((user) => user.id === id)) {
             throw new TranslatableError('errors.rest.reviewerNotFound', {id});
@@ -53,15 +53,16 @@ async function loadUsersByIds(models, ids, transaction) {
 
 /**
  * User lookup for /rest/v1/users only.
- * Finds users by exact email or external id and returns id, name, and role names. There is no
+ * Finds users by exact email or external id and returns their id and role names. There is no
  * "list everyone" path, and a user whose roles the caller may not list is left out without an error.
+ * Names are not returned: a script needs only the id, and an AI agent using a key gets no names.
  *
  * @param {Object} data
  * @param {string[]} data.emails the emails to look up
  * @param {number[]} data.extIds the external ids to look up
  * @param {Function} data.canSeeRole true when the caller may list users of that role
  * @param {Object} options the REST options (models)
- * @returns {Promise<Array<Object>>} the users (id, firstName, lastName, roles, and the email or extId asked for)
+ * @returns {Promise<Array<Object>>} the users (id, roles, and the email or extId asked for)
  */
 async function findUsers({emails, extIds, canSeeRole}, options) {
     const models = options.models;
@@ -76,7 +77,7 @@ async function findUsers({emails, extIds, canSeeRole}, options) {
         return [];
     }
     const rows = await findActive(models['user'], {[Op.or]: matchers}, {
-        attributes: ['id', 'firstName', 'lastName', 'email', 'extId'],
+        attributes: ['id', 'email', 'extId'],
         order: [['id', 'ASC']],
         limit: USER_LOOKUP_LIMIT,
     });
@@ -110,7 +111,7 @@ async function findUsers({emails, extIds, canSeeRole}, options) {
             continue;
         }
         // Echo only the key the caller already supplied, so a lookup by external id does not reveal an email.
-        const user = {id: row.id, firstName: row.firstName, lastName: row.lastName, roles};
+        const user = {id: row.id, roles};
         if (emails.includes(row.email)) {
             user.email = row.email;
         }
