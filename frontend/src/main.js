@@ -27,6 +27,22 @@ if (process.env.NODE_ENV !== 'production') {
     app.config.devtools = true;
 }
 
+// Performance tier (high / medium / low) for weak machines: sets <html data-perf> before the
+// first paint, then re-measures every 30 s. Components read it as `this.$perf.tier`.
+import { perf, startPerformanceMonitor } from '@/assets/performanceMonitor.js';
+
+startPerformanceMonitor();
+app.config.globalProperties.$perf = perf;
+
+// Translated "Loading..." for the CSS that replaces spinners with text on weak devices
+// (global.css, Performance tiers). Re-runs when the locale changes.
+Vue.watchEffect(() => {
+    document.documentElement.style.setProperty(
+        '--care-loading-label',
+        JSON.stringify(i18n.global.t('common.loading'))
+    );
+});
+
 // Bootstrap
 import 'bootstrap/dist/css/bootstrap.css'
 // import 'bootstrap/dist/js/bootstrap.bundle.js'
@@ -71,6 +87,17 @@ function withStatsClientTime(socket) {
     return socket;
 }
 
+// Socket debug logging is opt-in (localStorage "care.debugSocket" = "1"). It used to be on for
+// every dev build and console.info'd every socket message with its full payload: with DevTools
+// open that formatting (and the payloads kept alive by the console) dominates a profile.
+let socketDebug;
+try {
+    socketDebug = process.env.NODE_ENV !== 'production' && localStorage.getItem('care.debugSocket') === '1';
+} catch (_error) {
+    // Storage blocked (private mode, sandboxed frame): no socket debug logging
+    socketDebug = false;
+}
+
 const socketConnection = withStatsClientTime(SocketIO(getServerURL(),
     {
         path: '',
@@ -80,8 +107,7 @@ const socketConnection = withStatsClientTime(SocketIO(getServerURL(),
     }));
 
 const socketio = new VueSocketIO({
-     
-    debug: (process.env.NODE_ENV !== 'production'),
+    debug: socketDebug,
     connection: socketConnection,
     vuex: {
         store,

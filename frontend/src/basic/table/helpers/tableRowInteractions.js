@@ -167,6 +167,8 @@ export const backendTableData = function () {
       searchDebounceTimer: null,
       queryLoading: false,
       queryLoadingVisible: false,
+      // True until the first query result (or error) is applied: drives the first-load loader.
+      initialLoadPending: !!this.$socket,
       queryLoadingTimer: null,
       deltaHandler: null,
       staleHandler: null,
@@ -202,7 +204,8 @@ export const backendTableData = function () {
       infiniteScrollbarVisible: false,
       infiniteBlockSize: 50, // rows per fetch while scrolling
       infiniteMaxRows: 150, // loaded window cap; the far edge is dropped past this
-      infiniteOverscan: 8, // rendered rows above/below the viewport
+      // Rendered rows above/below the viewport; fewer on a weak machine (performanceMonitor.js).
+      infiniteOverscan: this.$perf?.tier === "low" ? 3 : 8,
       infinitePrefetchRows: 15, // distance to the window edge that triggers the next block
       scrollTarget: null,
       scrollHandler: null,
@@ -269,7 +272,13 @@ applyQueryResult(result, {highlightNewFrom = null, requestedNav = {}} = {}) {
         this.emptyBlockKey = null;
         this.clearWindowLoadError();
         this.virtualStart = 0;
-        this.virtualEnd = items.length;
+        // A fresh window starts at the top: mount about one screen of rows, not the whole
+        // block (50). updateVirtualWindow below sets the exact slice after layout.
+        const freshTop = !requestedNav.offset && !requestedNav.fromEnd;
+        const screenRows = Math.max(24, Math.ceil((this.viewportHeight || 0) / this.effectiveRowHeight));
+        this.virtualEnd = freshTop
+          ? Math.min(items.length, screenRows + this.infiniteOverscan)
+          : items.length;
         this.syncWindowQuery();
         this.$nextTick(() => {
           if (!requestedNav.offset && !requestedNav.fromEnd) {

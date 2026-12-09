@@ -14,6 +14,7 @@
 <script>
 
 import { resolveApiMessage } from "@/assets/utils";
+import { prefersLessMotion } from "@/assets/performanceMonitor.js";
 export default {
 name:"BackendPendingChanges",
 inject: { controller: { from: "backendTableController" } },
@@ -51,9 +52,7 @@ async loadPendingChanges() {
       this.controller.pendingStructural = false;
       this.controller.pendingLoadPhase = "out";
 
-      const reduceMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      const reduceMotion = prefersLessMotion();
       const outMs = reduceMotion ? 0 : 180;
       const startedAt = Date.now();
 
@@ -204,6 +203,7 @@ fetchQueryPage(options = {}) {
         }
         this.controller.queryLoading = false;
         if (err || !response?.success) {
+          this.controller.initialLoadPending = false;
           if (Number.isInteger(options.pageOnFailure)) {
             this.controller.currentPage = options.pageOnFailure;
           }
@@ -220,6 +220,7 @@ fetchQueryPage(options = {}) {
             highlightNewFrom: options.highlightNewFrom || null,
             requestedNav: nav,
           });
+          this.controller.initialLoadPending = false;
           if (typeof options.onApplied === "function") {
             options.onApplied(response.data);
           }
@@ -228,6 +229,7 @@ fetchQueryPage(options = {}) {
             this.controller.currentPage = options.pageOnFailure;
           }
           if (this.controller.isInfiniteMode) this.controller.releaseSupersededWindow();
+          this.controller.initialLoadPending = false;
           console.warn("queryTable applyQueryResult failed", applyErr);
           if (typeof options.onError === "function") options.onError(applyErr);
         }

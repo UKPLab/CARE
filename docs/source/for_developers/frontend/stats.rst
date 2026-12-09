@@ -118,13 +118,43 @@ The class is implemented in the file frontend/src/assets/behaviorLogger.js.
 
 Currently, the class logs the following interactions:
 
-- Device & Browser Information
+- Device & Browser Information (``deviceInfo``, see `Device Hardware and Performance`_)
+- Device performance (``devicePerformance``, see `Device Hardware and Performance`_)
 - Route Changes
 - Tab visibility changes
 - Mouse move events
 - Click events
 - Specific key down events (currently only cmd/ctrl + f to detect search start)
 - Window focus and blur events (logged as ``windowFocusChange`` with ``focused`` and the ``duration`` away in ms; also used to detect search end)
+
+Device Hardware and Performance
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+To learn which computers users work on and how fast they are (and so which performance tier of
+``frontend/src/assets/performanceMonitor.js`` they end up in), two events are logged for consenting users:
+
+``deviceInfo`` (once per page load, when the page is idle)
+    ``screenSize``, ``deviceType``, ``browserInfo`` (user agent) and ``hardware``:
+    ``cpuCores`` (logical threads), ``memoryGb`` (rounded by the browser, Chromium only), ``gpu``
+    (``vendor`` / ``renderer`` as reported by WebGL), ``devicePixelRatio`` (physical pixels per CSS
+    pixel: with ``screenSize`` it gives the real resolution), ``viewport``, ``touchPoints`` and
+    ``connection`` (``effectiveType``,
+    ``downlinkMbps``, ``rttMs``, ``saveData``). Values a browser does not expose are ``null``.
+
+``devicePerformance``
+    The measurements of the performance monitor: ``benchmarkMs`` (run time of a fixed JavaScript
+    workload, lower is faster, about 1 ms on a current desktop), ``longTaskRatio`` (share of time the
+    page was blocked by tasks over 50 ms, Chromium only), ``tier`` (``high`` / ``medium`` / ``low``),
+    ``hintTier`` (tier from the hardware hints alone) and ``mode`` (``auto`` or a forced tier).
+    ``reason`` says why it was sent:
+
+    - ``initial``: first measurement of the page load
+    - ``tierChange``: the tier changed
+    - ``summary``: every 10 probes (about 5 minutes of visible use) or when the tab is hidden, with
+      ``probes``, ``benchmarkMedianMs``, ``benchmarkMinMs``, ``benchmarkMaxMs`` and ``longTaskRatioAvg``
+
+    Like the other BehaviorLogger events, both carry the study context, so the speed can be related to
+    a study session. Note that DevTools CPU throttling also shows in ``benchmarkMs``.
 
 Extending the Logging Class
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^

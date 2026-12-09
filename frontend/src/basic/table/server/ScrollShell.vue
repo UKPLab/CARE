@@ -35,7 +35,7 @@
       </TableBody>
     </table>
     <div
-      v-if="controller.queryLoadingVisible && !controller.isInfiniteMode"
+      v-if="controller.queryLoadingVisible && !controller.isInfiniteMode && !controller.initialLoadPending"
       class="infinite-loading-overlay"
       role="status"
       aria-live="polite"
@@ -49,7 +49,7 @@
   <!-- Classic CARE spinner over the skeleton: overlay is outside the scrolled content
        so it does not change scroll height or row-index maths. -->
   <div
-    v-if="controller.isInfiniteMode && controller.infiniteFetching"
+    v-if="controller.isInfiniteMode && (controller.infiniteFetching || controller.initialLoadPending)"
     class="infinite-loading-overlay"
     role="status"
     aria-live="polite"

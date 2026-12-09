@@ -102,7 +102,7 @@ import BasicButton from "@/basic/Button.vue";
  */
 export default {
   name: "StudyModal",
-  subscribeTable: ["study_session"],
+  // The sessions of the study are subscribed by Study.vue (by study id), which this modal is part of
   components: {Loader, StudySessionPicker, Modal, StudyParticipationDetails, BasicButton},
   inject: {
     acceptStats: {default: () => false},

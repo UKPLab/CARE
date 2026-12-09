@@ -84,6 +84,7 @@ export default {
   --status-card-tl: var(--bs-warning);
   color: var(--care-card-text);
   animation: status-card-soon 2.8s ease-in-out infinite;
+  animation-play-state: var(--care-decor-state, running);
 }
 
 .status-card-timeline--soon .status-card-timeline-relative {

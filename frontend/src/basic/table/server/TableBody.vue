@@ -7,7 +7,24 @@
             :style="{ height: controller.topSpacerHeight + 'px' }"
           ></td>
         </tr>
-        <template v-if="!controller.showPlaceholderRows && controller.total > 0 && controller.queryItems.length === 0">
+        <!-- First load: show the loader from the very first paint. It used to appear only after
+             600 ms (queryLoadingVisible), so a fast server answer followed by a slow render
+             (weak CPU) left an empty table until the rows finally painted. Kept until the
+             first result is applied, i.e. it is replaced by the rows in the same render. -->
+        <template v-if="controller.initialLoadPending && !controller.isInfiniteMode">
+          <tr class="table-initial-loading">
+            <td
+              :colspan="controller.emptyColspan"
+              class="text-center"
+            >
+              <Loader
+                :loading="true"
+                :text="$t('common.loading')"
+              />
+            </td>
+          </tr>
+        </template>
+        <template v-else-if="!controller.showPlaceholderRows && controller.total > 0 && controller.queryItems.length === 0">
           <tr>
             <td
               :colspan="controller.emptyColspan"
@@ -28,12 +45,12 @@
                   name="empty"
                   :searching="controller.hasActiveSearch"
                   :search-text="controller.search.trim()"
-                  :loading="controller.resultsLoading"
+                  :loading="controller.resultsLoading || controller.initialLoadPending"
                   :clear-search="controller.clearSearch"
                 >
                   <!-- Hold the empty scene until the search results are in, so it does not flash. -->
                   <TableEmptyState
-                    v-if="!controller.resultsLoading || controller.hasActiveSearch"
+                    v-if="(!controller.resultsLoading && !controller.initialLoadPending) || controller.hasActiveSearch"
                     :searching="controller.hasActiveSearch"
                     :search-text="controller.search.trim()"
                     :action-label="controller.hasActiveSearch ? '' : controller.emptyAction?.label"
@@ -49,11 +66,20 @@
         </template>
         <!-- v-else stays off the v-for. Sharing them made the first real row throw nextSibling. -->
         <template v-else>
+          <!-- Per-row state as plain values: a change re-renders only the rows whose value changed
+               (see TableRow.vue, "Performance") -->
           <TableRow
             v-for="(r, rowIndex) in controller.tableData"
             :key="r.__sid || r.id"
             :row="r"
             :row-index="rowIndex"
+            :selected="controller.selectableRows && controller.isRowSelected(r)"
+            :deleting="controller.isDeletingRow(r.id)"
+            :placeholder="controller.isPlaceholderRow(r.id)"
+            :updated="controller.isUpdatedRow(r.id)"
+            :entering="controller.isEnteringRow(r.id)"
+            :entering-bottom="controller.isEnteringBottomRow(r.id)"
+            :stripe-odd="controller.isInfiniteMode && (controller.infiniteSliceStart + rowIndex) % 2 === 1"
           />
         </template>
         <tr v-if="controller.isInfiniteMode && controller.bottomSpacerHeight > 0">
@@ -68,10 +94,11 @@
 <script>
 import TableRow from "./TableRow.vue";
 import TableEmptyState from "../EmptyState.vue";
+import Loader from "@/basic/Loading.vue";
 
 export default {
 name:"BackendTableBody",
-components: { TableRow, TableEmptyState },
+components: { TableRow, TableEmptyState, Loader },
 inject: { controller: { from: "backendTableController" } },
 methods: {
 
@@ -141,6 +168,7 @@ methods: {
   ) !important;
   background-size: 200% 100% !important;
   animation: skeleton-shimmer 1.1s ease-in-out infinite !important;
+  animation-play-state: var(--care-decor-state, running) !important;
   box-shadow: none !important;
 }
 :deep(.row-placeholder td *) {

@@ -20,7 +20,8 @@ import {getCollapsedAnnotationIds, getSessionScope, isInSessionScope} from "@/as
 export default {
   name: "PDFHighlights",
   components: {PDFAnnotationHighlight},
-  subscribeTable: ['comment_state', 'comment'],
+  // Comments of the document are subscribed by Annotator.vue
+  subscribeTable: ['comment_state'],
   inject: {
     documentId: {
       type: Number,

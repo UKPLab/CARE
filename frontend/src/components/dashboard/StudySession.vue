@@ -177,6 +177,7 @@ import {
   studyState,
   timeLeftFormatter,
 } from "@/components/dashboard/study/studyCardHelpers.js";
+import { prefersLessMotion } from "@/assets/performanceMonitor.js";
 
 /** Length of a full unfold (open) and fold (close) of the sessions panel (animatePanel). */
 const PANEL_OPEN_MS = 300;
@@ -452,7 +453,7 @@ export default {
       } else {
         const grid = el.parentElement;
         const prev = el.previousElementSibling;
-        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        const reduced = prefersLessMotion();
         if (!grid || !prev || reduced) {
           done();
           return;

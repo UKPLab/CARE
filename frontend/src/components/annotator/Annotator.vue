@@ -75,7 +75,10 @@ import {isCurrentStepTab, isLookBackTabShown, lookBackPaneProps} from "@/compone
 
 export default {
   name: "AnnotatorView",
-  subscribeTable: ['tag', 'tag_set', 'user_environment', 'study', 'study_session', 'comment', 'annotation', 'configuration'],
+  // Annotations and comments are subscribed for this document only, and studies / sessions only for the ones
+  // the document's annotations and comments come from (watch: documentId, documentSessionIds). Unfiltered,
+  // these tables hold every row the user may read (for an admin: every study and its steps).
+  subscribeTable: ['tag', 'tag_set', 'user_environment', 'configuration'],
   components: {
     SidebarTemplate,
     CurrentStepNote,
@@ -144,6 +147,21 @@ export default {
     // check if the setting is on or off
     downloadBeforeStudyClosingAllowed() {
       return this.$store.getters["settings/getValue"]("annotator.download.enabledBeforeStudyClosing") === "true"
+    },
+    /**
+     * Sessions the annotations and comments of this document were made in, outside a study (where the
+     * open ones are hidden, see inScope); in a study, Study.vue loads the session and its study itself.
+     * Sorted, so the watcher only fires when the set changes.
+     */
+    documentSessionIds() {
+      if (this.studySessionId !== null) return [];
+      const ids = new Set();
+      for (const getter of ["table/annotation/getByKey", "table/comment/getByKey"]) {
+        for (const row of this.$store.getters[getter]("documentId", this.documentId)) {
+          if (row.studySessionId) ids.add(row.studySessionId);
+        }
+      }
+      return [...ids].sort((a, b) => a - b);
     },
     openSessionIds() {
       return this.$store.getters["table/study_session/getAll"].filter(
@@ -214,6 +232,21 @@ export default {
     },
   },
   watch: {
+    documentId: {
+      handler(documentId) {
+        if (!documentId) return;
+        this.$subscribeAppData({table: "annotation", filter: [{key: "documentId", value: documentId}]});
+        this.$subscribeAppData({table: "comment", filter: [{key: "documentId", value: documentId}]});
+      },
+      immediate: true,
+    },
+    // A session row comes with its study (autoTable parentTables), which says whether it is still open
+    documentSessionIds: {
+      handler(ids) {
+        this.$subscribeAppDataByIds("study_session", ids);
+      },
+      immediate: true,
+    },
     studySessionId: "loadDocumentData",
     studyStepId: "loadDocumentData",
     annotations: {handler: "emitData", deep: true},

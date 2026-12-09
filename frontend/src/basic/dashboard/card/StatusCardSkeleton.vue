@@ -28,6 +28,7 @@ export default {
   );
   background-size: 300% 100%;
   animation: status-card-shimmer 1.6s ease-in-out infinite;
+  animation-play-state: var(--care-decor-state, running);
 }
 
 .status-card-skeleton--pill { width: 34%; height: 1.15rem; border-radius: var(--care-radius-pill); }
