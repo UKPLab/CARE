@@ -272,7 +272,7 @@ class AnnotationSocket extends Socket {
     /**
      * Updates the annotations in the database. If the provided annotation is a new annotation, it will be created
      * together with its main comment in the same transaction; otherwise only the tag and the deleted flag of the
-     * existing entry can change, and the annotation is no longer a draft.
+     * existing entry can change. A tag change keeps the draft state; saving or deleting the annotation ends the draft.
      * Also called by CommentSocket#updateComment, in its transaction, when the main comment of an annotation is saved or deleted.
      * The annotation is sent to everyone on the document only after the transaction commits, so a rolled back change is never shown.
      *
@@ -300,7 +300,11 @@ class AnnotationSocket extends Socket {
             }
 
             // Only these fields may change, so a client cannot move the annotation to another document, owner or session
-            const changes = {...pickObjectAttributeSubset(data, ['tagId', 'deleted']), draft: false};
+            const changes = pickObjectAttributeSubset(data, ['tagId', 'deleted']);
+            // A tag change alone keeps a draft a draft, so it stays in step with its unsaved main comment
+            if (!('tagId' in changes)) {
+                changes.draft = false;
+            }
             const newAnno = await this.models['annotation'].updateById(data.annotationId, changes, {transaction: options.transaction});
             options.transaction.afterCommit(async () => {
                 await this.emitDoc(newAnno.documentId, "annotationRefresh", newAnno);
