@@ -20,9 +20,14 @@
 
     <template v-else>
       <slot />
-      <BasicButton v-if="followLatest && !followingLatest" class="jump-to-latest" @click="scrollToBottom({force: true})">
-        {{ $t("ai.chat.jumpToLatest") }}
-      </BasicButton>
+      <BasicButton
+          v-if="followLatest && !followingLatest"
+          class="btn btn-sm btn-light border rounded-circle shadow-sm jump-to-latest"
+          icon="arrow-down-short"
+          :tooltip="$t('ai.chat.jumpToLatest')"
+          :aria-label="$t('ai.chat.jumpToLatest')"
+          @click="scrollToBottom({force: true})"
+      />
     </template>
   </div>
 </template>
@@ -43,9 +48,6 @@ import BasicLoading from "@/basic/Loading.vue";
 export default {
   name: "AiConversationBody",
   components: {BasicIcon, BasicButton, BasicLoading},
-  data() {
-    return {followingLatest: true};
-  },
   props: {
     followLatest: {
       type: Boolean,
@@ -77,6 +79,9 @@ export default {
       required: false,
       default: "",
     },
+  },
+  data() {
+    return {followingLatest: true};
   },
   methods: {
     /**

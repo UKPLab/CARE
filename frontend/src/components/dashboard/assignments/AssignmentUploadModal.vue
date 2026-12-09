@@ -25,19 +25,26 @@
 
     <!-- Step 2: Select user (admins without preselected user) or file upload (everyone else) -->
     <template #step-2>
-      <BasicTable
+      <SubmissionUserPicker
         v-if="canUploadForOthers && !userPreselected"
         v-model="selectedUser"
-        :columns="selectionTable"
-        :options="selectionTableOptions"
-        :data="users"
-        :max-table-height="400"
       />
       <BasicForm
         v-else
         v-model="files"
         :fields="fileFields"
       />
+      <!-- Admin replace only: emails are off unless explicitly ticked.
+           Separate form so the option is not sent as a file; mt-3 matches the form's g-3 field gap. -->
+      <div
+        v-if="showEmailOption"
+        class="mt-3"
+      >
+        <BasicForm
+          v-model="emailOptions"
+          :fields="emailOptionFields"
+        />
+      </div>
       <!--
         Declared here (and identically in step-3 below) inside the step's own slot content,
         not as a sibling of StepperModal, so it renders as a genuine descendant of the
@@ -62,7 +69,7 @@
 
 <script>
 import StepperModal from "@/basic/modal/StepperModal.vue";
-import BasicTable from "@/basic/Table.vue";
+import SubmissionUserPicker from "./SubmissionUserPicker.vue";
 import BasicForm from "@/basic/Form.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import { resolveApiMessage } from "@/assets/utils";
@@ -75,7 +82,7 @@ import { resolveApiMessage } from "@/assets/utils";
  */
 export default {
   name: "AssignmentUploadModal",
-  components: { BasicForm, BasicTable, StepperModal, ConfirmModal },
+  components: { BasicForm, SubmissionUserPicker, StepperModal, ConfirmModal },
   subscribeTable: ["user", "assignment", "configuration"],
   data() {
     return {
@@ -90,35 +97,38 @@ export default {
       assignmentId: null,
       replacementSubmissionId: null,
       userPreselected: false,
-      selectionTableOptions: {
-        striped: true,
-        hover: true,
-        bordered: false,
-        borderless: false,
-        small: false,
-        selectableRows: true,
-        scrollY: true,
-        scrollX: true,
-        singleSelect: true,
-        search: true,
+      emailOptions: {
+        sendNotificationEmails: null,
       },
     };
   },
   computed: {
-    selectionTable() {
+    isAdmin() {
+      return this.$store.getters["auth/isAdmin"];
+    },
+    showEmailOption() {
+      return this.isAdmin && this.replacementSubmissionId !== null;
+    },
+    emailOptionFields() {
       return [
-        { name: this.$t("dashboard.uploadModal.columns.id"), key: "id", sortable: true },
-        { name: this.$t("dashboard.uploadModal.columns.extId"), key: "extId", sortable: true },
-        { name: this.$t("dashboard.uploadModal.columns.firstName"), key: "firstName", sortable: true },
-        { name: this.$t("dashboard.uploadModal.columns.lastName"), key: "lastName", sortable: true },
-        { name: this.$t("dashboard.uploadModal.columns.userName"), key: "userName", sortable: true },
+        {
+          key: "sendNotificationEmails",
+          label: this.$t("assignments.dashboard.uploadModal.fields.sendNotificationEmails.label"),
+          help: this.$t("assignments.dashboard.uploadModal.fields.sendNotificationEmails.help"),
+          type: "checkbox",
+          selectionMode: "single",
+          options: [
+            {
+              label: this.$t("assignments.dashboard.uploadModal.fields.sendNotificationEmails.option"),
+              value: true,
+            },
+          ],
+          default: null,
+        },
       ];
     },
     canUploadForOthers() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.assignments.uploadForOthers");
-    },
-    users() {
-      return this.$store.getters["table/user/getAll"];
     },
     currentUserId() {
       return this.$store.getters["auth/getUserId"];
@@ -216,6 +226,7 @@ export default {
       this.assignmentId = assignmentId;
       this.replacementSubmissionId = isReplacement ? submission.id : null;
       this.userPreselected = false;
+      this.emailOptions = { sendNotificationEmails: null };
       this.submissionMeta = {
         name: submission?.name,
         description: submission?.description
@@ -327,6 +338,8 @@ export default {
         submissionId: this.replacementSubmissionId,
         name: (this.submissionMeta.name || "").trim() || null,
         description: (this.submissionMeta.description || "").trim() || null,
+        // Only read by the backend for admin replacements; unticked means no emails.
+        sendNotificationEmails: this.emailOptions.sendNotificationEmails === true,
         files: Object.keys(this.files).map((k) => ({
           content: this.files[k],
           fileName: this.files[k].name,
@@ -357,17 +370,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.form-field {
-  display: flex;
-  align-items: center;
-  margin: 25px 0;
-
-  .form-label {
-    flex-shrink: 0;
-    margin-bottom: 0;
-    margin-right: 0.5rem;
-  }
-}
-</style>

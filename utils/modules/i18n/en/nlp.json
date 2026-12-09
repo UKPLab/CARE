@@ -44,7 +44,6 @@
         "validationConfiguration": "Validation Configuration {id}"
     },
     "skillSelector": {
-        "selectNlpSkill": "Select NLP Skill:",
         "selectSkill": "Select Skill:"
     },
     "inputMap": {
@@ -66,6 +65,7 @@
             "editorFirstVersion": "<Editor> First Version (Workflow Step {step})",
             "editorCurrentVersion": "<Editor> Current Version (Workflow Step {step})",
             "assessmentResults": "<Assessment> Results (Workflow Step {step})",
+            "dialogueConversation": "<Dialogue> Conversation (Workflow Step {step})",
             "serviceOutput": "<Service {service}> {skill}_{output} (Workflow Step {step})"
         }
     },

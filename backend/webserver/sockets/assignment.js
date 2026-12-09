@@ -1169,6 +1169,30 @@ class AssignmentSocket extends Socket {
                     );
                 }
 
+                // Dialogue messages are not part of the document, so they are copied as its document data
+                if (sourceStudyStep.stepType === this.models['study_step'].stepTypes.STEP_TYPE_DIALOGUE) {
+                    const sourceSession = await this.models['study_session'].getById(
+                        studySession.id,
+                        { transaction: options.transaction }
+                    );
+                    if (!sourceSession) {
+                        throw new TranslatableError("errors.assignment.selectedNotResolved", {assignmentId: studySession.id});
+                    }
+                    const dialogue = await this.server.services['AIAssistantService'].buildDialogueCopy(
+                        sourceSession, sourceStudyStep, options
+                    );
+                    if (dialogue) {
+                        await this.models['document_data'].upsertData({
+                            userId: this.userId,
+                            documentId: duplicatedDocument.id,
+                            studySessionId: null,
+                            studyStepId: null,
+                            key: "dialogue_conversation",
+                            value: dialogue,
+                        }, { transaction: options.transaction });
+                    }
+                }
+
                     currentDocuments.push({
                         documentId: duplicatedDocument.id,
                         workflowStepId: Number(sourceWorkflowStepId),

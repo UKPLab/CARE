@@ -60,20 +60,21 @@ export default {
   subscribeTable: [
     { table: "assignment" },
   ],
+  inject: {
+    workflowSteps: { type: Array, required: false, default: () => [] },
+    bulk: { type: Boolean, required: false, default: true },
+  },
   props: {
-    workflowSteps: {
-      type: Array,
-      default: () => [],
-    },
-    bulk: {
-      type: Boolean,
-      default: true,
-    },
     modalValue: {
       type: Object,
       default: () => ({}),
     },
   },
+  emits: [
+    "update:modalValue",
+    "update:isWorkflowMappingComplete",
+    "update:isValid",
+  ],
   data() {
     return {
       targetWorkflowId: null,
@@ -127,8 +128,9 @@ export default {
       ) || [];
     },
     mappableWorkflowSteps() {
-      // Dialogue steps are created without copied sources.
-      return this.workflowSteps.filter(step => step.stepType !== 4);
+      // Dialogue steps are only mapped when the target workflow also has one.
+      const targetHasDialogue = this.targetWorkflowSteps.some(step => step.stepType === 4);
+      return this.workflowSteps.filter(step => step.stepType !== 4 || targetHasDialogue);
     },
     isWorkflowMappingComplete() {
       if (!this.targetWorkflowId || this.mappableWorkflowSteps.length === 0) return false;
@@ -196,6 +198,7 @@ export default {
       switch (stepType) {
         case 1: return this.$t("dashboard.study.annotator");
         case 2: return this.$t("dashboard.study.editor");
+        case 4: return this.$t("workflow.stepTypes.dialogue");
         default: return this.$t("common.unknown");
       }
     },

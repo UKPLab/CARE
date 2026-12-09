@@ -11,8 +11,10 @@ import {
   buildHookResultKey,
   buildServiceSkillKey,
   buildSkillResultKey,
+  DIALOGUE_CONVERSATION_KEY,
   getHookResultKeyCandidates,
 } from "@/assets/serviceDocumentDataKeys";
+import {buildDialogueAnswers} from "@/components/dialogue/dialogueMessages.js";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker;
 
@@ -20,52 +22,18 @@ export default {
   name: "NlpRequest",
   subscribeTable: ["configuration", "ai_hook"],
   inject: {
-    studyData: {
-      type: Array,
-      required: true,
-      default: () => [],
-    },
-    orderedStudySteps: {
-      type: Array,
-      required: true,
-      default: () => [],
-    },
-    studySessionId: {
-      type: Number,
-      required: true,
-    },
+    studyData: {type: Array, required: true, default: () => []},
+    orderedStudySteps: {type: Array, required: true, default: () => []},
+    studySessionId: {type: Number, required: true},
   },
   props: {
-    skill: {
-      type: String,
-      required: false,
-      default: ""
-    },
-    studyStepId: {
-      type: Number,
-      required: true,
-    },
-    inputs: {
-      type: Object,
-      required: true
-    },
-    name: {
-      type: String,
-      required: false,
-      default: ""
-    },
-    documentData: {
-      type: Object,
-      required: true,
-    },
-    documentId: {
-      type: Number,
-      required: true,
-    },
-    service: {
-      type: Object,
-      required: true,
-    }
+    skill: {type: String, default: ""},
+    studyStepId: {type: Number, required: true},
+    inputs: {type: Object, required: true},
+    name: {type: String, default: ""},
+    documentData: {type: Object, required: true},
+    documentId: {type: Number, required: true},
+    service: {type: Object, required: true}
   },
   emits: ["update:state", "update:data"],
   data() {
@@ -303,6 +271,10 @@ export default {
         case 'annotator':
         case 'editor':
           return this.buildPayloadFromStudyData(spec);
+        case 'dialogue':
+          // Only offered for the request's own Dialogue step, so its loaded data holds the copy
+          return this.documentData?.[DIALOGUE_CONVERSATION_KEY]
+            ? buildDialogueAnswers(this.documentData[DIALOGUE_CONVERSATION_KEY].messages) : null;
         default:
           return null;
       }

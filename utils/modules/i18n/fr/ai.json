@@ -165,7 +165,9 @@
             "model": "Modèle",
             "output": "Sortie",
             "review": "Vérification"
-        }
+        },
+        "outputMode": "Mode de sortie",
+        "priority": "Priorité"
     },
     "budgets": {
         "title": "Budget IA",
@@ -261,6 +263,37 @@
         "hookUpdated": "Fonction IA mise à jour",
         "hookCreated": "Fonction IA créée",
         "sharingUpdated": "Partage mis à jour : {resource}"
+    },
+    "chat": {
+        "contextNearLimit": "Cette conversation devient longue. Une nouvelle donne des réponses plus claires.",
+        "contextTooLong": "Cette conversation est trop longue pour continuer.",
+        "startNew": "Recommencer"
+    },
+    "dialogue": {
+        "instructions": "Instructions",
+        "generalInstructions": "Instructions générales",
+        "questionHelp": "Aide sur la question actuelle",
+        "complete": "Terminé",
+        "progress": "Question {current} sur {total}",
+        "loading": "Chargement du dialogue...",
+        "noQuestion": "Aucune question de dialogue disponible",
+        "progressLabel": "Progression du dialogue",
+        "answerPlaceholder": "Saisissez votre réponse...",
+        "answer": "Réponse au dialogue",
+        "skipQuestion": "Passer la question",
+        "skip": "Passer",
+        "submitAnswer": "Envoyer la réponse",
+        "yourAnswer": "Votre réponse",
+        "skipped": "Passée",
+        "followUpQuestion": "Question complémentaire",
+        "questionNumber": "Q{number}",
+        "question": "Question",
+        "notStarted": "La personne n'a pas commencé ce dialogue.",
+        "errors": {
+            "requestFailed": "Échec de la requête de dialogue",
+            "abortFailed": "Impossible d'arrêter la requête de dialogue",
+            "loadFailed": "Impossible de charger le dialogue"
+        }
     },
     "errors": {
         "updateCredential": "Impossible de mettre à jour l'identifiant d'accès",

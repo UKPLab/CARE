@@ -14,6 +14,8 @@ const {generateError} = require("../../utils/helper/generic.js");
 const TranslatableError = require("../../utils/TranslatableError");
 const i18n = require("../../utils/i18n.js");
 const {getEmailContent} = require("../../utils/helper/email.js");
+const documentQueue = require("../../utils/helper/queue.js");
+const {positiveInt} = require("../../utils/helper/positiveInt.js");
 
 const UPLOAD_PATH = `${__dirname}/../../../files`;
 
@@ -170,6 +172,10 @@ class DocumentSocket extends Socket {
         if (!(await this.hasAccess("frontend.dashboard.documents.upload"))) {
             throw new TranslatableError("errors.documents.noUploadAccess");
         }
+        // Only admins may upload a document for another user
+        if (data.userId && data.userId !== this.userId && !(await this.checkUserAccess(data.userId))) {
+            throw new TranslatableError("errors.documents.noUploadAccess");
+        }
         return this.addDocument(data, options);
     }
 
@@ -202,10 +208,6 @@ class DocumentSocket extends Socket {
         const fileType = data['name'].substring(data['name'].lastIndexOf(".")).toLowerCase();
         if (![".pdf", ".delta", ".json", ".zip"].includes(fileType)) {
             throw new TranslatableError("errors.file.invalidFileType");
-        }
-
-        if ((data['userid'] && data['userid'] !== this.userId) && !(await this.checkUserAccess(data['userId']))) {
-            throw new TranslatableError("errors.documents.noUploadAccess");
         }
 
         if (fileType === ".delta") {
@@ -586,6 +588,25 @@ class DocumentSocket extends Socket {
      *  Any of the underlying database operations (`getById`, `findAll`, `update`) fail.
      */
     async saveDocument(documentId) {
+        // closeDocument leaves undefined slots in openComponents, so the disconnect loop can pass undefined
+        if (!documentId) {
+            this.logger.error(`Document with ID ${documentId} not found.`);
+            return;
+        }
+        // One save per document at a time, in the same queue as the base document's edits (key as in editDocument).
+        // Two saves can no longer read the same drafts or write over each other's file.
+        // Never call this from a task that runs in that queue: it would wait for itself.
+        const key = `${documentId}-null-null`;
+        return documentQueue.enqueueDocumentTask(this.server.documentQueues, key, () => this.saveDocumentNow(documentId));
+    }
+
+    /**
+     * Merges the draft edits of a base document into its .delta file. Call it only through saveDocument.
+     *
+     * @param {number} documentId The ID of the document to save.
+     * @returns {Promise<void>}
+     */
+    async saveDocumentNow(documentId) {
         const doc = await this.models['document'].getById(documentId);
         if (!doc) {
             this.logger.error(`Document with ID ${documentId} not found.`);
@@ -1206,13 +1227,14 @@ class DocumentSocket extends Socket {
      * @param {number} data.validationConfigurationId - Configuration ID referring to the validation schema
       * @param {string|null} [data.name] - Optional submission name.
       * @param {string|null} [data.description] - Optional submission description.
+     * @param {boolean} [data.sendNotificationEmails] - Admin replacements only: send the upload emails (default false)
      * @param {Object} options - Additional configuration parameters
      * @param {Object} options.transaction - Sequelize DB transaction options
      * @returns {Promise<Array<T>>} - The result of the processed submission
      * @throws {Error} - If the upload fails, or if saving to server fails
      */
     async uploadSingleSubmission(data, options) {
-        const {files, userId, group, validationConfigurationId, projectId, assignmentId, submissionId, name, description} = data;
+        const {files, userId, group, validationConfigurationId, projectId, assignmentId, submissionId, name, description, sendNotificationEmails} = data;
         const transaction = options.transaction;
         try {
             const result = await this.validator.validateSubmissionFiles(files, validationConfigurationId);
@@ -1236,6 +1258,7 @@ class DocumentSocket extends Socket {
                         submissionId,
                         name,
                         description,
+                        sendNotificationEmails,
                     },
                     {transaction}
                 );
@@ -1374,6 +1397,7 @@ class DocumentSocket extends Socket {
     /**
      * Replace an existing assignment submission by creating a new one,
      * deleting the old one, and reconnecting submission chain pointers.
+     * Admins may replace even when the assignment is closed or past its deadline.
      *
      * @param {Object} data - The input data for the replacement
      * @param {Array<Object>} data.files - The new submission files to upload
@@ -1384,24 +1408,32 @@ class DocumentSocket extends Socket {
      * @param {number} data.submissionId - The ID of the existing submission to replace
      * @param {string|null} [data.name] - Optional submission name; falls back to the old submission's name
      * @param {string|null} [data.description] - Optional submission description; falls back to the old submission's description
+     * @param {boolean} [data.sendNotificationEmails] - Admins only: send the reupload emails (default false); non-admins always send
      * @param {Object} options - Additional configuration parameters
      * @param {Object} options.transaction - Sequelize DB transaction options
      * @returns {Promise<Object>} An object containing replacedSubmissionId and newSubmissionId
-     * @throws {Error} If the assignment or submission is not found, the user lacks permission, or a linked document is used in a study
+     * @throws {Error} If the assignment or submission is not found, the assignment is closed or past its deadline (non-admins only), the user lacks permission, or a linked document is used in a study
      */
     async replaceAssignmentSubmission(data, options) {
-        const {files, userId, group, validationConfigurationId, projectId, assignmentId, submissionId, name, description} = data;
+        const {files, userId, group, validationConfigurationId, projectId, assignmentId, submissionId, name, description, sendNotificationEmails} = data;
         const transaction = options.transaction;
+        const isAdmin = await this.isAdmin();
+        // Admin replacements send emails only when explicitly requested; others always send.
+        const shouldSendEmails = !isAdmin || sendNotificationEmails === true;
 
         const assignment = await this.models["assignment"].getById(assignmentId, {transaction});
         if (!assignment) {
             throw new TranslatableError( "errors.assignment.notFound", {assignmentId});
         }
 
-        this.models["assignment"].assertSubmissionChangesAllowed(
-            assignment,
-            "errors.documents.replaceAssignmentClosed"
-        );
+        // Admins may replace after the assignment is closed or past its deadline (e.g. to fix
+        // wrong files); the replace re-runs the submission.uploaded triggers.
+        if (!isAdmin) {
+            this.models["assignment"].assertSubmissionChangesAllowed(
+                assignment,
+                "errors.documents.replaceAssignmentClosed"
+            );
+        }
 
         const oldSubmission = await this.models["submission"].findOne({
             where: {
@@ -1472,8 +1504,6 @@ class DocumentSocket extends Socket {
             );
         }
 
-        await this.models["submission"].deleteById(oldSubmission.id, { force: true, transaction, individualHooks: true });
-
         for (const file of files) {
             await this.addDocument(
                 {
@@ -1488,19 +1518,25 @@ class DocumentSocket extends Socket {
             );
         }
 
+        // Delete the old submission last: its files are removed from disk immediately,
+        // so if adding the new files fails, the old files are still there.
+        await this.models["submission"].deleteById(oldSubmission.id, { force: true, transaction, individualHooks: true });
+
         // Schedule post-reupload work after commit without blocking the socket ack,
         // so the upload modal can close while email/triggers run in the background.
         transaction.afterCommit(() => {
             setImmediate(async () => {
-                try {
-                    await this.sendSubmissionUploadEmail({
-                        assignmentId: assignment.id,
-                        submissionId: newSubmission.id,
-                        submitterUserId: userId,
-                        eventType: "reupload",
-                    });
-                } catch (emailError) {
-                    this.server.logger.error("Failed to send submission reupload email:", emailError);
+                if (shouldSendEmails) {
+                    try {
+                        await this.sendSubmissionUploadEmail({
+                            assignmentId: assignment.id,
+                            submissionId: newSubmission.id,
+                            submitterUserId: userId,
+                            eventType: "reupload",
+                        });
+                    } catch (emailError) {
+                        this.server.logger.error("Failed to send submission reupload email:", emailError);
+                    }
                 }
 
                 try {
@@ -1665,51 +1701,157 @@ class DocumentSocket extends Socket {
 
 
     /**
+     * Parse and validate document, optional study session, and optional study step identifiers for document_data handlers.
+     *
+     * @param {Object} data Incoming socket payload.
+     * @param {number} data.documentId The ID of the associated document.
+     * @param {number|null} [data.studySessionId] Optional ID of the associated study session.
+     * @param {number|null} [data.studyStepId] Optional ID of the associated study step.
+     * @returns {{documentId: number, studySessionId: number|null, studyStepId: number|null}} Normalized identifiers.
+     * @throws {TranslatableError} When `documentId` is missing/invalid or optional IDs are not positive integers.
+     */
+    parseDocumentDataContext(data) {
+        const documentId = positiveInt(data?.documentId);
+        if (!documentId) {
+            throw new TranslatableError("errors.documents.idRequired");
+        }
+
+        const hasStudySessionId = data?.studySessionId !== null && data?.studySessionId !== undefined;
+        const studySessionId = hasStudySessionId ? positiveInt(data.studySessionId) : null;
+        if (hasStudySessionId && !studySessionId) {
+            throw new TranslatableError("errors.studies.studySession.notFound");
+        }
+
+        const hasStudyStepId = data?.studyStepId !== null && data?.studyStepId !== undefined;
+        const studyStepId = hasStudyStepId ? positiveInt(data.studyStepId) : null;
+        if (hasStudyStepId && !studyStepId) {
+            throw new TranslatableError("errors.templates.resolveContextStudyStepNotFound");
+        }
+
+        return {documentId, studySessionId, studyStepId};
+    }
+
+    /**
+     * Validate step existence, step-document match, and session-study consistency for document_data access.
+     *
+     * @param {Object} params Validation parameters.
+     * @param {number} params.documentId Normalized document ID.
+     * @param {Object|null} params.studySession Loaded study session record, or null.
+     * @param {number|null} params.studyStepId Normalized study step ID, or null.
+     * @param {boolean} [params.allowUnsteppedAnyDoc=false] Whether privileged callers may omit `studyStepId` for any accessible document.
+     * @param {Object} [params.queryOptions={}] Sequelize query options (e.g. transaction).
+     * @returns {Promise<void>} Resolves when the step/document/session relationship is valid.
+     * @throws {TranslatableError|Error} When the step is missing/deleted, mismatches the document or session study, or an unstepped session query targets an unrelated document.
+     */
+    async validateDocumentDataStep({documentId, studySession, studyStepId, allowUnsteppedAnyDoc = false, queryOptions = {}}) {
+        if (studyStepId !== null) {
+            const studyStep = await this.models["study_step"].getById(studyStepId, queryOptions);
+            if (!studyStep || studyStep.deleted) {
+                throw new TranslatableError("errors.templates.resolveContextStudyStepNotFound");
+            }
+            if (Number(studyStep.documentId) !== documentId) {
+                throw new TranslatableError("errors.templates.resolveContextStepDocumentMismatch");
+            }
+            if (studySession && Number(studyStep.studyId) !== Number(studySession.studyId)) {
+                throw new TranslatableError("errors.templates.resolveContextSessionStepMismatch");
+            }
+        } else if (studySession && !allowUnsteppedAnyDoc) {
+            const matchingStep = await this.models["study_step"].findByStudyAndDocument(
+                studySession.studyId,
+                documentId,
+                queryOptions
+            );
+            if (!matchingStep) {
+                throw generateError("ACCESS_DENIED", "errors.documents.noAccess");
+            }
+        }
+    }
+
+    /**
      * Retrieve document data for a particular document/study_session/study_step from the document_data table.
+     *
+     * Validates document access, session read permission (owner, study creator, assignment owner after
+     * study closure or session finish, full-study-access reviewer, or admin), and step-document-session consistency.
      *
      * @param {Object} data The data payload containing the retrieval parameters.
      * @param {number} data.documentId The ID of the associated document.
-     * @param {number} data.studySessionId The ID of the associated study session.
-     * @param {number} data.studyStepId The ID of the associated study step.
-     * @param {string} data.key The key for the data being retrieved (e.g., 'assessment_results').
-     * @param {Object} options Additional configuration for the operation.
-     * @param {Object} options.transaction A Sequelize DB transaction object to ensure atomicity.
-     * @returns {Promise<Object>} A promise that resolves with the retrieved `document_data` record object from the database.
+     * @param {number|null} [data.studySessionId] The ID of the associated study session.
+     * @param {number|null} [data.studyStepId] The ID of the associated study step.
+     * @param {string|null} [data.key] Optional key filter for the data being retrieved (e.g., 'assessment_results').
+     * @param {boolean} [data.partialMatch=false] Whether to match `key` by prefix.
+     * @param {Object} [options={}] Additional configuration for the operation.
+     * @param {Object} [options.transaction] A Sequelize DB transaction object to ensure atomicity.
+     * @returns {Promise<Object>} A promise that resolves with a key/value map of matching `document_data` rows.
+     * @throws {TranslatableError|Error} When input fields are invalid, referenced entities or files are missing, or the caller lacks read access.
      */
-    async getDocumentData(data, options) {
-        const docuemt = await this.validateDocument(data.documentId, 'id', true);
+    async getDocumentData(data, options = {}) {
+        const {documentId, studySessionId, studyStepId} = this.parseDocumentDataContext(data);
 
-        const whereClause = {
-            documentId: data.documentId,
-            deleted: false,
-            [Op.or]: [
-                {
-                    studySessionId: data.studySessionId,
-                    studyStepId: data.studyStepId
-                },
-                {
-                    studySessionId: null,
-                    studyStepId: null
-                }
-            ],
-        };
-
-        if (data.key) {
-            whereClause.key = data.partialMatch ? {[Op.like]: `${data.key}%`} : data.key;
+        if (data?.key !== undefined && data?.key !== null && data?.key !== "" && typeof data.key !== "string") {
+            throw new TranslatableError("errors.validation.requiredFieldMissing", {fieldKey: "key"}, "VALIDATION_ERROR");
         }
 
-        const documentData = await this.models['document_data'].findAll({
-            where: whereClause,
-            order: [['updatedAt', 'DESC']],
-            raw: true,
-            transaction: options && options.transaction
+        await this.validateDocument(documentId, "id", true);
+
+        const isAdmin = await this.isAdmin();
+        const hasFullStudyAccess = isAdmin || await this.hasAccess("frontend.dashboard.studies.fullAccess");
+        const queryOptions = options.transaction ? {transaction: options.transaction} : {};
+
+        let studySession = null;
+        if (studySessionId !== null) {
+            studySession = await this.models["study_session"].getById(studySessionId, queryOptions);
+            if (!studySession || studySession.deleted) {
+                throw new TranslatableError("errors.studies.studySession.notFound");
+            }
+            const isSessionOwner = Number(studySession.userId) === Number(this.userId);
+            if (!isSessionOwner && !hasFullStudyAccess) {
+                const study = await this.models["study"].getById(studySession.studyId, queryOptions);
+                const isStudyCreator = Boolean(
+                    study &&
+                    !study.deleted &&
+                    (study.createdByUserId != null
+                        ? Number(study.createdByUserId) === Number(this.userId)
+                        : Number(study.userId) === Number(this.userId))
+                );
+                // Assignment owners (students) may read TA session reviews only after closure or session finish.
+                const isAssignmentOwnerAfterReview = Boolean(
+                    study &&
+                    !study.deleted &&
+                    study.createdByUserId != null &&
+                    Number(study.userId) === Number(this.userId) &&
+                    (study.closed != null || studySession.end != null)
+                );
+                if (!isStudyCreator && !isAssignmentOwnerAfterReview) {
+                    throw generateError("ACCESS_DENIED", "errors.ai.sessionAccessDenied");
+                }
+            }
+        } else if (!hasFullStudyAccess) {
+            throw generateError("ACCESS_DENIED", "errors.documents.noAccess");
+        }
+
+        await this.validateDocumentDataStep({
+            documentId,
+            studySession,
+            studyStepId,
+            allowUnsteppedAnyDoc: hasFullStudyAccess,
+            queryOptions,
         });
+
+        const documentData = await this.models["document_data"].findForContext(
+            {
+                documentId,
+                studySessionId,
+                studyStepId,
+                key: data?.key || null,
+                partialMatch: Boolean(data?.partialMatch),
+            },
+            queryOptions
+        );
 
         return documentData.reduce((acc, item) => {
             acc[item.key] = item.value;
             return acc;
         }, {});
-
     }
 
     /**
@@ -1938,28 +2080,91 @@ class DocumentSocket extends Socket {
     /**
      * Save additional document data for a particular document/study_session/study_step like the nlpResults, links etc., to the document_data table.
      *
+     * Validates document access, session ownership (or admin for document-level / cross-session writes),
+     * step-document-session consistency, and row ownership before upserting.
+     *
      * @param {Object} data The data payload to be saved.
      * @param {number} data.documentId The ID of the associated document.
-     * @param {number} data.studySessionId The ID of the associated study session.
-     * @param {number} data.studyStepId The ID of the associated study step.
+     * @param {number|null} [data.studySessionId] The ID of the associated study session.
+     * @param {number|null} [data.studyStepId] The ID of the associated study step.
      * @param {string} data.key The key for the data being stored (e.g., 'nlpResults').
      * @param {any} data.value The value to be stored, which can be any serializable type.
-     * @param {Object} options Additional configuration for the operation.
-     * @param {Object} options.transaction A Sequelize DB transaction object to ensure atomicity.
-     * @returns {Promise<Object>} A promise that resolves with the upserted `document_data` record object from the database.
+     * @param {Object} [options={}] Additional configuration for the operation.
+     * @param {Object} [options.transaction] A Sequelize DB transaction object to ensure atomicity.
+     * @returns {Promise<[Object, boolean|null]>} A promise that resolves with the upserted `document_data` record and created flag.
+     * @throws {TranslatableError|Error} When input fields are invalid, referenced entities are missing/deleted/mismatched, or the caller lacks document, session, or row-overwrite permission.
      */
-    async saveData(data, options) {
+    async saveData(data, options = {}) {
+        const {documentId, studySessionId, studyStepId} = this.parseDocumentDataContext(data);
 
-        let documentData = await this.models['document_data'].upsertData({
+        const key = typeof data?.key === "string" ? data.key : "";
+        if (!key.trim()) {
+            throw new TranslatableError("errors.validation.requiredFieldMissing", {fieldKey: "key"}, "VALIDATION_ERROR");
+        }
+
+        await this.validateDocument(documentId, "id", false);
+
+        const isAdmin = await this.isAdmin();
+        const queryOptions = options.transaction ? {transaction: options.transaction} : {};
+
+        let studySession = null;
+        if (studySessionId !== null) {
+            studySession = await this.models["study_session"].getById(studySessionId, queryOptions);
+            if (!studySession || studySession.deleted) {
+                throw new TranslatableError("errors.studies.studySession.notFound");
+            }
+            const isSessionOwner = Number(studySession.userId) === Number(this.userId);
+            if (!isSessionOwner && !isAdmin) {
+                throw generateError("ACCESS_DENIED", "errors.ai.sessionAccessDenied");
+            }
+        } else if (!isAdmin) {
+            // Document-level rows hold shared preprocessing/pre-grade outputs; non-admins must not write or pre-poison them even on documents they own.
+            throw generateError("ACCESS_DENIED", "errors.documents.noAccess");
+        }
+
+        await this.validateDocumentDataStep({
+            documentId,
+            studySession,
+            studyStepId,
+            allowUnsteppedAnyDoc: isAdmin,
+            queryOptions,
+        });
+
+        // conflict_key excludes deleted, so match all rows on the key tuple to avoid reviving/overwriting another user's row.
+        const existingRow = await this.models["document_data"].findByConflictTuple(
+            {
+                documentId,
+                studySessionId,
+                studyStepId,
+                key,
+            },
+            queryOptions
+        );
+
+        if (existingRow && existingRow.userId != null && Number(existingRow.userId) !== Number(this.userId)) {
+            // studySessionCopy duplicates rows with the source reviewer's userId; let the copy's owner edit it.
+            const isDuplicatedOwnSession = Boolean(
+                studySession &&
+                studySession.parentStudySessionId != null &&
+                Number(studySession.userId) === Number(this.userId)
+            );
+            if (!isAdmin && !isDuplicatedOwnSession) {
+                throw new TranslatableError(
+                    "errors.permission.cannotUpdateOtherUserTable",
+                    {dataTable: "document_data"},
+                    "ACCESS_DENIED"
+                );
+            }
+        }
+
+        return await this.models["document_data"].upsertData({
             userId: this.userId,
-            documentId: data.documentId,
-            studySessionId: data.studySessionId,
-            studyStepId: data.studyStepId,
-            key: data.key,
-            value: data.value
+            documentId,
+            studySessionId,
+            studyStepId,
+            key,
+            value: data.value,
         }, options);
-
-        return documentData;
     }
 
     init() {

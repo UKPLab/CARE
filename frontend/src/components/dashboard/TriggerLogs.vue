@@ -1,16 +1,33 @@
 <template>
-  <Card :title="$t('triggers.logs.title')">
-    <template #body>
-      <BasicTable
-        :columns="columns"
-        :data="logs"
-        :options="tableOptions"
-        :buttons="buttons"
-        :max-table-height="'65vh'"
-        @action="onAction"
+  <DashboardListPage
+    :title="$t('triggers.logs.title')"
+    :columns="columns"
+    :data="logs"
+    :buttons="buttons"
+    :table-options="tableOptions"
+    @action="onAction"
+  >
+    <template #headerActions>
+      <BasicButton
+        class="btn-secondary btn-sm"
+        :title="$t('triggers.logs.manage.button')"
+        :text="$t('triggers.logs.manage.button')"
+        icon="gear-fill"
+        @click="openManageLogs"
       />
     </template>
-  </Card>
+  </DashboardListPage>
+
+  <ManageTriggerLogsModal
+    ref="manageLogsModal"
+    :logs="logs"
+    :status-maps="statusMaps"
+  />
+
+  <TriggerLogHistoryModal
+    ref="historyModal"
+    :status-maps="statusMaps"
+  />
 
   <BasicModal
     ref="errorModal"
@@ -34,33 +51,40 @@
 </template>
 
 <script>
-import Card from "@/basic/dashboard/card/Card.vue";
-import BasicTable from "@/basic/Table.vue";
+import DashboardListPage from "@/basic/dashboard/ListPage.vue";
+import { dashboardRowButton } from "@/basic/dashboard/actions.js";
+import { withSearch } from "@/basic/dashboard/constants.js";
+import BasicButton from "@/basic/Button.vue";
 import BasicModal from "@/basic/Modal.vue";
 import BasicForm from "@/basic/Form.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import Loading from "@/basic/Loading.vue";
-import { resolveApiMessage, translateMaybeKey } from "@/assets/utils";
+import ManageTriggerLogsModal from "./triggers/ManageTriggerLogsModal.vue";
+import TriggerLogHistoryModal from "./triggers/TriggerLogHistoryModal.vue";
+import {
+  compareLogsNewestFirst,
+  enrichTriggerLogRow,
+  resolveStoredTriggerError,
+} from "./triggers/triggerLogHelpers.js";
+import { resolveApiMessage } from "@/assets/utils";
 
 export default {
   name: "DashboardTriggerLogs",
-  subscribeTable: ["trigger_queue", "trigger"],
+  subscribeTable: ["trigger_queue", "trigger", "assignment", "user"],
   components: {
-    Card,
-    BasicTable,
+    DashboardListPage,
+    BasicButton,
     BasicModal,
     BasicForm,
     ConfirmModal,
     Loading,
+    ManageTriggerLogsModal,
+    TriggerLogHistoryModal,
   },
   data() {
     return {
-      tableOptions: {
-        striped: true,
-        hover: true,
-        pagination: 10,
-      },
       errorFormData: null,
+      tableOptions: withSearch(),
     };
   },
   computed: {
@@ -75,13 +99,11 @@ export default {
     },
     manageActions() {
       return [
-        {
-          icon: "x-circle",
+        dashboardRowButton("x-circle", {
           title: this.$t("triggers.actions.cancel"),
           action: "cancel",
           handler: "confirmCancel",
           socketEvent: "triggerQueueCancel",
-          options: { iconOnly: true, specifiers: { "btn-outline-warning": true } },
           filter: [{ key: "canCancel", value: true }],
           confirm: {
             title: this.$t("triggers.confirm.cancelTitle"),
@@ -89,25 +111,21 @@ export default {
           },
           successToast: { title: this.$t("triggers.messages.cancelledTitle"), message: this.$t("triggers.messages.cancelled") },
           errorToast: { title: this.$t("triggers.errors.cancelTitle") },
-        },
-        {
-          icon: "arrow-repeat",
+        }, "warning"),
+        dashboardRowButton("arrow-repeat", {
           title: this.$t("triggers.actions.retry"),
           action: "retry",
           handler: "socketCallback",
           socketEvent: "triggerQueueRetry",
-          options: { iconOnly: true, specifiers: { "btn-outline-primary": true } },
           filter: [{ key: "canRetry", value: true }],
           successToast: { title: this.$t("triggers.messages.retryQueuedTitle"), message: this.$t("triggers.messages.retryQueued") },
           errorToast: { title: this.$t("triggers.errors.retryTitle") },
-        },
-        {
-          icon: "arrow-repeat",
+        }),
+        dashboardRowButton("arrow-repeat", {
           title: this.$t("triggers.actions.rerun"),
           action: "rerun",
           handler: "confirmSocket",
           socketEvent: "triggerQueueRerun",
-          options: { iconOnly: true, specifiers: { "btn-outline-primary": true } },
           filter: [{ key: "canRerun", value: true }],
           confirm: {
             title: this.$t("triggers.confirm.rerunTitle"),
@@ -115,17 +133,21 @@ export default {
           },
           successToast: { title: this.$t("triggers.messages.rerunQueuedTitle"), message: this.$t("triggers.messages.rerunQueued") },
           errorToast: { title: this.$t("triggers.errors.rerunTitle") },
-        },
-        {
-          icon: "exclamation-triangle",
+        }),
+        dashboardRowButton("exclamation-triangle", {
           title: this.$t("triggers.actions.viewError"),
           action: "viewError",
           handler: "errorModal",
           socketEvent: "triggerQueueGetDetails",
-          options: { iconOnly: true, specifiers: { "btn-outline-danger": true } },
           filter: [{ key: "hasError", value: true }],
           modal: "error",
-        },
+          errorToast: { title: this.$t("triggers.errors.detailsTitle") },
+        }, "danger"),
+        dashboardRowButton("clock-history", {
+          title: this.$t("triggers.actions.viewHistory"),
+          action: "viewHistory",
+          handler: "historyModal",
+        }),
       ];
     },
     errorModalTitle() {
@@ -151,25 +173,23 @@ export default {
     statusFilterOptions() {
       return this.queueStatuses.map((s) => ({ key: s.value, name: s.label }));
     },
+    assignmentFilterOptions() {
+      const names = new Set(this.logs.map((r) => r.assignmentName).filter((n) => n && n !== "-"));
+      return [...names].sort((a, b) => a.localeCompare(b)).map((name) => ({ key: name, name }));
+    },
     columns() {
+      const statusTypeOptions = {
+        keyMapping: this.statusMaps.keyMapping,
+        classMapping: this.statusMaps.classMapping,
+      };
       return [
         { name: this.$t("triggers.common.trigger"), key: "triggerName" },
-        { name: this.$t("triggers.common.status"), key: "status", type: "badge", badgeFrom: "statuses" },
+        { name: this.$t("triggers.logs.assignment"), key: "assignmentName", filter: this.assignmentFilterOptions },
+        { name: this.$t("triggers.logs.user"), key: "userDisplay" },
+        { name: this.$t("triggers.common.status"), key: "status", type: "badge", filter: this.statusFilterOptions, typeOptions: statusTypeOptions },
         { name: this.$t("triggers.logs.attempts"), key: "attemptCount" },
         { name: this.$t("triggers.logs.started"), key: "startedAt", type: "datetime" },
-      ].map((col) => {
-        if (col.type === "badge" && col.badgeFrom === "statuses") {
-          return {
-            ...col,
-            filter: this.statusFilterOptions,
-            typeOptions: {
-              keyMapping: this.statusMaps.keyMapping,
-              classMapping: this.statusMaps.classMapping,
-            },
-          };
-        }
-        return { ...col };
-      });
+      ];
     },
     buttons() {
       return this.manageActions.map(
@@ -185,29 +205,36 @@ export default {
           .filter((t) => !t.deleted)
           .map((t) => [t.id, t])
       );
-      return this.$store.getters["table/trigger_queue/getAll"].map((item) =>
-        this.enrichLogRow(item, triggersById)
+      const assignmentsById = Object.fromEntries(
+        this.$store.getters["table/assignment/getAll"].map((a) => [a.id, a])
       );
+      const usersById = Object.fromEntries(
+        this.$store.getters["table/user/getAll"].map((u) => [u.id, u])
+      );
+      const lookups = {
+        triggersById,
+        assignmentsById,
+        usersById,
+        flagByValue: this.statusMaps.flagByValue,
+        deletedTriggerLabel: this.$t("triggers.logs.deletedTrigger"),
+      };
+      return this.$store.getters["table/trigger_queue/getAll"]
+        .map((item) => enrichTriggerLogRow(item, lookups))
+        .sort(compareLogsNewestFirst);
     },
   },
   methods: {
-    enrichLogRow(item, triggersById) {
-      const { flagByValue } = this.statusMaps;
-      const row = { ...item };
-      const trigger = triggersById[item.triggerId];
-      row.triggerName = trigger ? trigger.name : this.$t("triggers.logs.deletedTrigger");
-
-      const statusFlags = flagByValue[item.status] || [];
-      row.canRetry = statusFlags.includes("canRetry");
-      row.canRerun = statusFlags.includes("canRerun");
-      row.hasError = statusFlags.includes("hasError") || !!item.errorMessage;
-      row.canCancel = statusFlags.includes("canCancel");
-
-      return row;
+    openManageLogs() {
+      this.$refs.manageLogsModal.open();
     },
     onAction(data) {
       const row = data.params;
       const actionDef = this.manageActionsByAction[data.action];
+
+      if (actionDef.handler === "historyModal") {
+        this.$refs.historyModal.open(row);
+        return;
+      }
 
       if (actionDef.handler === "errorModal") {
         this.errorFormData = null;
@@ -217,7 +244,7 @@ export default {
             const d = res.data;
             this.errorFormData = {
               summary: `${(!d.trigger?.deleted && d.trigger?.name) || this.$t("triggers.logs.deletedTrigger")} - ${this.statusMaps.keyMapping[d.item.status] || d.item.status}`,
-              errorMessage: this.resolveStoredError(d.item.errorMessage),
+              errorMessage: resolveStoredTriggerError(d.item.errorMessage, this.$t("triggers.logs.noErrorMessage")),
             };
           } else {
             this.$refs.errorModal.close();
@@ -257,16 +284,6 @@ export default {
     },
     toast(title, message, variant) {
       this.eventBus.emit("toast", { title, message: message || this.$t("triggers.errors.unknown"), variant });
-    },
-    resolveStoredError(value) {
-      if (!value) return this.$t("triggers.logs.noErrorMessage");
-      try {
-        const parsed = JSON.parse(value);
-        if (parsed?.key) return resolveApiMessage(parsed);
-      } catch (_error) {
-        // Legacy trigger failures are stored as plain text or an i18n key.
-      }
-      return translateMaybeKey(value);
     },
   },
 };
