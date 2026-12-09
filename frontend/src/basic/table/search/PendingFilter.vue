@@ -16,6 +16,7 @@
 
 import { OPERATOR_LABELS, OPERATOR_HINTS, DATE_OPERATOR_HINTS, keyLabel, operatorsFor, PENDING_TOKEN_PATTERN } from "../searchTokens.js";
 import LoadIcon from "@/basic/Icon.vue";
+import { draftListText } from "./listDraft.js";
 
 export default {
 name:"TableSearchPendingFilter",
@@ -42,10 +43,13 @@ abandonPendingToDraft() {
     },
 writePendingIntoDraft(caret) {
       const key = this.controller.pending.key;
-      const text = this.controller.pending.operator
+      const prefix = this.controller.pending.operator
         ? `${key}:${this.controller.pending.operator}`
         : keyLabel(this.controller.schema, key);
-      const leftover = this.controller.draft.trim();
+      // A list being typed goes back as `key:%[a, b]`, so it is still read as one filter.
+      const list = this.controller.listMode ? draftListText(this.controller.draft) : "";
+      const leftover = list ? "" : this.controller.draft.trim();
+      const text = list ? `${prefix}${list}` : prefix;
       this.controller.skipDraftPromote = true;
       this.resetPending();
       this.controller.draft = leftover ? `${text} ${leftover}` : text;
@@ -102,6 +106,7 @@ revivePendingFromDraft() {
       const ops = operatorsFor(this.controller.schema, key);
       if (!ops.includes(operator)) return false;
       this.controller.pending = {key, operator};
+      this.controller.listMode = false;
       this.controller.stage = "value";
       this.controller.draft = trimmed.slice(first.length).trimStart();
       this.controller.suggestionsOpen = true;
@@ -111,6 +116,7 @@ revivePendingFromDraft() {
     },
 resetPending() {
       this.controller.pending = {key: null, operator: null};
+      this.controller.listMode = false;
       this.controller.stage = "key";
       this.controller.highlight = -1;
       this.controller.hoverIndex = -1;

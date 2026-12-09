@@ -7,7 +7,8 @@
       >
         <li
           v-for="(suggestion, index) in suggestions"
-          :key="controller.stage + '_' + suggestion.value"
+          :key="controller.stage + '_' + suggestion.type + '_' + suggestion.value"
+          :class="{'token-suggestion-extra-first': suggestion.extraFirst}"
         >
           <button
             :class="{
@@ -19,9 +20,26 @@
             @mousedown.prevent="pickSuggestion(suggestion)"
             @mouseenter="onSuggestionHover(index)"
           >
-            <span :class="{'token-suggestion-symbol': suggestion.type === 'operator'}">{{ suggestion.label }}</span>
             <span
-              v-if="suggestion.hint"
+              v-if="suggestion.icon"
+              class="token-suggestion-extra"
+            >
+              <LoadIcon
+                :icon-name="suggestion.icon"
+                :size="13"
+              />
+              {{ suggestion.label }}
+            </span>
+            <span
+              v-else
+              :class="{'token-suggestion-symbol': suggestion.type === 'operator'}"
+            >{{ suggestion.label }}</span>
+            <span
+              v-if="suggestion.syntax"
+              class="token-suggestion-symbol token-suggestion-syntax"
+            >{{ suggestion.syntax }}</span>
+            <span
+              v-else-if="suggestion.hint"
               class="token-suggestion-hint"
             >{{ suggestion.hint }}</span>
           </button>
@@ -72,9 +90,13 @@
 import {
   OPERATOR_HINTS,
   DATE_OPERATOR_HINTS,
+  acceptsEmpty,
   canMergeInto,
+  listAcceptsEmpty,
+  listOperatorFor,
   defaultOperator,
   keyLabel,
+  coerceValue,
   mergedValues,
   operatorsFor,
   optionsFor,
@@ -83,6 +105,8 @@ import {
 } from "../searchTokens.js";
 import DatetimePicker from "@/basic/form/DatetimePicker.vue";
 import BasicButton from "@/basic/Button.vue";
+import LoadIcon from "@/basic/Icon.vue";
+import { draftListItems } from "./listDraft.js";
 function localIsoDate(date) {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
@@ -91,7 +115,7 @@ function pad2(value) {
 }
 export default {
 name:"TableSearchSuggestionsMenu",
-components:{DatetimePicker, BasicButton},
+components:{DatetimePicker, BasicButton, LoadIcon},
 inject:{controller:{from:"tableSearchController"}},
 computed:{
 suggestions() {
@@ -110,13 +134,7 @@ suggestions() {
           }));
       }
       if (this.controller.stage === "value" && this.controller.pending.key) {
-        // Values the column's chip already has are not offered again.
-        const existing = this.controller.tokens.find((token) => token.key === this.controller.pending.key);
-        const taken = existing ? mergedValues(this.controller.schema, existing).map((item) => String(item)) : [];
-        return optionsFor(this.controller.schema, this.controller.pending.key, this.controller.$t.bind(this.controller))
-          .filter((option) => !taken.includes(String(option.value)))
-          .filter((option) => this.matchesDraft(option.label))
-          .map((option) => ({type: "value", value: option.value, label: option.label}));
+        return [...this.valueSuggestions, ...this.extraSuggestions];
       }
       // A column with a chip comes back when another value would be merged into that chip.
       return Object.keys(this.controller.schema)
@@ -129,6 +147,64 @@ suggestions() {
           label: keyLabel(this.controller.schema, key),
           hint: token ? this.controller.$t("common.searchAddValue") : "",
         }));
+    },
+/** Picked values of the column (enum / boolean), filtered by what is typed. */
+valueSuggestions() {
+      const {schema, pending, listMode} = this.controller;
+      const t = this.controller.$t.bind(this.controller);
+      // Values the column's chip already has are not offered again.
+      const existing = this.controller.tokens.find((token) => token.key === pending.key);
+      const taken = existing ? mergedValues(schema, existing).map((item) => String(item)) : [];
+      // In a list, values already typed are not offered again either, and only the item being
+      // typed (after the last comma) filters the menu.
+      const {done, current} = listMode ? draftListItems(this.controller.draft) : {done: [], current: null};
+      const typed = done.map((item) => item.toLowerCase());
+      return optionsFor(schema, pending.key, t)
+        .filter((option) => !taken.includes(String(option.value)))
+        .filter((option) => !typed.includes(String(option.label).toLowerCase())
+          && !typed.includes(String(option.value).toLowerCase()))
+        .filter((option) => this.matchesDraft(option.label, current))
+        .map((option) => ({type: "value", value: option.value, label: option.label}));
+    },
+/**
+ * "Empty" and "Select multiple" below the values, so it is visible that a filter can match rows
+ * without a value or several values. Typing narrows them out of the way.
+ */
+extraSuggestions() {
+      const {schema, pending, listMode, draft} = this.controller;
+      const t = this.controller.$t.bind(this.controller);
+      const operator = pending.operator || defaultOperator(schema, pending.key);
+      const extras = [];
+      const empty = {
+        type: "empty",
+        value: "null",
+        icon: "slash-circle",
+        label: t("common.searchEmptyValue"),
+        hint: t("common.searchEmptyHint"),
+      };
+      if (listMode) {
+        const {done, current} = draftListItems(draft);
+        const hasEmpty = done.some((item) => /^null$/i.test(item));
+        if (!hasEmpty && listAcceptsEmpty(operator) && acceptsEmpty(schema, pending.key, operator)
+          && this.matchesDraft(empty.label, current)) {
+          extras.push(empty);
+        }
+      } else {
+        const typed = draft.trim();
+        if (!typed && acceptsEmpty(schema, pending.key, operator)) extras.push(empty);
+        if (listOperatorFor(schema, pending.key, operator)) {
+          extras.push({
+            type: "multiple",
+            value: "list",
+            icon: "list-ul",
+            label: t("common.searchSelectMultiple"),
+            syntax: "[a, b]",
+          });
+        }
+      }
+      // A thin line separates them from the values above.
+      if (extras.length > 0 && this.valueSuggestions.length > 0) extras[0] = {...extras[0], extraFirst: true};
+      return extras;
     },
 showDatePicker() {
       return this.controller.stage === "value"
@@ -183,8 +259,13 @@ showDatePicker(open) {
       }
     }},
 methods:{
-matchesDraft(label) {
-      const needle = this.controller.draft.trim().toLowerCase();
+/**
+ * @param {string} label
+ * @param {string|null} [text] text to match instead of the whole draft (the item being typed in a list)
+ * @returns {boolean}
+ */
+matchesDraft(label, text = null) {
+      const needle = (text ?? this.controller.draft).trim().toLowerCase();
       if (!needle) return true;
       return String(label).toLowerCase().includes(needle);
     },
@@ -196,6 +277,37 @@ onFormDatePicked(iso) {
       }
       if (!iso) return;
       this.controller.commitPending(localIsoDate(new Date(iso)));
+      this.controller.highlight = -1;
+      this.controller.hoverIndex = -1;
+      this.controller.suggestionsOpen = true;
+      this.controller.focusDraft("end");
+    },
+/**
+ * "Select multiple": the draft becomes the first items of a list shown in [ ]. `=` on a plain
+ * column turns into "is any of" (listOperatorFor), which the pending chip then says.
+ */
+startList() {
+      const {schema, pending} = this.controller;
+      const operator = pending.operator || defaultOperator(schema, pending.key);
+      const listOperator = listOperatorFor(schema, pending.key, operator);
+      if (!listOperator) return;
+      pending.operator = listOperator;
+      this.controller.listMode = true;
+      const typed = this.controller.draft.trim().replace(/,\s*$/, "");
+      this.controller.draft = typed ? `${typed}, ` : "";
+      this.controller.highlight = -1;
+      this.controller.hoverIndex = -1;
+      this.controller.suggestionsOpen = true;
+      this.controller.focusDraft("end");
+    },
+/**
+ * Put a picked value in place of the item being typed and start the next one.
+ * @param {string} text
+ * @returns {void}
+ */
+appendListItem(text) {
+      const {done} = draftListItems(this.controller.draft);
+      this.controller.draft = `${[...done, text].join(", ")}, `;
       this.controller.highlight = -1;
       this.controller.hoverIndex = -1;
       this.controller.suggestionsOpen = true;
@@ -263,6 +375,7 @@ scrollHighlightIntoView() {
 pickSuggestion(suggestion) {
       if (suggestion.type === "key") {
         this.controller.pending = {key: suggestion.value, operator: null};
+        this.controller.listMode = false;
         this.controller.draft = "";
         const operators = operatorsFor(this.controller.schema, suggestion.value);
         if (operators.length === 1) {
@@ -271,6 +384,24 @@ pickSuggestion(suggestion) {
         } else {
           this.controller.stage = "operator";
         }
+      } else if (suggestion.type === "multiple") {
+        this.startList();
+        return;
+      } else if (suggestion.type === "empty") {
+        if (this.controller.listMode) {
+          this.appendListItem("null");
+          return;
+        }
+        // `null` on a list operator reads as [null]: "is empty" / "is not empty".
+        const operator = this.controller.pending.operator
+          || defaultOperator(this.controller.schema, this.controller.pending.key);
+        this.controller.commitPending(coerceValue(
+          this.controller.schema, this.controller.pending.key, "null",
+          this.controller.$t.bind(this.controller), operator,
+        ));
+      } else if (suggestion.type === "value" && this.controller.listMode) {
+        this.appendListItem(suggestion.label);
+        return;
       } else if (suggestion.type === "operator") {
         this.controller.pending.operator = suggestion.value;
         this.controller.stage = "value";
@@ -405,6 +536,34 @@ pickSuggestion(suggestion) {
   color: var(--care-primary);
   background: color-mix(in srgb, var(--care-primary) 12%, transparent);
   border-radius: var(--care-radius-sm);
+}
+
+/* "Empty" / "Select multiple": below the values, quieter than them */
+.token-suggestion-extra-first {
+  margin-top: 0.25rem !important;
+  padding-top: 0.25rem !important;
+  border-top: 1px solid var(--bs-border-color-translucent);
+}
+
+.token-suggestion-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 400;
+  color: var(--bs-secondary-color);
+}
+
+.token-suggestions .dropdown-item:hover .token-suggestion-extra,
+.token-suggestions .dropdown-item.hovered .token-suggestion-extra,
+.token-suggestions .dropdown-item.keyboard-focus .token-suggestion-extra {
+  color: var(--bs-emphasis-color);
+}
+
+.token-suggestion-syntax {
+  margin-left: auto;
+  min-width: 0;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
 .token-suggestion-hint {

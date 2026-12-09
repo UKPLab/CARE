@@ -1,5 +1,19 @@
 <template>
-<span class="token-compose">
+<span
+        class="token-compose"
+        :class="{'token-compose-list': controller.listMode}"
+      >
+        <span
+          v-if="controller.listMode"
+          class="token-bracket"
+          :class="{'token-bracket-invalid': listInvalid}"
+          aria-hidden="true"
+        >[</span>
+        <!-- Always wrapped, so switching to a list does not recreate the input and drop focus. -->
+        <span
+          class="token-autosize"
+          :data-value="autosizeText"
+        >
         <input
           :ref="el => controller.setSearchRef('input',el)"
           v-model="draftValue"
@@ -7,6 +21,7 @@
           aria-describedby="search-addon1"
           aria-label="table-search"
           class="token-input"
+          size="1"
           type="text"
           @focus="onFocus"
           @blur="onDraftBlur"
@@ -19,18 +34,40 @@
           @keydown.delete="onBackspace"
           @paste="onPaste"
         />
+        </span>
+        <span
+          v-if="controller.listMode"
+          class="token-bracket"
+          :class="{'token-bracket-invalid': listInvalid}"
+          aria-hidden="true"
+        >]</span>
       </span>
 </template>
 <script>
 
-import { coerceValue, defaultOperator, needsTypedValue, parseQuery, unquote } from "../searchTokens.js";
+import { coerceValue, defaultOperator, listOperatorFor, needsTypedValue, parseQuery, unquote } from "../searchTokens.js";
+import { draftListText } from "./listDraft.js";
 
 export default {
 name:"TableSearchDraftInput",
 components:{},
 inject:{controller:{from:"tableSearchController"}},
 computed:{
+/** The typed list does not fit the column (e.g. a word in a number list): brackets turn red. */
+/** In a list the input is as wide as its text, so the closing ] follows what is typed. */
+autosizeText() {
+      if (!this.controller.listMode) return "";
+      return this.controller.draft || this.inputPlaceholder;
+    },
+listInvalid() {
+      if (!this.controller.listMode) return false;
+      const text = draftListText(this.controller.draft);
+      return !!text && this.listValue(text) === null;
+    },
 inputPlaceholder() {
+      if (this.controller.listMode) {
+        return this.controller.$t("common.searchListPlaceholder");
+      }
       // A picked operator on a typed-value key (Sessions ≥ …) is not a filter until a value arrives.
       // Plain words for what to type; no list syntax ([1,2], null). Several values: "is any of"
       // with commas, or add the column again.
@@ -52,6 +89,7 @@ inputPlaceholder() {
       return this.controller.hasSchema ? this.controller.$t("common.searchOrFilter") : (this.controller.placeholder || this.controller.$t("common.typeToFilter"));
     }, draftValue:{get(){return this.controller.draft;},set(value){this.controller.setDraft(value);}}},
 watch:{"controller.draft": function() {
+      if (this.onListKeys()) return;
       if (this.controller.tryResolvePendingOperator()) return;
       // A typed value becomes a chip on Enter
       this.controller.tryPromoteDraftKey();
@@ -90,7 +128,44 @@ onEnter() {
       }
       this.commitDraft();
     },
+/**
+ * `[` typed first in the value starts a list, `]` at its end finishes it.
+ * @returns {boolean} true when the draft was taken over
+ */
+onListKeys() {
+      const {schema, pending, stage, listMode, draft} = this.controller;
+      if (stage !== "value" || !pending.key) return false;
+      if (!listMode && draft === "[") {
+        const operator = pending.operator || defaultOperator(schema, pending.key);
+        if (!listOperatorFor(schema, pending.key, operator)) return false;
+        this.controller.startList();
+        return true;
+      }
+      if (listMode && /\]\s*$/.test(draft)) {
+        this.commitDraft();
+        return true;
+      }
+      return false;
+    },
+/**
+ * @param {string} text list text (`[a, b]`)
+ * @returns {Array|null} null when it does not fit the column
+ */
+listValue(text) {
+      const {schema, pending} = this.controller;
+      return coerceValue(
+        schema, pending.key, text, this.controller.$t.bind(this.controller),
+        pending.operator || defaultOperator(schema, pending.key),
+      );
+    },
 commitDraft() {
+      if (this.controller.pending.key && this.controller.listMode) {
+        // Nothing typed yet, or a list that does not fit: keep it open so it can be fixed.
+        const text = draftListText(this.controller.draft);
+        const value = text ? this.listValue(text) : null;
+        if (value !== null) this.commitPending(value);
+        return;
+      }
       if (this.controller.pending.key && this.controller.stage === "operator") {
         this.controller.tryResolvePendingOperator(true);
         return;
@@ -132,6 +207,11 @@ commitPending(value) {
     },
 onBackspace() {
       if (this.controller.draft !== "") return;
+      // An empty list: leave the list first, the filter stays.
+      if (this.controller.listMode) {
+        this.controller.listMode = false;
+        return;
+      }
       // Outside a raw zone there is nothing to edit character by character — drop the whole filter.
       if (this.controller.pending.key) {
         this.controller.resetPending();
@@ -188,9 +268,60 @@ absorbTokens() {
   align-items: center;
   align-self: stretch;
 }
-.token-input {
+/* List of values: [ ] in the theme accent around the input, like the operator symbols. */
+.token-bracket {
+  flex: none;
+  padding: 0 0.2rem;
+  font-family: var(--bs-font-monospace);
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--care-primary);
+  user-select: none;
+  transition: color var(--care-dur-fast, 0.15s) var(--care-ease, ease);
+}
+
+.token-bracket-invalid {
+  color: var(--bs-danger);
+}
+
+/* Input and an invisible copy of its text share one grid cell: the cell, and with it the input,
+   grows with the text. Only in a list; otherwise the input fills the rest of the field. */
+.token-autosize {
   flex: 1 1 auto;
   min-width: 0;
+  display: inline-grid;
+  align-items: center;
+}
+
+.token-compose-list .token-autosize {
+  flex: 0 1 auto;
+}
+
+.token-autosize::after {
+  display: none;
+}
+
+.token-compose-list .token-autosize::after {
+  content: attr(data-value) " ";
+  display: block;
+  grid-area: 1 / 1;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  white-space: pre;
+  font: inherit;
+}
+
+/* An input is ~20 characters wide by default; in a list the hidden text copy sets the width. */
+.token-compose-list .token-input {
+  width: 0;
+  min-width: 100%;
+}
+
+.token-input {
+  grid-area: 1 / 1;
+  min-width: 1ch;
   width: 100%;
   border: 0;
   padding: 0;
