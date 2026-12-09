@@ -28,7 +28,8 @@
     "cancel": "Abbrechen",
     "retry": "Erneut versuchen",
     "rerun": "Erneut ausführen",
-    "viewError": "Fehlermeldung anzeigen"
+    "viewError": "Fehlermeldung anzeigen",
+    "viewHistory": "Versuchsverlauf"
   },
   "status": {
     "enabled": "Aktiviert",
@@ -49,11 +50,51 @@
   },
   "logs": {
     "title": "Trigger-Protokolle",
+    "assignment": "Zuweisung",
+    "user": "Benutzer",
     "attempts": "Versuche",
     "started": "Gestartet",
     "errorMessageTitle": "Fehlermeldung",
     "deletedTrigger": "<Gelöschter Trigger>",
-    "noErrorMessage": "Es wurde keine Fehlermeldung aufgezeichnet."
+    "noErrorMessage": "Es wurde keine Fehlermeldung aufgezeichnet.",
+    "history": {
+      "title": "Versuchsverlauf",
+      "attempt": "Versuch",
+      "completed": "Abgeschlossen",
+      "empty": "Noch keine Ausführungsversuche aufgezeichnet."
+    },
+    "manage": {
+      "button": "Protokolle verwalten",
+      "title": "Trigger-Protokolle verwalten",
+      "selectAction": "Aktion auswählen",
+      "selectActionPlaceholder": "Aktion auswählen...",
+      "selectLogs": "Protokolle auswählen",
+      "confirm": "Bestätigen",
+      "confirmCancel": "Abbrechen bestätigen",
+      "confirmRetry": "Neuen Versuch bestätigen",
+      "confirmRerun": "Erneute Ausführung bestätigen",
+      "noSharedAction": "Diese Protokolle haben keine gemeinsame Aktion. Passen Sie die Auswahl an, um fortzufahren.",
+      "modes": {
+        "cancel": "Ausstehende / laufende Protokolle abbrechen",
+        "retry": "Fehlgeschlagene / abgebrochene Protokolle erneut versuchen",
+        "rerun": "Abgeschlossene Protokolle erneut ausführen"
+      },
+      "noError": "Kein Fehler",
+      "selectedLogs": "Ausgewählte Protokolle",
+      "cancelledTitle": "Protokolle abgebrochen",
+      "cancelledMessage": "{count} Trigger-Protokoll(e) abgebrochen.",
+      "cancelFinishedTitle": "Abbrechen abgeschlossen",
+      "noneCancelled": "Keine Trigger-Protokolle wurden abgebrochen.",
+      "retriedTitle": "Neue Versuche vorgemerkt",
+      "retriedMessage": "{count} Trigger-Protokoll(e) für einen neuen Versuch vorgemerkt.",
+      "retryFinishedTitle": "Neuer Versuch abgeschlossen",
+      "noneRetried": "Keine Trigger-Protokolle wurden erneut versucht.",
+      "rerunTitle": "Erneute Ausführungen vorgemerkt",
+      "rerunMessage": "{count} Trigger-Protokoll(e) zur erneuten Ausführung vorgemerkt.",
+      "rerunFinishedTitle": "Erneute Ausführung abgeschlossen",
+      "noneRerun": "Keine Trigger-Protokolle wurden erneut ausgeführt.",
+      "partialMessage": "{count} von {total} Trigger-Protokollen verarbeitet, {failed} fehlgeschlagen."
+    }
   },
   "editor": {
     "editTitle": "Trigger bearbeiten",
@@ -137,6 +178,7 @@
     "cancelTitle": "Abbrechen fehlgeschlagen",
     "retryTitle": "Neuer Versuch fehlgeschlagen",
     "rerunTitle": "Erneute Ausführung fehlgeschlagen",
+    "detailsTitle": "Details konnten nicht geladen werden",
     "details": "Details der Trigger-Ausführung konnten nicht geladen werden",
     "action": "Die Trigger-Aktion ist fehlgeschlagen",
     "unknown": "Unbekannter Fehler"

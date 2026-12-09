@@ -3,6 +3,7 @@ files/*.pdf
 files/*.delta
 files/*.json
 files/*.zip
+files/problem_reports/
 !files/8852a746-360e-4c31-add2-4d1c75bfb96d.pdf
 
 # database dumps
@@ -19,6 +20,7 @@ logs/
 # ignore build files
 dist/
 frontend/node_modules
+frontend/coverage
 node_modules
 package-lock.json
 version.json
@@ -54,3 +56,8 @@ email-mappings.py
 gitleaks-clean.sh
 .mailmap
 .DS_Store
+
+# local AI skill installations
+/.agents/
+/.claude/
+/skills-lock.json

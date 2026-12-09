@@ -513,6 +513,7 @@
         "cancelInvalidStatus": "Seuls les éléments de file d'attente en attente ou en cours peuvent être annulés.",
         "noLongerCancellable": "L'élément de file d'attente ne peut plus être annulé.",
         "runningCannotRetry": "Un élément de file d'attente en cours ne peut pas être relancé.",
+        "invalidBulkAction": "L'action groupée demandée pour les rapports de déclencheurs n'est pas prise en charge.",
         "executionTimedOut": "L'exécution du déclencheur a expiré.",
         "email": {
             "unsupportedRecipient": "Le destinataire d'e-mail « {recipient} » n'est pas pris en charge.",
@@ -691,5 +692,22 @@
         "importAnnotationsNotSupported": "L'importation des annotations PDF n'est disponible que lors du téléversement dans le tableau de bord, qui lit le texte du PDF dans le navigateur.",
         "tagSetProjectNotSupported": "Un ensemble de tags est toujours placé dans votre projet actuel, comme dans le tableau de bord ; projectId ne peut donc pas être défini.",
         "invalidStudyDescription": "La description doit être au format de l'éditeur : un objet avec une liste « ops » dont chaque entrée a un « insert » (texte ou objet), tel que GET le renvoie. Le texte brut n'est pas accepté."
+    },
+    "problemReport": {
+    "detailsExpired": "Les informations collectées ont expiré. Vérifiez les informations actualisées et envoyez à nouveau.",
+        "problemTypeRequired": "Sélectionnez au moins un type de problème.",
+        "descriptionRequired": "Décrivez ce qui s'est passé.",
+        "descriptionTooLong": "La description peut contenir au maximum {max} caractères.",
+        "invalidAttachment": "Une pièce jointe n'a pas pu être lue.",
+        "tooManyAttachments": "Vous pouvez joindre au maximum {max} fichiers.",
+        "attachmentTooLarge": "Chaque pièce jointe peut faire au maximum {maxMb} Mo.",
+        "attachmentsTooLarge": "L'ensemble des pièces jointes peut faire au maximum {maxMb} Mo.",
+        "unsupportedAttachmentType": "Ce type de fichier n'est pas autorisé. Joignez l'un des formats d'image ou de vidéo autorisés.",
+        "attachmentsDisabled": "Les pièces jointes sont désactivées pour les signalements de problème.",
+        "invalidRequest": "Le signalement n'a pas pu être envoyé. Rechargez la page et réessayez.",
+        "rateLimited": "Vous pouvez envoyer au maximum {max} signalements par heure. Veuillez réessayer plus tard.",
+        "noAccess": "Seuls les administrateurs peuvent consulter les signalements de problème.",
+        "attachmentNotFound": "La pièce jointe est introuvable.",
+        "disabled": "Les signalements de problème sont désactivés."
     }
 }

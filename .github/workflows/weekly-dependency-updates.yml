@@ -19,6 +19,7 @@ env:
     backend
     utils/modules/editor-delta-conversion
     utils/modules/assessment-score
+    utils/modules/placeholder-tokens
 
 jobs:
   # Minor + patch only. Always open a PR when those bumps exist.
@@ -36,6 +37,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Pin npm version
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
 
       - name: Update minor and patch versions
         run: |
@@ -72,6 +76,7 @@ jobs:
             - `backend`
             - `utils/modules/editor-delta-conversion`
             - `utils/modules/assessment-score`
+            - `utils/modules/placeholder-tokens`
 
             Includes non-breaking `npm audit fix` patches. Remaining audit
             findings (those that need a major bump) do not block this PR.
@@ -101,6 +106,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Pin npm version
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
 
       - name: Update major versions only
         run: |
@@ -155,6 +163,7 @@ jobs:
             - `backend`
             - `utils/modules/editor-delta-conversion`
             - `utils/modules/assessment-score`
+            - `utils/modules/placeholder-tokens`
 
             Major upgrades can break APIs and behaviour. Use this PR as a checklist:
 

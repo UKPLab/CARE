@@ -464,14 +464,10 @@ module.exports = (sequelize, DataTypes) => {
             const roleIds = updatedRoleRows.map((row) => row.userRoleId);
 
             // individualHooks so this update is queued on transaction.changes (for roles below).
-            await User.update(
-                {rolesUpdatedAt: new Date()},
-                {
-                    where: {id: userId},
-                    individualHooks: true,
-                    transaction: options.transaction,
-                }
-            );
+            await User.touchRolesUpdatedAt([userId], {
+                individualHooks: true,
+                transaction: options.transaction,
+            });
 
             if (options.transaction && Array.isArray(options.transaction.changes)) {
                 for (const entry of options.transaction.changes) {
@@ -480,14 +476,24 @@ module.exports = (sequelize, DataTypes) => {
                     }
                 }
             }
+        }
 
-            // Role rows live on user_role_matching; User.findAll (via getAll) is cached.
-            // Clear after commit so the next dashboard load cannot serve a pre-commit cache entry.
-            options.transaction.afterCommit(() => {
-                if (User.cache) {
-                    User.cache.clear();
-                }
-            });
+        /**
+         * Sets rolesUpdatedAt for the given users, so their cached permissions are loaded again.
+         * The user cache is cleared after the transaction commits, or right away without a transaction.
+         *
+         * @param {number[]} userIds IDs of the users whose roles changed
+         * @param {Object} [options] Options passed on to User.update (e.g. transaction, individualHooks)
+         * @returns {Promise<void>}
+         */
+        static async touchRolesUpdatedAt(userIds, options = {}) {
+            await User.update({rolesUpdatedAt: new Date()}, {...options, where: {id: userIds}});
+            const clearCache = () => User.cache?.clear();
+            if (options.transaction) {
+                options.transaction.afterCommit(clearCache);
+            } else {
+                clearCache();
+            }
         }
 
         /**
@@ -790,6 +796,44 @@ module.exports = (sequelize, DataTypes) => {
         }
     }
 
+    /**
+     * Collect stored problem report attachment metadata before DB ON DELETE CASCADE removes the rows.
+     *
+     * @param {number|number[]} userIds User id(s) being destroyed
+     * @param {import("sequelize").Transaction} [transaction]
+     * @returns {Promise<Object[]>}
+     */
+    async function collectProblemReportAttachments(userIds, transaction) {
+        const reportModel = sequelize.models.problem_report;
+        if (!reportModel) return [];
+        const reports = await reportModel.findAll({
+            where: {userId: userIds},
+            attributes: ["attachments"],
+            raw: true,
+            transaction,
+        });
+        return reports.flatMap((row) => row.attachments || []);
+    }
+
+    /**
+     * Remove collected problem report attachment files after commit (or immediately outside a transaction).
+     *
+     * @param {Object[]|undefined} attachments Collected attachment metadata
+     * @param {Object} [options] Sequelize destroy options
+     * @returns {Promise<void>}
+     */
+    async function scheduleProblemReportAttachmentCleanup(attachments, options) {
+        if (!attachments || attachments.length === 0) return;
+        const reportModel = sequelize.models.problem_report;
+        if (!reportModel) return;
+        const cleanup = () => reportModel.deleteAttachmentFiles(attachments);
+        if (options?.transaction) {
+            options.transaction.afterCommit(cleanup);
+        } else {
+            await cleanup();
+        }
+    }
+
     // NOTE: unique fields (email, userName, extId, orcidId, samlNameId) are unique
     // only among non-deleted users, via a partial unique index, not a plain
     // `unique: true` here. After adding a new unique column (and its migration
@@ -864,6 +908,35 @@ module.exports = (sequelize, DataTypes) => {
                             {where: {userId: user.id, deleted: false}, transaction}
                         );
                     }
+                },
+                // Problem reports cascade-delete at the DB level; collect their files before
+                // the rows disappear and remove them once the delete commits.
+                beforeDestroy: async (user, options) => {
+                    user._pendingProblemReportAttachments = await collectProblemReportAttachments(user.id, options.transaction);
+                },
+                afterDestroy: async (user, options) => {
+                    const attachments = user._pendingProblemReportAttachments;
+                    delete user._pendingProblemReportAttachments;
+                    await scheduleProblemReportAttachmentCleanup(attachments, options);
+                },
+                beforeBulkDestroy: async (options) => {
+                    if (options?.individualHooks) return;
+                    const users = await User.findAll({
+                        where: options.where,
+                        attributes: ["id"],
+                        raw: true,
+                        transaction: options.transaction,
+                    });
+                    const userIds = users.map((u) => u.id);
+                    options._pendingProblemReportAttachments = userIds.length > 0
+                        ? await collectProblemReportAttachments(userIds, options.transaction)
+                        : [];
+                },
+                afterBulkDestroy: async (options) => {
+                    if (options?.individualHooks) return;
+                    const attachments = options?._pendingProblemReportAttachments;
+                    if (options) delete options._pendingProblemReportAttachments;
+                    await scheduleProblemReportAttachmentCleanup(attachments, options);
                 },
             },
             indexes: [

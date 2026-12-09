@@ -276,7 +276,7 @@ def create_app():
 
             worker = threading.Thread(target=run_async_completion, daemon=True)
             worker.start()
-            wait_timeout_ms = timeout_ms if timeout_ms else 120000
+            wait_timeout_ms = timeout_ms if timeout_ms else 300000
             wait_timeout_seconds = max(1, int(wait_timeout_ms) / 1000) + 5
             completed = request_state["done"].wait(wait_timeout_seconds)
             if not completed:

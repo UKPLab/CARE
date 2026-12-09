@@ -1344,6 +1344,8 @@ Email Notification on Submission Upload
        receive a notification email.
      - I can disable this notification per assignment using the **Notify on Submission
        Upload** toggle when creating or editing the assignment.
+     - When an admin replaces a submission, the notification is only sent if the admin ticks
+       **Notify on Re-Upload** in the replace dialog (unticked by default).
      - An admin can configure the email template used for submission notifications via the
        platform settings.
 
@@ -1970,6 +1972,36 @@ Replace Document File from Admin Tools
 
 -----
 
+Replace Submission After Assignment Close
+-----------------------------------------
+
+.. container:: user-story
+
+   :Story:
+     As an **Admin**, I want to replace a student's submission even after the assignment is
+     closed or past its deadline, so that I can correct wrong files and have the LLM
+     pre-calculation run again on the new files.
+
+   :Acceptance:
+     - In **Inspect submissions**, the **Replace** action is shown to admins on closed and
+       past-deadline assignments.
+     - Replacing creates a new submission with the uploaded files and removes the old one,
+       like a normal replace.
+     - After the replace, the ``submission.uploaded`` triggers (e.g. AI preprocessing) run
+       again for the new submission.
+     - The replace dialog has a **Notify on Re-Upload** checkbox, unticked by default. The
+       re-upload emails are only sent when I tick it.
+
+     **Negative cases:**
+
+     - When I am not an admin, I cannot replace a submission on a closed or past-deadline
+       assignment, and I do not see the checkbox.
+     - The **Delete** action stays hidden and blocked on closed and past-deadline
+       assignments, also for admins.
+     - When a submission's documents are used in a study, I cannot replace it.
+
+-----
+
 Export User Statistics
 -----------------------
 
@@ -2338,3 +2370,51 @@ Debug NLP Skills
    }
    </style>
 
+
+
+Problem reporting
+~~~~~~~~~~~~~~~~~
+
+Submit a private problem report
+-------------------------------
+
+.. container:: user-story
+
+   :Story:
+     As a participant, I want to describe a problem and attach evidence so that
+     administrators can investigate it with the relevant technical context.
+
+   :Acceptance:
+     When reporting is enabled, a floating bottom-right button, shown on every
+     signed-in page, opens an accessible translated form. Problem type and description are required. Blocked status, frequency
+     and image/video attachments are optional. The reporter can inspect captured
+     details and edit answers before submitting. Unsupported or oversized files
+     are rejected. Failed submissions keep the draft, retries do not duplicate
+     reports, and disabling the feature hides the action and rejects submissions.
+     Activity requires statistics consent; passwords, tokens and document content
+     are excluded from automatically collected details.
+
+   :Settings:
+     ``problemReport.enabled`` and the form, attachment, diagnostic and activity
+     settings documented in :doc:`../../for_researchers/basics`.
+
+Read and export private reports
+-------------------------------
+
+.. container:: user-story
+
+   :Story:
+     As an administrator, I want to inspect, export and delete problem reports
+     with their attachments so that I can trace evidence back to the original
+     report and remove personal data when no longer needed.
+
+   :Acceptance:
+     Only administrators can list reports, download attachments or delete
+     reports. Deleting a report permanently removes the database row and its
+     stored attachment files; destroying a user also cleans up attachment files
+     for cascaded reports. Export creates
+     one ZIP with one CSV and all attachments. Each CSV attachment path matches
+     exactly one file in the ZIP, including duplicate original filenames. The
+     download extension matches the detected type. New submissions during export
+     do not shift pages or omit older reports. Any failed attachment download
+     prevents an incomplete archive from being saved.
