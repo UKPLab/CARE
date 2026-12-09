@@ -66,11 +66,20 @@
         </template>
         <!-- v-else stays off the v-for. Sharing them made the first real row throw nextSibling. -->
         <template v-else>
+          <!-- Per-row state as plain values: a change re-renders only the rows whose value changed
+               (see TableRow.vue, "Performance") -->
           <TableRow
             v-for="(r, rowIndex) in controller.tableData"
             :key="r.__sid || r.id"
             :row="r"
             :row-index="rowIndex"
+            :selected="controller.selectableRows && controller.isRowSelected(r)"
+            :deleting="controller.isDeletingRow(r.id)"
+            :placeholder="controller.isPlaceholderRow(r.id)"
+            :updated="controller.isUpdatedRow(r.id)"
+            :entering="controller.isEnteringRow(r.id)"
+            :entering-bottom="controller.isEnteringBottomRow(r.id)"
+            :stripe-odd="controller.isInfiniteMode && (controller.infiniteSliceStart + rowIndex) % 2 === 1"
           />
         </template>
         <tr v-if="controller.isInfiniteMode && controller.bottomSpacerHeight > 0">

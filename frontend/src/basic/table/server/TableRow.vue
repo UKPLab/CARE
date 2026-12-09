@@ -2,12 +2,12 @@
   <tr
     data-row="1"
     :class="{
-      'row-stripe-odd': controller.isInfiniteMode && (controller.infiniteSliceStart + rowIndex) % 2 === 1,
-      'row-deleting': controller.isDeletingRow(row.id),
+      'row-stripe-odd': stripeOdd,
+      'row-deleting': deleting,
       'row-placeholder': isInactive,
-      'row-updated': controller.isUpdatedRow(row.id),
-      'row-entering': controller.isEnteringRow(row.id),
-      'row-entering-bottom': controller.isEnteringBottomRow(row.id),
+      'row-updated': updated,
+      'row-entering': entering,
+      'row-entering-bottom': enteringBottom,
     }"
     @click="isInactive ? null : controller.selectRow(row)"
   >
@@ -19,7 +19,7 @@
         <input
           class="form-check-input pointer"
           type="checkbox"
-          :checked="controller.isRowSelected(row)"
+          :checked="selected"
           @change="controller.selectRow(row)"
         />
       </div>
@@ -82,6 +82,11 @@ import CellScrolling from "./CellScrolling.vue";
 /**
  * One loaded (or skeleton) row of BackendTable: selection checkbox, cells and row buttons.
  * State and actions stay on the BackendTable instance injected as `controller`.
+ *
+ * Performance: the row's own state (selected, deleting, updated, entering, placeholder, stripe) comes
+ * in as props, worked out per row by TableBody. The table keeps that state in lists shared by all rows;
+ * read here through the controller, a change of one row (a ticked checkbox, a delta highlight, a scroll
+ * step in "All" mode) would re-render every row. As props, only the row whose value changed re-renders.
  */
 export default {
   name: "BackendTableRow",
@@ -90,11 +95,19 @@ export default {
   props: {
     row: { type: Object, required: true },
     rowIndex: { type: Number, required: true },
+    selected: { type: Boolean, default: false },
+    deleting: { type: Boolean, default: false },
+    placeholder: { type: Boolean, default: false },
+    updated: { type: Boolean, default: false },
+    entering: { type: Boolean, default: false },
+    enteringBottom: { type: Boolean, default: false },
+    /** Odd row of the zebra in "All" mode (counted from the first loaded row, not the slice) */
+    stripeOdd: { type: Boolean, default: false },
   },
   computed: {
     /** Skeleton or frozen placeholder: not clickable until real data takes its place. */
     isInactive() {
-      return !!this.row.__skeleton || this.controller.isPlaceholderRow(this.row.id);
+      return !!this.row.__skeleton || this.placeholder;
     },
     buttons() {
       return this.controller.rowButtons(this.row);
