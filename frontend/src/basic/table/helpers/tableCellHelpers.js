@@ -143,6 +143,11 @@ matchesColumnFilter(row, key, filter) {
       }
       if (!filter?.operator) return true;
 
+      // List cell (`student, user`, schema `list: true`): `!=` x means x is not in it at all.
+      if (entry.list && !Array.isArray(filter.value) && filter.operator === "!=") {
+        return matchesTokenList(value, "!=", [filter.value]);
+      }
+
       if (Array.isArray(filter.value)) {
         if (entry.type === "date") {
           const days = filter.value.map((item) => String(item || "").slice(0, 10)).filter(Boolean);
