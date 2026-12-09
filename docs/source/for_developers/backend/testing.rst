@@ -21,6 +21,8 @@ Tests run sequentially. Authentication and socket tests start server instances;
 database-only tests use the database directly. Server instances must use different
 ports.
 
+The migrations remove the default admin, so ``make test`` runs with ``DEV_SKIP_WIZARD=true`` and the server creates the admin from ``ADMIN_EMAIL`` / ``ADMIN_PWD``.
+
 Problem report coverage
 -----------------------
 

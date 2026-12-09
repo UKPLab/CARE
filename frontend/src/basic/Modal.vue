@@ -32,8 +32,11 @@
  * @props props: Object Props for statistics (socket emit stats with data)
  * @props name: Name of the modal (for statistics)
  * @props scrollableBody: Boolean Make the body a flex column so a fixed header (e.g. a stepper) can stay put while only the body content scrolls
+ * @props closeGuard: Function Called on every close attempt (Escape, backdrop click, close button, hide()); while it returns true
+ *   the modal stays open and emits close-requested instead, so the parent can ask before calling close() again
  * @emits show: Event triggered on show
  * @emits hide: Event triggered on hide
+ * @emits close-requested: Event triggered when the close button is clicked, or when the closeGuard blocks a close
  * @slot title: Title of the modal
  * @slot body: Body of the modal
  * @slot footer: Footer of the modal
@@ -88,7 +91,8 @@ export default {
       type: String,
       required: true
     },
-    scrollableBody: {type: Boolean, default: false}
+    scrollableBody: {type: Boolean, default: false},
+    closeGuard: {type: Function, default: null}
   },
   emits: ['show', 'hide', 'close-requested'],
   data() {
@@ -131,7 +135,8 @@ export default {
   mounted() {
     this.modal = new Modal(this.$refs.Modal);
     this.$refs.Modal.addEventListener('show.bs.modal', this.transitionStartEvent);
-    this.$refs.Modal.addEventListener('hide.bs.modal', this.transitionStartEvent);
+    this.$refs.Modal.addEventListener('hide.bs.modal', this.hideStartEvent);
+    this.$refs.Modal.addEventListener('hidePrevented.bs.modal', this.hidePreventedEvent);
     this.$refs.Modal.addEventListener('hidden.bs.modal', this.hideEvent);
     this.$refs.Modal.addEventListener('shown.bs.modal', this.showEvent);
 
@@ -146,7 +151,8 @@ export default {
     }
     if (this.$refs.Modal) {
       this.$refs.Modal.removeEventListener('show.bs.modal', this.transitionStartEvent);
-      this.$refs.Modal.removeEventListener('hide.bs.modal', this.transitionStartEvent);
+      this.$refs.Modal.removeEventListener('hide.bs.modal', this.hideStartEvent);
+      this.$refs.Modal.removeEventListener('hidePrevented.bs.modal', this.hidePreventedEvent);
       this.$refs.Modal.removeEventListener('hidden.bs.modal', this.hideEvent);
       this.$refs.Modal.removeEventListener('shown.bs.modal', this.showEvent);
     }
@@ -184,6 +190,39 @@ export default {
      */
     transitionStartEvent(event) {
       this.pendingTransition = event.type.split('.')[0];
+    },
+    /**
+     * Handles the start of a close. Blocks it while the closeGuard returns true and emits close-requested instead.
+     * Bootstrap closes on Escape without going through hide(), so the parent modal is resumed here as well.
+     *
+     * @param {Event} event The hide.bs.modal event
+     */
+    hideStartEvent(event) {
+      if (event.target !== this.$refs.Modal) {
+        return;
+      }
+      if (this.closeGuard && this.closeGuard()) {
+        event.preventDefault();
+        this.$emit('close-requested');
+        return;
+      }
+      this.transitionStartEvent(event);
+      this.resumeParentModal();
+    },
+    /**
+     * Handles a click on the static backdrop, or Escape with the keyboard disabled.
+     * While the closeGuard returns true, emits close-requested instead of shaking the modal.
+     *
+     * @param {Event} event The hidePrevented.bs.modal event
+     */
+    hidePreventedEvent(event) {
+      if (event.target !== this.$refs.Modal) {
+        return;
+      }
+      if (this.closeGuard && this.closeGuard()) {
+        event.preventDefault();
+        this.$emit('close-requested');
+      }
     },
     /**
      * Disposes the Bootstrap modal of the unmounting component.
@@ -233,6 +272,16 @@ export default {
       }
       this.$emit('hide');
       this.logHide();
+      this.parentModal?.focusAfterChild();
+    },
+    /**
+     * Moves the focus back into this modal after a nested modal closed, so Escape reaches this modal again.
+     * Bootstrap leaves the focus on the body when the nested modal is hidden.
+     */
+    focusAfterChild() {
+      if (this.isShown && !this.pendingTransition && !this.suspendedByChild && this.$refs.Modal) {
+        this.$refs.Modal.focus();
+      }
     },
     /**
      * Logs that the modal was hidden, if the user accepted statistics.

@@ -62,6 +62,7 @@ UTILS_MODULES_UPTODATE := \
 	utils/modules/placeholder-tokens/node_modules/.uptodate
 
 .PHONY: test
+test: DEV_SKIP_WIZARD=true
 # Run the "pretest" hook (test DB reset) by name: ignore-scripts=true in .npmrc stops npm from running it automatically.
 test: backend/node_modules/.uptodate $(UTILS_MODULES_UPTODATE)
 	cd backend && npm run pretest && npm run test

@@ -576,6 +576,52 @@
             }
         }
     },
+    "apiTokens": {
+        "title": "API keys",
+        "createTooltip": "Create API key",
+        "createTitle": "Create API key",
+        "nameLabel": "Name",
+        "secretLabel": "Secret",
+        "rightsLabel": "Rights",
+        "rightsHelp": "The key can do only what you tick here, and never more than your own account. Start with the smallest set the script needs.",
+        "presetLabel": "Start from",
+        "presetNone": "Nothing selected",
+        "presetAll": "All my rights",
+        "presetRole": "Role: {role}",
+        "rightsSelected": "{count} of {total} rights selected",
+        "rightName": "Right",
+        "rightDescription": "What it allows",
+        "rightsRequired": "Select at least one right.",
+        "expiryLabel": "Expires",
+        "expiryNever": "Never",
+        "expiryDays": "In {days} days",
+        "expiryHelp": "After this date the key stops working and a new one must be created.",
+        "secretOnceWarning": "Copy this secret now. CARE will not show it again.",
+        "showSecret": "Show secret",
+        "hideSecret": "Hide secret",
+        "copySecret": "Copy secret",
+        "closeWithoutCopyTitle": "Closing",
+        "closeWithoutCopyMessage": "Once you close this dialog, CARE cannot show the secret again. Without it, the key cannot be used. Make sure you have copied it. Close anyway?",
+        "revoke": "Revoke",
+        "revokeConfirm": "Revoke key \"{name}\"? Scripts using it will stop working.",
+        "columns": {
+            "name": "Name",
+            "prefix": "Prefix",
+            "createdAt": "Created",
+            "lastUsedAt": "Last used",
+            "userId": "User id",
+            "rights": "Rights",
+            "expiresAt": "Expires"
+        },
+        "toasts": {
+            "loadFailed": "Could not load keys",
+            "createFailed": "Could not create key",
+            "revokeFailed": "Could not revoke key",
+            "copied": "Secret copied",
+            "copyFailed": "Could not copy secret",
+            "rightsLoadFailed": "Could not load the rights you can attach"
+        }
+    },
     "sessionOverview": {
         "title": "Study Sessions Overview",
         "showOnlyOpenStudies": "Show only open studies",
