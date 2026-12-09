@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h6 class="text-secondary">{{ $t('nlp.inputMap.inputMapping') }}</h6>
+    <h6 class="text-muted">{{ $t('nlp.inputMap.inputMapping') }}</h6>
     <InputMapSourceRow
         v-for="input in inputs"
         :key="input"
@@ -251,6 +251,13 @@ export default {
           case 4: // Dialogue
             if (stepIndex === currentWorkflowStepIndex && this.isHook) {
               this.appendResolvedDocSources(sources, stepIndex);
+              // Filled only when the Dialogue was copied here for grading
+              sources.push({
+                value: "dialogue_conversation_step" + stepIndex,
+                name: this.$t('nlp.inputMap.sources.dialogueConversation', { step: stepIndex + 1 }),
+                stepIndex: stepIndex,
+                type: 'dialogue',
+              });
             }
             break;
         }
@@ -339,9 +346,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.text-secondary {
-  color: var(--bs-secondary-color, #6c757d) !important;
-}
-</style>

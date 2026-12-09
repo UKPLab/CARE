@@ -1,6 +1,6 @@
 <template>
   <div
-      class="dialogue-question mb-3 p-3 border rounded"
+      class="card mb-3 p-3"
       :class="{'dialogue-question-active bg-body-tertiary': hasActiveQuestion}"
   >
     <div class="d-flex gap-3">
@@ -56,8 +56,13 @@
           />
 
           <BasicButton
-v-if="entry.answer && !activeRequest && isActiveQuestion(entry.question) && allowSkip && !readOnly"
-                       :disabled="isBusy" @click="$emit('send', {skipped: true, followUpIndex: questionFromMessage(entry.question).followUpIndex})">{{ $t("ai.dialogue.skip") }}</BasicButton>
+              v-if="entry.answer && !activeRequest && isActiveQuestion(entry.question) && allowSkip && !readOnly"
+              class="btn-outline-secondary mt-2"
+              :disabled="isBusy"
+              @click="$emit('send', {skipped: true, followUpIndex: questionFromMessage(entry.question).followUpIndex})"
+          >
+            {{ $t("ai.dialogue.skip") }}
+          </BasicButton>
           <DialogueAnswerInput
               v-if="isActiveQuestion(entry.question) && (!entry.answer || activeRequest)"
               class="mt-3"
@@ -215,9 +220,9 @@ export default {
     markerClass(message) {
       const dialogueMetadata = message.metadata?.dialogue || {};
       if (dialogueMetadata.kind === "follow_up") {
-        return "badge rounded-pill bg-body-tertiary border text-body-secondary";
+        return "badge bg-secondary";
       }
-      return "badge rounded-pill text-bg-primary";
+      return "badge bg-primary";
     },
     /**
      * Returns true when this message owns the active answer input.
@@ -251,7 +256,7 @@ export default {
 }
 
 .dialogue-question-active {
-  border-color: var(--bs-primary-border-subtle) !important;
+  border-color: var(--bs-primary-border-subtle);
 }
 
 .answer-content {

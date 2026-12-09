@@ -1,6 +1,6 @@
 <template>
-  <li class="readonly-notice" role="none">
-    <div class="card border-secondary mb-2">
+  <li class="readonly-notice list-unstyled p-1" role="none">
+    <div class="card bg-body-tertiary mb-2">
       <div class="card-body text-center py-2">
         <LoadIcon
           icon-name="lock-fill"
@@ -32,23 +32,7 @@ export default {
 </script>
 
 <style scoped>
-.readonly-notice {
-  padding: 4px;
-  list-style: none;
-}
-
-.readonly-notice .card {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  border-radius: 6px;
-  box-shadow: 0 1px 3px rgb(var(--care-shadow-rgb) / 0.08);
-}
-
-.readonly-notice .card-body {
-  padding: 8px 12px;
-}
-
 .readonly-notice .card-title {
-  color: var(--bs-body-color, #495057);
   font-weight: 600;
   font-size: 0.875rem;
 }

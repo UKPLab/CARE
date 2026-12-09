@@ -21,7 +21,7 @@ startResize(event) {
       this.stopDragging?.();
       const container = document.querySelector(".study-container[data-split]");
       const sideBySide = this.isSplit("row");
-      const top = parseFloat(getComputedStyle(container).getPropertyValue("--look-back-top"));
+      const top = parseFloat(getComputedStyle(container).getPropertyValue("--care-look-back-top"));
       const divider = event.target;
       const move = (moveEvent) => {
         const box = container.getBoundingClientRect();
@@ -50,35 +50,19 @@ startResize(event) {
 </script>
 
 <style>
-
-/* Look-back colours follow CARE's buttons: the accent colour in dark mode, Bootstrap's primary in light mode.
-   (The accent setting is put on the page in both modes, but only dark mode buttons use it.)
-   Also used by LookBackPanel.vue. */
-:root {
-  --look-back-accent: var(--bs-primary);
-  --look-back-on-accent: #fff;
-  /* CARE's top bar, the workflow bar under it, and both together (where the documents start) */
-  --top-bar-height: 52.5px;
-  --strip-height: 52px;
-  --look-back-top: 104.5px;
-}
-
-html[data-bs-theme="dark"] {
-  --look-back-accent: var(--care-accent, var(--bs-primary));
-  --look-back-on-accent: var(--care-on-accent, #fff);
-}
+/* Not scoped: lays out the study panes and their documents, which other components render. */
 
 /* Room for the open strip */
 .study-container.pane-open {
-  padding-top: var(--strip-height);
+  padding-top: var(--care-strip-height);
 }
 
 .study-container.pane-open .vh-100 {
-  height: calc(100vh - var(--strip-height)) !important;
+  height: calc(100vh - var(--care-strip-height)) !important;
 }
 
 .study-container.pane-open .min-vh-100 {
-  min-height: calc(100vh - var(--strip-height)) !important;
+  min-height: calc(100vh - var(--care-strip-height)) !important;
 }
 
 /* Name of the step in the bottom left corner of each shown document, clear of its toolbars.
@@ -93,8 +77,8 @@ html[data-bs-theme="dark"] {
   position: absolute;
   bottom: 16px;
   left: 54px;
-  background-color: var(--look-back-accent);
-  color: var(--look-back-on-accent);
+  background-color: var(--care-primary);
+  color: var(--care-on-primary);
 }
 
 /* Split: the selected earlier step and the current step share the screen */
@@ -122,11 +106,11 @@ html[data-bs-theme="dark"] {
 
 .pane-divider:hover,
 .pane-divider:active {
-  background-color: var(--look-back-accent);
+  background-color: var(--care-primary);
 }
 
 .pane-divider-row {
-  top: var(--look-back-top);
+  top: var(--care-look-back-top);
   bottom: 0;
   left: calc(var(--split, 0.5) * (100vw - var(--sidebar-width, 0px)) - 3px);
   width: 6px;
@@ -134,7 +118,7 @@ html[data-bs-theme="dark"] {
 }
 
 .pane-divider-column {
-  top: calc(var(--look-back-top) + var(--split, 0.5) * (100vh - var(--look-back-top)) - 3px);
+  top: calc(var(--care-look-back-top) + var(--split, 0.5) * (100vh - var(--care-look-back-top)) - 3px);
   left: 0;
   right: var(--sidebar-width, 0px);
   height: 6px;
@@ -145,7 +129,7 @@ html[data-bs-theme="dark"] {
    which share the rest of the width. Each document keeps at least 300px. */
 .study-container[data-split] > .study-pane #sidebarContainer {
   position: fixed;
-  top: var(--look-back-top);
+  top: var(--care-look-back-top);
   right: 0;
   bottom: 0;
   z-index: 10;
@@ -202,7 +186,7 @@ html[data-bs-theme="dark"] {
 
 .study-container[data-split^="column"] .vh-100,
 .study-container[data-split^="column"] .min-vh-100 {
-  height: calc((100vh - var(--look-back-top)) * var(--split, 0.5) + var(--top-bar-height)) !important;
+  height: calc((100vh - var(--care-look-back-top)) * var(--split, 0.5) + var(--care-top-bar-height)) !important;
   min-height: 0 !important;
 }
 
@@ -210,7 +194,7 @@ html[data-bs-theme="dark"] {
    so it needs no room for it */
 :is(.study-container[data-split="column"] > .study-pane ~ .study-pane,
   .study-container[data-split="column-reverse"] > .study-pane:not(.study-pane ~ .study-pane)) :is(.vh-100, .min-vh-100) {
-  height: calc((100vh - var(--look-back-top)) * (1 - var(--split, 0.5))) !important;
+  height: calc((100vh - var(--care-look-back-top)) * (1 - var(--split, 0.5))) !important;
 }
 
 :is(.study-container[data-split="column"] > .study-pane ~ .study-pane,

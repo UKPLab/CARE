@@ -203,6 +203,7 @@ fetchQueryPage(options = {}) {
         }
         this.controller.queryLoading = false;
         if (err || !response?.success) {
+          this.controller.initialLoadPending = false;
           if (Number.isInteger(options.pageOnFailure)) {
             this.controller.currentPage = options.pageOnFailure;
           }
@@ -219,6 +220,7 @@ fetchQueryPage(options = {}) {
             highlightNewFrom: options.highlightNewFrom || null,
             requestedNav: nav,
           });
+          this.controller.initialLoadPending = false;
           if (typeof options.onApplied === "function") {
             options.onApplied(response.data);
           }
@@ -227,6 +229,7 @@ fetchQueryPage(options = {}) {
             this.controller.currentPage = options.pageOnFailure;
           }
           if (this.controller.isInfiniteMode) this.controller.releaseSupersededWindow();
+          this.controller.initialLoadPending = false;
           console.warn("queryTable applyQueryResult failed", applyErr);
           if (typeof options.onError === "function") options.onError(applyErr);
         }
@@ -267,15 +270,16 @@ currentNav() {
   cursor: pointer;
   margin-bottom: 0.5rem;
   padding: 0.5rem 0.75rem;
-  border-radius: 0.25rem;
-  background: rgba(13, 110, 253, 0.12);
-  color: #084298;
+  border: 1px solid color-mix(in srgb, var(--care-primary) 35%, transparent);
+  border-radius: var(--care-radius-md);
+  background: color-mix(in srgb, var(--care-primary) 14%, transparent);
+  color: var(--care-primary);
   font-size: 0.875rem;
   text-align: center;
   overflow: hidden;
 }
 .pending-inserts-banner:hover {
-  background: rgba(13, 110, 253, 0.2);
+  background: color-mix(in srgb, var(--care-primary) 22%, transparent);
 }
 .pending-banner-enter-active,
 .pending-banner-leave-active {

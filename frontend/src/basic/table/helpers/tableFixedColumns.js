@@ -20,6 +20,7 @@ import deepEqual from "deep-equal";
 
 import debounce from "lodash.debounce";
 import { viewport } from "@/assets/viewport.js";
+import { rowActionSlots } from "@/basic/table/helpers/rowActionsLayout.js";
 
 /*
  * On compact screens (viewport.compact, < 768px) nothing is pinned: sticky columns
@@ -231,7 +232,8 @@ export const tableFixedColumnsMethods = {
 
 export const backendtableFixedColumnsMethods = {
 getManageColumnFallbackWidth() {
-      return Math.round((this.buttons.length || 1) * 32.8 + 16);
+      const count = rowActionSlots(this.buttons.length, this.options?.rowActions);
+      return Math.round((count || 1) * 32.8 + 16);
     }
 };
 
@@ -243,7 +245,8 @@ manageColumnActive() {
       return this.queryItems.some((row) => this.rowButtons(row).length > 0);
     },
 manageColumnMinWidth() {
-      const n = this.buttons.length;
+      // Only the icons ButtonGroup actually shows (inline + "more"), not every action
+      const n = rowActionSlots(this.buttons.length, this.options?.rowActions);
       if (!n) return null;
       return `calc(${n} * 2.05rem + 1rem)`;
     },
@@ -339,8 +342,15 @@ export const backendTableWatch = {
       handler(value) {
         const next = this.searchQueryKey(value);
         clearTimeout(this.searchDebounceTimer);
-        if (next === this.appliedSearchKey) return;
+        if (next === this.appliedSearchKey) {
+          this.searchPending = false;
+          return;
+        }
+        // Rows on screen belong to the previous search until the debounced fetch answers.
+        // fetchQueryPage sets queryLoading synchronously, so resultsLoading has no gap.
+        this.searchPending = true;
         this.searchDebounceTimer = setTimeout(() => {
+          this.searchPending = false;
           if (next === this.appliedSearchKey) return;
           this.appliedSearchKey = next;
           this.resetSelection();

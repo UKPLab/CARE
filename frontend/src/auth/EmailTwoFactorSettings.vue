@@ -1,6 +1,6 @@
 <template>
         <!-- Email 2FA Section -->
-        <div class="method-section mb-4">
+        <div class="border-bottom pb-3 mb-4">
           <div class="d-flex justify-content-between align-items-center mb-2">
             <div>
               <h6 class="mb-1">{{ $t("auth.twoFactor.settings.email.title") }}</h6>
@@ -165,20 +165,3 @@ export default {
  },
 };
 </script>
-<style scoped>
-.method-section {
-  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
-  padding-bottom: 1rem;
-}
-
-.method-section:last-child {
-  border-bottom: none;
-}
-.form-check-input {
-  cursor: pointer;
-}
-
-.form-check-label {
-  cursor: pointer;
-}
-</style>

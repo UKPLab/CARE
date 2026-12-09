@@ -7,7 +7,8 @@
       :study-id="studyId"
       :study-closed="studyClosed"
       :study-session-id="studySessionId"
-      @finish="finalFinish"
+      @finish="finalFinish($event, true)"
+      @hide="onPickerHide"
       @start="start"
   />
   <StudyInstructions
@@ -23,8 +24,20 @@
       :study-session-id="studySessionId"
       :show-time-up="timeUp"
       @finish="finalFinish({ studySessionId: studySessionId })"
+      @hide="onFinishModalHide"
+  />
+  <GitHubStarModal
+      v-if="!studyError"
+      ref="githubStarModal"
+      @hide="restorePicker"
   />
   <ReadOnlyBadge :show="readOnlyComputed"/>
+  <!-- Who else is on this link right now. On the page, not in a step: it stays while moving between steps -->
+  <PresenceBadge
+      v-if="presence"
+      :kind="presence.kind"
+      :target-id="presence.id"
+  />
   <StudyWorkspace
       :study="study"
       :study-session="studySession"
@@ -53,16 +66,18 @@
  */
 import StudyModal from "@/components/study/StudyModal.vue";
 import FinishModal from "./study/FinishModal.vue";
+import GitHubStarModal, { GITHUB_STAR_PROMPT_DISMISSED_KEY, GITHUB_STAR_PROMPT_ENABLED_KEY } from "./study/GitHubStarModal.vue";
 import StudyInstructions from "@/components/study/StudyInstructions.vue";
 import StudyErrorPage from "@/components/study/StudyErrorPage.vue";
 import ReadOnlyBadge from "@/components/study/ReadOnlyBadge.vue";
 import StudyWorkspace from "@/components/study/StudyWorkspace.vue";
+import PresenceBadge from "@/components/common/PresenceBadge.vue";
 import {computed} from "vue";
 import { resolveApiMessage } from "@/assets/utils";
 
 export default {
   name: "StudyRoute",
-  components: {FinishModal, StudyModal, StudyInstructions, StudyErrorPage, ReadOnlyBadge, StudyWorkspace},
+  components: {FinishModal, GitHubStarModal, StudyModal, StudyInstructions, StudyErrorPage, ReadOnlyBadge, StudyWorkspace, PresenceBadge},
   inject: ["setStatsContext"],
   provide() {
     return {
@@ -90,6 +105,10 @@ export default {
       pendingStudyStepId: null,
       stepRequestsInFlight: 0,
       studyError: null,
+      finishModalOpen: false,
+      pendingStarPrompt: false,
+      returnToPicker: false,
+      isUnmounted: false,
     };
   },
   computed: {
@@ -178,6 +197,15 @@ export default {
       }
       return false;
     },
+    /**
+     * Presence of the running session, whatever link opened it (study, session or review link):
+     * only people in the same session see each other. The server shows it only for collaborative studies.
+     * @returns {{kind: string, id: number}|null}
+     */
+    presence() {
+      if (!this.studySession?.start || this.studyError || !this.studySessionId) return null;
+      return {kind: "session", id: this.studySessionId};
+    },
     readOnlyComputed() {
       if (this.readOnly) {
         return this.readOnly;
@@ -189,6 +217,17 @@ export default {
         return true;
       }
       return !!(this.studySession && this.studySession.end && !this.study.multipleSubmit);
+    },
+    isGitHubStarPromptDismissed() {
+      return this.$store.getters["settings/getValue"](GITHUB_STAR_PROMPT_DISMISSED_KEY) === "true";
+    },
+    /** Admin switch for the prompt; a missing value counts as enabled. */
+    isGitHubStarPromptEnabled() {
+      return this.$store.getters["settings/getValue"](GITHUB_STAR_PROMPT_ENABLED_KEY) !== "false";
+    },
+    /** True if the prompt is enabled by the admin and not dismissed by the user. */
+    canShowGitHubStarPrompt() {
+      return this.isGitHubStarPromptEnabled && !this.isGitHubStarPromptDismissed;
     },
   },
   watch: {
@@ -243,6 +282,8 @@ export default {
     this.getStudyData();
   },
   beforeUnmount() {
+    this.isUnmounted = true;
+    this.pendingStarPrompt = false;
     this.setStatsContext({studySessionId: null, currentStudyStepId: null});
     if (this.timerInterval) {
       clearInterval(this.timerInterval);
@@ -309,7 +350,7 @@ export default {
         }
       }
     },
-    finalFinish(data) {
+    finalFinish(data, fromPicker = false) {
       this.$socket.emit("studySessionFinish", {studySessionId: data.studySessionId},
           (result) => {
             if (result.success) {
@@ -318,6 +359,7 @@ export default {
                 message: this.$t('studies.messages.sessionFinishedMessage'),
                 variant: "success",
               });
+              this.maybeShowGitHubStarPrompt(fromPicker);
             } else {
               this.eventBus.emit("toast", {
                 title: this.$t('errors.studies.sessionNotFinished'),
@@ -327,7 +369,70 @@ export default {
             }
           }
       );
-      this.$refs.studyFinishModal.close();
+      if (this.finishModalOpen) {
+        this.$refs.studyFinishModal?.close();
+      }
+    },
+    /**
+     * Shows the GitHub star prompt after a study session was finished successfully,
+     * unless the admin disabled it or the user dismissed it.
+     *
+     * Only one modal is shown at a time:
+     * - finished from the session picker: close the picker first, the prompt opens in onPickerHide
+     *   and the picker is restored when the prompt hides (restorePicker);
+     * - FinishModal still open or hiding: defer the prompt until onFinishModalHide;
+     * - otherwise: open the prompt directly.
+     *
+     * @param {boolean} fromPicker True if the session was finished from the session picker (StudyModal)
+     */
+    maybeShowGitHubStarPrompt(fromPicker) {
+      if (this.isUnmounted || !this.canShowGitHubStarPrompt) {
+        return;
+      }
+      if (fromPicker && this.$refs.studyModal?.isShown()) {
+        this.returnToPicker = true;
+        this.$refs.studyModal.close();
+      } else if (this.finishModalOpen) {
+        this.pendingStarPrompt = true;
+      } else {
+        this.$refs.githubStarModal?.open();
+      }
+    },
+    /**
+     * Called when the session picker (StudyModal) has hidden. If it was closed to show the
+     * GitHub star prompt, open the prompt now, or restore the picker if the prompt may no longer be shown.
+     */
+    onPickerHide() {
+      if (this.returnToPicker) {
+        if (!this.canShowGitHubStarPrompt) {
+          this.restorePicker();
+        } else {
+          this.$refs.githubStarModal?.open();
+        }
+      }
+    },
+    /**
+     * Re-opens the session picker after the GitHub star prompt has hidden,
+     * if the picker was closed for the prompt.
+     */
+    restorePicker() {
+      if (this.returnToPicker) {
+        this.returnToPicker = false;
+        this.$refs.studyModal?.open();
+      }
+    },
+    /**
+     * Called when the FinishModal has fully hidden. Opens a GitHub star prompt
+     * that was deferred while the FinishModal was still open.
+     */
+    onFinishModalHide() {
+      this.finishModalOpen = false;
+      if (this.pendingStarPrompt) {
+        this.pendingStarPrompt = false;
+        if (!this.isUnmounted && this.canShowGitHubStarPrompt) {
+          this.$refs.githubStarModal?.open();
+        }
+      }
     },
     finish() {
       if (this.studySessionFinished) {
@@ -342,6 +447,7 @@ export default {
         });
         return;
       }
+      this.finishModalOpen = true;
       this.$refs.studyFinishModal.open();
     },
     updateStep(step) {

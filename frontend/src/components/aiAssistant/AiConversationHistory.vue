@@ -11,28 +11,9 @@
         @select="select"
     />
 
-    <div
-        v-if="snapshot.contextNearLimit && !readOnly"
-        class="alert alert-warning m-2 py-2 px-3 small d-flex align-items-center justify-content-between"
-        role="alert"
-    >
-      <span>{{ $t('ai.chat.contextNearLimit') }}</span>
-      <BasicButton
-          class="btn btn-sm btn-outline-secondary ms-2"
-          :title="$t('ai.chat.newConversation')"
-          :disabled="isBusy"
-          @click="startNew(true)"
-      >
-        {{ $t('ai.chat.newConversation') }}
-      </BasicButton>
-    </div>
-
     <div v-if="loadFailed" class="alert alert-danger m-2" role="alert">
       {{ $t("ai.chat.errors.loadFailed") }}
-      <BasicButton :disabled="loading" @click="$emit('retry', null)">{{ $t("ai.chat.retry") }}</BasicButton>
-    </div>
-    <div v-if="conversationTooLong && !readOnly" class="m-2">
-      <BasicButton :disabled="isBusy" @click="startNew(true)">{{ $t("ai.chat.newConversation") }}</BasicButton>
+      <BasicButton class="btn-sm btn-outline-danger ms-2" :disabled="loading" @click="$emit('retry', null)">{{ $t("ai.chat.retry") }}</BasicButton>
     </div>
   </div>
 </template>
@@ -47,8 +28,8 @@ const EDITOR_STEP_TYPE = 2;
 const LOAD_RETRY_DELAY = 2000;
 
 /**
- * Conversation navigation strip: header menus plus the history load and
- * context-limit notices. Owns which kind of navigation the student made
+ * Conversation navigation strip: header menus plus the history load
+ * notice. Owns which kind of navigation the student made
  * (history pick vs. latest) and the one-shot retry of a timed-out load; the
  * parent conversation owns the snapshot and acts on the emitted intents.
  *
@@ -66,7 +47,6 @@ export default {
     studyStepId: {type: Number, required: true},
     /** Conversation snapshot owned by the parent; read-only here. */
     snapshot: {type: Object, required: true},
-    conversationTooLong: {type: Boolean, default: false},
     loadFailed: {type: Boolean, default: false},
     /** Failed load to retry automatically once; a new object schedules a new retry. */
     autoRetry: {type: Object, default: null},

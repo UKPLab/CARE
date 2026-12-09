@@ -1,61 +1,19 @@
 <template>
   <div class="criterion-block">
-    <div
+    <AssessmentCriterionHeader
         ref="criterionHeader"
-        class="d-flex justify-content-between align-items-center py-2"
-        style="cursor: pointer"
-        role="button"
-        tabindex="0"
-        :aria-expanded="isExpanded"
-        :aria-controls="panelId"
-        @click="$emit('toggle')"
-        @keydown.enter.exact.prevent="$emit('toggle')"
-        @keydown.space.exact.prevent="$emit('toggle')"
-    >
-      <div class="d-flex align-items-center">
-        <span class="criterion-icon me-2">
-          <LoadIcon
-              :icon-name="isExpanded ? 'chevron-down' : 'chevron-right'"
-              :size="14"
-          />
-        </span>
-        <span class="criterion-name">
-          {{ criterion.name || $t('assessment.criteria.unnamedCriterion') }}
-        </span>
-      </div>
-
-      <div class="d-flex align-items-center">
-        <span
-            v-if="criterion.description || criterion.scoring"
-            class="info-icon-wrap"
-            @click.stop
-        >
-          <BasicButton
-              class="btn-icon btn-sm info-icon"
-              :aria-label="$t('assessment.criteria.infoAbout', { name: criterion.name })"
-              :aria-pressed="infoPressed"
-              :props="{ criterionName: criterion.name }"
-              @click="$emit('toggle-info-panel-pin', criterion)"
-              @mouseenter="$emit('open-info-panel', criterion)"
-              @mouseleave="$emit('close-info-panel')"
-          >
-            <LoadIcon icon-name="info-circle" :size="14"/>
-          </BasicButton>
-        </span>
-
-        <span
-            class="badge d-inline-flex align-items-center gap-1"
-            :class="(readOnly || isSaved) ? 'text-bg-success' : 'bg-secondary'"
-        >
-          <LoadIcon
-              v-if="readOnly || isSaved"
-              icon-name="check-lg"
-              :size="12"
-          />
-          {{ displayScore }}<template v-if="scoreMax != null">/{{ scoreMax }}</template>
-        </span>
-      </div>
-    </div>
+        :criterion="criterion"
+        :is-expanded="isExpanded"
+        :panel-id="panelId"
+        :display-score="displayScore"
+        :read-only="readOnly"
+        :is-saved="isSaved"
+        :info-pressed="infoPressed"
+        @toggle="$emit('toggle')"
+        @toggle-info-panel-pin="$emit('toggle-info-panel-pin', $event)"
+        @open-info-panel="$emit('open-info-panel', $event)"
+        @close-info-panel="$emit('close-info-panel')"
+    />
 
     <div
         v-if="isExpanded"
@@ -73,21 +31,14 @@
         </div>
 
         <!-- Edit view -->
-        <div v-else class="assessment-edit-form">
-          <textarea
-              ref="assessmentTextarea"
-              v-model="localAssessment"
-              class="form-control"
-              :placeholder="$t('assessment.criteria.editPlaceholder')"
-              :rows="getTextareaRows(localAssessment)"
-              :disabled="readOnly"
-              aria-keyshortcuts="Meta+Enter Control+Enter"
-              @input="autoResizeTextarea"
-              @keydown.ctrl.enter.exact.prevent="saveEdit"
-              @keydown.meta.enter.exact.prevent="saveEdit"
-              @keydown.esc.exact.prevent="cancelEdit"
-          ></textarea>
-        </div>
+        <AssessmentJustificationEditor
+            v-else
+            ref="assessmentTextarea"
+            v-model="localAssessment"
+            :read-only="readOnly"
+            @save="saveEdit"
+            @cancel="cancelEdit"
+        />
 
         <div v-if="isEditing" class="criterion-actions-edit">
           <BasicButton
@@ -124,20 +75,7 @@
           />
 
           <div v-if="!readOnly" class="criterion-actions-save">
-            <select
-                ref="scoreSelect"
-                v-model.number="scoreProxy"
-                class="form-select form-select-sm criterion-score"
-                :title="$t('assessment.criteria.changeScore')"
-            >
-              <option
-                  v-for="point in pointsDescending"
-                  :key="point"
-                  :value="point"
-              >
-                {{ point }} P
-              </option>
-            </select>
+            <AssessmentScoreInput ref="scoreSelect" v-model="state" :criterion="criterion"/>
 
             <BasicButton
                 :class="isSaved ? 'btn btn-outline-success btn-sm' : 'btn btn-primary btn-sm'"
@@ -160,13 +98,15 @@
  *
  * @author Akash Gundapuneni, Dennis Zyska
  */
-import LoadIcon from "@/basic/Icon.vue";
+import AssessmentCriterionHeader from "./AssessmentCriterionHeader.vue";
+import AssessmentJustificationEditor from "./AssessmentJustificationEditor.vue";
+import AssessmentScoreInput from "./AssessmentScoreInput.vue";
 import BasicButton from "@/basic/Button.vue";
 import {useId} from "vue";
 
 export default {
   name: "AssessmentCriteria",
-  components: {LoadIcon, BasicButton},
+  components: {AssessmentCriterionHeader, AssessmentJustificationEditor, AssessmentScoreInput, BasicButton},
   props: {
     criterion: {
       type: Object,
@@ -233,12 +173,6 @@ export default {
     infoPressed() {
       return this.infoPinned && this.pinnedItem === this.criterion;
     },
-    scoreMax() {
-      const values = (this.criterion?.scoring || [])
-        .map((option) => Number(option.score ?? option.points))
-        .filter((value) => !Number.isNaN(value));
-      return values.length ? Math.max(...values) : null;
-    },
     isSaved() {
       return !!this.state.isSaved;
     },
@@ -280,60 +214,6 @@ export default {
     isEditing() {
       return !!this.state.isEditing;
     },
-    hasScoringList() {
-      return Array.isArray(this.criterion.scoring) && this.criterion.scoring.length > 0;
-    },
-    availablePoints() {
-      // Use scoring list if present
-      if (this.hasScoringList) {
-        return this.criterion.scoring.map((opt) =>
-            opt.points !== undefined ? opt.points : opt.score
-        );
-      }
-
-      // Fallback: build range from min/max
-      const min =
-          this.criterion.minPoints !== undefined
-              ? this.criterion.minPoints
-              : 0;
-      const max =
-          this.criterion.maxPoints !== undefined
-              ? this.criterion.maxPoints
-              : this.criterion.maxScore;
-      if (max === undefined) return [0];
-
-      const values = [];
-      for (let i = min; i <= max; i++) values.push(i);
-      return values;
-    },
-    // Highest first, so the native ArrowUp moves to a higher score
-    pointsDescending() {
-      return [...this.availablePoints].sort((a, b) => b - a);
-    },
-    scoreProxy: {
-      get() {
-        const s = this.state.currentScore;
-        if (typeof s === "number") return s;
-
-        // Prefer first scoring option if list exists
-        if (this.hasScoringList) {
-          const first = this.criterion.scoring[0];
-          return first.points !== undefined ? first.points : first.score;
-        }
-
-        // Otherwise, fall back to availablePoints
-        const pts = this.availablePoints;
-        return pts.length ? pts[0] : 0;
-      },
-      set(val) {
-        const num = typeof val === "number" ? val : Number(val);
-        this.state = {
-          ...this.state,
-          currentScore: isNaN(num) ? 0 : num,
-          isSaved: false,
-        };
-      },
-    },
   },
   watch: {
     "state.assessment": {
@@ -354,7 +234,7 @@ export default {
         isEditing: true,
       };
       this.$nextTick(() => {
-        this.autoResizeTextarea();
+        this.$refs.assessmentTextarea?.resize();
         this.$refs.assessmentTextarea?.focus();
       });
     },
@@ -405,38 +285,15 @@ export default {
       };
       this.$emit("saved-and-next");
     },
-    getTextareaRows(text) {
-      if (!text) return 3;
-      const lines = text.split("\n").length;
-      return Math.min(Math.max(lines, 3), 10);
-    },
-    autoResizeTextarea() {
-      const textarea = this.$refs.assessmentTextarea;
-      if (textarea) {
-        textarea.style.height = 'auto';
-        textarea.style.height = textarea.scrollHeight + 'px';
-      }
-    },
   },
 };
 </script>
 
 <style scoped>
-.criterion-icon {
-  color: var(--bs-secondary-color);
-  transition: transform 0.2s ease;
-}
-
 .criterion-block {
   margin-left: .5rem;
   border-left: 2px solid var(--bs-border-color);
   padding-left: .75rem;
-}
-
-.criterion-name {
-  font-weight: 400;
-  font-size: .875rem;
-  color: var(--bs-body-color);
 }
 
 .criterion-assessment {
@@ -453,17 +310,13 @@ export default {
 }
 
 .assessment-text strong {
-  color: var(--bs-body-color, #333);
+  color: var(--bs-body-color);
   font-weight: 600;
 }
 
 .assessment-text p {
-  color: var(--bs-secondary-color, #666);
+  color: var(--bs-secondary-color);
   margin-top: 4px;
-}
-
-.assessment-edit-form {
-  margin-top: .5rem;
 }
 
 .criterion-actions,
@@ -495,18 +348,7 @@ export default {
 }
 
 .criterion-actions :deep(.btn),
-.criterion-actions-edit :deep(.btn),
-.criterion-score {
+.criterion-actions-edit :deep(.btn) {
   white-space: nowrap;
 }
-
-.criterion-score {
-  width: auto;
-  min-width: 4.5rem;
-}
-
-.info-icon-wrap {
-  display: inline-flex;
-}
-
 </style>

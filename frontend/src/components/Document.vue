@@ -1,17 +1,6 @@
 <template>
   <!-- Error state when document not found or deleted -->
-  <div v-if="documentError" class="document-error-page d-flex flex-column align-items-center justify-content-center min-vh-100">
-    <div class="error-card text-center p-5 bg-body rounded shadow">
-      <LoadIcon icon-name="file-earmark-x" class="text-danger" :size="75" />
-      <h2 class="mt-4 text-danger">{{ documentError.title }}</h2>
-      <p class="text-muted mb-4">{{ documentError.message }}</p>
-      <div class="d-flex gap-3 justify-content-center">
-        <router-link to="/" class="btn btn-primary">
-          <LoadIcon icon-name="house" class="me-2" />{{ $t('errors.page.goToDashboard') }}
-        </router-link>
-      </div>
-    </div>
-  </div>
+  <StudyErrorPage v-if="documentError" :error="documentError"/>
 
   <Loader
     v-else-if="documentId === 0"
@@ -19,6 +8,11 @@
     class="pageLoader"
   />
   <span v-else>
+    <!-- Who else has this document open (also a published one) -->
+    <PresenceBadge
+      kind="document"
+      :target-id="documentId"
+    />
     <Editor v-if="document.type === 1 || document.type === 2" ref="editor" :document-id="documentId"/>
     <Annotator v-else ref="annotator" :document-id="documentId"/>
   </span>
@@ -39,11 +33,12 @@ import Annotator from "./annotator/Annotator.vue";
 import Loader from "@/basic/Loading.vue";
 import Editor from "@/components/editor/Editor.vue"
 import { resolveApiMessage } from "@/assets/utils";
-import LoadIcon from "@/basic/Icon.vue";
+import StudyErrorPage from "@/components/study/StudyErrorPage.vue";
+import PresenceBadge from "@/components/common/PresenceBadge.vue";
 
 export default {
   name: "DocumentRoute",
-  components: {Annotator, Loader, Editor, LoadIcon},
+  components: {Annotator, Loader, Editor, StudyErrorPage, PresenceBadge},
   props: {
     'documentHash': {
       type: String,
@@ -112,15 +107,5 @@ export default {
   top: 25%;
   left: 50%;
   transform: translate(-50%, -50%)
-}
-
-.document-error-page {
-  background-color: var(--bs-tertiary-bg, #f5f5f5);
-  min-height: 100vh;
-}
-
-.error-card {
-  max-width: 500px;
-  border: 1px solid var(--bs-border-color, #e0e0e0);
 }
 </style>

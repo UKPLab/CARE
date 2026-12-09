@@ -67,6 +67,7 @@
         v-if="!row.__skeleton && buttons.length > 0"
         :buttons="buttons"
         :params="row"
+        :layout="controller.options && controller.options.rowActions"
         @action="controller.actionEmitter"
       />
     </td>
@@ -113,17 +114,17 @@ export default {
 }
 @keyframes row-delete-flash-sticky {
   0% {
-    background-color: color-mix(in srgb, #dc3545 55%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #dc3545 55%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #dc3545;
     opacity: 1;
   }
   45% {
-    background-color: color-mix(in srgb, #dc3545 32%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #dc3545 32%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #dc3545;
     opacity: 1;
   }
   100% {
-    background-color: color-mix(in srgb, #dc3545 8%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #dc3545 8%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 transparent;
     opacity: 0;
   }
@@ -157,15 +158,15 @@ export default {
 }
 @keyframes row-update-flash-sticky {
   0% {
-    background-color: color-mix(in srgb, #198754 50%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #198754 50%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #198754;
   }
   45% {
-    background-color: color-mix(in srgb, #198754 28%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #198754 28%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #198754;
   }
   100% {
-    background-color: var(--bs-body-bg, #fff);
+    background-color: var(--bs-body-bg);
     box-shadow: inset 0 0 0 transparent;
   }
 }
@@ -183,33 +184,39 @@ export default {
 }
 @keyframes row-enter-flash-sticky {
   0% {
-    background-color: color-mix(in srgb, #0d6efd 42%, var(--bs-body-bg, #fff));
-    box-shadow: inset 3px 0 0 #0d6efd;
+    background-color: color-mix(in srgb, var(--bs-primary) 42%, var(--bs-body-bg));
+    box-shadow: inset 3px 0 0 var(--bs-primary);
   }
   45% {
-    background-color: color-mix(in srgb, #198754 22%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #198754 22%, var(--bs-body-bg));
     box-shadow: inset 3px 0 0 #198754;
   }
   100% {
-    background-color: var(--bs-body-bg, #fff);
+    background-color: var(--bs-body-bg);
     box-shadow: inset 0 0 0 transparent;
   }
 }
 @keyframes row-enter-from-bottom-sticky {
   0% {
-    background-color: color-mix(in srgb, #0d6efd 40%, var(--bs-body-bg, #fff));
-    box-shadow: inset 0 -3px 0 #0d6efd;
+    background-color: color-mix(in srgb, var(--bs-primary) 40%, var(--bs-body-bg));
+    box-shadow: inset 0 -3px 0 var(--bs-primary);
     opacity: 0.15;
   }
   40% {
-    background-color: color-mix(in srgb, #198754 22%, var(--bs-body-bg, #fff));
+    background-color: color-mix(in srgb, #198754 22%, var(--bs-body-bg));
     box-shadow: inset 0 -3px 0 #198754;
     opacity: 1;
   }
   100% {
-    background-color: var(--bs-body-bg, #fff);
+    background-color: var(--bs-body-bg);
     box-shadow: inset 0 0 0 transparent;
     opacity: 1;
   }
+}
+
+/* The scroll track is taken out of the line: padding under the text
+   made the name sit higher than the other cells in the row. */
+.table-wrapper td > span:has(.cell-scroll) {
+  display: block;
 }
 </style>

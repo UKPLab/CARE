@@ -5,13 +5,6 @@
       class="pageLoader"
   />
   <span v-else>
-    <!-- Who else has this document open (top bar); only for the step that is on screen -->
-    <DocumentPresence
-        v-if="isShown && documentId"
-        :document-id="documentId"
-        :study-session-id="studySessionId"
-        mode="view"
-    />
     <div class="container-fluid d-flex min-vh-100 vh-100 flex-column">
       <div class="d-flex flex-grow-1 overflow-hidden top-padding">
         <div class="annotator-viewer-frame flex-grow-1">
@@ -72,7 +65,6 @@ import AnnotationScrollMarkers from "./pdfViewer/AnnotationScrollMarkers.vue";
 import AnnotationSidebar from "./sidebar/Sidebar.vue";
 import BasicSidebar from "@/basic/Sidebar.vue";
 import Loader from "@/basic/Loading.vue";
-import DocumentPresence from "@/components/common/DocumentPresence.vue";
 import {mapMutations} from "vuex";
 import {computed} from "vue";
 import {exportAnnotationsAndComments} from "@/assets/data";
@@ -95,7 +87,6 @@ export default {
     AnnotationSidebar,
     Loader,
     BasicSidebar,
-    DocumentPresence,
   },
   provide() {
     return {
@@ -390,11 +381,6 @@ export default {
   right: 48px;
   z-index: 200;
   pointer-events: none;
-}
-
-.sidebar-highlight {
-  box-shadow: var(--care-focus-ring);
-  border-radius: var(--care-radius-lg);
 }
 
 </style>

@@ -22,6 +22,9 @@ const EDGE_TOLERANCE = 2;
 /** Share of the visible width scrolled by one chevron click. */
 const SCROLL_STEP = 0.8;
 
+/** Elements by name: BackendTable registers them in tableRefs (its parts render them), BasicTable has $refs. */
+const elements = (vm) => vm.tableRefs || vm.$refs;
+
 export function tableScrollHintsData() {
   return {
     scrollHintLeft: false,
@@ -63,7 +66,7 @@ export const tableScrollHintsMethods = {
   /** Call from `mounted()`. */
   setupScrollHints() {
     this.$nextTick(() => {
-      const wrapper = this.$refs.tableWrapper;
+      const wrapper = elements(this).tableWrapper;
       if (!wrapper) return;
       this._stopScrollHints?.();
 
@@ -79,9 +82,9 @@ export const tableScrollHintsMethods = {
       wrapper.addEventListener("scroll", schedule, { passive: true });
       let observer = null;
       if (window.ResizeObserver) {
-        observer = new ResizeObserver(schedule);
+        observer = new window.ResizeObserver(schedule);
         observer.observe(wrapper);
-        if (this.$refs.tableElement) observer.observe(this.$refs.tableElement);
+        if (elements(this).tableElement) observer.observe(elements(this).tableElement);
       } else {
         window.addEventListener("resize", schedule);
       }
@@ -101,8 +104,8 @@ export const tableScrollHintsMethods = {
     this._stopScrollHints = null;
   },
   updateScrollHints() {
-    const wrapper = this.$refs.tableWrapper;
-    const table = this.$refs.tableElement;
+    const wrapper = elements(this).tableWrapper;
+    const table = elements(this).tableElement;
     if (!wrapper || !table || wrapper.offsetParent === null) {
       // Hidden (e.g. card view): nothing to hint at
       this.scrollHintLeft = false;
@@ -138,7 +141,7 @@ export const tableScrollHintsMethods = {
    * @param {number} direction -1 for left, 1 for right
    */
   scrollTableBy(direction) {
-    const wrapper = this.$refs.tableWrapper;
+    const wrapper = elements(this).tableWrapper;
     if (!wrapper) return;
     const reduceMotion = prefersLessMotion();
     wrapper.scrollBy({

@@ -31,7 +31,6 @@
             :index="index"
             :tone="statusTone(card.cardStatus)"
             :state-label="statusLabel(card.cardStatus)"
-            :live="card.cardStatus === 'running'"
             :item-id="card.id"
             :meta="metaItems(card)"
             :live-state="cards.rowState(card) || {}"

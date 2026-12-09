@@ -3,10 +3,10 @@
  * - links: up to 5 `{title, url, icon}`, shown in the footer
  * - icons: the admin's uploaded images ("My icons"), up to 20, kept for reuse
  * A plain array (first version of the setting) is read as `{links: array, icons: []}`.
- * *
+ *
  * icon is one of
  * - `bi:<name>`   a Bootstrap icon
- * - `care:docs`   CARE's own "DOCS" page icon (drawn in AppFooter.vue)
+ * - `care:docs`   CARE's own "DOCS" page icon (drawn in FooterLinkIcon.vue)
  * - `data:image/(png|jpeg|webp|svg+xml);base64,...`  an uploaded image
  *
  * Same rules as backend/utils/helper/footerLinks.js, which checks them again on save
@@ -33,7 +33,7 @@ const link = (title, url, icon) => ({title, url, icon});
 export const DEFAULT_FOOTER_LINKS = Object.freeze([
   link("Discord", "https://discord.gg/pdXKucA46T", "bi:discord"),
   link("GitHub", "https://github.com/UKPLab/CARE", "bi:github"),
-  link("Documentation", "https://txaitd.ukp.informatik.tu-darmstadt.de/docs/", "care:docs"),
+  link("Documentation", "https://ukplab.github.io/CARE/main/", "care:docs"),
   link("Website", "https://care.ukp.informatik.tu-darmstadt.de/", "bi:globe2"),
 ]);
 

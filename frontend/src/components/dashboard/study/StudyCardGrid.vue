@@ -62,24 +62,31 @@
         @title-click="emitAction(openButton(row), row)"
       >
         <template #badges>
-          <span
+          <template
             v-for="f in features(row)"
             :key="f.key"
-            class="study-feature"
-            :title="f.label"
-            :aria-label="f.label"
           >
-            <LoadIcon
-              :icon-name="f.icon"
-              :size="12"
+            <!-- Collaborative: glows while someone works in the study, hover lists who -->
+            <StudyPresenceIcon
+              v-if="f.key === 'collab'"
+              :label="f.label"
+              :people="presenceOf(row.id)"
             />
-          </span>
+            <span
+              v-else
+              class="study-feature"
+              :title="f.label"
+              :aria-label="f.label"
+            >
+              <LoadIcon
+                :icon-name="f.icon"
+                :size="12"
+              />
+            </span>
+          </template>
         </template>
 
-        <template
-          v-if="Number(row.limitSessionsPerUser) > 0"
-          #progress-hint
-        >
+        <template #progress-hint>
           <div
             class="status-card-hint"
             :title="$t('studies.fields.limitSessionsPerUser.help')"
@@ -88,7 +95,9 @@
               icon-name="person"
               :size="11"
             />
-            {{ $t('studies.cards.perUser', { limit: row.limitSessionsPerUser }, Number(row.limitSessionsPerUser)) }}
+            {{ Number(row.limitSessionsPerUser) > 0
+              ? $t('studies.cards.perUser', { limit: row.limitSessionsPerUser }, Number(row.limitSessionsPerUser))
+              : $t('studies.cards.perUserUnlimited') }}
           </div>
         </template>
 
@@ -137,6 +146,8 @@
 <script>
 import BasicButton from "@/basic/Button.vue";
 import LoadIcon from "@/basic/Icon.vue";
+import StudyPresenceIcon from "./StudyPresenceIcon.vue";
+import { presencePeople } from "@/assets/presence.js";
 import BasicPopupMenu from "@/basic/PopupMenu.vue";
 import StatusCard from "@/basic/dashboard/card/StatusCard.vue";
 import StudyEmptyState from "./StudyEmptyState.vue";
@@ -165,7 +176,7 @@ const MAX_INLINE_ACTIONS = 3;
  */
 export default {
   name: "StudyCardGrid",
-  components: { BasicButton, LoadIcon, BasicPopupMenu, StatusCard, StudyEmptyState },
+  components: { BasicButton, LoadIcon, BasicPopupMenu, StatusCard, StudyEmptyState, StudyPresenceIcon },
   props: {
     rows: {
       type: Array,
@@ -232,7 +243,21 @@ export default {
   data() {
     return {
       skeletonCount: 6,
+      /** People working in each collaborative study now, by study id (from the server) */
+      studyPresence: {},
+      watchedStudyIds: "",
     };
+  },
+  sockets: {
+    studyPresence(data) {
+      const studies = data?.studies || {};
+      this.studyPresence = data?.replace ? {...studies} : {...this.studyPresence, ...studies};
+    },
+    // After a reconnect the server forgot what this page watches
+    ready() {
+      this.watchedStudyIds = "";
+      this.watchPresence();
+    },
   },
   computed: {
     /** Date line per row id, built once per render of the page. */
@@ -245,8 +270,40 @@ export default {
       return map;
     },
   },
+  watch: {
+    rows: {
+      handler() {
+        this.watchPresence();
+      },
+      immediate: true,
+    },
+  },
+  beforeUnmount() {
+    // Stop the live updates for these cards
+    this.$socket.emit("presenceWatchStudies", {studyIds: []});
+  },
   methods: {
-    /** StatusCard status props (tone, label, lock, pulse) from studyCardHelpers. */
+    /**
+     * Asks the server for the people in the collaborative studies on screen, once per set of studies.
+     * Only the study owner (and admins) see who works in a study; the server checks it again.
+     */
+    watchPresence() {
+      const userId = this.$store.getters["auth/getUserId"];
+      const isAdmin = this.$store.getters["auth/isAdmin"];
+      const ids = this.rows
+        .filter((row) => row.collab === true && (isAdmin || row.userId === userId))
+        .map((row) => row.id)
+        .sort((a, b) => a - b);
+      const key = ids.join(",");
+      if (key === this.watchedStudyIds) return;
+      this.watchedStudyIds = key;
+      this.$socket.emit("presenceWatchStudies", {studyIds: ids});
+    },
+    /** @param {number} studyId */
+    presenceOf(studyId) {
+      return presencePeople(this.studyPresence[studyId], this.$t);
+    },
+    /** StatusCard status props (tone, label, lock, dimmed) from studyCardHelpers. */
     cardStatus(state) {
       return studyCardStatus(state, (...args) => this.$t(...args));
     },

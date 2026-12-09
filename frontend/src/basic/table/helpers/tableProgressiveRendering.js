@@ -66,6 +66,7 @@ applyWindowMeta(meta, {start = false, end = false} = {}) {
       if (!meta) return;
       if (Number.isFinite(meta.total)) {
         this.queryMeta.total = meta.total;
+        this.$emit("total-change", meta.total);
         this.queryMeta.totalPages = 1;
       }
       if (start && meta.startCursor) this.queryMeta.startCursor = meta.startCursor;

@@ -135,10 +135,7 @@
             "title": "Sessions d'étude clôturées",
             "noSessions": "Vous n'avez aucune session d'étude clôturée."
         },
-        "studyTitle": "Étude : {name}",
-        "studyTitleWithAuthor": "Étude : {name} (de {author})",
         "noName": "<sans nom>",
-        "noDueDate": "pas de date limite",
         "title": "Mes sessions",
         "showSessions": "Afficher les sessions",
         "hideSessions": "Masquer les sessions",
@@ -283,6 +280,7 @@
         "tableView": "Vue en tableau",
         "open": "Ouvrir",
         "perUser": "Max. {limit} session par participant | Max. {limit} sessions par participant",
+        "perUserUnlimited": "Pas de limite par participant",
         "emails": "E-mails",
         "closesOn": "Se termine le {date}",
         "opensOn": "Commence le {date}",
@@ -296,5 +294,14 @@
         },
         "emptyTitle": "Aucune étude pour l'instant",
         "emptyHint": "Créez votre première étude avec « Ajouter », ou modifiez la recherche."
+    },
+    "githubStarModal": {
+        "title": "Soutenir CARE sur GitHub",
+        "message": "Merci d'avoir terminé l'étude ! Si vous appréciez notre travail, n'hésitez pas à soutenir CARE en nous donnant une étoile sur GitHub.",
+        "doNotShowAgain": "Ne plus afficher",
+        "starOnGitHub": "Donner une étoile sur GitHub",
+        "opensInNewTab": "(ouvre un nouvel onglet)",
+        "maybeLater": "Plus tard",
+        "saveFailed": "Votre préférence n'a pas pu être enregistrée. Vous pourrez réessayer après votre prochaine étude."
     }
 }

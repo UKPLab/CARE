@@ -6,77 +6,85 @@
     </div>
 
     <div class="d-flex align-items-center gap-1">
-      <div class="dropdown">
+      <BasicPopupMenu>
+        <template #trigger="{ open, toggle }">
+          <BasicButton
+              class="btn-icon btn-sm"
+              icon="plus-lg"
+              :tooltip="$t('ai.chat.newConversation')"
+              :aria-label="$t('ai.chat.newConversation')"
+              aria-haspopup="menu"
+              :aria-expanded="open"
+              :disabled="isBusy || readOnly"
+              @click="toggle"
+          />
+        </template>
+        <div class="care-native-menu__group">{{ $t('ai.chat.newConversation') }}</div>
         <BasicButton
-            class="btn btn-sm header-button"
-            icon="plus-lg"
-            :tooltip="$t('ai.chat.newConversation')"
-            :aria-label="$t('ai.chat.newConversation')"
-            data-bs-toggle="dropdown"
-            aria-expanded="false"
+            class="popup-menu-item text-wrap"
+            role="menuitem"
             :disabled="isBusy || readOnly"
-        />
-        <ul class="dropdown-menu dropdown-menu-end conversation-menu">
-          <li><h6 class="dropdown-header">{{ $t('ai.chat.newConversation') }}</h6></li>
-          <li>
-            <BasicButton
-                class="dropdown-item text-wrap"
-                :disabled="isBusy || readOnly"
-                @click="$emit('new', true)"
-            >
-              <span class="d-block fw-semibold">{{ $t('ai.chat.withContext') }}</span>
-              <span class="d-block small text-muted">{{ contextDescription || $t('ai.chat.contextDescription') }}</span>
-            </BasicButton>
-          </li>
-          <li>
-            <BasicButton
-                class="dropdown-item text-wrap"
-                :disabled="isBusy || readOnly"
-                @click="$emit('new', false)"
-            >
-              <span class="d-block fw-semibold">{{ $t('ai.chat.freshConversation') }}</span>
-              <span class="d-block small text-muted">{{ $t('ai.chat.freshDescription') }}</span>
-            </BasicButton>
-          </li>
-        </ul>
-      </div>
-
-      <div class="dropdown">
+            @click="$emit('new', true)"
+        >
+          <span class="conversation-item">
+            <span class="d-block">{{ $t('ai.chat.withContext') }}</span>
+            <span class="d-block small text-muted">{{ contextDescription || $t('ai.chat.contextDescription') }}</span>
+          </span>
+        </BasicButton>
         <BasicButton
-            class="btn btn-sm header-button"
-            icon="clock-history"
-            :tooltip="$t('ai.chat.history')"
-            data-bs-toggle="dropdown"
-            aria-expanded="false"
-            :disabled="isBusy"
-        />
-        <ul class="dropdown-menu dropdown-menu-end conversation-menu">
-          <li><h6 class="dropdown-header">{{ $t('ai.chat.recentChats') }}</h6></li>
-          <li v-for="conversation in conversations" :key="conversation.id">
-            <BasicButton
-                class="dropdown-item d-flex align-items-center gap-2"
-                :class="{active: Number(conversation.id) === activeConversationId}"
-                :title="title(conversation)"
-                @click="$emit('select', Number(conversation.id))"
-            >
-              <span class="history-text flex-grow-1">
-                <span class="history-title text-truncate">{{ title(conversation) }}</span>
-                <span class="history-date text-truncate small text-muted">
-                  <template v-if="conversation.includeContext === false">{{ $t('ai.chat.fresh') }} · </template>{{ dateLabel(conversation) }}
-                </span>
+            class="popup-menu-item text-wrap"
+            role="menuitem"
+            :disabled="isBusy || readOnly"
+            @click="$emit('new', false)"
+        >
+          <span class="conversation-item">
+            <span class="d-block">{{ $t('ai.chat.freshConversation') }}</span>
+            <span class="d-block small text-muted">{{ $t('ai.chat.freshDescription') }}</span>
+          </span>
+        </BasicButton>
+      </BasicPopupMenu>
+
+      <BasicPopupMenu>
+        <template #trigger="{ open, toggle }">
+          <BasicButton
+              class="btn-icon btn-sm"
+              icon="clock-history"
+              :tooltip="$t('ai.chat.history')"
+              :aria-label="$t('ai.chat.history')"
+              aria-haspopup="menu"
+              :aria-expanded="open"
+              :disabled="isBusy"
+              @click="toggle"
+          />
+        </template>
+        <div class="care-native-menu__group">{{ $t('ai.chat.recentChats') }}</div>
+        <div class="conversation-history-list">
+          <BasicButton
+              v-for="conversation in conversations"
+              :key="conversation.id"
+              class="popup-menu-item"
+              role="menuitemradio"
+              :aria-checked="Number(conversation.id) === activeConversationId"
+              :title="title(conversation)"
+              @click="$emit('select', Number(conversation.id))"
+          >
+            <span class="conversation-item flex-grow-1">
+              <span class="d-block text-truncate">{{ title(conversation) }}</span>
+              <span class="d-block text-truncate small text-muted">
+                <template v-if="conversation.includeContext === false">{{ $t('ai.chat.fresh') }} · </template>{{ dateLabel(conversation) }}
               </span>
-              <BasicIcon
-                  v-if="Number(conversation.id) === activeConversationId"
-                  icon-name="check2"
-                  :size="16"
-              />
-            </BasicButton>
-          </li>
-          <li v-if="conversations.length === 0">
-            <span class="dropdown-item disabled text-muted">{{ $t('ai.chat.noChats') }}</span>
-          </li>
-        </ul>
-      </div>
+            </span>
+            <BasicIcon
+                v-if="Number(conversation.id) === activeConversationId"
+                icon-name="check2"
+                :size="16"
+            />
+          </BasicButton>
+          <BasicButton v-if="conversations.length === 0" class="popup-menu-item" disabled>
+            {{ $t('ai.chat.noChats') }}
+          </BasicButton>
+        </div>
+      </BasicPopupMenu>
     </div>
   </div>
 </template>
@@ -84,6 +92,7 @@
 <script>
 import BasicButton from "@/basic/Button.vue";
 import BasicIcon from "@/basic/Icon.vue";
+import BasicPopupMenu from "@/basic/PopupMenu.vue";
 import {formatLocalizedDateTime} from "@/assets/utils";
 
 /**
@@ -93,7 +102,7 @@ import {formatLocalizedDateTime} from "@/assets/utils";
  */
 export default {
   name: "AiConversationHeader",
-  components: {BasicButton, BasicIcon},
+  components: {BasicButton, BasicIcon, BasicPopupMenu},
   props: {
     contextDescription: {
       type: String,
@@ -155,82 +164,16 @@ export default {
   flex-shrink: 0;
 }
 
-/* Roomier menu with consistent padding, rounded rows, a quiet section title. */
-.conversation-menu {
-  min-width: 16rem;
-  max-width: 22rem;
-  padding: 0.35rem;
+/* Two lines per entry; long titles and descriptions stay within this width. */
+.conversation-item {
+  max-width: 19rem;
+  line-height: 1.3;
 }
 
-.conversation-menu .dropdown-header {
-  padding: 0.25rem 0.75rem 0.4rem;
-  font-size: 0.7rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--bs-secondary-color);
-}
-
-.conversation-menu :deep(.dropdown-item) {
-  padding: 0.4rem 0.75rem;
-  border-radius: var(--bs-border-radius);
-}
-
-/* Two-line item: first message on top, muted date beneath, both truncated. */
-.history-text {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  line-height: 1.25;
-}
-
-.history-title,
-.history-date {
-  display: block;
-  max-width: 100%;
-}
-
-.history-date {
-  font-size: 0.75rem;
-}
-
-/* Subtle ghost buttons; hover/focus stay on-theme, matching the composer. */
-.header-button {
-  color: var(--bs-secondary-color);
-}
-
-.header-button:hover:not(:disabled),
-.header-button:focus-visible {
-  background-color: var(--bs-secondary-bg);
-  color: var(--bs-body-color);
-}
-
-/* Ghost button: no border, ring, or shadow in any state, including the
-   active/open (.show) state and BasicButton's own hover shadow. */
-.header-button,
-.header-button:hover,
-.header-button:focus,
-.header-button:focus-visible,
-.header-button:active,
-.header-button.active,
-.header-button.show {
-  border-color: transparent !important;
-  outline: none !important;
-  box-shadow: none !important;
-}
-
-.dropdown-menu :deep(.dropdown-item.active) {
-  background-color: var(--bs-primary-bg-subtle);
-  color: var(--bs-primary-text-emphasis);
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.dropdown-menu :deep(.dropdown-item:hover),
-.dropdown-menu :deep(.dropdown-item:focus),
-.dropdown-menu :deep(.dropdown-item:focus-visible) {
-  background-color: var(--bs-secondary-bg);
-  color: var(--bs-body-color);
-  outline: none;
-  box-shadow: none;
+/* Many past chats: the list scrolls within half the screen height (dev #604) */
+.conversation-history-list {
+  max-height: 50vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 </style>

@@ -249,7 +249,8 @@ export default {
     },
     isStepLoaded(stepId) {
       const step = this.studySteps.find((entry) => Number(entry.id) === Number(stepId));
-      if (step?.stepType === 4) {
+      // A Dialogue step with a rubric waits for its data like other steps
+      if (step?.stepType === 4 && !step.configuration?.settings?.configurationId) {
         return true;
       }
       if (stepId in this.loadingReady) {

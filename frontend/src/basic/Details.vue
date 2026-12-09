@@ -38,13 +38,14 @@
     </div>
     <slot />
     <div v-if="note" class="alert alert-info mt-3 mb-0">
-      <i class="bi bi-info-circle"></i>
+      <LoadIcon icon-name="info-circle" />
       {{ translateMaybeKey(note) }}
     </div>
   </div>
 </template>
 
 <script>
+import LoadIcon from "@/basic/Icon.vue";
 import { translateMaybeKey } from "@/assets/utils";
 
 /**
@@ -56,6 +57,7 @@ import { translateMaybeKey } from "@/assets/utils";
  */
 export default {
   name: "BasicDetails",
+  components: { LoadIcon },
   props: {
     heading: {
       type: String,

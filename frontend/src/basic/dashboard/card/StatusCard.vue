@@ -6,13 +6,7 @@
     :aria-hidden="skeleton ? 'true' : null"
     @click="onCardClick"
   >
-    <template v-if="skeleton">
-      <div class="status-card-skeleton status-card-skeleton--pill" />
-      <div class="status-card-skeleton status-card-skeleton--title" />
-      <div class="status-card-skeleton status-card-skeleton--meta" />
-      <div class="status-card-skeleton status-card-skeleton--block" />
-      <div class="status-card-skeleton status-card-skeleton--footer" />
-    </template>
+    <StatusCardSkeleton v-if="skeleton" />
 
     <template v-else>
       <header class="status-card-head">
@@ -74,48 +68,17 @@
         <slot name="meta" />
       </div>
 
-      <div
+      <StatusCardProgress
         v-if="progress"
-        class="status-card-progress"
+        :progress="progress"
       >
-        <div class="status-card-progress-head">
-          <span class="status-card-progress-label">{{ progress.label }}</span>
-          <span class="status-card-progress-count">
-            <strong>{{ progress.value }}</strong>
-            <span
-              v-if="progress.suffix"
-              class="status-card-progress-suffix"
-            >{{ progress.suffix }}</span>
-          </span>
-        </div>
-        <div
-          class="status-card-bar"
-          :class="{ 'status-card-bar--unbounded': progress.unbounded }"
-        >
-          <span
-            class="status-card-bar-fill"
-            :style="{ width: (progress.percent || 0) + '%' }"
-          />
-        </div>
         <slot name="progress-hint" />
-      </div>
+      </StatusCardProgress>
 
-      <div
+      <StatusCardTimeline
         v-if="timeline"
-        class="status-card-timeline"
-        :class="'status-card-timeline--' + (timeline.tone || 'muted')"
-        :title="timeline.exact || null"
-      >
-        <LoadIcon
-          :icon-name="timeline.icon"
-          :size="13"
-        />
-        <span class="status-card-timeline-label">{{ timeline.label }}</span>
-        <span
-          v-if="timeline.relative"
-          class="status-card-timeline-relative"
-        >{{ timeline.relative }}</span>
-      </div>
+        :timeline="timeline"
+      />
 
       <slot />
 
@@ -139,6 +102,9 @@
 
 <script>
 import LoadIcon from "@/basic/Icon.vue";
+import StatusCardProgress from "./StatusCardProgress.vue";
+import StatusCardTimeline from "./StatusCardTimeline.vue";
+import StatusCardSkeleton from "./StatusCardSkeleton.vue";
 
 const TONES = ["neutral", "primary", "success", "warning", "danger", "violet"];
 
@@ -147,10 +113,11 @@ const TONES = ["neutral", "primary", "success", "warning", "danger", "violet"];
  * viewer's studies (My Sessions), assignments (Submissions) and study sessions.
  *
  * The card draws everything that looks the same everywhere: status pill, #id, title,
- * meta line, counter with bar, date line, footer, live-update states and the loading
- * skeleton. Pages only map their own status to a `tone` and fill the slots.
+ * meta line, counter with bar (StatusCardProgress), date line (StatusCardTimeline), footer,
+ * live-update states and the loading skeleton (StatusCardSkeleton).
+ * Pages only map their own status to a `tone` and fill the slots.
  *
- * Colours, shadows and radius come from the --care-card-* tokens in global.css, so both
+ * Colours, shadows and radius come from the --care-card-* tokens in tokens.css, so both
  * themes follow. Change the card here, not in the pages.
  *
  * Footer building blocks for the `footer` slot (styled by this file):
@@ -171,7 +138,7 @@ const TONES = ["neutral", "primary", "success", "warning", "danger", "violet"];
  */
 export default {
   name: "StatusCard",
-  components: { LoadIcon },
+  components: { LoadIcon, StatusCardProgress, StatusCardTimeline, StatusCardSkeleton },
   props: {
     /** Colour of the edge, wash and pill: neutral, primary, success, warning, danger or violet. */
     tone: {
@@ -188,12 +155,6 @@ export default {
     },
     /** Closed for good: lock in the pill, hatched wash and a tinted title. */
     locked: {
-      type: Boolean,
-      required: false,
-      default: false,
-    },
-    /** Happening now: the pill dot pulses. */
-    live: {
       type: Boolean,
       required: false,
       default: false,
@@ -288,7 +249,6 @@ export default {
       return {
         ["status-card--" + this.tone]: true,
         "status-card--locked": this.locked,
-        "status-card--live": this.live,
         "status-card--dimmed": this.dimmed,
         "status-card--compact": this.compact,
         "status-card--clickable": this.cardClickable,
@@ -473,16 +433,6 @@ export default {
   background: currentColor;
 }
 
-.status-card--live .status-card-dot::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: currentColor;
-  animation: status-card-pulse 2.2s ease-out infinite;
-  animation-play-state: var(--care-decor-state, running);
-}
-
 .status-card-lock {
   transition: transform 0.35s var(--care-ease);
 }
@@ -544,140 +494,6 @@ button.status-card-title:hover {
   align-items: center;
   gap: 0.35rem;
   white-space: nowrap;
-}
-
-/* ---------- Counter + bar ---------- */
-
-.status-card-progress {
-  padding: 0.5rem 0.7rem 0.55rem;
-  background: var(--care-card-surface-raised);
-  border: 1px solid var(--care-card-border);
-  border-radius: var(--care-radius-md);
-}
-
-.status-card-progress-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.3rem;
-}
-
-.status-card-progress-label {
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--care-card-muted);
-}
-
-.status-card-progress-count {
-  font-variant-numeric: tabular-nums;
-  color: var(--care-card-text);
-}
-
-.status-card-progress-count strong {
-  font-size: 1.05rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.status-card-progress-suffix {
-  margin-left: 0.3rem;
-  font-size: 0.8rem;
-  color: var(--care-card-muted);
-}
-
-.status-card-bar {
-  position: relative;
-  height: 5px;
-  overflow: hidden;
-  background: rgba(var(--bs-secondary-rgb), 0.15);
-  border-radius: var(--care-radius-pill);
-}
-
-.status-card-bar-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--care-card-accent) 65%, transparent), var(--care-card-accent));
-  border-radius: inherit;
-  transition: width 0.8s var(--care-ease);
-  animation: status-card-bar-in 0.9s var(--care-ease) backwards;
-  animation-delay: calc(min(var(--i, 0), 12) * 35ms + 150ms);
-}
-
-/* No upper limit: a calm striped track instead of a fake percentage. */
-.status-card-bar--unbounded .status-card-bar-fill {
-  opacity: 0.45;
-  background: repeating-linear-gradient(
-    -45deg,
-    color-mix(in srgb, var(--care-card-accent) 55%, transparent) 0 6px,
-    color-mix(in srgb, var(--care-card-accent) 25%, transparent) 6px 12px
-  );
-}
-
-:slotted(.status-card-hint) {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-top: 0.35rem;
-  font-size: 0.72rem;
-  color: var(--care-card-muted);
-  cursor: help;
-}
-
-/* ---------- Date line ---------- */
-
-.status-card-timeline {
-  --status-card-tl: var(--bs-secondary);
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
-  padding: 0.3rem 0.55rem;
-  font-size: 0.76rem;
-  font-weight: 500;
-  color: var(--care-card-muted);
-  background: color-mix(in srgb, var(--status-card-tl) 7%, transparent);
-  border: 1px solid color-mix(in srgb, var(--status-card-tl) 14%, transparent);
-  border-radius: var(--care-radius-md);
-  cursor: default;
-}
-
-.status-card-timeline :deep(svg) {
-  flex: 0 0 auto;
-  color: var(--status-card-tl);
-}
-
-.status-card-timeline-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.status-card-timeline-relative {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding-left: 0.4rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--status-card-tl);
-}
-
-.status-card-timeline--running { --status-card-tl: var(--bs-success); color: var(--care-card-text); }
-.status-card-timeline--pending { --status-card-tl: var(--bs-info); color: var(--care-card-text); }
-.status-card-timeline--muted { --status-card-tl: var(--bs-secondary); }
-
-/* Closing within three days: amber, with a slow breathing glow. */
-.status-card-timeline--soon {
-  --status-card-tl: var(--bs-warning);
-  color: var(--care-card-text);
-  animation: status-card-soon 2.8s ease-in-out infinite;
-  animation-play-state: var(--care-decor-state, running);
-}
-
-.status-card-timeline--soon .status-card-timeline-relative {
-  color: color-mix(in srgb, var(--bs-warning) 70%, var(--care-card-text) 30%);
 }
 
 /* ---------- Footer ---------- */
@@ -878,25 +694,6 @@ button.status-card-title:focus-visible,
   display: none;
 }
 
-.status-card-skeleton {
-  border-radius: var(--care-radius-sm);
-  background: linear-gradient(
-    90deg,
-    rgba(var(--bs-secondary-rgb), 0.1) 0%,
-    rgba(var(--bs-secondary-rgb), 0.2) 40%,
-    rgba(var(--bs-secondary-rgb), 0.1) 80%
-  );
-  background-size: 300% 100%;
-  animation: status-card-shimmer 1.6s ease-in-out infinite;
-  animation-play-state: var(--care-decor-state, running);
-}
-
-.status-card-skeleton--pill { width: 34%; height: 1.15rem; border-radius: var(--care-radius-pill); }
-.status-card-skeleton--title { width: 78%; height: 1.25rem; }
-.status-card-skeleton--meta { width: 45%; height: 0.8rem; }
-.status-card-skeleton--block { width: 100%; height: 3.6rem; border-radius: var(--care-radius-md); }
-.status-card-skeleton--footer { width: 100%; height: 2rem; margin-top: 0.4rem; }
-
 /* ---------- Keyframes ---------- */
 
 @keyframes status-card-in {
@@ -942,32 +739,12 @@ button.status-card-title:focus-visible,
   }
 }
 
-@keyframes status-card-bar-in {
-  from { transform: scaleX(0); transform-origin: left; }
-  to { transform: scaleX(1); transform-origin: left; }
-}
 
-@keyframes status-card-soon {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(var(--bs-warning-rgb), 0); }
-  50% { box-shadow: 0 0 0 3px rgba(var(--bs-warning-rgb), 0.16); }
-}
 
-@keyframes status-card-pulse {
-  0% { transform: scale(1); opacity: 0.7; }
-  80%, 100% { transform: scale(3); opacity: 0; }
-}
 
-@keyframes status-card-shimmer {
-  0% { background-position: 100% 0; }
-  100% { background-position: 0 0; }
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .status-card,
-  .status-card-bar-fill,
-  .status-card-skeleton,
-  .status-card-timeline--soon,
-  .status-card--live .status-card-dot::after {
+  .status-card {
     animation: none !important;
   }
 

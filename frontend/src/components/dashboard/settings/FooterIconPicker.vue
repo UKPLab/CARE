@@ -1,20 +1,6 @@
 <template>
   <div class="footer-icon-picker">
-    <div
-      class="footer-icon-picker-tabs"
-      role="tablist"
-    >
-      <BasicButton
-        v-for="tab in tabs"
-        :key="tab.key"
-        class="btn-sm footer-icon-picker-tab"
-        :class="{ active: activeTab === tab.key }"
-        role="tab"
-        :aria-selected="activeTab === tab.key ? 'true' : 'false'"
-        :text="tab.label"
-        @click="activeTab = tab.key"
-      />
-    </div>
+    <NavTabs v-model="activeTab" :tabs="tabs" />
 
     <!-- Standard: logos of well-known sites first, then every other icon; searchable -->
     <div v-if="activeTab === 'standard'">
@@ -40,6 +26,7 @@
           :key="icon"
           class="footer-icon-picker-item"
           :class="{ selected: modelValue === icon }"
+          :aria-pressed="modelValue === icon"
           :title="iconTitle(icon)"
           @click="$emit('update:modelValue', icon)"
         >
@@ -58,11 +45,13 @@
     <div v-else-if="activeTab === 'upload'">
       <FileDropzone
         ref="dropzone"
-        :accept="uploadTypes.join(',')"
-        :hint="$t('settings.footerLinks.uploadHint', { size: maxKb })"
+        accept=".png,.jpg,.jpeg,.webp,.svg"
         :disabled="libraryFull"
         @change="onFile"
       />
+      <div class="footer-icon-picker-hint">
+        {{ $t('settings.footerLinks.uploadHint', { size: maxKb }) }}
+      </div>
       <div
         v-if="libraryFull"
         class="footer-icon-picker-hint"
@@ -71,7 +60,7 @@
       </div>
       <div
         v-if="uploadError"
-        class="invalid-feedback d-block"
+        class="feedback-invalid invalid"
       >
         {{ uploadError }}
       </div>
@@ -97,6 +86,7 @@
           <BasicButton
             class="footer-icon-picker-item"
             :class="{ selected: modelValue === icon }"
+            :aria-pressed="modelValue === icon"
             :title="$t('settings.footerLinks.chooseIcon')"
             @click="$emit('update:modelValue', icon)"
           >
@@ -105,11 +95,12 @@
           <BasicButton
             v-if="!usedIcons.includes(icon)"
             class="footer-icon-picker-remove"
-            text=""
-            icon="x"
             :title="$t('settings.footerLinks.removeIcon')"
+            :aria-label="$t('settings.footerLinks.removeIcon')"
             @click="$emit('remove-icon', icon)"
-          />
+          >
+            <LoadIcon icon-name="x" />
+          </BasicButton>
         </div>
       </div>
     </div>
@@ -118,6 +109,8 @@
 
 <script>
 import BasicButton from "@/basic/Button.vue";
+import LoadIcon from "@/basic/Icon.vue";
+import NavTabs from "@/components/dashboard/NavTabs.vue";
 import FileDropzone from "@/basic/form/FileDropzone.vue";
 import FooterLinkIcon from "@/basic/icon/FooterLinkIcon.vue";
 import { BRAND_ICONS, ICON_UPLOAD_TYPES, MAX_CUSTOM_ICONS, MAX_ICON_BYTES } from "@/assets/footerLinks.js";
@@ -136,7 +129,7 @@ const GRID_LIMIT = 120;
  */
 export default {
   name: "FooterIconPicker",
-  components: { BasicButton, FileDropzone, FooterLinkIcon },
+  components: { BasicButton, LoadIcon, NavTabs, FileDropzone, FooterLinkIcon },
   props: {
     modelValue: { type: String, default: "" },
     /** Uploaded images ("My icons") */
@@ -158,7 +151,7 @@ export default {
       return [
         { key: "standard", label: this.$t("settings.footerLinks.tabStandard") },
         { key: "upload", label: this.$t("settings.footerLinks.tabUpload") },
-        { key: "mine", label: this.$t("settings.footerLinks.tabMine", { count: this.customIcons.length }) },
+        { key: "mine", label: this.$t("settings.footerLinks.tabMine"), count: this.customIcons.length },
       ];
     },
     /** Brand logos first, then all other Bootstrap icons */
@@ -173,9 +166,6 @@ export default {
     },
     shownIcons() {
       return this.matching.slice(0, GRID_LIMIT);
-    },
-    uploadTypes() {
-      return ICON_UPLOAD_TYPES;
     },
     maxKb() {
       return Math.round(MAX_ICON_BYTES / 1024);
@@ -229,29 +219,12 @@ export default {
   background: var(--bs-tertiary-bg);
 }
 
-.footer-icon-picker-tabs {
-  display: flex;
-  gap: .25rem;
-  margin-bottom: .6rem;
-}
-
-.footer-icon-picker-tab {
-  border: 0;
-  border-radius: var(--care-radius-pill);
-  color: var(--bs-secondary-color);
-}
-
-.footer-icon-picker-tab.active {
-  color: var(--care-primary);
-  background: color-mix(in srgb, var(--care-primary) 14%, transparent);
-}
-
 .footer-icon-picker-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
   gap: 4px;
   max-height: 13rem;
-  padding: 2px;
+  padding: 5px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
@@ -269,13 +242,13 @@ export default {
 }
 
 .footer-icon-picker-item:hover {
-  background: var(--bs-secondary-bg);
+  background: var(--care-hover);
 }
 
 .footer-icon-picker-item.selected {
   border-color: var(--care-primary);
   color: var(--care-primary);
-  background: color-mix(in srgb, var(--care-primary) 12%, transparent);
+  background: var(--care-active-bg);
 }
 
 /* An uploaded icon with a small remove badge in its corner */
@@ -287,7 +260,7 @@ export default {
   position: absolute;
   top: -4px;
   right: -4px;
-  display: none;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 18px;
@@ -298,16 +271,24 @@ export default {
   background: var(--bs-secondary-bg);
   color: var(--bs-secondary-color);
   font-size: .75rem;
+  opacity: 0;
 }
 
 .footer-icon-picker-own:hover .footer-icon-picker-remove,
 .footer-icon-picker-remove:focus-visible {
-  display: inline-flex;
+  opacity: 1;
+}
+
+/* Touch screens have no hover */
+@media (hover: none) {
+  .footer-icon-picker-remove {
+    opacity: 1;
+  }
 }
 
 .footer-icon-picker-remove:hover {
   background: var(--bs-danger);
-  color: #fff;
+  color: var(--bs-white);
 }
 
 .footer-icon-picker-hint {

@@ -125,8 +125,7 @@ export default {
 <style scoped>
 .message-bubble {
   max-width: 88%;
-  border-radius: 1rem;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  border-radius: var(--care-radius-2xl);
 }
 
 .message-content {
@@ -176,6 +175,12 @@ export default {
   }
   40% {
     opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thinking-dots span {
+    animation: none;
   }
 }
 

@@ -60,25 +60,17 @@
       </span>
     </div>
 
-    <TagSelector
-      v-if="comment"
-      v-model="comment.tags"
-      class="anno-tags"
-      :disabled="!edit"
-      :is-editor="comment.userId === $store.getters['auth/getUserId']"
-    />
     <slot/>
   </div>
 </template>
 
 <script>
-import TagSelector from "./TagSelector.vue";
 import IconLoading from "@/basic/icon/IconLoading.vue";
 
 /**
  * Content of a comment in the annotation sidebar
  *
- * Shows the comment text (a textarea while it is edited), its sentiment and its tags; the default slot
+ * Shows the comment text (a textarea while it is edited) and its sentiment; the default slot
  * holds the actions and replies of a reply. The component stays mounted while the comment is collapsed,
  * so the sentiment of every comment is requested when the comment is created, as before.
  *
@@ -86,7 +78,7 @@ import IconLoading from "@/basic/icon/IconLoading.vue";
  */
 export default {
   name: "CommentBody",
-  components: {TagSelector, IconLoading},
+  components: {IconLoading},
   inject: {
     currentStudyStep: {default: null},
     documentId: {default: null},
@@ -99,7 +91,7 @@ export default {
     collapsed: {type: Boolean, default: false},
     // Shows the textarea
     editing: {type: Boolean, default: false},
-    // The card's own comment is being edited: tags can change, no sentiment spinner
+    // The card's own comment is being edited: no sentiment spinner
     edit: {type: Boolean, default: false},
     // 0 for the card's main comment, whose text is shown boxed; 1 and deeper for replies
     level: {type: Number, default: 1},
@@ -226,9 +218,5 @@ export default {
 .anno-comment-empty {
   color: var(--bs-secondary-color);
   font-size: .8125rem;
-}
-
-.anno-tags {
-  margin: 0;
 }
 </style>

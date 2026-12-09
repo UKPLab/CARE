@@ -5,7 +5,7 @@
   >
     <div class="anno-reply-who">
       <div
-        class="card-focusable care-focus-ring anno-card-toggle"
+        class="card-focusable care-focus-ring d-inline-flex"
         role="button"
         tabindex="0"
         :aria-expanded="!collapseComment"
@@ -16,7 +16,6 @@
         <LoadIcon
           :icon-name="(collapseComment) ? 'chevron-right' : 'chevron-down'"
           :size="14"
-          class="check-icon"
         />
       </div>
       <span class="anno-reply-avatar" aria-hidden="true">{{ authorInitial }}</span>
@@ -33,45 +32,19 @@
       class="anno-reply-date"
       :title="fullDate(comment.updatedAt)"
     >{{ cardDate(comment.updatedAt) }}</span>
-    <div
+    <CommentActions
       v-if="!editedByMyself"
-      class="d-flex align-items-center gap-1"
-    >
-      <div
-        v-if="settingResponse && !readOnly"
-        @click.stop
-      >
-        <BasicButton
-          class="btn btn-sm btn-link"
-          icon="reply"
-          :text="$t('common.reply')"
-          @click="startReply"
-        />
-      </div>
-      <CardActions
-        ref="actions"
-        placement="bottom"
-      >
-      <VoteButtons :comment="comment"/>
-      <SidebarButton
-        v-if="comment.userId === userId && !readOnly"
-        :loading="false"
-        :props="$props"
-        icon="pencil-square"
-        :title="$t('annotator.card.editReply')"
-        @click="editComment"
-      />
-      <SidebarButton
-        v-if="(comment.userId === userId || myBotRequest) && !readOnly"
-        class="anno-action-danger"
-        :loading="false"
-        :props="$props"
-        icon="trash3"
-        :title="$t('common.delete')"
-        @click="moveFocusToNextCard(); remove()"
-      />
-      </CardActions>
-    </div>
+      ref="actions"
+      :comment="comment"
+      placement="bottom"
+      :save-title="$t('components.comment.saveCommand')"
+      :edit-title="$t('annotator.card.editReply')"
+      :can-delete-others="myBotRequest"
+      :stats-props="$props"
+      @edit="editComment"
+      @delete="moveFocusToNextCard(); remove()"
+      @replied="showNewReply"
+    />
   </div>
   <CommentBody
     ref="body"
@@ -128,11 +101,9 @@
 <script>
 import LoadIcon from "@/basic/Icon.vue"
 import Collaboration from "@/components/annotator/sidebar/card/Collaboration.vue"
-import SidebarButton from "./Button.vue"
-import VoteButtons from "@/components/annotator/sidebar/card/VoteButtons.vue";
 import { focusNextAnnotationCard, formatLocalizedDate, formatLocalizedDateTime, resolveApiMessage } from "@/assets/utils";
 import BasicButton from "@/basic/Button.vue";
-import CardActions from "./CardActions.vue";
+import CommentActions from "./CommentActions.vue";
 import CommentBody from "./CommentBody.vue";
 import AnnotationReplies from "./AnnotationReplies.vue";
 
@@ -146,7 +117,7 @@ import AnnotationReplies from "./AnnotationReplies.vue";
  */
 export default {
   name: "CommentCard",
-  components: {VoteButtons, SidebarButton, LoadIcon, Collaboration, BasicButton, CardActions, CommentBody, AnnotationReplies},
+  components: {LoadIcon, Collaboration, BasicButton, CommentActions, CommentBody, AnnotationReplies},
   inject: {
     currentStudyStep: {default: null},
     documentId: {
@@ -220,12 +191,9 @@ export default {
       const name = (this.comment?.creator_name || "").trim();
       return name ? name.charAt(0).toUpperCase() : "?";
     },
-    settingResponse() {
-      return this.$store.getters["settings/getValue"]('annotator.collab.response') === "true";
-    },
     myBotRequest() {
       return this.comment.creator_name === "Bot"
-        && this.$store.getters["table/comment/get"](this.comment.parentCommentId).userId === this.userId;
+        && this.$store.getters["table/comment/get"](this.comment.parentCommentId)?.userId === this.userId;
     },
     userId() {
       return this.$store.getters["auth/getUserId"];
@@ -242,23 +210,6 @@ export default {
     },
     openedTextarea() {
       return !this.collapseComment && (this.edit || this.editedByMyself)
-    },
-    studySession() {
-      return this.$store.getters["table/study_session/get"](this.studySessionId);
-    },
-    study() {
-      if (this.studySession) {
-        return this.$store.getters["table/study/get"](this.studySession.studyId);
-      } else {
-        return null;
-      }
-    },
-    anonymize() {
-      if (this.study) {
-        return this.study.anonymize;
-      } else {
-        return false;
-      }
     }
   },
   watch: {
@@ -472,27 +423,9 @@ export default {
     toEditMode(status) {
       this.editMode = status;
     },
-    startReply() {
-      this.reply();
+    showNewReply() {
       this.collapseComment = false;
       this.$nextTick(() => this.$refs.replies?.expandForNewReply());
-    },
-    reply() {
-      this.$socket.emit('commentUpdate', {
-        "documentId": this.documentId,
-        "parentCommentId": this.commentId,
-        "studySessionId": this.studySessionId,
-        "studyStepId": this.studyStepId,
-        "anonymous": this.anonymize,
-      }, (res) => {
-        if (!res.success) {
-          this.eventBus.emit("toast", {
-            title: this.$t('errors.annotator.commentNotUpdated'),
-            message: resolveApiMessage(res),
-            variant: "danger",
-          });
-        }
-      });
     },
     saveCard() {
       this.$emit("saveCard");

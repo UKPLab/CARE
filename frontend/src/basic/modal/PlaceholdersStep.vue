@@ -1,11 +1,11 @@
 <template>
-  <div class="placeholders-step">
+  <div class="p-3">
     <DocumentPlaceholderPreview
       :document-id="documentId" :study-step-id="studyStepId"
       :study-session-id="studySessionId" @loaded="documentLoaded" />
 
     <!-- Placeholders Configuration -->
-    <div v-if="placeholders.length" class="placeholders-config mb-4">
+    <div v-if="placeholders.length" class="border rounded bg-body-tertiary p-3 mb-4">
       <h6 class="section-title">{{ $t('modals.placeholders.configurePlaceholders') }}</h6>
 
       <PlaceholderInputCard
@@ -17,7 +17,7 @@
     </div>
 
     <!-- No Placeholders Message -->
-    <div v-else class="no-content">
+    <div v-else class="no-content d-flex justify-content-center align-items-center">
       <div class="alert alert-info" role="alert">
         {{ $t('modals.placeholders.noPlaceholders') }}
       </div>
@@ -310,34 +310,7 @@ export default {
 </script>
 
 <style scoped>
-.placeholders-step {
-  padding: 1rem;
-}
-
-.section-title {
-  color: var(--bs-body-color, #495057);
-  font-weight: 600;
-  margin-bottom: 1rem;
-  padding-bottom: 0.5rem;
-  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
-}
-
-.placeholders-config {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  padding: 1rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--bs-border-color, #e9ecef);
-}
-
 .no-content {
-  display: flex;
-  justify-content: center;
-  align-items: center;
   min-height: 200px;
-}
-
-.alert {
-  border: none;
-  border-radius: 0.5rem;
 }
 </style>

@@ -146,7 +146,7 @@ import LogoSvg, { DEFAULT_RE_BG } from "@/basic/icon/LogoSvg.vue";
 import { emailTemplateTypes } from "@/assets/templateTypes";
 import { DEFAULT_LOCALE, LOCALE_SETTING_KEY, SUPPORTED_LOCALES } from "@/assets/locale.js";
 
-// Default dark mode accent; matches --care-accent in global.css and the theme.dark.accentColor migration.
+// Default dark mode accent; matches --care-accent in tokens.css and the theme.dark.accentColor migration.
 const DARK_MODE_ACCENT_DEFAULT = "#e3d5a8";
 
 /**

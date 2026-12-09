@@ -90,22 +90,25 @@ function withStatsClientTime(socket) {
 // Socket debug logging is opt-in (localStorage "care.debugSocket" = "1"). It used to be on for
 // every dev build and console.info'd every socket message with its full payload: with DevTools
 // open that formatting (and the payloads kept alive by the console) dominates a profile.
-let socketDebug = false;
+let socketDebug;
 try {
     socketDebug = process.env.NODE_ENV !== 'production' && localStorage.getItem('care.debugSocket') === '1';
-} catch {
+} catch (_error) {
+    // Storage blocked (private mode, sandboxed frame): no socket debug logging
     socketDebug = false;
 }
 
+const socketConnection = withStatsClientTime(SocketIO(getServerURL(),
+    {
+        path: '',
+        withCredentials: true,
+        reconnect: !0,
+        autoConnect: false
+    }));
+
 const socketio = new VueSocketIO({
     debug: socketDebug,
-    connection: withStatsClientTime(SocketIO(getServerURL(),
-        {
-            path: '',
-            withCredentials: true,
-            reconnect: !0,
-            autoConnect: false
-        })),
+    connection: socketConnection,
     vuex: {
         store,
         actionPrefix: 'SOCKET_',
@@ -139,5 +142,10 @@ app.use(ai);
 import selectEnhancer from "@/plugins/selectEnhancer";
 
 app.use(selectEnhancer);
+
+// Recent sanitized diagnostics attached to problem reports
+import { installDiagnostics } from "@/assets/diagnostics.js";
+
+installDiagnostics(app, socketConnection, router);
 
 router.isReady().then(() => app.mount('#app'));

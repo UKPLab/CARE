@@ -13,7 +13,6 @@ import nlp from './nlp.json'
 import navigation from './navigation.json'
 import assessment from './assessment.json'
 import editor from './editor.json'
-import tagSelector from './tagSelector.json'
 import infoPanel from './infoPanel.json'
 import report from './report.json'
 import review from './review.json'
@@ -29,6 +28,7 @@ import assignments from './assignments.json'
 import ai from './ai.json'
 import triggers from './triggers.json'
 import socketProfiler from './socketProfiler.json'
+import problemReport from './problemReport.json'
 
 export default {
   common,
@@ -46,7 +46,6 @@ export default {
   navigation,
   assessment,
   editor,
-  tagSelector,
   infoPanel,
   report,
   review,
@@ -61,5 +60,6 @@ export default {
   assignments,
   ai,
   triggers,
-  socketProfiler
+  socketProfiler,
+  problemReport
 }

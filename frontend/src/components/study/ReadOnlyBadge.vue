@@ -1,11 +1,11 @@
 <template>
   <!-- "Read-only" with a lock in the middle of the top bar -->
   <Teleport to="#topbarCenterPlaceholder">
-    <div v-show="show" :title="$t('common.readOnly')">
-      <span :style="{ color: 'var(--bs-danger-text-emphasis)', fontWeight: 'bold' }">
+    <div v-show="show" class="text-danger-emphasis" :title="$t('common.readOnly')">
+      <span class="fw-bold">
         {{ $t('common.readOnly') }}
       </span>
-      <LoadIcon :size="22" :color="'var(--bs-danger-text-emphasis)'" icon-name="lock-fill"/>
+      <LoadIcon :size="22" icon-name="lock-fill"/>
     </div>
   </Teleport>
 </template>

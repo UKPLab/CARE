@@ -372,7 +372,6 @@ export default {
 }
 
 .care-toast {
-  --care-toast-color: var(--bs-info);
   position: relative;
   /* Header row: icon, title, close. Body and "show more" span the full width below. */
   display: grid;
@@ -390,19 +389,17 @@ export default {
   /* Soft tint from the left instead of a hard coloured border */
   background:
     linear-gradient(90deg, var(--_toast-wash) 0%, transparent 45%),
-    var(--_toast-bg);
+    var(--care-tone-bg);
   backdrop-filter: var(--_toast-blur);
   -webkit-backdrop-filter: var(--_toast-blur);
-  border: 1px solid var(--_toast-border);
+  border: 1px solid var(--care-tone-border);
   border-radius: var(--care-radius-lg);
   box-shadow: var(--_toast-shadow);
   pointer-events: auto;
   transition: opacity 180ms ease, transform 180ms ease;
 
-  /* Flat tinted surface in both themes. A translucent wash let the page show through. */
-  --_toast-bg: color-mix(in srgb, var(--bs-body-bg) 94%, var(--care-toast-color) 6%);
+  /* The tint, the border and the colour of each kind (--care-tone*) are shared with alerts: global.css, section 10. */
   --_toast-wash: transparent;
-  --_toast-border: color-mix(in srgb, var(--care-toast-color) 28%, var(--bs-border-color));
   --_toast-shadow: 0 1px 2px rgb(var(--care-shadow-rgb) / .08), 0 6px 16px -6px rgb(var(--care-shadow-rgb) / .16);
   --_toast-blur: none;
 }
@@ -411,11 +408,6 @@ export default {
 [data-bs-theme="dark"] .care-toast {
   --_toast-shadow: 0 1px 2px rgb(0 0 0 / .45), 0 6px 16px -6px rgb(0 0 0 / .55);
 }
-
-.care-toast--success { --care-toast-color: var(--bs-success); }
-.care-toast--danger  { --care-toast-color: var(--bs-danger); }
-.care-toast--warning { --care-toast-color: var(--bs-warning); }
-.care-toast--info    { --care-toast-color: var(--bs-info); }
 
 /* ---------- Icon ---------- */
 /* Without a title the message takes the title's place next to the icon. */
@@ -429,7 +421,7 @@ export default {
   grid-area: icon;
   width: 24px;
   height: 24px;
-  color: var(--care-toast-color);
+  color: var(--care-tone);
 }
 
 .care-toast__icon svg {
@@ -565,7 +557,7 @@ export default {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--care-toast-color);
+  background: var(--care-tone);
 }
 
 .care-toast__title.is-expanded,
@@ -592,7 +584,7 @@ export default {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--care-toast-color);
+  color: var(--care-tone);
   font-size: .8125rem;
   font-weight: 600;
   line-height: 1.3;
@@ -623,7 +615,7 @@ export default {
   bottom: 5px;
   height: 2px;
   border-radius: var(--care-radius-pill);
-  background: var(--care-toast-color);
+  background: var(--care-tone);
   opacity: .55;
   transform-origin: left center;
   animation: care-progress var(--care-toast-duration) linear forwards;

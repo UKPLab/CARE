@@ -16,60 +16,27 @@
               class="template-viewport"
               :class="{ 'template-viewport--preview': previewMode && templateSupportsPlaceholderPreview }"
             >
-              <div class="template-editor-surface">
-                <div
-                  v-show="!previewMode"
-                  :id="`editor-container-template-${templateId}`"
-                  class="template-editor-container"
-                  @paste="onPaste"
-                  @copy="onCopy"
-                >
-                </div>
-              </div>
-            <div
-              v-show="previewMode && templateSupportsPlaceholderPreview"
-              class="template-example-preview-panel"
-            >
-              <div class="ql-snow template-preview-scroll">
-                <p class="template-preview-note">
-                  {{ $t("templates.editor.viewMode.previewHelp") }}
-                </p>
-                <TemplatePreviewHtml
-                  class="ql-editor template-example-preview-inner"
-                  :html="previewDisplayHtml"
-                />
-              </div>
-            </div>
+              <TemplateQuillSurface
+                :template-id="templateId"
+                :preview-mode="previewMode"
+                @paste="onPaste"
+                @copy="onCopy"
+              />
+              <TemplateExamplePreview
+                v-show="previewMode && templateSupportsPlaceholderPreview"
+                :html="previewDisplayHtml"
+              />
             </div>
           </div>
         </div>
       </div>
-      <BasicModal
+      <TemplateLanguageChoiceModal
         ref="newLanguageModal"
-        name="newLanguage"
+        :message="newLanguageModalMessage"
         @hide="onNewLanguageModalHide"
-      >
-        <template #title>
-          {{ $t("templates.editor.newLanguage") }}
-        </template>
-        <template #body>
-          <TemplatePreviewHtml :html="newLanguageModalMessage" />
-        </template>
-        <template #footer>
-          <div class="btn-group">
-            <BasicButton
-              class="btn btn-outline-primary"
-              :text="$t('templates.editor.createEmpty')"
-              @click="chooseNewLanguageEmpty"
-            />
-            <BasicButton
-              class="btn btn-primary"
-              :text="$t('templates.editor.copyContent')"
-              @click="chooseNewLanguageCopied"
-            />
-          </div>
-        </template>
-      </BasicModal>
+        @empty="chooseNewLanguageEmpty"
+        @copy="chooseNewLanguageCopied"
+      />
     </span>
   </template>
   
@@ -87,9 +54,9 @@
   import debounce from "lodash.debounce";
   import {Editor} from "@/components/editor/editorStore.js";
   import Loader from "@/basic/Loading.vue";
-  import BasicModal from "@/basic/Modal.vue";
-  import BasicButton from "@/basic/Button.vue";
-  import TemplatePreviewHtml from "@/components/editor/template/TemplatePreviewHtml.vue";
+  import TemplateQuillSurface from "@/components/editor/template/TemplateQuillSurface.vue";
+  import TemplateExamplePreview from "@/components/editor/template/TemplateExamplePreview.vue";
+  import TemplateLanguageChoiceModal from "@/components/editor/template/TemplateLanguageChoiceModal.vue";
   import { quillTemplateToolbarData, quillTemplateToolbarComputed, quillTemplateToolbarMethods } from "@/components/editor/template/helpers/quillTemplateToolbar.js";
   import { templateLanguageSwitchingData, templateLanguageSwitchingComputed, templateLanguageSwitchingMethods } from "@/components/editor/template/helpers/templateLanguageSwitching.js";
   import { templateContentSyncData, templateContentSyncComputed, templateContentSyncMethods } from "@/components/editor/template/helpers/templateContentSync.js";
@@ -97,7 +64,7 @@
 
   export default {
     name: "TemplateEditor",
-    components: { Loader, BasicModal, BasicButton, TemplatePreviewHtml },
+    components: { Loader, TemplateQuillSurface, TemplateExamplePreview, TemplateLanguageChoiceModal },
     inject: {
       currentStudyStep: {type: Object, required: false, default: null},
       studySessionId: {type: Number, required: false, default: null},
@@ -388,136 +355,4 @@
     overflow: hidden;
   }
 
-  .template-editor-surface {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .template-viewport:not(.template-viewport--preview) .template-editor-surface {
-    flex: 1 1 auto;
-  }
-
-  .template-viewport--preview .template-editor-surface {
-    flex: 0 0 auto;
-    width: 100%;
-    /* The language and preview menus drop over the document. The surface
-       has to sit above it, and must not clip those menus. */
-    position: relative;
-    z-index: 5;
-    overflow: visible;
-  }
-
-  .template-example-preview-panel {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    min-height: 0;
-    overflow: hidden;
-    border: 1px solid var(--bs-border-color);
-    border-top: 0;
-    border-radius: 0 0 var(--care-radius-lg) var(--care-radius-lg);
-    background: var(--bs-body-bg);
-    color: var(--bs-body-color);
-  }
-
-  .template-viewport--preview .template-example-preview-panel {
-    flex: 1 1 auto;
-  }
-
-  .template-editor-surface .ql-toolbar {
-    position: relative;
-    z-index: 2;
-  }
-
-  .template-viewport--preview .template-editor-surface .ql-toolbar {
-    z-index: 6;
-  }
-
-  .template-editor-container {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .template-editor-surface .ql-container {
-    flex: 1;
-    min-height: 0;
-  }
-
-  .template-preview-note {
-    margin: 0;
-    padding: 12px 15px 0;
-    color: var(--bs-secondary-color);
-    font-size: .875rem;
-  }
-
-  .template-preview-scroll {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: auto;
-  }
-
-  .template-example-preview-inner {
-    white-space: pre-wrap;
-    min-height: 0;
-  }
-  </style>
-
-  <style>
-  .template-viewport--preview .ql-toolbar.ql-snow {
-    width: 100%;
-    box-sizing: border-box;
-    border-radius: var(--care-radius-lg) var(--care-radius-lg) 0 0;
-  }
-
-  .ql-toolbar .ql-languageSelector {
-    min-width: 100px;
-    background-color: var(--bs-tertiary-bg, #f5f5f5);
-    margin-left: 10px;
-  }
-  .ql-toolbar .ql-languageSelector .ql-picker-label {
-    padding: 2px 8px;
-  }
-  .ql-toolbar .ql-languageSelector .ql-picker-label svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .ql-toolbar .ql-templateViewMode {
-    min-width: 90px;
-    background-color: var(--bs-tertiary-bg);
-    margin-left: 6px;
-  }
-  .ql-toolbar .ql-templateViewMode .ql-picker-label {
-    padding: 2px 8px;
-  }
-  .ql-toolbar .ql-templateViewMode .ql-picker-label svg {
-    width: 14px;
-    height: 14px;
-  }
-
-  .template-viewport--preview .ql-toolbar .ql-picker.ql-expanded {
-    z-index: 7;
-  }
-
-  .template-viewport--preview .ql-toolbar .ql-picker-options {
-    z-index: 8;
-    background: var(--bs-body-bg);
-    border: 1px solid var(--bs-border-color);
-    border-radius: var(--care-radius-md);
-    box-shadow: var(--care-shadow-2);
-  }
-
-  .ql-toolbar .ql-languageSelector.ql-expanded,
-  .ql-toolbar .ql-templateViewMode.ql-expanded {
-    z-index: 10;
-  }
-
-  .ql-toolbar .ql-languageSelector .ql-picker-options,
-  .ql-toolbar .ql-templateViewMode .ql-picker-options {
-    z-index: 11;
-  }
   </style>
