@@ -576,6 +576,52 @@
       }
     }
   },
+  "apiTokens": {
+    "title": "API-Schlüssel",
+    "createTooltip": "API-Schlüssel erstellen",
+    "createTitle": "API-Schlüssel erstellen",
+    "nameLabel": "Name",
+    "secretLabel": "Geheimnis",
+    "rightsLabel": "Rechte",
+    "rightsHelp": "Der Schlüssel kann nur, was Sie hier ankreuzen, und nie mehr als Ihr eigenes Konto. Beginnen Sie mit der kleinsten Auswahl, die das Skript braucht.",
+    "presetLabel": "Ausgehen von",
+    "presetNone": "Nichts ausgewählt",
+    "presetAll": "Alle meine Rechte",
+    "presetRole": "Rolle: {role}",
+    "rightsSelected": "{count} von {total} Rechten ausgewählt",
+    "rightName": "Recht",
+    "rightDescription": "Was es erlaubt",
+    "rightsRequired": "Wählen Sie mindestens ein Recht.",
+    "expiryLabel": "Läuft ab",
+    "expiryNever": "Nie",
+    "expiryDays": "In {days} Tagen",
+    "expiryHelp": "Nach diesem Datum funktioniert der Schlüssel nicht mehr und es muss ein neuer erstellt werden.",
+    "secretOnceWarning": "Kopieren Sie dieses Geheimnis jetzt. CARE zeigt es nicht erneut an.",
+    "showSecret": "Geheimnis anzeigen",
+    "hideSecret": "Geheimnis verbergen",
+    "copySecret": "Geheimnis kopieren",
+    "closeWithoutCopyTitle": "Schließen",
+    "closeWithoutCopyMessage": "Sobald Sie diesen Dialog schließen, kann CARE das Geheimnis nicht erneut anzeigen. Ohne es ist der Schlüssel nicht nutzbar. Stellen Sie sicher, dass Sie es kopiert haben. Trotzdem schließen?",
+    "revoke": "Widerrufen",
+    "revokeConfirm": "Schlüssel \"{name}\" widerrufen? Skripte, die ihn nutzen, funktionieren dann nicht mehr.",
+    "columns": {
+      "name": "Name",
+      "prefix": "Präfix",
+      "createdAt": "Erstellt",
+      "lastUsedAt": "Zuletzt genutzt",
+      "userId": "Benutzer-ID",
+      "rights": "Rechte",
+      "expiresAt": "Läuft ab"
+    },
+    "toasts": {
+      "loadFailed": "Schlüssel konnten nicht geladen werden",
+      "createFailed": "Schlüssel konnte nicht erstellt werden",
+      "revokeFailed": "Schlüssel konnte nicht widerrufen werden",
+      "copied": "Geheimnis kopiert",
+      "copyFailed": "Geheimnis konnte nicht kopiert werden",
+      "rightsLoadFailed": "Die anhängbaren Rechte konnten nicht geladen werden"
+    }
+  },
   "sessionOverview": {
     "title": "Übersicht der Studiensitzungen",
     "showOnlyOpenStudies": "Nur offene Studien anzeigen",

@@ -588,5 +588,51 @@
             "numberOfSteps": "Nombre d'étapes"
         }
     },
-    "ai": {}
+    "ai": {},
+    "apiTokens": {
+        "title": "Clés API",
+        "createTooltip": "Créer une clé API",
+        "createTitle": "Créer une clé API",
+        "nameLabel": "Nom",
+        "secretLabel": "Secret",
+        "rightsLabel": "Droits",
+        "rightsHelp": "La clé ne peut faire que ce que vous cochez ici, et jamais plus que votre propre compte. Commencez par le plus petit ensemble dont le script a besoin.",
+        "presetLabel": "Partir de",
+        "presetNone": "Rien de sélectionné",
+        "presetAll": "Tous mes droits",
+        "presetRole": "Rôle : {role}",
+        "rightsSelected": "{count} droits sélectionnés sur {total}",
+        "rightName": "Droit",
+        "rightDescription": "Ce qu'il permet",
+        "rightsRequired": "Sélectionnez au moins un droit.",
+        "expiryLabel": "Expire",
+        "expiryNever": "Jamais",
+        "expiryDays": "Dans {days} jours",
+        "expiryHelp": "Après cette date, la clé ne fonctionne plus et il faut en créer une nouvelle.",
+        "secretOnceWarning": "Copiez ce secret maintenant. CARE ne l'affichera plus.",
+        "showSecret": "Afficher le secret",
+        "hideSecret": "Masquer le secret",
+        "copySecret": "Copier le secret",
+        "closeWithoutCopyTitle": "la fermeture",
+        "closeWithoutCopyMessage": "Une fois cette fenêtre fermée, CARE ne pourra plus afficher le secret ; sans lui, la clé est inutilisable. Vérifiez que vous l'avez copié. Fermer quand même ?",
+        "revoke": "Révoquer",
+        "revokeConfirm": "Révoquer la clé « {name} » ? Les scripts qui l'utilisent cesseront de fonctionner.",
+        "columns": {
+            "name": "Nom",
+            "prefix": "Préfixe",
+            "createdAt": "Créé",
+            "lastUsedAt": "Dernière utilisation",
+            "userId": "ID utilisateur",
+            "rights": "Droits",
+            "expiresAt": "Expire"
+        },
+        "toasts": {
+            "loadFailed": "Impossible de charger les clés",
+            "createFailed": "Impossible de créer la clé",
+            "revokeFailed": "Impossible de révoquer la clé",
+            "copied": "Secret copié",
+            "copyFailed": "Impossible de copier le secret",
+            "rightsLoadFailed": "Impossible de charger les droits que vous pouvez attribuer"
+        }
+    }
 }

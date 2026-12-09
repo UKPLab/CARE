@@ -36,6 +36,7 @@
         "configurations": "Configurations",
         "templates": "Templates",
         "workflows": "Workflows",
+        "api_tokens": "API Keys",
         "session_overview": "Session Overview",
         "admin_tools": "Admin Tools",
         "ai_log": "AI Logs",

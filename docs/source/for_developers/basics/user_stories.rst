@@ -376,6 +376,72 @@ Password Reset
 
 -----
 
+API Keys for Scripts
+--------------------
+
+.. container:: user-story
+
+   :Story:
+     As a **Coordinator**, I want to create personal API keys with only the rights a
+     script needs, so that my scripts can use CARE without the browser.
+
+   :Acceptance:
+     - Given an admin has turned on **Enable API keys**, the sidebar shows **API Keys**
+       under Manage.
+     - When I create a key, I enter a name, tick rights from the rights I have, and pick an
+       expiry of 30, 90, or 365 days, or never. No right is ticked at the start and the
+       expiry starts at 90 days.
+     - **Start from** ticks all my rights, or the rights of one of my roles.
+     - After creating, the secret starting with ``care_`` is hidden behind dots, with buttons
+       to show it and to copy it. Every way of closing the dialog asks first while the
+       secret is on screen, even after showing or copying it. After closing, it is never
+       shown again.
+     - The key table shows name, prefix, number of rights, created, last used, and expiry,
+       never the secret.
+     - When I revoke a key, scripts using it stop working at once.
+
+     **Negative cases:**
+
+     - When **Enable API keys** is off, the sidebar entry is hidden, the page shows not
+       found, and scripts are refused.
+     - **Create** stays disabled until the key has a name and at least one right.
+     - A guest account cannot create a key.
+     - I cannot revoke another user's key.
+     - A script using an expired or revoked key is refused.
+     - I can hold at most 25 unexpired keys. Creating another is refused until I revoke
+       one or one expires.
+
+   :Settings:
+     - ``system.auth.apiTokens.enabled``
+
+-----
+
+Manage API Keys
+---------------
+
+.. container:: user-story
+
+   :Story:
+     As an **Admin**, I want to turn API keys on or off and see and revoke every user's
+     key, so that I control script access to CARE.
+
+   :Acceptance:
+     - Under Settings, General, API keys, I can switch **Enable API keys** on and off.
+       It is off by default.
+     - The API Keys table lists the keys of all users with their user id.
+     - I can revoke any user's key.
+     - When I delete a user, their keys are revoked and their scripts stop working at once.
+
+     **Negative cases:**
+
+     - A key I create has no admin reach by itself. It can only do what its ticked
+       rights allow.
+
+   :Settings:
+     - ``system.auth.apiTokens.enabled``
+
+-----
+
 Registration
 ~~~~~~~~~~~~
 

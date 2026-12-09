@@ -36,6 +36,7 @@
         "configurations": "Configurations",
         "templates": "Modèles",
         "workflows": "Processus",
+        "api_tokens": "Clés API",
         "session_overview": "Aperçu des sessions",
         "admin_tools": "Outils d'administration",
         "ai_log": "Rapports IA",
