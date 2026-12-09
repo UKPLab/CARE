@@ -47,7 +47,7 @@ describe('REST studies', () => {
         });
         template = await server.db.models['study'].add({
             name: 'REST source template',
-            description: 'template description',
+            description: JSON.stringify({ops: [{insert: 'template description\n'}]}),
             workflowId: workflow.id,
             userId: ownerId,
             template: true,
@@ -88,7 +88,7 @@ describe('REST studies', () => {
         const res = await bearerPost({
             templateId: template.id,
             name,
-            description: 'created from template',
+            description: {ops: [{insert: 'created from template\n'}]},
             ...extra,
         });
         expect(res.statusCode).toBe(201);
