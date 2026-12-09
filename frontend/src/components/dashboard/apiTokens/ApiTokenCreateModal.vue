@@ -132,18 +132,18 @@
     <template #footer>
       <div class="btn-group">
         <BasicButton
+          class="btn-secondary"
+          :text="$t('common.close')"
+          @click="requestClose"
+        />
+        <BasicButton
           v-if="!createdSecret"
-          class="btn-primary btn-sm"
+          class="btn-primary"
           :text="$t('common.create')"
           :title="canCreate ? '' : $t('dashboard.apiTokens.rightsRequired')"
           icon="plus"
           :disabled="creating || !canCreate"
           @click="createToken"
-        />
-        <BasicButton
-          class="btn-outline-secondary btn-sm"
-          :text="$t('common.close')"
-          @click="requestClose"
         />
       </div>
     </template>

@@ -6,10 +6,12 @@
       :columns="columns"
       :data="tokens"
       :buttons="buttons"
+      :empty-action="emptyAction"
+      :loading="loading"
       @action="onAction"
     >
       <template #headerActions>
-        <div class="btn-group gap-2">
+        <HeaderActions>
           <BasicButton
             class="btn-primary btn-sm"
             :text="$t('common.create')"
@@ -17,7 +19,7 @@
             icon="plus"
             @click="$refs.createModal.open()"
           />
-        </div>
+        </HeaderActions>
       </template>
     </DashboardListPage>
     <ApiTokenCreateModal
@@ -31,23 +33,25 @@
 <script>
 import DashboardListPage from "@/basic/dashboard/ListPage.vue";
 import BasicButton from "@/basic/Button.vue";
+import HeaderActions from "@/basic/dashboard/HeaderActions.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import NotFoundPage from "@/auth/NotFound.vue";
 import ApiTokenCreateModal from "./apiTokens/ApiTokenCreateModal.vue";
 import {dashboardRowAction} from "@/basic/dashboard/actions.js";
 import axios from "axios";
 import getServerURL from "@/assets/serverUrl";
-import {resolveApiMessage} from "@/assets/utils";
+import {formatLocalizedDateTime, resolveApiMessage} from "@/assets/utils";
 
 /**
  * Personal API tokens. List/create/revoke use cookie HTTP, not sockets.
  */
 export default {
   name: "DashboardApiTokens",
-  components: {DashboardListPage, BasicButton, ConfirmModal, NotFoundPage, ApiTokenCreateModal},
+  components: {DashboardListPage, BasicButton, HeaderActions, ConfirmModal, NotFoundPage, ApiTokenCreateModal},
   data() {
     return {
       tokens: [],
+      loading: false,
     };
   },
   computed: {
@@ -63,14 +67,22 @@ export default {
         {key: "name", name: this.$t("dashboard.apiTokens.columns.name")},
         {key: "prefix", name: this.$t("dashboard.apiTokens.columns.prefix")},
         {key: "rightsCount", name: this.$t("dashboard.apiTokens.columns.rights")},
-        {key: "createdAt", name: this.$t("dashboard.apiTokens.columns.createdAt")},
-        {key: "lastUsedAt", name: this.$t("dashboard.apiTokens.columns.lastUsedAt")},
+        {key: "createdAt", name: this.$t("dashboard.apiTokens.columns.createdAt"), type: "datetime"},
+        {key: "lastUsedAt", name: this.$t("dashboard.apiTokens.columns.lastUsedAt"), type: "datetime"},
         {key: "expiresAt", name: this.$t("dashboard.apiTokens.columns.expiresAt")},
       ];
       if (this.isAdmin) {
         cols.splice(1, 0, {key: "userId", name: this.$t("dashboard.apiTokens.columns.userId")});
       }
       return cols;
+    },
+    /** Same as the header create button; offered while the table is empty. */
+    emptyAction() {
+      return {
+        label: this.$t("common.create"),
+        icon: "plus-lg",
+        handler: () => this.$refs.createModal.open(),
+      };
     },
     buttons() {
       return [
@@ -97,6 +109,7 @@ export default {
   },
   methods: {
     async loadTokens() {
+      this.loading = true;
       try {
         const response = await axios.get(getServerURL() + "/auth/api-tokens", {
           withCredentials: true,
@@ -104,7 +117,10 @@ export default {
         this.tokens = (response.data.tokens || []).map((token) => ({
           ...token,
           rightsCount: (token.rights || []).length,
-          expiresAt: token.expiresAt || this.$t("dashboard.apiTokens.expiryNever"),
+          // Formatted here, not with type "datetime", because a key without expiry shows "Never"
+          expiresAt: token.expiresAt
+            ? formatLocalizedDateTime(token.expiresAt)
+            : this.$t("dashboard.apiTokens.expiryNever"),
         }));
       } catch (error) {
         this.eventBus.emit("toast", {
@@ -112,6 +128,8 @@ export default {
           message: resolveApiMessage(error.response && error.response.data),
           variant: "danger",
         });
+      } finally {
+        this.loading = false;
       }
     },
     onAction(data) {
