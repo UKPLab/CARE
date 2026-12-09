@@ -720,7 +720,7 @@ describe('REST API tokens', () => {
             const res = await bearerGet('/rest/v1/me', 'care_wrong');
             expect(res.statusCode).toBe(401);
             expect(res.body.message).toBe('errors.rest.invalidBearer');
-            expect(res.body.error).toBe('Invalid or revoked API token.');
+            expect(res.body.error).toBe('Invalid or revoked API key.');
         });
 
         test('broken JSON in a REST body is a JSON 400, not an HTML page', async () => {
