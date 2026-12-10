@@ -1,20 +1,21 @@
-# intent-interview pilot (study_session.js)
+# intent-interview parser v2 (generic)
 
-Ita's tools. Dennis gets the three numbered files in dennis/.
+No app knowledge in the code. The only app input is care.config.json.
 
-    npm install
-    B=~/CARE/backend
-    node scripts/analyze.mjs $B study_session.js --fingerprints   # once, after reading the base-method contracts
-    node scripts/analyze.mjs $B study_session.js                  # Phases 1-3: interpreter, Rule B, machines, Oracle A data
-    node scripts/render.mjs out/study_session.analysis.json       # -> out/study_session.machine.md, out/study_session.oracle-a.md
-    node scripts/paths.mjs $B/webserver/sockets/study_session.js > out/paths.json
-    node scripts/crosscheck.mjs out/paths.json out/study_session.analysis.json   # every ESLint path reached?
+Tools used: espree (ESLint's parser), ESLint code path analysis (cross-check), Jelly call graph
+(@cs-au-dk/jelly, one local patch: skip constructing Blob/File with proxy args, Node 22 aborts there),
+Z3 (z3-solver), plus a Sequelize library model (engine/sequelize.mjs).
 
-scripts/
-  interp.mjs      symbolic interpreter; follows this.method, this.models["t"].m, sequelize.models, statics, hooks (depth 2)
-  contracts.mjs   contracts for base methods only (Socket.js, MetaModel.js), with fingerprints in contracts.fingerprints.json
-  analyze.mjs     events, inputs, Rule B regions, one state machine per written table, outcomes, happy path, conditions, other doors
-  render.mjs      machine.md (interview, no outcomes) and oracle-a.md (what the code does)
-  paths.mjs       ESLint code path API path finder (used for the cross-check)
-  crosscheck.mjs  soundness check: interpreter runs vs ESLint paths
-A STALE contract means its source changed: re-read it, then run with --fingerprints.
+    npm install                       # @cs-au-dk/jelly z3-solver eslint espree
+    # 1. call graph (needs the app's node_modules installed)
+    node node_modules/@cs-au-dk/jelly/lib/main.js --approx-only hints.json --include-packages CAREBackend --ignore-unresolved -b care/backend care/backend/db/index.js
+    node node_modules/@cs-au-dk/jelly/lib/main.js --approx-load hints.json --include-packages CAREBackend --ignore-unresolved -b care/backend -j cg.json care/backend/webserver/sockets care/backend/db/models care/backend/db/index.js care/backend/webserver/Socket.js care/backend/db/MetaModel.js
+    # 2. model registry, loaded for real (no database query)
+    node engine/registry-dump.cjs care/backend db/index.js models > registry.json
+    # 3. analysis (about 30–50 min for study_session.js), output, cross-check
+    node --expose-gc --max-old-space-size=6000 analyze.mjs care.config.json study_session.js
+    node render.mjs out/study_session.analysis.json
+    node engine/paths.mjs care.config.json care/backend/webserver/sockets/study_session.js > out/paths.json
+    node crosscheck.mjs care.config.json out/paths.json out/study_session.analysis.json > out/crosscheck.txt
+
+Analyzed commit: 57fab8ee (origin/dev as of 2026-11-30).

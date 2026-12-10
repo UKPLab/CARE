@@ -1,18 +1,19 @@
 #!/usr/bin/env node
 // Path finder (Phase 1). Reads one socket file with the ESLint code path API.
-// For every handler registered in init() via createSocket, lists every path
+// For every handler registered with the configured registration function, lists every path
 // from start to end: the conditions taken, and what happens on the path
 // (writes, access checks, throws, returns, after-commit work).
 // No LLM. Output: JSON on stdout.
 //
-// Usage: node paths.mjs <socket-file.js>
+// Usage: node paths.mjs <config.json> <socket-file.js>   (registration function from the config)
 
 import { Linter } from "eslint";
 import fs from "node:fs";
 import path from "node:path";
 
-const file = process.argv[2];
-if (!file) { console.error("usage: node paths.mjs <socket-file.js>"); process.exit(2); }
+const cfg = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const file = process.argv[3];
+if (!file) { console.error("usage: node paths.mjs <config.json> <socket-file.js>"); process.exit(2); }
 const src = fs.readFileSync(file, "utf8");
 const text = (n) => src.slice(n.range[0], n.range[1]).replace(/\s+/g, " ");
 const line = (n) => n.loc.start.line;
@@ -20,46 +21,14 @@ const line = (n) => n.loc.start.line;
 const handlers = {};   // event name -> method name
 const methods = {};    // method name -> { paths, line }
 
-// What one node does, if anything worth recording.
+// What one node does: only throws and returns matter for the cross-check (generic)
 function actionOf(node) {
   if (node.type === "ThrowStatement") {
     const a = node.argument;
     const key = a?.arguments?.[0]?.type === "Literal" ? a.arguments[0].value : text(a);
     return { kind: "throw", key, line: line(node) };
   }
-  if (node.type === "ReturnStatement") {
-    return { kind: "return", value: node.argument ? text(node.argument) : null, line: line(node) };
-  }
-  if (node.type !== "CallExpression" || node.callee.type !== "MemberExpression") return null;
-  const callee = node.callee;
-  const name = callee.property.name ?? callee.property.value;
-  const obj = callee.object;
-  // this.models["t"].method(...)
-  if (obj.type === "MemberExpression" && obj.object.type === "MemberExpression" &&
-      obj.object.object.type === "ThisExpression" && obj.object.property.name === "models") {
-    const table = obj.property.type === "Literal" ? obj.property.value : `<${text(obj.property)}>`;
-    const payloadArg = { add: 0, updateById: 1, duplicateStudySession: 1 }[name];
-    let fields = null;
-    if (payloadArg !== undefined) {
-      const p = node.arguments[payloadArg];
-      fields = p?.type === "ObjectExpression"
-        ? p.properties.map((q) => ({ field: q.key.name ?? q.key.value, value: text(q.value) }))
-        : [{ field: "<dynamic>", value: p ? text(p) : "" }];
-    }
-    const kind = payloadArg !== undefined ? "write" : "read";
-    return { kind, table, method: name, fields, line: line(node) };
-  }
-  // this.helper(...)
-  if (obj.type === "ThisExpression") {
-    if (["assertWriteAccess", "checkUserAccess", "isAdmin"].includes(name))
-      return { kind: "access", call: name, args: node.arguments.map(text), line: line(node) };
-    if (["emit", "sendToast"].includes(name))
-      return { kind: "emit", call: name, args: node.arguments.map(text), line: line(node) };
-    return { kind: "call", call: name, line: line(node) };
-  }
-  // this.socket.join / leave, options.transaction.afterCommit
-  if (name === "join" || name === "leave") return { kind: "room", call: name, args: node.arguments.map(text), line: line(node) };
-  if (name === "afterCommit") return { kind: "afterCommit", line: line(node) };
+  if (node.type === "ReturnStatement") return { kind: "return", value: node.argument ? text(node.argument) : null, line: line(node) };
   return null;
 }
 
@@ -81,9 +50,9 @@ const rule = {
       "*"(node) {
         for (const s of current.at(-1) ?? []) segNodes.get(s.id).push(node);
         if (node.type === "IfStatement") ifInfo.push({ node });
-        // init(): this.createSocket("event", this.method, ...)
-        if (node.type === "CallExpression" && node.callee.property?.name === "createSocket") {
-          const [ev, fn] = node.arguments;
+        // registration calls: this.<registerMethod>("event", this.method, ...)
+        if (node.type === "CallExpression" && node.callee.property?.name === cfg.entry.registerMethod) {
+          const ev = node.arguments[cfg.entry.eventArg], fn = node.arguments[cfg.entry.handlerArg];
           if (ev?.type === "Literal" && fn?.type === "MemberExpression") handlers[ev.value] = fn.property.name;
         }
       },

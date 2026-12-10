@@ -1,0 +1,3 @@
+NOT REACHED in any situation run; the forced run with open state finds it possible (may be an over-approximation from joined paths: check by hand): studySessionStart P1: data.studySessionId && data.studySessionId !== 0 & !existing -> throw errors.studies.studySession.notFound (line 51)
+NOT REACHED in any situation run; the forced run with open state finds it possible (may be an over-approximation from joined paths: check by hand): studySessionFinish P2: NOT !data.studySessionId & !session -> throw errors.studies.studySession.notFound (line 189)
+19 ESLint paths: 17 reached in the situation runs, 0 not reachable under the stated bounds, 2 not reached but not proven impossible. Assumption: database errors are not modelled (a library call that fails is not followed).

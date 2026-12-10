@@ -7,21 +7,7 @@
       "paths": [
         {
           "conditions": [],
-          "actions": [
-            {
-              "kind": "room",
-              "call": "join",
-              "args": [
-                "\"study:\" + data.studyId"
-              ],
-              "line": 244
-            },
-            {
-              "kind": "call",
-              "call": "sendSessionsByStudyId",
-              "line": 245
-            }
-          ],
+          "actions": [],
           "end": "return"
         }
       ]
@@ -32,16 +18,7 @@
       "paths": [
         {
           "conditions": [],
-          "actions": [
-            {
-              "kind": "room",
-              "call": "leave",
-              "args": [
-                "\"study:\" + data.studyId"
-              ],
-              "line": 230
-            }
-          ],
+          "actions": [],
           "end": "return"
         }
       ]
@@ -64,23 +41,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study_session\"",
-                "data.studySessionId",
-                "options"
-              ],
-              "line": 48
-            },
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 49
-            },
             {
               "kind": "throw",
               "key": "errors.studies.studySession.notFound",
@@ -109,39 +69,6 @@
           ],
           "actions": [
             {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study_session\"",
-                "data.studySessionId",
-                "options"
-              ],
-              "line": 48
-            },
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 49
-            },
-            {
-              "kind": "write",
-              "table": "study_session",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "start",
-                  "value": "Date.now()"
-                }
-              ],
-              "line": 54
-            },
-            {
-              "kind": "afterCommit",
-              "line": 66
-            },
-            {
               "kind": "return",
               "value": "session",
               "line": 75
@@ -169,35 +96,6 @@
           ],
           "actions": [
             {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study_session\"",
-                "data.studySessionId",
-                "options"
-              ],
-              "line": 48
-            },
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 49
-            },
-            {
-              "kind": "write",
-              "table": "study_session",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "start",
-                  "value": "Date.now()"
-                }
-              ],
-              "line": 54
-            },
-            {
               "kind": "return",
               "value": "session",
               "line": 75
@@ -224,30 +122,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "write",
-              "table": "study_session",
-              "method": "add",
-              "fields": [
-                {
-                  "field": "studyId",
-                  "value": "data.studyId"
-                },
-                {
-                  "field": "userId",
-                  "value": "this.userId"
-                },
-                {
-                  "field": "start",
-                  "value": "Date.now()"
-                }
-              ],
-              "line": 59
-            },
-            {
-              "kind": "afterCommit",
-              "line": 66
-            },
             {
               "kind": "return",
               "value": "session",
@@ -276,26 +150,6 @@
           ],
           "actions": [
             {
-              "kind": "write",
-              "table": "study_session",
-              "method": "add",
-              "fields": [
-                {
-                  "field": "studyId",
-                  "value": "data.studyId"
-                },
-                {
-                  "field": "userId",
-                  "value": "this.userId"
-                },
-                {
-                  "field": "start",
-                  "value": "Date.now()"
-                }
-              ],
-              "line": 59
-            },
-            {
               "kind": "return",
               "value": "session",
               "line": 75
@@ -322,10 +176,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "afterCommit",
-              "line": 66
-            },
             {
               "kind": "return",
               "value": "session",
@@ -399,23 +249,6 @@
           ],
           "actions": [
             {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study_session\"",
-                "data.studySessionId",
-                "options"
-              ],
-              "line": 186
-            },
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 187
-            },
-            {
               "kind": "throw",
               "key": "errors.studies.studySession.notFound",
               "line": 189
@@ -442,23 +275,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study_session\"",
-                "data.studySessionId",
-                "options"
-              ],
-              "line": 186
-            },
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 187
-            },
             {
               "kind": "throw",
               "key": "errors.studies.studySession.alreadyFinished",
@@ -492,30 +308,6 @@
           ],
           "actions": [
             {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study_session\"",
-                "data.studySessionId",
-                "options"
-              ],
-              "line": 186
-            },
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 187
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 196
-            },
-            {
               "kind": "throw",
               "key": "errors.studies.studySession.cannotFinishClosedStudy",
               "line": 198
@@ -548,46 +340,6 @@
           ],
           "actions": [
             {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study_session\"",
-                "data.studySessionId",
-                "options"
-              ],
-              "line": 186
-            },
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 187
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 196
-            },
-            {
-              "kind": "write",
-              "table": "study_session",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "end",
-                  "value": "Date.now()"
-                }
-              ],
-              "line": 201
-            },
-            {
-              "kind": "afterCommit",
-              "line": 208
-            },
-            {
               "kind": "return",
               "value": "updatedSession",
               "line": 216
@@ -610,13 +362,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 265
-            },
             {
               "kind": "throw",
               "key": "errors.studies.studySession.notFound",
@@ -645,141 +390,6 @@
           ],
           "actions": [
             {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 265
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 269
-            },
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study\"",
-                "sourceSession.studyId",
-                "options"
-              ],
-              "line": 270
-            },
-            {
-              "kind": "write",
-              "table": "study",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "limitSessionsPerUser",
-                  "value": "study.limitSessionsPerUser + 1"
-                }
-              ],
-              "line": 272
-            },
-            {
-              "kind": "write",
-              "table": "study",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "limitSessions",
-                  "value": "study.limitSessions + data.userIds.length"
-                }
-              ],
-              "line": 277
-            },
-            {
-              "kind": "write",
-              "table": "study_session",
-              "method": "duplicateStudySession",
-              "fields": [
-                {
-                  "field": "userId",
-                  "value": "userId"
-                }
-              ],
-              "line": 284
-            },
-            {
-              "kind": "return",
-              "value": "studySessions",
-              "line": 286
-            }
-          ],
-          "end": "return"
-        },
-        {
-          "conditions": [
-            {
-              "test": "!sourceSession",
-              "value": false,
-              "line": 266
-            },
-            {
-              "test": "study.limitSessionsPerUser !== null",
-              "value": true,
-              "line": 271
-            },
-            {
-              "test": "study.limitSessions !== null",
-              "value": true,
-              "line": 276
-            }
-          ],
-          "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 265
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 269
-            },
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study\"",
-                "sourceSession.studyId",
-                "options"
-              ],
-              "line": 270
-            },
-            {
-              "kind": "write",
-              "table": "study",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "limitSessionsPerUser",
-                  "value": "study.limitSessionsPerUser + 1"
-                }
-              ],
-              "line": 272
-            },
-            {
-              "kind": "write",
-              "table": "study",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "limitSessions",
-                  "value": "study.limitSessions + data.userIds.length"
-                }
-              ],
-              "line": 277
-            },
-            {
               "kind": "return",
               "value": "studySessions",
               "line": 286
@@ -806,117 +416,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 265
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 269
-            },
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study\"",
-                "sourceSession.studyId",
-                "options"
-              ],
-              "line": 270
-            },
-            {
-              "kind": "write",
-              "table": "study",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "limitSessionsPerUser",
-                  "value": "study.limitSessionsPerUser + 1"
-                }
-              ],
-              "line": 272
-            },
-            {
-              "kind": "write",
-              "table": "study_session",
-              "method": "duplicateStudySession",
-              "fields": [
-                {
-                  "field": "userId",
-                  "value": "userId"
-                }
-              ],
-              "line": 284
-            },
-            {
-              "kind": "return",
-              "value": "studySessions",
-              "line": 286
-            }
-          ],
-          "end": "return"
-        },
-        {
-          "conditions": [
-            {
-              "test": "!sourceSession",
-              "value": false,
-              "line": 266
-            },
-            {
-              "test": "study.limitSessionsPerUser !== null",
-              "value": true,
-              "line": 271
-            },
-            {
-              "test": "study.limitSessions !== null",
-              "value": false,
-              "line": 276
-            }
-          ],
-          "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 265
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 269
-            },
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study\"",
-                "sourceSession.studyId",
-                "options"
-              ],
-              "line": 270
-            },
-            {
-              "kind": "write",
-              "table": "study",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "limitSessionsPerUser",
-                  "value": "study.limitSessionsPerUser + 1"
-                }
-              ],
-              "line": 272
-            },
             {
               "kind": "return",
               "value": "studySessions",
@@ -945,117 +444,6 @@
           ],
           "actions": [
             {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 265
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 269
-            },
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study\"",
-                "sourceSession.studyId",
-                "options"
-              ],
-              "line": 270
-            },
-            {
-              "kind": "write",
-              "table": "study",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "limitSessions",
-                  "value": "study.limitSessions + data.userIds.length"
-                }
-              ],
-              "line": 277
-            },
-            {
-              "kind": "write",
-              "table": "study_session",
-              "method": "duplicateStudySession",
-              "fields": [
-                {
-                  "field": "userId",
-                  "value": "userId"
-                }
-              ],
-              "line": 284
-            },
-            {
-              "kind": "return",
-              "value": "studySessions",
-              "line": 286
-            }
-          ],
-          "end": "return"
-        },
-        {
-          "conditions": [
-            {
-              "test": "!sourceSession",
-              "value": false,
-              "line": 266
-            },
-            {
-              "test": "study.limitSessionsPerUser !== null",
-              "value": false,
-              "line": 271
-            },
-            {
-              "test": "study.limitSessions !== null",
-              "value": true,
-              "line": 276
-            }
-          ],
-          "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 265
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 269
-            },
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study\"",
-                "sourceSession.studyId",
-                "options"
-              ],
-              "line": 270
-            },
-            {
-              "kind": "write",
-              "table": "study",
-              "method": "updateById",
-              "fields": [
-                {
-                  "field": "limitSessions",
-                  "value": "study.limitSessions + data.userIds.length"
-                }
-              ],
-              "line": 277
-            },
-            {
               "kind": "return",
               "value": "studySessions",
               "line": 286
@@ -1082,93 +470,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 265
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 269
-            },
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study\"",
-                "sourceSession.studyId",
-                "options"
-              ],
-              "line": 270
-            },
-            {
-              "kind": "write",
-              "table": "study_session",
-              "method": "duplicateStudySession",
-              "fields": [
-                {
-                  "field": "userId",
-                  "value": "userId"
-                }
-              ],
-              "line": 284
-            },
-            {
-              "kind": "return",
-              "value": "studySessions",
-              "line": 286
-            }
-          ],
-          "end": "return"
-        },
-        {
-          "conditions": [
-            {
-              "test": "!sourceSession",
-              "value": false,
-              "line": 266
-            },
-            {
-              "test": "study.limitSessionsPerUser !== null",
-              "value": false,
-              "line": 271
-            },
-            {
-              "test": "study.limitSessions !== null",
-              "value": false,
-              "line": 276
-            }
-          ],
-          "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 265
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 269
-            },
-            {
-              "kind": "access",
-              "call": "assertWriteAccess",
-              "args": [
-                "\"study\"",
-                "sourceSession.studyId",
-                "options"
-              ],
-              "line": 270
-            },
             {
               "kind": "return",
               "value": "studySessions",
@@ -1192,39 +493,7 @@
               "line": 26
             }
           ],
-          "actions": [
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 25
-            },
-            {
-              "kind": "access",
-              "call": "checkUserAccess",
-              "args": [
-                "study.userId"
-              ],
-              "line": 26
-            },
-            {
-              "kind": "emit",
-              "call": "emit",
-              "args": [
-                "\"study_sessionRefresh\"",
-                "await this.models['study_session'].getAllByKey(\"studyId\", studyId)"
-              ],
-              "line": 27
-            },
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getAllByKey",
-              "fields": null,
-              "line": 27
-            }
-          ],
+          "actions": [],
           "end": "return"
         },
         {
@@ -1235,33 +504,7 @@
               "line": 26
             }
           ],
-          "actions": [
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 25
-            },
-            {
-              "kind": "access",
-              "call": "checkUserAccess",
-              "args": [
-                "study.userId"
-              ],
-              "line": 26
-            },
-            {
-              "kind": "emit",
-              "call": "sendToast",
-              "args": [
-                "\"errors.studies.notAllowedToSeeStudy\"",
-                "\"errors.studies.errorTitle\"",
-                "\"Danger\""
-              ],
-              "line": 29
-            }
-          ],
+          "actions": [],
           "end": "return"
         }
       ]
@@ -1278,13 +521,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 84
-            },
             {
               "kind": "return",
               "value": null,
@@ -1307,20 +543,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 84
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 88
-            },
             {
               "kind": "return",
               "value": null,
@@ -1348,20 +570,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 84
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 88
-            },
             {
               "kind": "return",
               "value": null,
@@ -1395,27 +603,6 @@
           ],
           "actions": [
             {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 84
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 88
-            },
-            {
-              "kind": "read",
-              "table": "user",
-              "method": "getById",
-              "fields": null,
-              "line": 96
-            },
-            {
               "kind": "return",
               "value": null,
               "line": 99
@@ -1446,36 +633,7 @@
               "line": 97
             }
           ],
-          "actions": [
-            {
-              "kind": "read",
-              "table": "study_session",
-              "method": "getById",
-              "fields": null,
-              "line": 84
-            },
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 88
-            },
-            {
-              "kind": "read",
-              "table": "user",
-              "method": "getById",
-              "fields": null,
-              "line": 96
-            },
-            {
-              "kind": "read",
-              "table": "setting",
-              "method": "get",
-              "fields": null,
-              "line": 102
-            }
-          ],
+          "actions": [],
           "end": "return"
         }
       ]
@@ -1492,13 +650,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 126
-            },
             {
               "kind": "return",
               "value": null,
@@ -1521,13 +672,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 126
-            },
             {
               "kind": "return",
               "value": null,
@@ -1555,13 +699,6 @@
             }
           ],
           "actions": [
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 126
-            },
             {
               "kind": "return",
               "value": null,
@@ -1595,20 +732,6 @@
           ],
           "actions": [
             {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 126
-            },
-            {
-              "kind": "read",
-              "table": "user",
-              "method": "getById",
-              "fields": null,
-              "line": 138
-            },
-            {
               "kind": "return",
               "value": null,
               "line": 141
@@ -1639,29 +762,7 @@
               "line": 139
             }
           ],
-          "actions": [
-            {
-              "kind": "read",
-              "table": "study",
-              "method": "getById",
-              "fields": null,
-              "line": 126
-            },
-            {
-              "kind": "read",
-              "table": "user",
-              "method": "getById",
-              "fields": null,
-              "line": 138
-            },
-            {
-              "kind": "read",
-              "table": "setting",
-              "method": "get",
-              "fields": null,
-              "line": 145
-            }
-          ],
+          "actions": [],
           "end": "return"
         }
       ]
