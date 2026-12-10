@@ -3,6 +3,11 @@ const request = require('supertest');
 const {registerLoginRoutes} = require('../../webserver/routes/auth/login');
 const {createSharedHelpers} = require('../../webserver/routes/auth/shared');
 
+/**
+ * Register the real auth routes with controllable guest and verification settings.
+ * @param {Object} [options={}] Guest availability and account overrides.
+ * @returns {Object} Server and login helpers.
+ */
 function fixture({enabled = 'true', guest = {id: 2, userName: 'guest', passwordHash: 'changed-hash', salt: 'private'}} = {}) {
     const server = {
         app: express(), logger: {error: jest.fn(), info: jest.fn(), debug: jest.fn()},

@@ -167,6 +167,10 @@ export default {
     this.loginOptionsSocket.disconnect();
   },
   methods: {
+    /**
+     * Clear feedback from the previous attempt, including an open verification modal.
+     * @returns {void}
+     */
     clearFeedback() {
       this.showError = false;
       this.errorMessage = "";

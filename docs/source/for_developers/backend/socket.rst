@@ -33,6 +33,28 @@ available through the `server` object -- we address these options in the `Extend
    For the generic create/update entry point used by the frontend, see
    :ref:`AppDataUpdate Socket <appdataupdate-socket>`.
 
+Login-page connection
+---------------------
+
+Login pages connect to the public ``/login-options`` namespace. This namespace is
+registered by ``utils/loginOptions.js`` and exposes only the boolean ``guestLogin``
+event, which reports whether ``app.login.guest`` is enabled. It does not expose
+application tables or authenticated socket handlers.
+
+The server sends the current value on connection and reconnection. After a system
+setting save commits, ``SettingSocket`` publishes the latest availability to open
+login pages. A namespace revision prevents an initial database read that overlaps
+a published update from replacing that update. The frontend registers its listener
+before explicitly connecting, because the shared Socket.IO manager has automatic
+connection disabled.
+
+The guest button sends ``POST /auth/login/guest`` with an optional
+``redirectedFrom`` path. No username or password is required. The endpoint checks
+``app.login.guest`` on every request and selects the non-deleted ``guest`` account
+on the server. It returns HTTP 403 when guest login is disabled and HTTP 401 when
+the account is missing. Email verification, configured two-factor challenges,
+session creation and login recording use the same flow as local password login.
+
 Creating a Socket
 -----------------
 Let's say we want to add a new socket called ``TestSocket`` to CARE. First, we add a new file ``test.js`` to the

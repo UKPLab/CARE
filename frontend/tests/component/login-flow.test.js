@@ -15,6 +15,12 @@ const VueRouter = await import('vue-router');
 const cleanups = [];
 afterEach(() => cleanups.splice(0).forEach(cleanup => cleanup()));
 
+/**
+ * Load real component options while replacing unrelated imports.
+ * @param {string} path Component path relative to src.
+ * @param {Object} [stubs={}] Dependencies supplied by the test.
+ * @returns {Object} Component options.
+ */
 function loadOptions(path, stubs = {}) {
     const source = readFileSync(new URL('../../src/' + path, import.meta.url), 'utf8');
     const script = source.match(/<script>([\s\S]*?)<\/script>/)[1];
@@ -29,6 +35,11 @@ function loadOptions(path, stubs = {}) {
     return new Function(...names, script.replace(imports, '').replace('export default', 'return'))(...values);
 }
 
+/**
+ * Mount the login page with controllable authentication responses.
+ * @param {Object} [options={}] Socket factory and server URL overrides.
+ * @returns {Object} Mounted component and test controls.
+ */
 function mountLogin({socketFactory, serverURL = 'http://localhost:3000'} = {}) {
     window.config = {'app.login.guest': 'true'};
     const source = readFileSync(new URL('../../src/auth/Login.vue', import.meta.url), 'utf8');
@@ -179,6 +190,11 @@ test('leaving protected routes clears user and settings and disconnects the appl
     assert.equal(Object.values(vm.loaded).some(Boolean), false);
 });
 
+/**
+ * Use real navigation guards with memory history and an injected session check.
+ * @param {Function} check Fetch-compatible authentication check.
+ * @returns {Object} Router instance.
+ */
 function createRouter(check) {
     const source = readFileSync(new URL('../../src/router.js', import.meta.url), 'utf8')
         .replace(/^import .*$/gm, '').replace('export default router;', 'return router;');

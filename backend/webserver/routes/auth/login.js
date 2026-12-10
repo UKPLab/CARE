@@ -12,6 +12,13 @@ const { relevantFields } = require('../../auth/utils');
 function registerLoginRoutes(server, helpers) {
     const { shared, twoFactor } = helpers;
 
+    /**
+     * Apply the same verification and two-factor checks to password and guest logins.
+     * @param {Object} req Express request containing the login session.
+     * @param {Object} res Express response.
+     * @param {Object} user User record with password hash and salt excluded.
+     * @returns {Promise<Object|void>} Authentication response or finalized login.
+     */
     async function completeLocalLogin(req, res, user) {
         const emailVerificationEnabled = String(await server.db.models['setting'].get('app.register.emailVerification')) === 'true';
         if (emailVerificationEnabled && !user.emailVerified) {

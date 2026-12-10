@@ -115,6 +115,8 @@ User Login
      - When my account has email verification enabled but my email is not yet verified, I see
        a message telling me to verify my email first.
      - When I enter no credentials and click login, I see a validation error.
+     - Starting another attempt clears the previous authentication error and email
+       verification prompt, including when the new form is invalid.
 
 -----
 
@@ -154,11 +156,17 @@ Guest Login
    :Acceptance:
      - A "Login as guest" button is visible on the login page.
      - Clicking it logs me in immediately without entering credentials.
+     - Changing the guest account's password does not break the guest button.
+     - Saving a change to ``app.login.guest`` updates open login pages without a refresh.
      - I can see the dashboard with the rights and views assigned to the guest role.
 
      **Negative cases:**
 
      - When ``app.login.guest`` is disabled, the button is not shown on the login page.
+     - A guest login request is rejected when guest login is disabled, even if an old
+       page still shows the button.
+     - Required email verification and configured two-factor challenges still apply
+       to the guest account.
 
 -----
 
