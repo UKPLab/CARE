@@ -1278,6 +1278,8 @@ Email Notification on Submission Upload
        receive a notification email.
      - I can disable this notification per assignment using the **Notify on Submission
        Upload** toggle when creating or editing the assignment.
+     - When an admin replaces a submission, the notification is only sent if the admin ticks
+       **Notify on Re-Upload** in the replace dialog (unticked by default).
      - An admin can configure the email template used for submission notifications via the
        platform settings.
 
@@ -1901,6 +1903,36 @@ Replace Document File from Admin Tools
      - When the uploaded file extension does not match the selected document type, the
        replace is rejected and the stored file is unchanged.
      - When the selected document is not a PDF or ZIP, the tool does not allow replace.
+
+-----
+
+Replace Submission After Assignment Close
+-----------------------------------------
+
+.. container:: user-story
+
+   :Story:
+     As an **Admin**, I want to replace a student's submission even after the assignment is
+     closed or past its deadline, so that I can correct wrong files and have the LLM
+     pre-calculation run again on the new files.
+
+   :Acceptance:
+     - In **Inspect submissions**, the **Replace** action is shown to admins on closed and
+       past-deadline assignments.
+     - Replacing creates a new submission with the uploaded files and removes the old one,
+       like a normal replace.
+     - After the replace, the ``submission.uploaded`` triggers (e.g. AI preprocessing) run
+       again for the new submission.
+     - The replace dialog has a **Notify on Re-Upload** checkbox, unticked by default. The
+       re-upload emails are only sent when I tick it.
+
+     **Negative cases:**
+
+     - When I am not an admin, I cannot replace a submission on a closed or past-deadline
+       assignment, and I do not see the checkbox.
+     - The **Delete** action stays hidden and blocked on closed and past-deadline
+       assignments, also for admins.
+     - When a submission's documents are used in a study, I cannot replace it.
 
 -----
 
