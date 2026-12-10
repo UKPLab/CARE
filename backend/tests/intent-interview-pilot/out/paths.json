@@ -1,0 +1,1670 @@
+{
+  "file": "study_session.js",
+  "events": {
+    "studySessionSubscribe": {
+      "handler": "subscribeToStudySession",
+      "line": 243,
+      "paths": [
+        {
+          "conditions": [],
+          "actions": [
+            {
+              "kind": "room",
+              "call": "join",
+              "args": [
+                "\"study:\" + data.studyId"
+              ],
+              "line": 244
+            },
+            {
+              "kind": "call",
+              "call": "sendSessionsByStudyId",
+              "line": 245
+            }
+          ],
+          "end": "return"
+        }
+      ]
+    },
+    "studySessionUnsubscribe": {
+      "handler": "unsubscribeFromStudySession",
+      "line": 229,
+      "paths": [
+        {
+          "conditions": [],
+          "actions": [
+            {
+              "kind": "room",
+              "call": "leave",
+              "args": [
+                "\"study:\" + data.studyId"
+              ],
+              "line": 230
+            }
+          ],
+          "end": "return"
+        }
+      ]
+    },
+    "studySessionStart": {
+      "handler": "startStudySession",
+      "line": 44,
+      "paths": [
+        {
+          "conditions": [
+            {
+              "test": "data.studySessionId && data.studySessionId !== 0",
+              "value": true,
+              "line": 47
+            },
+            {
+              "test": "!existing",
+              "value": true,
+              "line": 50
+            }
+          ],
+          "actions": [
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study_session\"",
+                "data.studySessionId",
+                "options"
+              ],
+              "line": 48
+            },
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 49
+            },
+            {
+              "kind": "throw",
+              "key": "errors.studies.studySession.notFound",
+              "line": 51
+            }
+          ],
+          "end": "throw"
+        },
+        {
+          "conditions": [
+            {
+              "test": "data.studySessionId && data.studySessionId !== 0",
+              "value": true,
+              "line": 47
+            },
+            {
+              "test": "!existing",
+              "value": false,
+              "line": 50
+            },
+            {
+              "test": "session && shouldSendSessionStartEmail",
+              "value": true,
+              "line": 65
+            }
+          ],
+          "actions": [
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study_session\"",
+                "data.studySessionId",
+                "options"
+              ],
+              "line": 48
+            },
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 49
+            },
+            {
+              "kind": "write",
+              "table": "study_session",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "start",
+                  "value": "Date.now()"
+                }
+              ],
+              "line": 54
+            },
+            {
+              "kind": "afterCommit",
+              "line": 66
+            },
+            {
+              "kind": "return",
+              "value": "session",
+              "line": 75
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "data.studySessionId && data.studySessionId !== 0",
+              "value": true,
+              "line": 47
+            },
+            {
+              "test": "!existing",
+              "value": false,
+              "line": 50
+            },
+            {
+              "test": "session && shouldSendSessionStartEmail",
+              "value": false,
+              "line": 65
+            }
+          ],
+          "actions": [
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study_session\"",
+                "data.studySessionId",
+                "options"
+              ],
+              "line": 48
+            },
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 49
+            },
+            {
+              "kind": "write",
+              "table": "study_session",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "start",
+                  "value": "Date.now()"
+                }
+              ],
+              "line": 54
+            },
+            {
+              "kind": "return",
+              "value": "session",
+              "line": 75
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "data.studySessionId && data.studySessionId !== 0",
+              "value": false,
+              "line": 47
+            },
+            {
+              "test": "data.studyId",
+              "value": true,
+              "line": 58
+            },
+            {
+              "test": "session && shouldSendSessionStartEmail",
+              "value": true,
+              "line": 65
+            }
+          ],
+          "actions": [
+            {
+              "kind": "write",
+              "table": "study_session",
+              "method": "add",
+              "fields": [
+                {
+                  "field": "studyId",
+                  "value": "data.studyId"
+                },
+                {
+                  "field": "userId",
+                  "value": "this.userId"
+                },
+                {
+                  "field": "start",
+                  "value": "Date.now()"
+                }
+              ],
+              "line": 59
+            },
+            {
+              "kind": "afterCommit",
+              "line": 66
+            },
+            {
+              "kind": "return",
+              "value": "session",
+              "line": 75
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "data.studySessionId && data.studySessionId !== 0",
+              "value": false,
+              "line": 47
+            },
+            {
+              "test": "data.studyId",
+              "value": true,
+              "line": 58
+            },
+            {
+              "test": "session && shouldSendSessionStartEmail",
+              "value": false,
+              "line": 65
+            }
+          ],
+          "actions": [
+            {
+              "kind": "write",
+              "table": "study_session",
+              "method": "add",
+              "fields": [
+                {
+                  "field": "studyId",
+                  "value": "data.studyId"
+                },
+                {
+                  "field": "userId",
+                  "value": "this.userId"
+                },
+                {
+                  "field": "start",
+                  "value": "Date.now()"
+                }
+              ],
+              "line": 59
+            },
+            {
+              "kind": "return",
+              "value": "session",
+              "line": 75
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "data.studySessionId && data.studySessionId !== 0",
+              "value": false,
+              "line": 47
+            },
+            {
+              "test": "data.studyId",
+              "value": false,
+              "line": 58
+            },
+            {
+              "test": "session && shouldSendSessionStartEmail",
+              "value": true,
+              "line": 65
+            }
+          ],
+          "actions": [
+            {
+              "kind": "afterCommit",
+              "line": 66
+            },
+            {
+              "kind": "return",
+              "value": "session",
+              "line": 75
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "data.studySessionId && data.studySessionId !== 0",
+              "value": false,
+              "line": 47
+            },
+            {
+              "test": "data.studyId",
+              "value": false,
+              "line": 58
+            },
+            {
+              "test": "session && shouldSendSessionStartEmail",
+              "value": false,
+              "line": 65
+            }
+          ],
+          "actions": [
+            {
+              "kind": "return",
+              "value": "session",
+              "line": 75
+            }
+          ],
+          "end": "return"
+        }
+      ]
+    },
+    "studySessionFinish": {
+      "handler": "finishStudySession",
+      "line": 181,
+      "paths": [
+        {
+          "conditions": [
+            {
+              "test": "!data.studySessionId",
+              "value": true,
+              "line": 182
+            }
+          ],
+          "actions": [
+            {
+              "kind": "throw",
+              "key": "errors.studies.studySession.idRequired",
+              "line": 183
+            }
+          ],
+          "end": "throw"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!data.studySessionId",
+              "value": false,
+              "line": 182
+            },
+            {
+              "test": "!session",
+              "value": true,
+              "line": 188
+            }
+          ],
+          "actions": [
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study_session\"",
+                "data.studySessionId",
+                "options"
+              ],
+              "line": 186
+            },
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 187
+            },
+            {
+              "kind": "throw",
+              "key": "errors.studies.studySession.notFound",
+              "line": 189
+            }
+          ],
+          "end": "throw"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!data.studySessionId",
+              "value": false,
+              "line": 182
+            },
+            {
+              "test": "!session",
+              "value": false,
+              "line": 188
+            },
+            {
+              "test": "session.end",
+              "value": true,
+              "line": 192
+            }
+          ],
+          "actions": [
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study_session\"",
+                "data.studySessionId",
+                "options"
+              ],
+              "line": 186
+            },
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 187
+            },
+            {
+              "kind": "throw",
+              "key": "errors.studies.studySession.alreadyFinished",
+              "line": 193
+            }
+          ],
+          "end": "throw"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!data.studySessionId",
+              "value": false,
+              "line": 182
+            },
+            {
+              "test": "!session",
+              "value": false,
+              "line": 188
+            },
+            {
+              "test": "session.end",
+              "value": false,
+              "line": 192
+            },
+            {
+              "test": "study && study.closed",
+              "value": true,
+              "line": 197
+            }
+          ],
+          "actions": [
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study_session\"",
+                "data.studySessionId",
+                "options"
+              ],
+              "line": 186
+            },
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 187
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 196
+            },
+            {
+              "kind": "throw",
+              "key": "errors.studies.studySession.cannotFinishClosedStudy",
+              "line": 198
+            }
+          ],
+          "end": "throw"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!data.studySessionId",
+              "value": false,
+              "line": 182
+            },
+            {
+              "test": "!session",
+              "value": false,
+              "line": 188
+            },
+            {
+              "test": "session.end",
+              "value": false,
+              "line": 192
+            },
+            {
+              "test": "study && study.closed",
+              "value": false,
+              "line": 197
+            }
+          ],
+          "actions": [
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study_session\"",
+                "data.studySessionId",
+                "options"
+              ],
+              "line": 186
+            },
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 187
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 196
+            },
+            {
+              "kind": "write",
+              "table": "study_session",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "end",
+                  "value": "Date.now()"
+                }
+              ],
+              "line": 201
+            },
+            {
+              "kind": "afterCommit",
+              "line": 208
+            },
+            {
+              "kind": "return",
+              "value": "updatedSession",
+              "line": 216
+            }
+          ],
+          "end": "return"
+        }
+      ]
+    },
+    "studySessionCopy": {
+      "handler": "copyStudySession",
+      "line": 262,
+      "paths": [
+        {
+          "conditions": [
+            {
+              "test": "!sourceSession",
+              "value": true,
+              "line": 266
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 265
+            },
+            {
+              "kind": "throw",
+              "key": "errors.studies.studySession.notFound",
+              "line": 267
+            }
+          ],
+          "end": "throw"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!sourceSession",
+              "value": false,
+              "line": 266
+            },
+            {
+              "test": "study.limitSessionsPerUser !== null",
+              "value": true,
+              "line": 271
+            },
+            {
+              "test": "study.limitSessions !== null",
+              "value": true,
+              "line": 276
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 265
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 269
+            },
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study\"",
+                "sourceSession.studyId",
+                "options"
+              ],
+              "line": 270
+            },
+            {
+              "kind": "write",
+              "table": "study",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "limitSessionsPerUser",
+                  "value": "study.limitSessionsPerUser + 1"
+                }
+              ],
+              "line": 272
+            },
+            {
+              "kind": "write",
+              "table": "study",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "limitSessions",
+                  "value": "study.limitSessions + data.userIds.length"
+                }
+              ],
+              "line": 277
+            },
+            {
+              "kind": "write",
+              "table": "study_session",
+              "method": "duplicateStudySession",
+              "fields": [
+                {
+                  "field": "userId",
+                  "value": "userId"
+                }
+              ],
+              "line": 284
+            },
+            {
+              "kind": "return",
+              "value": "studySessions",
+              "line": 286
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!sourceSession",
+              "value": false,
+              "line": 266
+            },
+            {
+              "test": "study.limitSessionsPerUser !== null",
+              "value": true,
+              "line": 271
+            },
+            {
+              "test": "study.limitSessions !== null",
+              "value": true,
+              "line": 276
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 265
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 269
+            },
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study\"",
+                "sourceSession.studyId",
+                "options"
+              ],
+              "line": 270
+            },
+            {
+              "kind": "write",
+              "table": "study",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "limitSessionsPerUser",
+                  "value": "study.limitSessionsPerUser + 1"
+                }
+              ],
+              "line": 272
+            },
+            {
+              "kind": "write",
+              "table": "study",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "limitSessions",
+                  "value": "study.limitSessions + data.userIds.length"
+                }
+              ],
+              "line": 277
+            },
+            {
+              "kind": "return",
+              "value": "studySessions",
+              "line": 286
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!sourceSession",
+              "value": false,
+              "line": 266
+            },
+            {
+              "test": "study.limitSessionsPerUser !== null",
+              "value": true,
+              "line": 271
+            },
+            {
+              "test": "study.limitSessions !== null",
+              "value": false,
+              "line": 276
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 265
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 269
+            },
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study\"",
+                "sourceSession.studyId",
+                "options"
+              ],
+              "line": 270
+            },
+            {
+              "kind": "write",
+              "table": "study",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "limitSessionsPerUser",
+                  "value": "study.limitSessionsPerUser + 1"
+                }
+              ],
+              "line": 272
+            },
+            {
+              "kind": "write",
+              "table": "study_session",
+              "method": "duplicateStudySession",
+              "fields": [
+                {
+                  "field": "userId",
+                  "value": "userId"
+                }
+              ],
+              "line": 284
+            },
+            {
+              "kind": "return",
+              "value": "studySessions",
+              "line": 286
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!sourceSession",
+              "value": false,
+              "line": 266
+            },
+            {
+              "test": "study.limitSessionsPerUser !== null",
+              "value": true,
+              "line": 271
+            },
+            {
+              "test": "study.limitSessions !== null",
+              "value": false,
+              "line": 276
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 265
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 269
+            },
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study\"",
+                "sourceSession.studyId",
+                "options"
+              ],
+              "line": 270
+            },
+            {
+              "kind": "write",
+              "table": "study",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "limitSessionsPerUser",
+                  "value": "study.limitSessionsPerUser + 1"
+                }
+              ],
+              "line": 272
+            },
+            {
+              "kind": "return",
+              "value": "studySessions",
+              "line": 286
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!sourceSession",
+              "value": false,
+              "line": 266
+            },
+            {
+              "test": "study.limitSessionsPerUser !== null",
+              "value": false,
+              "line": 271
+            },
+            {
+              "test": "study.limitSessions !== null",
+              "value": true,
+              "line": 276
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 265
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 269
+            },
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study\"",
+                "sourceSession.studyId",
+                "options"
+              ],
+              "line": 270
+            },
+            {
+              "kind": "write",
+              "table": "study",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "limitSessions",
+                  "value": "study.limitSessions + data.userIds.length"
+                }
+              ],
+              "line": 277
+            },
+            {
+              "kind": "write",
+              "table": "study_session",
+              "method": "duplicateStudySession",
+              "fields": [
+                {
+                  "field": "userId",
+                  "value": "userId"
+                }
+              ],
+              "line": 284
+            },
+            {
+              "kind": "return",
+              "value": "studySessions",
+              "line": 286
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!sourceSession",
+              "value": false,
+              "line": 266
+            },
+            {
+              "test": "study.limitSessionsPerUser !== null",
+              "value": false,
+              "line": 271
+            },
+            {
+              "test": "study.limitSessions !== null",
+              "value": true,
+              "line": 276
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 265
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 269
+            },
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study\"",
+                "sourceSession.studyId",
+                "options"
+              ],
+              "line": 270
+            },
+            {
+              "kind": "write",
+              "table": "study",
+              "method": "updateById",
+              "fields": [
+                {
+                  "field": "limitSessions",
+                  "value": "study.limitSessions + data.userIds.length"
+                }
+              ],
+              "line": 277
+            },
+            {
+              "kind": "return",
+              "value": "studySessions",
+              "line": 286
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!sourceSession",
+              "value": false,
+              "line": 266
+            },
+            {
+              "test": "study.limitSessionsPerUser !== null",
+              "value": false,
+              "line": 271
+            },
+            {
+              "test": "study.limitSessions !== null",
+              "value": false,
+              "line": 276
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 265
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 269
+            },
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study\"",
+                "sourceSession.studyId",
+                "options"
+              ],
+              "line": 270
+            },
+            {
+              "kind": "write",
+              "table": "study_session",
+              "method": "duplicateStudySession",
+              "fields": [
+                {
+                  "field": "userId",
+                  "value": "userId"
+                }
+              ],
+              "line": 284
+            },
+            {
+              "kind": "return",
+              "value": "studySessions",
+              "line": 286
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!sourceSession",
+              "value": false,
+              "line": 266
+            },
+            {
+              "test": "study.limitSessionsPerUser !== null",
+              "value": false,
+              "line": 271
+            },
+            {
+              "test": "study.limitSessions !== null",
+              "value": false,
+              "line": 276
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 265
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 269
+            },
+            {
+              "kind": "access",
+              "call": "assertWriteAccess",
+              "args": [
+                "\"study\"",
+                "sourceSession.studyId",
+                "options"
+              ],
+              "line": 270
+            },
+            {
+              "kind": "return",
+              "value": "studySessions",
+              "line": 286
+            }
+          ],
+          "end": "return"
+        }
+      ]
+    }
+  },
+  "helpers": {
+    "sendSessionsByStudyId": {
+      "line": 24,
+      "paths": [
+        {
+          "conditions": [
+            {
+              "test": "await this.checkUserAccess(study.userId)",
+              "value": true,
+              "line": 26
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 25
+            },
+            {
+              "kind": "access",
+              "call": "checkUserAccess",
+              "args": [
+                "study.userId"
+              ],
+              "line": 26
+            },
+            {
+              "kind": "emit",
+              "call": "emit",
+              "args": [
+                "\"study_sessionRefresh\"",
+                "await this.models['study_session'].getAllByKey(\"studyId\", studyId)"
+              ],
+              "line": 27
+            },
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getAllByKey",
+              "fields": null,
+              "line": 27
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "await this.checkUserAccess(study.userId)",
+              "value": false,
+              "line": 26
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 25
+            },
+            {
+              "kind": "access",
+              "call": "checkUserAccess",
+              "args": [
+                "study.userId"
+              ],
+              "line": 26
+            },
+            {
+              "kind": "emit",
+              "call": "sendToast",
+              "args": [
+                "\"errors.studies.notAllowedToSeeStudy\"",
+                "\"errors.studies.errorTitle\"",
+                "\"Danger\""
+              ],
+              "line": 29
+            }
+          ],
+          "end": "return"
+        }
+      ]
+    },
+    "sendSessionStartEmail": {
+      "line": 83,
+      "paths": [
+        {
+          "conditions": [
+            {
+              "test": "!session || session.deleted || session.start == null",
+              "value": true,
+              "line": 85
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 84
+            },
+            {
+              "kind": "return",
+              "value": null,
+              "line": 86
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!session || session.deleted || session.start == null",
+              "value": false,
+              "line": 85
+            },
+            {
+              "test": "!study",
+              "value": true,
+              "line": 89
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 84
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 88
+            },
+            {
+              "kind": "return",
+              "value": null,
+              "line": 89
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!session || session.deleted || session.start == null",
+              "value": false,
+              "line": 85
+            },
+            {
+              "test": "!study",
+              "value": false,
+              "line": 89
+            },
+            {
+              "test": "!study.enableEmailNotifications",
+              "value": true,
+              "line": 91
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 84
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 88
+            },
+            {
+              "kind": "return",
+              "value": null,
+              "line": 92
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!session || session.deleted || session.start == null",
+              "value": false,
+              "line": 85
+            },
+            {
+              "test": "!study",
+              "value": false,
+              "line": 89
+            },
+            {
+              "test": "!study.enableEmailNotifications",
+              "value": false,
+              "line": 91
+            },
+            {
+              "test": "!user || !user.email",
+              "value": true,
+              "line": 97
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 84
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 88
+            },
+            {
+              "kind": "read",
+              "table": "user",
+              "method": "getById",
+              "fields": null,
+              "line": 96
+            },
+            {
+              "kind": "return",
+              "value": null,
+              "line": 99
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!session || session.deleted || session.start == null",
+              "value": false,
+              "line": 85
+            },
+            {
+              "test": "!study",
+              "value": false,
+              "line": 89
+            },
+            {
+              "test": "!study.enableEmailNotifications",
+              "value": false,
+              "line": 91
+            },
+            {
+              "test": "!user || !user.email",
+              "value": false,
+              "line": 97
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study_session",
+              "method": "getById",
+              "fields": null,
+              "line": 84
+            },
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 88
+            },
+            {
+              "kind": "read",
+              "table": "user",
+              "method": "getById",
+              "fields": null,
+              "line": 96
+            },
+            {
+              "kind": "read",
+              "table": "setting",
+              "method": "get",
+              "fields": null,
+              "line": 102
+            }
+          ],
+          "end": "return"
+        }
+      ]
+    },
+    "sendSessionFinishEmail": {
+      "line": 125,
+      "paths": [
+        {
+          "conditions": [
+            {
+              "test": "!study",
+              "value": true,
+              "line": 127
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 126
+            },
+            {
+              "kind": "return",
+              "value": null,
+              "line": 127
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!study",
+              "value": false,
+              "line": 127
+            },
+            {
+              "test": "study.closed",
+              "value": true,
+              "line": 129
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 126
+            },
+            {
+              "kind": "return",
+              "value": null,
+              "line": 130
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!study",
+              "value": false,
+              "line": 127
+            },
+            {
+              "test": "study.closed",
+              "value": false,
+              "line": 129
+            },
+            {
+              "test": "!study.enableEmailNotifications",
+              "value": true,
+              "line": 133
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 126
+            },
+            {
+              "kind": "return",
+              "value": null,
+              "line": 134
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!study",
+              "value": false,
+              "line": 127
+            },
+            {
+              "test": "study.closed",
+              "value": false,
+              "line": 129
+            },
+            {
+              "test": "!study.enableEmailNotifications",
+              "value": false,
+              "line": 133
+            },
+            {
+              "test": "!user || !user.email",
+              "value": true,
+              "line": 139
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 126
+            },
+            {
+              "kind": "read",
+              "table": "user",
+              "method": "getById",
+              "fields": null,
+              "line": 138
+            },
+            {
+              "kind": "return",
+              "value": null,
+              "line": 141
+            }
+          ],
+          "end": "return"
+        },
+        {
+          "conditions": [
+            {
+              "test": "!study",
+              "value": false,
+              "line": 127
+            },
+            {
+              "test": "study.closed",
+              "value": false,
+              "line": 129
+            },
+            {
+              "test": "!study.enableEmailNotifications",
+              "value": false,
+              "line": 133
+            },
+            {
+              "test": "!user || !user.email",
+              "value": false,
+              "line": 139
+            }
+          ],
+          "actions": [
+            {
+              "kind": "read",
+              "table": "study",
+              "method": "getById",
+              "fields": null,
+              "line": 126
+            },
+            {
+              "kind": "read",
+              "table": "user",
+              "method": "getById",
+              "fields": null,
+              "line": 138
+            },
+            {
+              "kind": "read",
+              "table": "setting",
+              "method": "get",
+              "fields": null,
+              "line": 145
+            }
+          ],
+          "end": "return"
+        }
+      ]
+    }
+  }
+}
