@@ -14,6 +14,24 @@ const MAX_CONCURRENCY = 500;
 const MAX_HOLD_HOURS = 24;
 
 /**
+ * Keep only the table and row count of each Refresh a trace received. A long
+ * held run streams thousands of sessions to the CLI, and the row lists (one
+ * entry per row of every broadcast, which grows with the data) filled the
+ * CLI's heap; the reports only count the Refresh events.
+ * @param {Object} trace - A latency or error entry from replayUserTraces
+ * @returns {Object} The same entry with dbChanges reduced to {table, recordCount}
+ */
+function compactDbChanges(trace) {
+    if (!Array.isArray(trace.dbChanges)) {
+        return trace;
+    }
+    return {
+        ...trace,
+        dbChanges: trace.dbChanges.map(c => ({ table: c.table, recordCount: c.recordCount })),
+    };
+}
+
+/**
  * Handles replaying recorded socket events for stress testing.
  *
  * Scaling mode (pooled): all selected recordings' sessions are combined
@@ -474,6 +492,8 @@ class ReplayerSocket extends Socket {
                 const result = await replayUserTraces(this.server, user, session.traces, serverUrl, timingMode, ackTimeout, null, session.recordedHashes, observedHashes);
                 pending.push({
                     ...result,
+                    latencies: result.latencies.map(compactDbChanges),
+                    errors: result.errors.map(compactDbChanges),
                     slot,
                     sessionKey: session.sessionKey,
                     recordingId: session.recordingId,
