@@ -82,7 +82,7 @@ export default {
       // if not authenticated, backend will always send logout event
       this.resetAppLoadState();
       this.$socket.disconnect();
-      this.$router.push({
+      this.$router.replace({
         name: "login",
         query: {redirectedFrom: this.$route.fullPath},
       });
@@ -203,8 +203,9 @@ export default {
     },
     "$route.meta.requireAuth"(newValue, oldValue) {
       if (newValue === oldValue) return;
-      if (newValue) {
-        this.resetAppLoadState(); // Call this method only when transitioning into protected area, false -> true
+      this.resetAppLoadState();
+      if (!newValue) {
+        this.$socket.disconnect();
       }
       this.connect();
     },
@@ -269,6 +270,9 @@ export default {
       }
     },
     resetAppLoadState() {
+      clearActivity();
+      clearDiagnostics();
+      this.$store.commit("auth/SET_USER", null);
       this.$store.commit("settings/resetSettings");
       this.loaded = {
         users: false,

@@ -19,6 +19,7 @@ const statsScheduler = require('../db/stats');
 const nodemailer = require('nodemailer');
 const { setupDevAdmin } = require('./utils/devAdmin');
 const { initializeAuth } = require("./auth");
+const { registerLoginOptions } = require("./utils/loginOptions");
 const { parseUserAgent } = require("../utils/helper/generic");
 const TriggerManager = require("../utils/helper/trigger/manager.js");
 const { flagDisconnectedRecording, recoverInterruptedRecordings, scheduleOwnerAbandonCheck } = require("../utils/recording-recovery");
@@ -338,6 +339,7 @@ module.exports = class Server {
         };
 
         this.io = new WebSocketServer(this.httpServer, socketIoOptions);
+        registerLoginOptions(this);
 
 
         const wrap = middleware => (socket, next) => middleware(socket.request, {}, next);
