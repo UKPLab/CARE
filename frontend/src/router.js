@@ -156,16 +156,18 @@ router.beforeEach(async (to, from, next) => {
 
     if (!to.meta.requireAuth) return next();
 
+    const loginRedirect = { name: "login", query: { redirectedFrom: to.fullPath }, replace: true };
     if (to.meta.requireAuth) {
         try {
             const r = await fetch(getServerURL() + "/auth/check", { credentials: "include" });
-            if (!r.ok) return next();
+            if (!r.ok) return next(loginRedirect);
             const d = await r.json();
+            if (!d.user) return next(loginRedirect);
             if (d.user && d.wizardCompleted === false) {
                 return next({ path: "/wizard" });
             }
         } catch (_error) {
-            // auth check failed, proceed to next handler
+            return next(loginRedirect);
         }
     }
 

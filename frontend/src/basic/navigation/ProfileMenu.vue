@@ -52,7 +52,7 @@
                 <a
                   class="dropdown-item"
                   href="#"
-                  @click="logout()"
+                  @click.prevent="logout()"
                 >{{ $t('auth.logout') }}</a>
               </div>
             </div>
@@ -92,7 +92,7 @@ export default {
     },
     async logout() {
       await axios.get(getServerURL() + '/auth/logout', {withCredentials: true})
-      await this.$router.push("/login");
+      await this.$router.replace("/login");
     },
     toggleProfileDropdown(event) {
       const dropdown = document.getElementById('dropdown-show');

@@ -92,6 +92,7 @@ import BasicButton from "@/basic/Button.vue";
 import ForgotPasswordModal from "@/auth/ForgotPasswordModal.vue";
 import EmailVerificationModal from "@/auth/EmailVerificationModal.vue";
 import axios from "axios";
+import SocketIO from "socket.io-client";
 import getServerURL from "@/assets/serverUrl";
 import { resolveApiMessage } from "@/assets/utils";
 
@@ -115,12 +116,13 @@ export default {
       },
       validity: null,
       isSubmitting: false,
+      guestLoginEnabled: false,
     }
   },
   computed: {
 
     showGuestLogin() {
-      return window.config['app.login.guest'] === 'true';
+      return this.guestLoginEnabled;
     },
 
     showForgotPassword() {
@@ -144,6 +146,16 @@ export default {
     this.validity = Object.fromEntries(Object.keys(this.formData).map(key => [key, false]));
   },
   mounted() {
+    // This public namespace only publishes guest-login availability, including on reconnect.
+    this.loginOptionsSocket = SocketIO(getServerURL() + '/login-options', {
+      path: '',
+      withCredentials: true,
+      autoConnect: false,
+    });
+    this.loginOptionsSocket.on('guestLogin', enabled => {
+      this.guestLoginEnabled = enabled === true;
+    });
+    this.loginOptionsSocket.connect();
     // Check for query parameters and show appropriate toasts
     // Use nextTick to ensure the component is fully mounted and eventBus is available
     this.$nextTick(() => {
@@ -151,7 +163,21 @@ export default {
       this.checkSelfRegistration();
     });
   },
+  beforeUnmount() {
+    this.loginOptionsSocket.disconnect();
+  },
   methods: {
+    /**
+     * Clear feedback from the previous attempt, including an open verification modal.
+     * @returns {void}
+     */
+    clearFeedback() {
+      this.showError = false;
+      this.errorMessage = "";
+      this.showSuccess = false;
+      this.successMessage = "";
+      this.$refs.emailVerificationModal.close();
+    },
     handleQueryParams() {
       if (this.$route.query.error) {
         this.showError = true;
@@ -195,6 +221,8 @@ export default {
       this.validity[key] = true;
     },
     async checkForm() {
+      if (this.isSubmitting) return;
+      this.clearFeedback();
       Object.keys(this.validity).map(key => {
         this.validity[key] = true
       })
@@ -226,11 +254,10 @@ export default {
       this.$router.push({name: "register", query: {redirectedFrom: this.$route.query.redirectedFrom}});
     },
     async login_guest() {
+      if (this.isSubmitting) return;
+      this.isSubmitting = true;
       try {
-        const loginResult = await this.login({
-          username: "guest",
-          password: "guestguest",
-        });
+        const loginResult = await this.login({}, '/auth/login/guest');
 
         if (loginResult?.completedLogin) {
           await this.$router.go(0);
@@ -239,21 +266,24 @@ export default {
       } catch (error) {
         this.showError = true;
         this.errorMessage = error;
+      } finally {
+        this.isSubmitting = false;
       }
     },
-    async login(credentials) {
-      const response = await axios.post(getServerURL() + '/auth/login',
+    async login(credentials, endpoint = '/auth/login') {
+      this.clearFeedback();
+      const response = await axios.post(getServerURL() + endpoint,
           {
             ...credentials,
             redirectedFrom: this.$route.query.redirectedFrom,
           },
           {
             validateStatus: function (status) {
-              return status === 200 || status === 400 || status === 401;
+              return status === 200 || status === 400 || status === 401 || status === 403;
             },
             withCredentials: true
           });
-      if (response.status === 400 || response.status === 401) {
+      if (response.status !== 200) {
         // Check if the error is due to unverified email
         if (response.data.emailNotVerified) {
           this.showEmailVerificationModal(response.data.email);

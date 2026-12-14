@@ -120,7 +120,10 @@ export default {
      * Close the email verification modal
      */
     close() {
-      this.$refs.emailVerificationModal.close();
+      const modal = this.$refs.emailVerificationModal;
+      if (modal.isShown || modal.pendingTransition === 'show') {
+        modal.close();
+      }
     },
 
     /**
