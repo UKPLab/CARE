@@ -30,6 +30,7 @@ import ai from './ai.json'
 import triggers from './triggers.json'
 import socketProfiler from './socketProfiler.json'
 import assessmentManagement from './assessmentManagement.json'
+import problemReport from './problemReport.json'
 
 export default {
   common,
@@ -63,5 +64,6 @@ export default {
   ai,
   triggers,
   socketProfiler,
-  assessmentManagement
+  assessmentManagement,
+  problemReport
 }

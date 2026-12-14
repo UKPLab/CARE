@@ -45,6 +45,63 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
+         * Find an existing row matching the `conflict_key` tuple, including soft-deleted rows.
+         * @param {Object} params - Composite key fields
+         * @param {number} params.documentId - Document ID
+         * @param {number|null} params.studySessionId - Study session ID, or null
+         * @param {number|null} params.studyStepId - Study step ID, or null
+         * @param {string} params.key - Data key
+         * @param {Object} [options={}] - Sequelize query options (e.g. transaction)
+         * @returns {Promise<Object|null>} Plain `{ id, userId }` record or null
+         */
+        static async findByConflictTuple({documentId, studySessionId, studyStepId, key}, options = {}) {
+            return await this.findOne({
+                where: {
+                    documentId,
+                    studySessionId,
+                    studyStepId,
+                    key,
+                },
+                attributes: ["id", "userId"],
+                raw: true,
+                ...options,
+            });
+        }
+
+        /**
+         * Find active document_data rows for a document/session/step context plus document-level fallbacks.
+         * @param {Object} params - Lookup parameters
+         * @param {number} params.documentId - Document ID
+         * @param {number|null} params.studySessionId - Study session ID, or null
+         * @param {number|null} params.studyStepId - Study step ID, or null
+         * @param {string|null} [params.key=null] - Optional key filter
+         * @param {boolean} [params.partialMatch=false] - Prefix-match `key` with SQL LIKE when true
+         * @param {Object} [options={}] - Sequelize query options (e.g. transaction)
+         * @returns {Promise<Array<Object>>} Plain matching `document_data` rows ordered by `updatedAt` DESC
+         */
+        static async findForContext({documentId, studySessionId, studyStepId, key = null, partialMatch = false}, options = {}) {
+            const whereClause = {
+                documentId,
+                deleted: false,
+                [Op.or]: [
+                    {studySessionId, studyStepId},
+                    {studySessionId: null, studyStepId: null},
+                ],
+            };
+
+            if (key) {
+                whereClause.key = partialMatch ? {[Op.like]: `${key}%`} : key;
+            }
+
+            return await this.findAll({
+                where: whereClause,
+                order: [["updatedAt", "DESC"]],
+                raw: true,
+                ...options,
+            });
+        }
+
+        /**
          * Duplicate document data from one document to another with flexible filtering
          * 
          * By default, copies ALL document data. Pass filters to filter what gets copied.

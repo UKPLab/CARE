@@ -177,7 +177,7 @@ The resulting stats export structure is illustrated by the following example:
       {
         "id": 14,
         "action": "annotatorScrollActivity",
-        "data": "{\"documentId\":2,\"scrollTop\":510,\"scrollHeight\":2872}",
+        "data": "{\"documentId\":2,\"scrollTop\":510,\"scrollHeight\":2872,\"clientHeight\":780}",
         "userId": 1,
         "timestamp": "2023-02-23T15:57:51.141Z",
         "deleted": false,
@@ -203,19 +203,26 @@ Each interaction is associated with a type ``action`` and metadata ``data`` that
 action at a point in time ``timestamp``. Based off of these traces, you can infer higher level event sequences and
 analyze usage timings.
 
+``timestamp`` is the time the server received the event. ``data.clientTimestamp`` is the time it happened in the
+browser, in milliseconds since 1 January 1970 (Unix time). Prefer it for timing, as events sent during a short
+connection drop arrive later. Frequent actions (``mouseMove``, ``annotatorScrollActivity``, ``pdfPageVisibilityChange``,
+``pdfPageResizeChange``, ``sidebarResize``) are written in batches, so a server crash can lose the last of them. All
+other actions are saved right away.
+
 The most important action types include:
 
     * ``routeStep``: indicating the user navigated to a different route in the app, e.g. accessing a document
     * ``windowFocusChange``: indicating that the CARE window lost (``focused: false``) or regained (``focused: true``)
       focus, e.g. the user clicked into another application or browser tab. When focus returns, ``duration`` gives the
-      milliseconds spent outside the window (``null`` if the time of leaving is unknown). If no ``tabVisibilityChange``
+      milliseconds spent outside the window. If no ``tabVisibilityChange``
       with ``hidden: true`` falls in between, CARE stayed visible while the user worked in another window.
     * ``openModal``: indicating the user opened a modal of the type specified in the parameters
     * ``actionClick``: indicating the user clicked a button in a table with details of the button and table row
     * ``pdfPageVisibilityChange``: indicating that a page particular page was rendered or underendered on the user's screen.
       This is accompanied with a page number and the vertical offset of the page start to contextualize the next following action type.
     * ``annotatorScrollActivity``: indicating that a user scrolled within the PDF (provided in 500ms resolution) with a relative
-      offset in the PDF.
+      offset in the PDF. This is accompanied with ``scrollTop``, the total ``scrollHeight`` and the visible
+      ``clientHeight``; the visible part runs from ``scrollTop`` to ``scrollTop + clientHeight``.
     * ``lookBackPanelVisibilityChange``: indicating that the annotations or the assessment of an earlier study step appeared in
       or disappeared from the sidebar. This is accompanied with the earlier step, the kind of content, whether it is now
       visible, and the step the user is on.

@@ -153,13 +153,19 @@ class TriggerManager {
     }
 
     /**
-     * Creates a new job from a completed trigger job.
+     * Requeues a completed trigger job in place while preserving attempt history.
      *
      * @param {number} queueItemId Queue item id.
      * @param {Object} options Runtime options.
      * @returns {Promise<Object>}
      */
     async rerunQueueItem(queueItemId, options = {}) {
+        if (
+            this.activeExecutions.has(Number(queueItemId))
+            || this.unsettledHandlers.has(Number(queueItemId))
+        ) {
+            throw new TranslatableError("errors.triggers.rerunInvalidStatus");
+        }
         const queueItem = await triggerQueue.rerunQueueItem(
             this.server,
             queueItemId,

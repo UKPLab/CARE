@@ -210,7 +210,7 @@ export default {
       this.$emit("paste", {
         questionId: this.question.id,
         followUpIndex: this.question.followUpIndex || 0,
-        pastedLength: pastedText.length,
+        pastedText,
       });
     },
     /**

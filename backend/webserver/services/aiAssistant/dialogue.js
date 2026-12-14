@@ -159,6 +159,32 @@ async function loadDialogueContext(
 }
 
 /**
+ * Builds the plan fields the Dialogue view shows.
+ *
+ * @param {Object} plan - Normalized dialogue plan.
+ * @returns {Object} Plan title, skip flag, and question count.
+ */
+function summarizePlan(plan) {
+    return {
+        title: plan.title,
+        allowSkip: plan.allowSkip,
+        totalQuestions: plan.questions.length,
+    };
+}
+
+/**
+ * Checks whether the Dialogue ended with its completion message.
+ *
+ * @param {Object[]} messages - Visible step messages in chronological order.
+ * @returns {boolean} True when the Dialogue is complete.
+ */
+function isDialogueComplete(messages) {
+    const latestAssistant = [...messages].reverse().find((message) => Number(message.role) === AI_MESSAGE_ROLES.ASSISTANT);
+    return Number(latestAssistant?.status) === AI_MESSAGE_STATUSES.COMPLETED
+        && latestAssistant?.metadata?.dialogue?.kind === DIALOGUE_MESSAGE_KINDS.COMPLETION;
+}
+
+/**
  * Loads the Dialogue snapshot for the current step.
  *
  * @param {Object} service - AIAssistantService runtime.
@@ -185,19 +211,39 @@ async function getDialogueConversation(service, client, data) {
         : await findDialogueConversation(service, context.userId, context.studySession.id);
     const messages = conversation ? await service.server.db.models["ai_message"].getVisibleMessages(conversation.id, context.studyStep.id) : [];
     const currentQuestion = getCurrentQuestion(context.plan, messages);
-    const latestAssistant = [...messages].reverse().find((message) => Number(message.role) === AI_MESSAGE_ROLES.ASSISTANT);
 
     return {
         activeConversationId: conversation?.id || null,
         messages,
-        plan: {
-            title: context.plan.title,
-            allowSkip: context.plan.allowSkip,
-            totalQuestions: context.plan.questions.length,
-        },
+        plan: summarizePlan(context.plan),
         currentQuestion,
-        complete: Number(latestAssistant?.status) === AI_MESSAGE_STATUSES.COMPLETED
-            && latestAssistant?.metadata?.dialogue?.kind === DIALOGUE_MESSAGE_KINDS.COMPLETION,
+        complete: isDialogueComplete(messages),
+    };
+}
+
+/**
+ * Builds a read-only copy of a session's Dialogue, e.g. to grade it in another study.
+ *
+ * @param {Object} service - AIAssistantService runtime.
+ * @param {Object} studySession - Source study session row.
+ * @param {Object} studyStep - Source Dialogue study step row.
+ * @param {Object} [options] - Database options.
+ * @returns {Promise<Object|null>} Messages, plan fields, and completion, or null without a conversation.
+ */
+async function buildDialogueCopy(service, studySession, studyStep, options = {}) {
+    const models = service.server.db.models;
+    const [conversation] = await models["ai_conversation"].getSessionConversations(
+        studySession.userId, studySession.id, AI_CONVERSATION_TYPES.DIALOGUE, options,
+    );
+    if (!conversation) {
+        return null;
+    }
+    const plan = await loadDialoguePlan(models, studyStep).catch(() => null);
+    const messages = await models["ai_message"].getVisibleMessages(conversation.id, studyStep.id, options);
+    return {
+        messages,
+        plan: plan ? summarizePlan(plan) : {},
+        complete: isDialogueComplete(messages),
     };
 }
 
@@ -482,6 +528,7 @@ async function abortDialogueMessage(service, client, data) {
 
 module.exports = {
     getDialogueConversation,
+    buildDialogueCopy,
     sendDialogueAnswer,
     retryDialogueMessage,
     abortDialogueMessage,

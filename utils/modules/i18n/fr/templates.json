@@ -71,7 +71,8 @@
                 "previousAssessmentResult": "Résultat de l'évaluation précédente",
                 "assessmentConfiguration": "Configuration de l'évaluation",
                 "submissionFiles": "Fichier du travail",
-                "studyContext": "Contexte de l'étude"
+                "studyContext": "Contexte de l'étude",
+                "dialogueConversation": "Conversation du dialogue"
             }
         },
         "descriptions": {
@@ -114,7 +115,8 @@
                 "previousAssessmentResult": "Grille enregistrée à l'étape précédente lorsque le report est configuré.",
                 "assessmentConfiguration": "Configuration de la grille d'évaluation utilisée à cette étape.",
                 "submissionFiles": "Texte des fichiers du travail, associés par emplacement dans l'étape de fonction IA.",
-                "studyContext": "Métadonnées de base de l'étude, de l'étape et du document actuels."
+                "studyContext": "Métadonnées de base de l'étude, de l'étape et du document actuels.",
+                "dialogueConversation": "Questions et réponses d'un dialogue copié dans ce document, une entrée par réponse."
             }
         },
         "help": {

@@ -73,6 +73,17 @@ export default {
         set: (state, {key, value}) => {
             state[key] = value;
         },
+
+        /**
+         * Clears all loaded settings from the store on session reset.
+         *
+         * @param state
+         */
+        resetSettings: (state) => {
+            Object.keys(state).forEach((key) => {
+                delete state[key];
+            });
+        },
     },
     actions: {}
 };

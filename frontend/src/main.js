@@ -59,16 +59,35 @@ app.use(VNetworkGraph);
 // Server URL for hot reload
 import getServerURL from '@/assets/serverUrl.js';
 
+/**
+ * Adds the browser time to every "stats" event at the moment it is emitted, so the time stays
+ * correct even if the event waits in the socket buffer during a reconnect.
+ * @param {Object} socket The socket.io client
+ * @returns {Object} The same socket
+ */
+function withStatsClientTime(socket) {
+    const emit = socket.emit.bind(socket);
+    socket.emit = (event, payload, ...rest) => {
+        if (event === "stats" && payload) {
+            payload = {...payload, data: {...payload.data, clientTimestamp: Date.now()}};
+        }
+        return emit(event, payload, ...rest);
+    };
+    return socket;
+}
+
+const socketConnection = withStatsClientTime(SocketIO(getServerURL(),
+    {
+        path: '',
+        withCredentials: true,
+        reconnect: !0,
+        autoConnect: false
+    }));
+
 const socketio = new VueSocketIO({
      
     debug: (process.env.NODE_ENV !== 'production'),
-    connection: SocketIO(getServerURL(),
-        {
-            path: '',
-            withCredentials: true,
-            reconnect: !0,
-            autoConnect: false
-        }),
+    connection: socketConnection,
     vuex: {
         store,
         actionPrefix: 'SOCKET_',
@@ -97,5 +116,10 @@ app.use(subscribeTable);
 import ai from "@/plugins/ai";
 
 app.use(ai);
+
+// Recent sanitized diagnostics attached to problem reports
+import { installDiagnostics } from "@/assets/diagnostics.js";
+
+installDiagnostics(app, socketConnection, router);
 
 router.isReady().then(() => app.mount('#app'));

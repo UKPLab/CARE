@@ -305,7 +305,9 @@
     "placeholder": "Stellen Sie eine Frage zu dieser Studie...",
     "switchModel": "Modell wechseln",
     "noModels": "Keine Modelle verfügbar",
-    "contextNearLimit": "Diese Unterhaltung wird lang. Eine neue Unterhaltung liefert in der Regel klarere Antworten.",
+    "contextNearLimit": "Diese Unterhaltung wird lang. Eine neue liefert klarere Antworten.",
+    "contextTooLong": "Diese Unterhaltung ist zu lang, um fortzufahren.",
+    "startNew": "Neu beginnen",
     "loading": "Chat wird geladen...",
     "startStudyChat": "Studienchat starten",
     "startFreshConversation": "Unterhaltung ohne Studienkontext starten",
@@ -341,6 +343,7 @@
     "followUpQuestion": "Nachfrage",
     "questionNumber": "F{number}",
     "question": "Frage",
+    "notStarted": "Die Person hat diesen Dialog nicht begonnen.",
     "errors": {
       "requestFailed": "Dialoganfrage fehlgeschlagen",
       "abortFailed": "Dialoganfrage konnte nicht gestoppt werden",

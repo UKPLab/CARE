@@ -66,6 +66,9 @@ export default {
     hasAdminRights() {
       return this.$store.getters["auth/isAdmin"] || this.$store.getters["auth/checkRight"]("frontend.dashboard.assignments.viewAll");
     },
+    isAdmin() {
+      return this.$store.getters["auth/isAdmin"];
+    },
     canReplaceDeleteSubmissions() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.assignments.replaceDeleteSubmissions");
     },
@@ -101,13 +104,17 @@ export default {
           const studyUsageCount = submissionDocuments
             .reduce((total, document) => total + Number(document.studyUsageCount || 0), 0);
           const isStudyLocked = studyUsageCount > 0;
+          const isOpen = this.assignment.closed === null && !isAssignmentPastDeadline(this.assignment);
+          const canReplaceDelete = ((submission.userId === this.currentUserId && this.assignment.allowReUpload) || this.canReplaceDeleteSubmissions && !isStudyLocked) && isOpen;
 
           return {
             id: submission.id,
             userId: submission.userId,
             assignmentId: this.assignmentId,
             canDownload: this.hasAdminRights || (submission.userId === this.currentUserId),
-            canReplaceDelete: ((submission.userId === this.currentUserId && this.assignment.allowReUpload) || this.canReplaceDeleteSubmissions && !isStudyLocked) && this.assignment.closed === null && !isAssignmentPastDeadline(this.assignment),
+            canReplaceDelete: canReplaceDelete,
+            // Admins may also replace (not delete) after the assignment is closed or past its deadline.
+            canReplace: canReplaceDelete || (this.isAdmin && !isStudyLocked),
             isStudyLocked,
             studyUsageCount,
             name: submission.name || "-",
@@ -128,7 +135,7 @@ export default {
           stats: { submissionId: "id" },
         }),
         dashboardRowAction("replace", {
-          filter: [{ key: "canReplaceDelete", value: true }],
+          filter: [{ key: "canReplace", value: true }],
           title: this.$t("assignments.dashboard.submissionsTable.actions.replace"),
           action: "replaceSubmission",
           stats: { submissionId: "id" },

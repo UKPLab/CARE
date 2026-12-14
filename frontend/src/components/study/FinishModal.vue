@@ -6,6 +6,7 @@
     :disable-keyboard="!closeable"
     lg
     name="studyFinish"
+    @hide="$emit('hide')"
   >
     <template #title>
       {{ $t('studies.finishStudy') }}
@@ -92,10 +93,11 @@ export default {
     },
     finished: {
       type: Boolean,
-      required: true,
+      required: false,
+      default: false,
     },
   },
-  emits: ["finish"],
+  emits: ["finish", "hide"],
   data() {
     return {};
   },

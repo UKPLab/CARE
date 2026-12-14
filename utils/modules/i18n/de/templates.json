@@ -73,7 +73,8 @@
         "submissionFiles": "Einreichungsdatei",
         "studyContext": "Studienkontext",
         "dialogueDecision": "Dialog-Entscheidungseingabe",
-        "dialogueAnchors": "Dialog-Ankerkandidaten"
+        "dialogueAnchors": "Dialog-Ankerkandidaten",
+        "dialogueConversation": "Dialogverlauf"
       }
     },
     "descriptions": {
@@ -118,7 +119,8 @@
         "submissionFiles": "Text aus Einreichungsdateien, die den Slots im Hook-Schritt zugeordnet sind.",
         "studyContext": "Grundlegende Metadaten aus dem aktuellen Studien-, Schritt- und Dokumentkontext.",
         "dialogueDecision": "Die aktuelle Dialogfrage und die letzte Antwort, von CARE ausgefüllt.",
-        "dialogueAnchors": "Die verankerten Dialogfragen mit Auszügen aus der zugehörigen Rezension, von CARE ausgefüllt."
+        "dialogueAnchors": "Die verankerten Dialogfragen mit Auszügen aus der zugehörigen Rezension, von CARE ausgefüllt.",
+        "dialogueConversation": "Fragen und Antworten eines in dieses Dokument kopierten Dialogs, ein Eintrag pro Antwort."
       }
     },
     "help": {

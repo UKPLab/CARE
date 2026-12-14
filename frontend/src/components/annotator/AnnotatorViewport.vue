@@ -85,6 +85,9 @@ export default {
   mounted() {
     this.eventBus.on('pdfScroll', this.onPdfScroll);
     this.$refs.viewer.addEventListener("scroll", this.scrollActivity);
+    // Logs the visible height on open and on every resize, which does not fire a scroll event
+    this.resizeObserver = new ResizeObserver(this.scrollActivity);
+    this.resizeObserver.observe(this.$refs.viewer);
     // Scroll the viewer container to the saved scroll position
     this.$nextTick(async () => {
       if (this.savedScroll) {
@@ -93,6 +96,7 @@ export default {
     });
   },
   beforeUnmount() {
+    this.resizeObserver.disconnect();
     this.logScroll.flush();
     this.eventBus.off('pdfScroll', this.onPdfScroll);
     this.$refs.viewer.removeEventListener("scroll", this.scrollActivity);
@@ -171,6 +175,12 @@ export default {
       const hasDimensions = !!(canvas && canvas.width > 0 && canvas.height > 0);
       return visible && hasDimensions;
     },
+    /**
+     * Logs the scroll position and the visible height of the viewer.
+     * The visible part runs from scrollTop to scrollTop + clientHeight.
+     *
+     * @returns {void}
+     */
     scrollActivity() {
       this.logScroll({
         documentId: this.documentId,
@@ -179,6 +189,7 @@ export default {
         ...(this.currentStudyStep?.id ? {currentStudyStepId: this.currentStudyStep.id} : {}),
         scrollTop: this.$refs.viewer.scrollTop,
         scrollHeight: this.$refs.viewer.scrollHeight,
+        clientHeight: this.$refs.viewer.clientHeight,
       });
     },
     async scrollTo(annotationId) {

@@ -167,6 +167,11 @@
                 "description": {
                     "label": "Description du travail",
                     "placeholder": "Ajoutez une courte description"
+                },
+                "sendNotificationEmails": {
+                    "label": "Notifier lors de la nouvelle importation",
+                    "option": "Envoyer des notifications par e-mail",
+                    "help": "Si cette option est activée, les e-mails habituels de nouvelle importation sont envoyés."
                 }
             },
             "toasts": {

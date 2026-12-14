@@ -164,6 +164,7 @@ export default {
     getStepTypeName(stepType) {
       if (stepType === 1) return this.$t("dashboard.study.annotator");
       if (stepType === 2) return this.$t("dashboard.study.editor");
+      if (stepType === 4) return this.$t("workflow.stepTypes.dialogue");
       return this.$t("common.unknown");
     },
     reset() {

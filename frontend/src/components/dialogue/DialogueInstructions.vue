@@ -1,11 +1,11 @@
 <template>
       <BasicSidebar
-          v-if="studyDescription || questionHelp"
+          v-if="hasInstructions || $slots.additionalSidebars"
           class="dialogue-sidebar"
           :is-shown="isShown"
-          active-side-bar="instructions"
+          :active-side-bar="$slots.additionalSidebars ? 'additionalSidebars' : 'instructions'"
       >
-        <template #instructions>
+        <template v-if="hasInstructions" #instructions>
           <SidebarTemplate icon="info-circle" :title="$t('ai.dialogue.instructions')">
             <template #content>
               <div class="dialogue-instructions p-3">
@@ -25,6 +25,9 @@
             </template>
           </SidebarTemplate>
         </template>
+        <template v-for="(slot, slotName) in $slots" :key="slotName" #[slotName]>
+          <slot :name="slotName"/>
+        </template>
       </BasicSidebar>
 </template>
 <script>
@@ -36,6 +39,11 @@ export default {
   props: {
     studyDescription: {type: String, default: ''}, questionHelp: {type: String, default: ''},
     isShown: {type: Boolean, default: true},
+  },
+  computed: {
+    hasInstructions() {
+      return !!(this.studyDescription || this.questionHelp);
+    },
   },
 };
 </script>
