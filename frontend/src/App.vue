@@ -1,5 +1,5 @@
 <template>
-  <ConnectionStatus :disconnected="disconnected" />
+  <ConnectionStatus :disconnected="requireAuth && disconnected" />
   <div v-if="requireAuth">
     <TopBar v-if="!hideTopbar && appLoaded"/>
     <ApplicationLoading v-if="!appLoaded" :text="appLoadText" />
@@ -75,8 +75,8 @@ export default {
         this.$socket.emit("appInit");
       }
     },
-    disconnect() {
-      this.disconnected = true;
+    disconnect(reason) {
+      this.disconnected = reason !== 'io client disconnect';
     },
     logout: function () {
       // if not authenticated, backend will always send logout event

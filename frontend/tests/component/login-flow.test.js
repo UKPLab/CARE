@@ -190,6 +190,59 @@ test('leaving protected routes clears user and settings and disconnects the appl
     assert.equal(Object.values(vm.loaded).some(Boolean), false);
 });
 
+test('intentional logout does not report a connection failure', () => {
+    const options = loadOptions('App.vue');
+    const vm = {disconnected: false};
+    options.sockets.disconnect.call(vm, 'io client disconnect');
+    assert.equal(vm.disconnected, false);
+});
+
+test('real connection failures remain visible in protected areas and clear on reconnect', () => {
+    const options = loadOptions('App.vue');
+    const vm = {disconnected: false, appLoaded: true};
+    options.sockets.disconnect.call(vm, 'transport close');
+    assert.equal(vm.disconnected, true);
+    options.sockets.connect.call(vm);
+    assert.equal(vm.disconnected, false);
+});
+
+test('the login page never displays the authenticated connection warning', async () => {
+    const source = readFileSync(new URL('../../src/App.vue', import.meta.url), 'utf8');
+    const template = source.match(/<template>([\s\S]*?)<\/template>/)[1];
+    const options = loadOptions('App.vue');
+    const route = VueRouter.createRouter({
+        history: VueRouter.createMemoryHistory(),
+        routes: [
+            {path: '/dashboard', component: {render: () => null}, meta: {requireAuth: true}},
+            {path: '/login', component: {render: () => null}, meta: {requireAuth: false}},
+        ],
+    });
+    const leaf = {render: () => null};
+    const app = createApp({
+        data: () => ({disconnected: true, appLoaded: false, hideTopbar: false, appLoadText: ''}),
+        computed: {requireAuth: options.computed.requireAuth},
+        components: {
+            ConnectionStatus: {
+                props: ['disconnected'],
+                render() {return this.disconnected ? h('div', {'data-connection-error': ''}, 'Connection error') : null;},
+            },
+            TopBar: leaf, ApplicationLoading: leaf, PostLoginPrompts: leaf,
+            ProblemReportLauncher: leaf, Toast: leaf,
+        },
+        render: compile(template),
+    });
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    await route.push('/dashboard');
+    app.use(route);
+    app.mount(host);
+    cleanups.push(() => {app.unmount(); host.remove();});
+    assert.ok(host.querySelector('[data-connection-error]'));
+    await route.push('/login');
+    await nextTick();
+    assert.equal(Boolean(host.querySelector('[data-connection-error]')), false);
+});
+
 /**
  * Use real navigation guards with memory history and an injected session check.
  * @param {Function} check Fetch-compatible authentication check.
