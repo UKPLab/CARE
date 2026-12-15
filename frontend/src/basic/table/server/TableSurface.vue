@@ -162,6 +162,11 @@ handleDelta(delta) {
       }
       const own = this.controller.isOwnSocket(originSocketId);
       const currentIds = new Set(this.controller.queryItems.map((i) => i.id));
+      // A row sorted past the last one only lies on another page when this page is full;
+      // on a page with room (the last one) it belongs here.
+      const pageSize = this.controller.queryMeta?.pageSize || 0;
+      const afterPage = (r) => this.controller.isAfterCurrentPage(r)
+        && this.controller.queryItems.length >= pageSize;
 
       if (operation === "delete") {
         if (this.controller.processedDeleteIds.has(row.id)) return;
@@ -212,7 +217,7 @@ handleDelta(delta) {
         if (!queryNarrowed) {
           return;
         }
-        if (this.controller.isAfterCurrentPage(row)) {
+        if (afterPage(row)) {
           return;
         }
         if (own) {
@@ -227,7 +232,7 @@ handleDelta(delta) {
         if (this.controller.deletingIds.has(row.id)) return;
         if (!this.controller.passesCurrentFilter(row)) return;
 
-        if (this.controller.isAfterCurrentPage(row)) {
+        if (afterPage(row)) {
           this.controller.bumpTotal(1);
           return;
         }
