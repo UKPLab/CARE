@@ -1035,6 +1035,14 @@ html .modal .editor-wrapper .ql-container {
   overflow-y: auto;
 }
 
+/* The typing area itself fills the box: Quill gives it height:100%, which does not resolve
+   against a min-height, so an empty editor was one line tall and a click lower in the box
+   did nothing. */
+html .modal .editor-wrapper .ql-editor {
+  min-height: calc(8rem - 2px);
+  cursor: text;
+}
+
 /* Step indicator in StepperModal and the setup wizard. Steps before the
    active one show as done through :has(), so no extra class is needed. */
 .stepper {
