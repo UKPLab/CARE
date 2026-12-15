@@ -443,6 +443,7 @@
     "typeDateTimeRangeHint": "Choisissez le début et la fin, puis Appliquer",
     "rangeFrom": "Du",
     "rangeTo": "Au",
+    "rangeEndBeforeStart": "La fin doit être après le début",
     "typeValueHint": "Saisissez une valeur, puis Entrée",
     "typeAnyOfHint": "Saisissez une ou plusieurs valeurs séparées par des virgules, puis Entrée",
     "typeExcludeHint": "Saisissez la valeur à exclure, puis Entrée",

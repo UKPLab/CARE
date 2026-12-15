@@ -49,32 +49,50 @@
         v-else-if="menuOpen && showDatePicker"
         class="dropdown-menu show token-suggestions token-suggestions-form-date"
       >
-        <small
+        <!-- A range is picked in two steps: the start, then the end. -->
+        <RangeSteps
           v-if="isDateRangePicker"
-          class="text-body-secondary"
-        >{{ controller.$t('common.rangeFrom') }}</small>
+          :step="rangeStep"
+          :from-label="rangeStartLabel"
+          @edit-from="rangeStep = 'from'"
+        />
         <DatetimePicker
+          v-if="rangeStep === 'from' || !isDateRangePicker"
+          key="from"
           :model-value="controller.formDateValue"
           :options="controller.formDatePickerOptions"
           :date-only="!isDateTimePicker"
           inline
           @update:model-value="onFormDatePicked"
         />
-        <template v-if="isDateRangePicker">
-          <small class="text-body-secondary d-block mt-2">{{ controller.$t('common.rangeTo') }}</small>
-          <DatetimePicker
-            :model-value="controller.formDateValueTo"
-            :options="controller.formDateToPickerOptions"
-            inline
-            @update:model-value="controller.setFormDateValueTo($event)"
-          />
-        </template>
-        <!-- Date and time arrive one after the other, so a datetime chip waits for Apply. -->
+        <DatetimePicker
+          v-else
+          key="to"
+          :model-value="controller.formDateValueTo"
+          :options="rangeToOptions"
+          inline
+          @update:model-value="controller.setFormDateValueTo($event)"
+        />
+        <!-- Date and time arrive one after the other, so a datetime chip waits for Apply (Next for the start of a range). -->
         <div
           v-if="isDateTimePicker"
-          class="d-flex justify-content-end mt-2"
+          class="token-date-actions d-flex justify-content-end align-items-center gap-2"
         >
+          <small
+            v-if="rangeEndTooEarly"
+            class="text-danger me-auto"
+          >{{ controller.$t('common.rangeEndBeforeStart') }}</small>
           <BasicButton
+            v-if="isDateRangePicker && rangeStep === 'from'"
+            class="btn-primary btn-sm"
+            :title="controller.$t('common.next')"
+            :text="controller.$t('common.next')"
+            :disabled="!controller.formDateValue"
+            @mousedown.prevent
+            @click="rangeStep = 'to'"
+          />
+          <BasicButton
+            v-else
             class="btn-primary btn-sm"
             :title="controller.$t('common.apply')"
             :text="controller.$t('common.apply')"
@@ -107,6 +125,10 @@ import DatetimePicker from "@/basic/form/DatetimePicker.vue";
 import BasicButton from "@/basic/Button.vue";
 import LoadIcon from "@/basic/Icon.vue";
 import { draftListItems } from "./listDraft.js";
+import { formatRangeStart, rangeEndMinDay } from "./rangeTime.js";
+import RangeSteps from "./RangeSteps.vue";
+import { datetimePrefs } from "@/basic/form/datetimePrefs";
+import { deviceTimeZone } from "@/basic/form/timeZone";
 function localIsoDate(date) {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
@@ -115,8 +137,13 @@ function pad2(value) {
 }
 export default {
 name:"TableSearchSuggestionsMenu",
-components:{DatetimePicker, BasicButton, LoadIcon},
+components:{DatetimePicker, BasicButton, LoadIcon, RangeSteps},
 inject:{controller:{from:"tableSearchController"}},
+data() {
+      return {
+        rangeStep: "from", // a `..` range: "from", then "to"
+      };
+    },
 computed:{
 suggestions() {
       if (!this.controller.hasSchema) return [];
@@ -221,6 +248,25 @@ isDateRangePicker() {
       const {key, operator} = this.controller.pending;
       return (operator || defaultOperator(this.controller.schema, key)) === "..";
     },
+/** Zone the calendars show times in: the user's chosen zone, else the device. */
+rangeTimeZone() {
+      return datetimePrefs.timeZone || deviceTimeZone();
+    },
+rangeStartLabel() {
+      return formatRangeStart(this.controller.formDateValue, this.controller.$i18n?.locale, this.rangeTimeZone);
+    },
+/** The TO calendar starts at the day of the start: earlier days cannot be picked. */
+rangeToOptions() {
+      const min = rangeEndMinDay(this.controller.formDateValue, this.rangeTimeZone);
+      const options = this.controller.formDateToPickerOptions;
+      return min ? {...options, min} : options;
+    },
+/** The end is picked but is not after the start. */
+rangeEndTooEarly() {
+      const {formDateValue, formDateValueTo} = this.controller;
+      if (!this.isDateRangePicker || this.rangeStep !== "to" || !formDateValue || !formDateValueTo) return false;
+      return new Date(formDateValueTo).getTime() <= new Date(formDateValue).getTime();
+    },
 formDateTimeReady() {
       if (!this.controller.formDateValue) return false;
       if (!this.isDateRangePicker) return true;
@@ -252,6 +298,7 @@ showDatePicker(open) {
           // A typed `YYYY-MM-DD HH:MM` pre-fills the picker.
           this.controller.formDateValue = parseDateTime(this.controller.draft.trim());
           this.controller.formDateValueTo = null;
+          this.rangeStep = "from";
           return;
         }
         const day = parseIsoDate(this.controller.draft.trim());
@@ -602,5 +649,9 @@ pickSuggestion(suggestion) {
   .token-suggestions {
     animation: none;
   }
+}
+
+.token-date-actions {
+  margin-top: 0.5rem;
 }
 </style>

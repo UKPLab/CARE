@@ -813,10 +813,12 @@ class DocumentSocket extends Socket {
      */
     async publishDocument(data, options) {
         const documentId = data.documentId;
-        const doc = await this.models['document'].getById(documentId)
+        const doc = await this.models['document'].getById(documentId, {transaction: options.transaction})
 
         if (await this.checkUserAccess(doc.userId)) {
-            this.emit("documentRefresh", await this.models['document'].updateById(doc.id, {public: true}));
+            // In the transaction: its commit broadcasts the row, so a BackendTable (documentDelta)
+            // shows "published" at once, not only the legacy Vuex list (documentRefresh).
+            this.emit("documentRefresh", await this.models['document'].updateById(doc.id, {public: true}, {transaction: options.transaction}));
         } else {
             throw new TranslatableError("errors.documents.noAccess");
         }
@@ -2169,7 +2171,7 @@ class DocumentSocket extends Socket {
 
     init() {
         this.createSocket("documentGetByHash", this.sendByHash, {}, false);
-        this.createSocket("documentPublish", this.publishDocument, {}, false);
+        this.createSocket("documentPublish", this.publishDocument, {}, true);
         this.createSocket("documentEdit", this.editDocument, {}, true);
         this.createSocket("documentSubscribe", this.subscribeDocument, {}, false);
         this.createSocket("documentUnsubscribe", this.unsubscribeDocument, {}, false);

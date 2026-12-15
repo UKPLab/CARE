@@ -43,7 +43,8 @@
             "label": "ID utilisateur du document"
         },
         "public": {
-            "label": "Le document est-il publié ?"
+            "label": "Le document est-il publié ?",
+            "editHelp": "Affiché à titre d'information. Pour publier, utilisez \u00ab Publier le document \u00bb (icône nuage) dans la colonne Gérer du tableau des documents. La publication est irréversible."
         }
     },
     "messages": {
