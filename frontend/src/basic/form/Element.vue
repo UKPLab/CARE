@@ -117,8 +117,11 @@ export default {
     },
     translateMaybeKey,
     validate(data) {
+      // The field already decided it is valid (e.g. a value picked in a list): clear both
+      // messages, also "required" left over from a blur that happened before the pick.
       if (data === true) {
         this.invalidField = false;
+        this.emptyField = false;
         return true;
       }
       if (this.options.required) {
