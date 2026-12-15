@@ -565,6 +565,13 @@ html .badge.bg-warning {
   color: var(--bs-warning-text-emphasis);
 }
 
+/* Warning text: Bootstrap's .text-warning is the bright fill yellow (#ffc107), hard to read on a
+   light background. Use the warning text colour instead, as the warning badges do: dark amber in
+   light mode, light amber in dark mode. */
+html .text-warning {
+  color: var(--bs-warning-text-emphasis) !important;
+}
+
 html .badge.bg-info {
   background: var(--bs-info-bg-subtle) !important;
   color: var(--bs-info-text-emphasis);
