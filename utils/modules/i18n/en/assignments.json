@@ -119,7 +119,10 @@
       "noDueDate": "no due date",
       "unlimited": "Unlimited",
       "remainingLeft": "{count} submission(s) left",
-      "overdueBy": "Overdue by {time}"
+      "overdueBy": "Overdue by {time}",
+      "submitted": "Submitted",
+      "uploadRevision": "Upload Revision",
+      "uploadForOthersHint": "You can upload for other users"
     },
     "modal": {
       "submitText": "Save Assignment",

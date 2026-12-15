@@ -52,10 +52,22 @@
             >
               <template #footer>
                 <div class="status-card-foot-cluster">
+                  <!-- Own work handed in and no revision left: say so instead of a dead button -->
+                  <span
+                    v-if="isSubmittedForGood(assignment)"
+                    class="submission-done"
+                  >
+                    <LoadIcon
+                      icon-name="check-circle"
+                      :size="14"
+                    />
+                    {{ $t('assignments.dashboard.submissions.submitted') }}
+                  </span>
                   <BasicButton
+                    v-else
                     class="btn btn-primary btn-sm"
-                    :title="$t('dashboard.uploadModal.title')"
-                    :text="$t('dashboard.uploadModal.title')"
+                    :title="uploadButtonText(assignment)"
+                    :text="uploadButtonText(assignment)"
                     icon="file-earmark-arrow-up"
                     :disabled="!canUploadSubmissionForAssignment(assignment)"
                     @click="openUploadModalForAssignment(assignment)"
@@ -194,6 +206,9 @@ export default {
       const items = [];
       if (!this.canUploadForOthers) {
         items.push({ key: "remaining", icon: "file-earmark-check", text: this.remainingSubmissionsLabel(assignment) });
+      } else {
+        // Quiet note in the same meta line: the upload is not limited to the viewer's own work
+        items.push({ key: "forOthers", icon: "people", text: this.$t("assignments.dashboard.submissions.uploadForOthersHint") });
       }
       if (sectionKey === "active") {
         items.push({ key: "due", icon: "clock", text: this.timeBadgeText(assignment) });
@@ -295,12 +310,34 @@ export default {
       }
       return this.assignmentTimes[assignment.id];
     },
+    /**
+     * A student (no upload for others) has handed in and used every revision.
+     * @param {Object} assignment
+     * @returns {boolean}
+     */
+    isSubmittedForGood(assignment) {
+      return !this.canUploadForOthers && this.isRevisionLimitReachedForAssignment(assignment);
+    },
+    /**
+     * "Upload Revision" once a student has handed in and may still replace it.
+     * @param {Object} assignment
+     * @returns {string}
+     */
+    uploadButtonText(assignment) {
+      if (!this.canUploadForOthers && this.currentUserMaxRevisionDepth(assignment.id) > 0) {
+        return this.$t("assignments.dashboard.submissions.uploadRevision");
+      }
+      return this.$t("dashboard.uploadModal.title");
+    },
     canUploadSubmissionForAssignment(assignment) {
       const statusAllowsUpload = this.getAssignmentStatus(assignment) === "open";
+      // Uploading for others: the limit is per student, checked by the server for the one picked
+      // in the upload dialog; the uploader's own submissions do not count here.
+      if (this.canUploadForOthers) return statusAllowsUpload;
       return statusAllowsUpload && !this.isRevisionLimitReachedForAssignment(assignment);
     },
     openUploadModalForAssignment(assignment) {
-      if (this.isRevisionLimitReachedForAssignment(assignment)) {
+      if (!this.canUploadForOthers && this.isRevisionLimitReachedForAssignment(assignment)) {
         this.eventBus.emit("toast", {
           title: this.$t("assignments.dashboard.toasts.revisionLimitReached.title"),
           message: this.$t("assignments.dashboard.toasts.revisionLimitReached.message", {
@@ -325,3 +362,14 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.submission-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--bs-success-text-emphasis);
+}
+</style>
