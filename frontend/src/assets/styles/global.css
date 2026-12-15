@@ -871,6 +871,12 @@ html .modal .table-scroll-shell {
   min-height: 8rem;
 }
 
+/* "All" (infinite mode): the rows and their own scrollbar sit side by side. A column here laid
+   the scrollbar across the bottom as a grey bar, and the table had none. */
+html .modal .table-scroll-shell.table-infinite-shell {
+  flex-direction: row;
+}
+
 html .modal .table-wrapper {
   flex: 1 1 auto;
   min-height: 0;
