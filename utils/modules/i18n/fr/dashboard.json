@@ -397,7 +397,6 @@
         "userHasNoAssignedRights": "Cet utilisateur n'a aucun droit attribué",
         "userRole": "Rôle de l'utilisateur",
         "userRight": "Droit de l'utilisateur",
-        "okay": "OK",
         "adminHasFullRights": "l'administrateur dispose de tous les droits",
         "roleNoAssociatedRights": "ce rôle n'a encore aucun droit associé",
         "csvErrorHint": "Votre fichier CSV contient les erreurs suivantes. Veuillez les corriger et importer à nouveau le fichier.",

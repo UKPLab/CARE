@@ -7,10 +7,19 @@
     </template>
     <template #body>
       <div class="table-container">
-        <!-- Check if it is an empty object. -->
-        <template v-if="Object.keys(userRight).length === 0">
-          <p>{{$t('dashboard.users.userHasNoAssignedRights')}}</p>
-        </template>
+        <!-- The store still holds the previous user's rights until the answer arrives -->
+        <div
+          v-if="loading"
+          class="rights-state"
+        >
+          <BasicLoading />
+        </div>
+        <p
+          v-else-if="Object.keys(userRight).length === 0"
+          class="rights-state"
+        >
+          {{ $t('dashboard.users.userHasNoAssignedRights') }}
+        </p>
         <template v-else>
           <BasicTable
             class="w-100"
@@ -22,13 +31,14 @@
       </div>
     </template>
     <template #footer>
-      <span class="btn-group">
+      <div class="btn-group">
         <BasicButton
-          :title="$t('dashboard.users.okay')"
-          class="btn btn-primary"
+          :title="$t('common.close')"
+          :text="$t('common.close')"
+          class="btn-secondary"
           @click="$refs.modal.close()"
         />
-      </span>
+      </div>
     </template>
   </BasicModal>
 </template>
@@ -38,6 +48,7 @@ import BasicModal from "@/basic/Modal.vue";
 import BasicButton from "@/basic/Button.vue";
 import { resolveApiMessage } from "@/assets/utils";
 import BasicTable from "@/basic/Table.vue";
+import BasicLoading from "@/basic/Loading.vue";
 
 /**
  * Modal for viewing the rights the user has on this platform
@@ -45,7 +56,12 @@ import BasicTable from "@/basic/Table.vue";
  */
 export default {
   name: "RightsModal",
-  components: {BasicTable,  BasicModal, BasicButton },
+  components: {BasicTable, BasicModal, BasicButton, BasicLoading},
+  data() {
+    return {
+      loading: false,
+    };
+  },
   computed: {
     systemRoles() {
       return this.$store.getters["admin/getSystemRoles"];
@@ -86,10 +102,12 @@ export default {
       return this.$te(key) ? this.$t(key) : roleName;
     },
     open(userId) {
+      this.loading = true;
       this.$refs.modal.open();
       this.$socket.emit("userGetRight", {
         userId: userId
       }, (response) => {
+        this.loading = false;
         if (!response.success) {
           this.eventBus.emit("toast", {
             title: this.$t('errors.users.errorFetchingUserRights'),
@@ -105,14 +123,17 @@ export default {
 
 <style scoped>
 .table-container {
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+/* Loading / no rights: a quiet line, like the empty states of other dialogs */
+.rights-state {
   display: flex;
   align-items: center;
   justify-content: center;
-  max-height: 400px;
-  min-height: 150px;
-  overflow-y: scroll;
-}
-.table-container > p {
-  font-weight: 800;
+  min-height: 6rem;
+  margin: 0;
+  color: var(--bs-secondary-color);
 }
 </style>

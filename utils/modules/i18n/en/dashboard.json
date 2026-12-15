@@ -397,7 +397,6 @@
         "userHasNoAssignedRights": "This user has no assigned rights",
         "userRole": "User Role",
         "userRight": "User Right",
-        "okay": "okay",
         "adminHasFullRights": "admin has full rights",
         "roleNoAssociatedRights": "this role does not have associated rights yet",
         "csvErrorHint": "Your CSV file contains the following errors. Please fix them and reupload the file.",

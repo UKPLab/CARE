@@ -397,7 +397,6 @@
     "userHasNoAssignedRights": "Dieser Benutzer hat keine zugewiesenen Berechtigungen",
     "userRole": "Benutzerrolle",
     "userRight": "Benutzerberechtigung",
-    "okay": "OK",
     "adminHasFullRights": "Administrator hat alle Rechte",
     "roleNoAssociatedRights": "Diese Rolle hat noch keine zugeordneten Berechtigungen",
     "csvErrorHint": "Ihre CSV-Datei enthält die folgenden Fehler. Bitte beheben Sie diese und laden Sie die Datei erneut hoch.",
