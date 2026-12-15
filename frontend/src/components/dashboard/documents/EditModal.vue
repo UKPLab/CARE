@@ -7,6 +7,7 @@
     :text-cancel="$t('common.abort')"
     table="document"
     :read-only-fields="readOnlyFields"
+    :fields-override="fields"
     @submit="update"
   >
     <template #success>
@@ -38,7 +39,13 @@ export default {
   computed: {
     readOnlyFields() {
       return this.$store.getters["table/document/getFields"].filter(f => f.key !== "name").map(f => f.key);
-    }
+    },
+    /** Read-only "published" switch: say where publishing is done, otherwise it looks broken. */
+    fields() {
+      return this.$store.getters["table/document/getFields"].map((f) =>
+        f.key === "public" ? {...f, help: "documents.fields.public.editHelp"} : f
+      );
+    },
   },
   methods: {
     /**

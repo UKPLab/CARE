@@ -39,7 +39,8 @@
       "label": "Benutzer-ID des Dokuments"
     },
     "public": {
-      "label": "Ist das Dokument veröffentlicht?"
+      "label": "Ist das Dokument veröffentlicht?",
+      "editHelp": "Nur zur Information. Zum Veröffentlichen nutzen Sie \u201eDokument veröffentlichen\u201c (Wolken-Symbol) in der Spalte Verwalten der Dokumenttabelle. Die Veröffentlichung kann nicht rückgängig gemacht werden."
     }
   },
   "messages": {
