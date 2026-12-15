@@ -132,7 +132,8 @@
   "dashboard": {
     "activeSessions": {
       "title": "Active Study Sessions",
-      "noSessions": "You have no active study sessions. Enter a study by clicking on the study link or create your own study."
+      "noSessions": "You have no active study sessions. Enter a study by clicking on the study link or create your own study.",
+      "noSessionsJoinOnly": "You have no active study sessions. Enter a study by clicking on the study link you received."
     },
     "closedSessions": {
       "title": "Closed Study Sessions",

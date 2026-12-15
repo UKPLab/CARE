@@ -132,7 +132,8 @@
   "dashboard": {
     "activeSessions": {
       "title": "Aktive Studiensitzungen",
-      "noSessions": "Sie haben keine aktiven Studiensitzungen. Rufen Sie eine Studie über den Link auf oder erstellen Sie eine eigene Studie."
+      "noSessions": "Sie haben keine aktiven Studiensitzungen. Rufen Sie eine Studie über den Link auf oder erstellen Sie eine eigene Studie.",
+      "noSessionsJoinOnly": "Sie haben keine aktiven Studiensitzungen. Rufen Sie eine Studie über den Link auf, den Sie erhalten haben."
     },
     "closedSessions": {
       "title": "Geschlossene Studiensitzungen",
