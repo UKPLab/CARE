@@ -14,7 +14,7 @@
         >
           <LoadIcon
             :size="16"
-            name="arrow-left"
+            icon-name="arrow-left"
           />
         </button>
         <!-- Phones: the dashboard menu strip is replaced by this button and a drawer. -->
@@ -67,7 +67,7 @@
               @click="onRecordingIconClick"
             >
               <LoadIcon
-                name="record-circle"
+                icon-name="record-circle"
                 :size="18"
               />
               <span v-if="recordingElapsed" class="recording-timer">{{ recordingElapsed }}</span>
