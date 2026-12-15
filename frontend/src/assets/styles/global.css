@@ -919,6 +919,12 @@ html .modal .input-group {
   width: 100%;
 }
 
+/* A group of checkboxes (e.g. the roles of a user) is not an icon + control pair: let the
+   options wrap onto more lines instead of running out of the dialog. */
+html .modal .input-group:has(> .form-check) {
+  flex-wrap: wrap;
+}
+
 html .modal .input-group > .input-group-text {
   flex: 0 0 auto;
 }
