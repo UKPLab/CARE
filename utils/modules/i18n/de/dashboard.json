@@ -594,6 +594,8 @@
     "yourSessions": "Deine Sitzungen",
     "started": "Begonnen vor {when}",
     "noOpenSessions": "Keine offene Sitzung",
+    "submissionsOpen": "{count} offen für Abgaben",
+    "submissionsClosed": "{count} geschlossen",
     "nothingToResume": "Noch nichts zum Fortsetzen",
     "openSessionsCount": "{count} offene Sitzungen",
     "startSomething": "Etwas Neues beginnen",

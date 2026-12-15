@@ -66,7 +66,7 @@ const EMPTY_SESSIONS = Object.freeze({
 const EMPTY_STUDIES = Object.freeze({
   openTotal: 0, closingSoon: 0, withoutDeadline: 0, upcoming: [], createdDates: [], closedDates: [],
 });
-const EMPTY_SUBMISSIONS = Object.freeze({ assignmentsTotal: 0, createdDates: [], submittedDates: [] });
+const EMPTY_SUBMISSIONS = Object.freeze({ assignmentsTotal: 0, closedTotal: 0, createdDates: [], submittedDates: [] });
 
 /**
  * Dashboard home. Resume links come from the viewer's own documents
