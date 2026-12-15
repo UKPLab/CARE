@@ -834,7 +834,10 @@ html .modal .content-container:has(.table-scroll-shell) {
   padding-inline: 8px;
 }
 
-html .modal .content-container:has(.table-scroll-shell) > div {
+/* Every wrapper between the container and the table passes the height on: a step
+   component adds its own root div(s) around the table (e.g. AssignmentSelectionStep),
+   and a wrapper that keeps its full height pushes the pagination out of view. */
+html .modal .content-container div:has(.table-scroll-shell) {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -842,7 +845,8 @@ html .modal .content-container:has(.table-scroll-shell) > div {
   min-height: 0;
 }
 
-html .modal .content-container:has(.table-scroll-shell) > div > :not(.table-scroll-shell) {
+/* Search, selection count, pagination: their own height, never squeezed */
+html .modal .content-container div:has(.table-scroll-shell) > :not(.table-scroll-shell, :has(.table-scroll-shell)) {
   flex: 0 0 auto;
 }
 
