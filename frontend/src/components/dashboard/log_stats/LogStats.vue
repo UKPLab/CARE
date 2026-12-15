@@ -5,15 +5,17 @@
   >
     <template #headerElements>
       <div class="d-flex flex-wrap align-items-center gap-2">
+        <!-- One segmented control: the chosen range is filled with the accent -->
         <div
-          class="btn-group btn-group-sm"
+          class="log-stats-ranges"
           role="group"
           :aria-label="$t('components.logs.stats.rangeLabel')"
         >
           <BasicButton
             v-for="key in rangeKeys"
             :key="key"
-            :class="range === key ? 'btn-secondary' : 'btn-outline-secondary'"
+            class="log-stats-range"
+            :class="{ 'is-active': range === key }"
             :title="$t(`components.logs.stats.ranges.${key}`)"
             :text="$t(`components.logs.stats.ranges.${key}`)"
             :aria-pressed="String(range === key)"
@@ -491,6 +493,46 @@ export default {
 </script>
 
 <style scoped>
+.log-stats-ranges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--care-radius-pill, 50rem);
+}
+
+.log-stats-range {
+  padding: 0.2rem 0.7rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--bs-secondary-color);
+  background: transparent;
+  border: 0;
+  border-radius: var(--care-radius-pill, 50rem);
+  box-shadow: none;
+}
+
+.log-stats-range:hover:not(.is-active),
+.log-stats-range:focus-visible:not(.is-active) {
+  color: var(--bs-body-color);
+  background: var(--care-hover, var(--bs-secondary-bg));
+}
+
+.log-stats-range.is-active,
+.log-stats-range.is-active:hover {
+  font-weight: 600;
+  color: var(--care-on-primary, #fff);
+  background: var(--care-primary, var(--bs-primary));
+}
+
+.log-stats-range:focus-visible {
+  outline: none;
+  box-shadow: var(--care-focus-ring, 0 0 0 3px rgba(var(--bs-primary-rgb), 0.35));
+}
+
 .log-stats-stale {
   opacity: 0.6;
   transition: opacity 0.2s;
