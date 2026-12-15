@@ -38,6 +38,9 @@ export function popupTeleportTarget(el) {
  * @param {number} [opts.margin] Distance kept from the viewport edges.
  * @param {number} [opts.minSpaceBelow] Space below that is always enough (Infinity = whole popup must fit).
  * @param {number} [opts.maxHeight] Upper limit for the popup height.
+ * @param {number} [opts.topInset] Height covered at the top of the viewport (a fixed top bar).
+ * @param {boolean} [opts.keepUp] The popup is open above the anchor: stay there while the content
+ *   fits above, so it does not jump below when it gets lower (e.g. another view of a calendar).
  * @returns {{openUp: boolean, style: {left: string, width: string, maxHeight: string, top: string, bottom: string}}}
  */
 export function placePopup(rect, popupEl, {
@@ -46,12 +49,16 @@ export function placePopup(rect, popupEl, {
   margin = 12,
   minSpaceBelow = 200,
   maxHeight = 320,
+  topInset = 0,
+  keepUp = false,
 } = {}) {
-  const spaceBelow = window.innerHeight - rect.bottom - margin;
-  const spaceAbove = rect.top - margin;
+  // Room for the popup itself: the gap to the anchor is not part of it
+  const spaceBelow = window.innerHeight - rect.bottom - gap - margin;
+  const spaceAbove = rect.top - gap - margin - topInset;
   // +2 for the 1px border, which scrollHeight leaves out
   const wanted = popupEl ? popupEl.scrollHeight + 2 : minSpaceBelow;
-  const openUp = spaceBelow < Math.min(wanted, minSpaceBelow) && spaceAbove > spaceBelow;
+  const openUp = (keepUp && Math.min(wanted, maxHeight) <= spaceAbove)
+    || (spaceBelow < Math.min(wanted, minSpaceBelow) && spaceAbove > spaceBelow);
 
   // A popup wider than its anchor grows to the right; near the viewport edge it is pinned to the
   // anchor's right corner instead so it stays on screen.
@@ -74,6 +81,19 @@ export function placePopup(rect, popupEl, {
       bottom: openUp ? px(window.innerHeight - rect.top + gap) : "",
     },
   };
+}
+
+/**
+ * Call back when an open popup changes size (e.g. the calendar switches to its zone list).
+ * @param {Element|null|undefined} el
+ * @param {function(): void} onResize
+ * @returns {function(): void} Stops observing.
+ */
+export function observePopupSize(el, onResize) {
+  if (!el || typeof ResizeObserver === "undefined") return () => {};
+  const observer = new ResizeObserver(() => onResize());
+  observer.observe(el);
+  return () => observer.disconnect();
 }
 
 /**
