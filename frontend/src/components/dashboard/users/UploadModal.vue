@@ -15,6 +15,7 @@
       />
       <FileDropzone
           ref="fileInput"
+          class="mt-3"
           accept=".csv"
           :file-name="uploadedFileName"
           @change="processFile"

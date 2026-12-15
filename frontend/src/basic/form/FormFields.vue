@@ -39,6 +39,15 @@
         :options="field"
         @update:model-value="onFieldUpdate(field.key, $event)"
       />
+      <!-- A plain date ("YYYY-MM-DD") uses the same calendar, not the browser's own date input -->
+      <DatetimePicker
+        v-else-if="field.type === 'date'"
+        :ref="'ref_' + field.key"
+        :model-value="dayToPicker(modelValue[field.key])"
+        :options="field"
+        date-only
+        @update:model-value="onFieldUpdate(field.key, pickerToDay($event))"
+      />
       <FormSelect
         v-else-if="field.type === 'select'"
         :ref="'ref_' + field.key"
@@ -176,6 +185,27 @@ export default {
   },
   emits: ["update:modelValue", "update:configStatus", "file-change", "button-click"],
   methods: {
+    /**
+     * "YYYY-MM-DD" as the picker's value: local midnight of that day.
+     * @param {string|null} day
+     * @returns {string|null}
+     */
+    dayToPicker(day) {
+      if (!day) return null;
+      const date = new Date(`${String(day).slice(0, 10)}T00:00:00`);
+      return Number.isNaN(date.getTime()) ? null : date.toISOString();
+    },
+    /**
+     * The picker's value (ISO) back to the "YYYY-MM-DD" a date field holds, in local time.
+     * @param {string|null} iso
+     * @returns {string}
+     */
+    pickerToDay(iso) {
+      const date = iso ? new Date(iso) : null;
+      if (!date || Number.isNaN(date.getTime())) return "";
+      const pad = (number) => String(number).padStart(2, "0");
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    },
     onFieldUpdate(key, value) {
       this.$emit('update:modelValue', { ...this.modelValue, [key]: value });
     },

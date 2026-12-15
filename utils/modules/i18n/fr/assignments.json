@@ -119,7 +119,10 @@
             "noDueDate": "pas de date limite",
             "unlimited": "Illimité",
             "remainingLeft": "{count} remise(s) restante(s)",
-            "overdueBy": "En retard de {time}"
+            "overdueBy": "En retard de {time}",
+            "submitted": "Remis",
+            "uploadRevision": "Téléverser une révision",
+            "uploadForOthersHint": "Vous pouvez téléverser pour d'autres utilisateurs"
         },
         "modal": {
             "submitText": "Enregistrer le devoir",

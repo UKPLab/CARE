@@ -119,7 +119,10 @@
       "noDueDate": "kein Fälligkeitsdatum",
       "unlimited": "Unbegrenzt",
       "remainingLeft": "{count} Submission(s) übrig",
-      "overdueBy": "Überfällig seit {time}"
+      "overdueBy": "Überfällig seit {time}",
+      "submitted": "Abgegeben",
+      "uploadRevision": "Überarbeitung hochladen",
+      "uploadForOthersHint": "Sie können für andere Nutzer hochladen"
     },
     "modal": {
       "submitText": "Assignment speichern",
