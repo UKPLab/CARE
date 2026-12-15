@@ -1,0 +1,53 @@
+/* Used by SuggestionsMenu.vue (scoped there): the calendar in the date menu of the table search. */
+
+/* Compact calendar: smaller day circles and tighter time / zone rows, so the whole picker fits
+   next to the bar more often; days stay 2rem round, easy to click. */
+.token-suggestions-form-date :deep(.care-cal__head) {
+  margin-bottom: 0.25rem;
+}
+
+.token-suggestions-form-date :deep(.care-cal__title) {
+  font-size: 0.9rem;
+}
+
+.token-suggestions-form-date :deep(.care-cal__weekdays span) {
+  padding: 0.1rem 0;
+  font-size: 0.65rem;
+}
+
+/* A fixed square in the middle of its column keeps the day a circle, not an oval */
+.token-suggestions-form-date :deep(.care-cal__day) {
+  justify-self: center;
+  width: 2rem;
+  height: 2rem;
+  min-height: 0;
+  font-size: 0.82rem;
+}
+
+.token-suggestions-form-date :deep(.care-cal__pick) {
+  min-height: 11rem;
+}
+
+.token-suggestions-form-date :deep(.care-cal__time) {
+  gap: 0.35rem 0.5rem;
+  margin-top: 0.45rem;
+  padding-top: 0.45rem;
+}
+
+.token-suggestions-form-date :deep(.care-cal__time-input) {
+  padding: 0.15rem 0;
+  font-size: 0.85rem;
+}
+
+.token-suggestions-form-date :deep(.care-cal__chip) {
+  padding: 0.05rem 0.4rem;
+  font-size: 0.7rem;
+}
+
+.token-suggestions-form-date :deep(.care-cal__zone-wrap) {
+  margin-top: 0.4rem;
+}
+
+.token-suggestions-form-date :deep(.care-cal__zone) {
+  padding: 0.25rem 0.5rem;
+}

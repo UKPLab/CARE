@@ -3,6 +3,8 @@
         v-if="menuOpen && suggestions.length > 0"
         :ref="el => controller.setSearchRef('suggestionList',el)"
         class="dropdown-menu show token-suggestions"
+        :class="{'token-suggestions-up': openUp}"
+        :style="{maxHeight: menuMaxHeight}"
         @mouseleave="controller.hoverIndex = -1"
       >
         <li
@@ -30,6 +32,9 @@
 <div
         v-else-if="menuOpen && showDatePicker"
         class="dropdown-menu show token-suggestions token-suggestions-form-date"
+        :class="{'token-suggestions-up': openUp}"
+        :style="{maxHeight: menuMaxHeight}"
+        @focusout="onDateMenuFocusout"
       >
         <DatetimePicker
           :model-value="controller.formDateValue"
@@ -44,6 +49,10 @@
 
 import { OPERATOR_HINTS, DATE_OPERATOR_HINTS, keyLabel, operatorsFor, optionsFor, parseIsoDate } from "../searchTokens.js";
 import DatetimePicker from "@/basic/form/DatetimePicker.vue";
+import { bindPopupListeners, observePopupSize, placePopup } from "@/basic/form/listbox";
+
+/** Highest suggestion list in px; the calendar may use all the room there is. */
+const LIST_MAX_HEIGHT = 288;
 function localIsoDate(date) {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 }
@@ -54,6 +63,12 @@ export default {
 name:"TableSearchSuggestionsMenu",
 components:{DatetimePicker},
 inject:{controller:{from:"tableSearchController"}},
+data() {
+      return {
+        openUp: false,
+        menuMaxHeight: "",
+      };
+    },
 computed:{
 suggestions() {
       if (!this.controller.hasSchema) return [];
@@ -103,6 +118,18 @@ watch:{"controller.suggestionsOpen": function(open) {
       },
       deep: true,
     },
+/** Keep the menu in the viewport while it is open: on scroll, resize and when its content changes. */
+menuOpen(open) {
+      this.releaseMenu();
+      if (!open) return;
+      this.openUp = false;
+      this.unbindMenu = bindPopupListeners({
+        isInside: () => true, // closing is up to the input's blur
+        onOutside: () => {},
+        onReposition: this.syncMenuPosition,
+      });
+      this.syncMenuPosition();
+    },
 showDatePicker(open) {
       if (open) {
         this.syncMenuPosition();
@@ -110,7 +137,27 @@ showDatePicker(open) {
         this.controller.formDateValue = day ? `${day}T00:00:00` : null;
       }
     }},
+beforeUnmount() {
+      this.releaseMenu();
+    },
 methods:{
+/**
+ * A field inside the calendar (time, time zone search) had focus and is gone, e.g. the zone list
+ * closed after a pick: give focus back to the search input so the keyboard keeps working.
+ */
+onDateMenuFocusout() {
+      this.controller.$nextTick(() => {
+        const active = document.activeElement;
+        if (this.menuOpen && (!active || active === document.body)) this.controller.focusDraft("end");
+      });
+    },
+releaseMenu() {
+      this.unbindMenu?.();
+      this.unbindMenu = null;
+      this.unobserveMenu?.();
+      this.unobserveMenu = null;
+      this.observedMenu = null;
+    },
 matchesDraft(label) {
       const needle = this.controller.draft.trim().toLowerCase();
       if (!needle) return true;
@@ -124,6 +171,11 @@ onFormDatePicked(iso) {
       this.controller.suggestionsOpen = true;
       this.controller.focusDraft("end");
     },
+/**
+ * Put the menu under the input, or above the bar when it does not fit below and there is more
+ * room above, and never let it leave the viewport. It must not cover the input, so a menu higher
+ * than the room on its side scrolls.
+ */
 syncMenuPosition() {
       this.controller.$nextTick(() => {
         const field = this.controller.searchRefs.tokenField;
@@ -131,7 +183,39 @@ syncMenuPosition() {
         if (!field || !input) return;
         const fieldRect = field.getBoundingClientRect();
         const inputRect = input.getBoundingClientRect();
-        this.controller.menuLeft = Math.max(0, Math.round(inputRect.left - fieldRect.left));
+        const inputLeft = Math.max(fieldRect.left, inputRect.left);
+        // List and calendar are two elements: whichever is shown now
+        const menu = field.querySelector(".token-suggestions");
+        if (!menu) {
+          this.controller.menuLeft = Math.round(inputLeft - fieldRect.left);
+          return;
+        }
+        if (this.menuOpen && this.observedMenu !== menu) {
+          this.unobserveMenu?.();
+          this.observedMenu = menu;
+          this.unobserveMenu = observePopupSize(menu, this.syncMenuPosition);
+        }
+        const anchor = {
+          left: inputLeft,
+          right: fieldRect.right,
+          top: fieldRect.top,
+          bottom: fieldRect.bottom,
+          width: 0,
+        };
+        // The fixed top bar lies over the page: the menu opening upward must stay below it
+        const topBar = document.querySelector(".navbar.fixed-top");
+        const {openUp, style} = placePopup(anchor, menu, {
+          width: menu.offsetWidth,
+          gap: 9,
+          margin: 16,
+          minSpaceBelow: Infinity,
+          maxHeight: this.showDatePicker ? Infinity : LIST_MAX_HEIGHT,
+          topInset: topBar ? Math.max(0, topBar.getBoundingClientRect().bottom) : 0,
+          keepUp: this.openUp, // no jump below while the content gets lower
+        });
+        this.openUp = openUp;
+        this.menuMaxHeight = style.maxHeight;
+        this.controller.menuLeft = Math.round(parseFloat(style.left) - fieldRect.left);
       });
     },
 closeSuggestions() {
@@ -201,9 +285,9 @@ pickSuggestion(suggestion) {
 .token-suggestions {
   --bs-dropdown-padding-y: 0;
   --bs-dropdown-padding-x: 0;
-  /* Frosted glass like the toasts (Toast.vue): the page shows through, blurred, under a soft
-     wash of the theme accent (--care-primary: blue in light, warm in dark) from the top, so the menu belongs to the bar instead of a native popup. */
-  --_menu-bg: color-mix(in srgb, var(--bs-body-bg) 78%, transparent);
+  /* Solid, so table rows never show through; a soft wash of the theme accent (--care-primary:
+     blue in light, warm in dark) from the top ties the menu to the bar. */
+  --_menu-bg: var(--bs-body-bg);
   --_menu-wash: color-mix(in srgb, var(--care-primary) 9%, transparent);
   --_menu-edge: rgb(255 255 255 / 0.6);
   --bs-dropdown-bg: var(--_menu-bg);
@@ -223,8 +307,6 @@ pickSuggestion(suggestion) {
   background:
     linear-gradient(180deg, var(--_menu-wash) 0%, transparent 60%),
     var(--_menu-bg);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
   border: 1px solid var(--bs-dropdown-border-color);
   border-radius: var(--care-radius-lg);
   /* Inner top highlight gives the glass an edge; outer shadow lifts it off the table */
@@ -237,18 +319,10 @@ pickSuggestion(suggestion) {
 }
 
 [data-bs-theme="dark"] .token-suggestions {
-  --_menu-bg: color-mix(in srgb, color-mix(in srgb, var(--bs-body-bg) 88%, #ffffff 12%) 80%, transparent);
+  --_menu-bg: color-mix(in srgb, var(--bs-body-bg) 92%, #ffffff 8%);
   --_menu-wash: color-mix(in srgb, var(--care-primary) 10%, transparent);
   --_menu-edge: rgb(255 255 255 / 0.07);
   --bs-dropdown-border-color: color-mix(in srgb, var(--care-primary) 18%, var(--bs-border-color-translucent));
-}
-
-/* Without backdrop blur a translucent menu would be unreadable over table rows */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .token-suggestions,
-  [data-bs-theme="dark"] .token-suggestions {
-    --_menu-bg: var(--bs-body-bg);
-  }
 }
 
 .token-suggestions::-webkit-scrollbar {
@@ -324,13 +398,20 @@ pickSuggestion(suggestion) {
   color: var(--bs-secondary-color);
 }
 
-/* The calendar must be fully visible: no inner scrollbar, unlike the suggestion lists */
+/* No room under the bar */
+.token-suggestions-up {
+  top: auto;
+  bottom: calc(100% + 0.25rem);
+  margin: 0 0 0.3rem;
+  transform-origin: bottom left;
+}
+
+/* The calendar is shown whole; it only scrolls when the window is too low (syncMenuPosition) */
 .token-suggestions-form-date {
-  padding: 0.75rem;
-  width: 19rem;
+  padding: 0.65rem;
+  width: 18rem;
   max-width: calc(100vw - 1.5rem);
   max-height: none;
-  overflow: visible;
   scrollbar-gutter: auto;
 }
 
@@ -355,3 +436,6 @@ pickSuggestion(suggestion) {
   }
 }
 </style>
+
+<!-- Compact calendar in the date menu -->
+<style scoped src="./compactCalendar.css"></style>
