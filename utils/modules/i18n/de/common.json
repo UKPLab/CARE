@@ -150,6 +150,7 @@
     "typeDateTimeRangeHint": "Beginn und Ende wählen, dann Übernehmen",
     "rangeFrom": "Von",
     "rangeTo": "Bis",
+    "rangeEndBeforeStart": "Das Ende muss nach dem Anfang liegen",
     "typeValueHint": "Wert eingeben, dann Enter",
     "typeAnyOfHint": "Einen oder mehrere Werte mit Komma getrennt eingeben, dann Enter",
     "typeExcludeHint": "Auszuschließenden Wert eingeben, dann Enter",

@@ -150,6 +150,7 @@
     "typeDateTimeRangeHint": "Pick the start and the end, then Apply",
     "rangeFrom": "From",
     "rangeTo": "To",
+    "rangeEndBeforeStart": "The end must be after the start",
     "typeValueHint": "Type a value, then Enter",
     "typeAnyOfHint": "Type one or more values, separated by commas, then Enter",
     "typeExcludeHint": "Type the value to leave out, then Enter",
