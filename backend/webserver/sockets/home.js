@@ -459,20 +459,23 @@ class HomeSocket extends Socket {
     /**
      * Assignments the submissions tile counts (Assignment.listedFilter) and the uploads to them.
      * @param {Date} since
-     * @returns {Promise<{assignmentsTotal: number, createdDates: number[], submittedDates: number[]}>}
+     * `closedTotal`: closed or past `end`, the rule of the submissions dashboard (the rest is open).
+     * @returns {Promise<{assignmentsTotal: number, closedTotal: number, createdDates: number[], submittedDates: number[]}>}
      */
     async homeSubmissions(since) {
-        const empty = {assignmentsTotal: 0, createdDates: [], submittedDates: []};
+        const empty = {assignmentsTotal: 0, closedTotal: 0, createdDates: [], submittedDates: []};
         const Assignment = this.models["assignment"];
         const where = await this.homeReadWhere("assignment", Assignment.listedFilter(this.userId));
         if (!where) {
             return empty;
         }
         const [listed, createdDates] = await Promise.all([
-            uncached(Assignment).findAll({where, attributes: ["id"], raw: true}),
+            uncached(Assignment).findAll({where, attributes: ["id", "closed", "end"], raw: true}),
             this.homeCreatedDates(Assignment, where, since),
         ]);
         const assignmentIds = listed.map((row) => row.id);
+        const now = Date.now();
+        const closedTotal = listed.filter((row) => row.closed || (row.end && new Date(row.end).getTime() < now)).length;
         let submittedDates = [];
         if (assignmentIds.length > 0) {
             const submissionWhere = await this.homeReadWhere("submission", {assignmentId: {[Op.in]: assignmentIds}});
@@ -480,7 +483,7 @@ class HomeSocket extends Socket {
                 submittedDates = await this.homeCreatedDates(this.models["submission"], submissionWhere, since);
             }
         }
-        return {assignmentsTotal: assignmentIds.length, createdDates, submittedDates};
+        return {assignmentsTotal: assignmentIds.length, closedTotal, createdDates, submittedDates};
     }
 
     /**

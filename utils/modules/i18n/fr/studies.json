@@ -129,7 +129,8 @@
     "dashboard": {
         "activeSessions": {
             "title": "Sessions d'étude actives",
-            "noSessions": "Vous n'avez aucune session d'étude active. Rejoignez une étude en cliquant sur son lien ou créez votre propre étude."
+            "noSessions": "Vous n'avez aucune session d'étude active. Rejoignez une étude en cliquant sur son lien ou créez votre propre étude.",
+            "noSessionsJoinOnly": "Vous n'avez aucune session d'étude active. Rejoignez une étude en cliquant sur le lien que vous avez reçu."
         },
         "closedSessions": {
             "title": "Sessions d'étude clôturées",

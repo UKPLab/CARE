@@ -640,6 +640,8 @@
         "yourSessions": "Vos sessions",
         "started": "Commencée il y a {when}",
         "noOpenSessions": "Aucune session ouverte",
+        "submissionsOpen": "{count} ouverts au dépôt",
+        "submissionsClosed": "{count} fermés",
         "nothingToResume": "Rien à reprendre pour le moment",
         "openSessionsCount": "{count} sessions ouvertes",
         "startSomething": "Commencer quelque chose de nouveau",

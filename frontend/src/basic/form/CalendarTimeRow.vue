@@ -37,18 +37,21 @@
         @blur="commitTime"
       >
     </div>
+    <!-- Quick times wrap among themselves; the edit button keeps the right end of the first line -->
     <div class="care-cal__chips">
-      <button
-        v-for="preset in presets"
-        :key="preset"
-        type="button"
-        class="care-cal__chip"
-        :class="{ 'is-active': preset === time }"
-        :disabled="disabled"
-        @click="$emit('update:time', preset)"
-      >
-        {{ preset }}
-      </button>
+      <div class="care-cal__presets">
+        <button
+          v-for="preset in presets"
+          :key="preset"
+          type="button"
+          class="care-cal__chip"
+          :class="{ 'is-active': preset === time }"
+          :disabled="disabled"
+          @click="$emit('update:time', preset)"
+        >
+          {{ preset }}
+        </button>
+      </div>
       <button
         ref="editPresets"
         type="button"
@@ -191,12 +194,22 @@ export default {
 
 .care-cal__chips {
   display: flex;
-  flex-wrap: wrap;
+  align-items: flex-start;
+  flex: 1 1 100%;
   gap: .25rem;
+  min-width: 0;
+}
+
+.care-cal__presets {
+  display: flex;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  gap: .25rem;
+  min-width: 0;
 }
 
 .care-cal__chip {
-  padding: .15rem .5rem;
+  padding: .15rem .4rem;
   font-size: .75rem;
   font-variant-numeric: tabular-nums;
   color: var(--bs-secondary-color);
@@ -222,6 +235,8 @@ export default {
 }
 
 .care-cal__chip--edit {
+  flex: 0 0 auto;
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;

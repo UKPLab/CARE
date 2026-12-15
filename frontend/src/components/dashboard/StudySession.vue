@@ -244,6 +244,10 @@ export default {
     canReadPrivateInformation() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view.userPrivateInfo");
     },
+    /** Studies are created on the studies page; without access to it there is nothing to create with. */
+    canCreateStudy() {
+      return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view");
+    },
     projectId() {
       return this.$store.getters["settings/getValueAsInt"]("projects.default");
     },
@@ -282,7 +286,10 @@ export default {
           key: "active",
           closed: false,
           title: this.$t("studies.dashboard.activeSessions.title"),
-          emptyText: this.$t("studies.dashboard.activeSessions.noSessions"),
+          // "or create your own study" only for users who can open the studies page
+          emptyText: this.canCreateStudy
+            ? this.$t("studies.dashboard.activeSessions.noSessions")
+            : this.$t("studies.dashboard.activeSessions.noSessionsJoinOnly"),
           emptyIcon: "play-circle",
           scope: { mySessions: { state: "active" } },
           options: this.activeOptions,

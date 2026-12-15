@@ -441,9 +441,17 @@ html .input-group:has(.drag-drop-area) > * {
 }
 
 .drag-drop-area .drag-drop-title {
+  max-width: 100%;
   font-size: .95rem;
   font-weight: 550;
   color: var(--bs-body-color);
+  /* A long file name (often one word joined by "_") breaks anywhere and stops after two
+     lines instead of running out of the box; the full name is in the title tooltip. */
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .drag-drop-area .drag-drop-hint {
@@ -563,6 +571,13 @@ html .badge.bg-danger {
 html .badge.bg-warning {
   background: var(--bs-warning-bg-subtle) !important;
   color: var(--bs-warning-text-emphasis);
+}
+
+/* Warning text: Bootstrap's .text-warning is the bright fill yellow (#ffc107), hard to read on a
+   light background. Use the warning text colour instead, as the warning badges do: dark amber in
+   light mode, light amber in dark mode. */
+html .text-warning {
+  color: var(--bs-warning-text-emphasis) !important;
 }
 
 html .badge.bg-info {
@@ -827,7 +842,10 @@ html .modal .content-container:has(.table-scroll-shell) {
   padding-inline: 8px;
 }
 
-html .modal .content-container:has(.table-scroll-shell) > div {
+/* Every wrapper between the container and the table passes the height on: a step
+   component adds its own root div(s) around the table (e.g. AssignmentSelectionStep),
+   and a wrapper that keeps its full height pushes the pagination out of view. */
+html .modal .content-container div:has(.table-scroll-shell) {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -835,7 +853,8 @@ html .modal .content-container:has(.table-scroll-shell) > div {
   min-height: 0;
 }
 
-html .modal .content-container:has(.table-scroll-shell) > div > :not(.table-scroll-shell) {
+/* Search, selection count, pagination: their own height, never squeezed */
+html .modal .content-container div:has(.table-scroll-shell) > :not(.table-scroll-shell, :has(.table-scroll-shell)) {
   flex: 0 0 auto;
 }
 
@@ -1022,6 +1041,14 @@ html .modal .editor-wrapper .ql-container {
   min-height: 8rem;
   max-height: 14rem;
   overflow-y: auto;
+}
+
+/* The typing area itself fills the box: Quill gives it height:100%, which does not resolve
+   against a min-height, so an empty editor was one line tall and a click lower in the box
+   did nothing. */
+html .modal .editor-wrapper .ql-editor {
+  min-height: calc(8rem - 2px);
+  cursor: text;
 }
 
 /* Step indicator in StepperModal and the setup wizard. Steps before the

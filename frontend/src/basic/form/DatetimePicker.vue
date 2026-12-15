@@ -2,11 +2,12 @@
   <FormElement ref="formElement" :options="options">
     <template #element>
       <!-- Inline: the calendar is always visible (table search). mousedown is cancelled so the
-           search field keeps focus while the user clicks around. -->
+           search field keeps focus while the user clicks around, except on fields that must
+           take focus themselves: the time inputs and the time zone search. -->
       <div
         v-if="inline"
         class="care-dp-inline"
-        @mousedown.prevent
+        @mousedown="keepOuterFocus"
       >
         <CalendarPanel
           :show-today="false"
@@ -134,7 +135,13 @@ import {
   setTimePresets,
   syncFromRow,
 } from "@/basic/form/datetimePrefs";
-import {bindPopupListeners, placePopup, popupTeleportTarget, uniqueId} from "@/basic/form/listbox";
+import {
+  bindPopupListeners,
+  observePopupSize,
+  placePopup,
+  popupTeleportTarget,
+  uniqueId,
+} from "@/basic/form/listbox";
 import {
   dayOffsets,
   deviceTimeZone,
@@ -198,6 +205,7 @@ export default {
       adjustedFrom: null, // "HH:MM" the user asked for when it fell into a clock-change gap
       keepWallClock: false, // set while this picker itself changes the zone
       isOpen: false,
+      popupOpenUp: false, // side the open popup is on, kept while its content changes
       popupStyle: {},
       teleportTarget: "body",
       uid: uniqueId(),
@@ -349,6 +357,7 @@ export default {
   },
   beforeUnmount() {
     this.unbindPopup?.();
+    this.unobservePopup?.();
     if (this.clockTimer) {
       clearInterval(this.clockTimer);
     }
@@ -356,6 +365,16 @@ export default {
 
   methods: {
     translateMaybeKey,
+    /**
+     * Inline calendar: a click must not take focus from the field around it (the table search),
+     * but a text field inside the calendar still has to get focus to be typed in.
+     * @param {MouseEvent} event
+     * @returns {void}
+     */
+    keepOuterFocus(event) {
+      if (event.target.closest?.("input, textarea, select, [contenteditable='true']")) return;
+      event.preventDefault();
+    },
     applyValue(value) {
       const ts = value ? Date.parse(value) : NaN;
       this.adjustedFrom = null;
@@ -456,6 +475,7 @@ export default {
     open() {
       if (this.isOpen) return;
       this.isOpen = true;
+      this.popupOpenUp = false;
       this.updatePosition();
       this.unbindPopup = bindPopupListeners({
         isInside: (target) => this.$refs.trigger?.contains(target) || this.$refs.popup?.contains(target),
@@ -463,7 +483,10 @@ export default {
         onReposition: this.updatePosition,
       });
       this.$nextTick(() => {
+        if (!this.isOpen) return;
         this.updatePosition();
+        // The zone list and the quick-time editor are not as high as the calendar
+        this.unobservePopup = observePopupSize(this.$refs.popup, this.updatePosition);
         this.$refs.popup?.querySelector('.care-cal__day[tabindex="0"]')?.focus({preventScroll: true});
       });
     },
@@ -476,22 +499,31 @@ export default {
       this.isOpen = false;
       this.unbindPopup?.();
       this.unbindPopup = null;
+      this.unobservePopup?.();
+      this.unobservePopup = null;
       if (focusTrigger) this.$refs.triggerButton?.focus({preventScroll: true});
       this.validate();
     },
-    /** Pin the calendar popup to the field. @returns {void} */
+    /**
+     * Pin the calendar popup to the field: below it, or above when there is more room there. It
+     * never covers the field and stays inside the viewport; with too little room it scrolls, like
+     * the dropdowns.
+     * @returns {void}
+     */
     updatePosition() {
       const trigger = this.$refs.trigger;
       if (!trigger) return;
-      const width = Math.min(320, window.innerWidth - 16);
-      // The calendar does not scroll: open upward whenever all of it does not fit below, never cap its height
-      const {style} = placePopup(trigger.getBoundingClientRect(), this.$refs.popup, {
+      const width = Math.min(300, window.innerWidth - 16);
+      const {openUp, style} = placePopup(trigger.getBoundingClientRect(), this.$refs.popup, {
         width,
         gap: 6,
         margin: 8,
-        minSpaceBelow: Infinity,
+        minSpaceBelow: Infinity, // open upward whenever the whole calendar does not fit below
+        maxHeight: Infinity, // no cap of its own: only the room on its side limits it
+        // Opened above: stay above when it switches to the shorter quick-times or zone view
+        keepUp: this.popupOpenUp,
       });
-      delete style.maxHeight;
+      this.popupOpenUp = openUp;
       this.popupStyle = style;
     },
     /**
@@ -609,12 +641,53 @@ export default {
 .care-dp-popup {
   position: fixed;
   z-index: var(--care-z-popover); /* above Bootstrap modals (1055) */
-  padding: .75rem;
+  padding: .65rem;
+  overflow-y: auto; /* only when the room above and below the field is lower than the calendar */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--bs-secondary-rgb), 0.35) transparent;
   color: var(--bs-body-color);
   background: var(--bs-body-bg);
   border: 1px solid var(--bs-border-color-translucent);
   border-radius: var(--care-radius-lg);
   box-shadow: var(--care-shadow-3);
+}
+
+/* A bit more compact than the panel's defaults, so the popup fits next to a field more often:
+   tighter rows, same click targets (days stay round, about 36px). */
+.care-dp-popup :deep(.care-cal__head) {
+  margin-bottom: .35rem;
+}
+
+.care-dp-popup :deep(.care-cal__weekdays span) {
+  padding: .15rem 0;
+}
+
+.care-dp-popup :deep(.care-cal__day) {
+  font-size: .82rem;
+}
+
+.care-dp-popup :deep(.care-cal__time) {
+  margin-top: .55rem;
+  padding-top: .55rem;
+}
+
+.care-dp-popup :deep(.care-cal__zone-wrap) {
+  margin-top: .45rem;
+}
+
+.care-dp-popup :deep(.care-cal__zone) {
+  padding: .35rem .55rem;
+}
+
+/* When the popup is lower than the calendar and scrolls, Today / Done stay in view at the bottom
+   (the negative margin covers the popup's bottom padding, so they sit on its edge). */
+.care-dp-popup :deep(.care-cal__foot) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin-bottom: -.65rem;
+  padding: .45rem 0 .65rem;
+  background: var(--bs-body-bg);
 }
 
 .care-dp-done {
