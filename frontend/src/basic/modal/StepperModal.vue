@@ -213,6 +213,11 @@ export default {
 .content-container {
   flex: 1 1 auto;
   min-height: 0;
+  /* Room for the 3px focus ring of fields at the edges, which the scroll box would cut off;
+     the negative margin keeps the content where it was. */
+  padding-inline: 0.25rem;
+  padding-bottom: 0.25rem;
+  margin-inline: -0.25rem;
   overflow-y: auto;
   overflow-x: hidden;
 }
