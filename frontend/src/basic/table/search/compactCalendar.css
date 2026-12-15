@@ -51,3 +51,14 @@
 .token-suggestions-form-date :deep(.care-cal__zone) {
   padding: 0.25rem 0.5rem;
 }
+
+/* Action row of the date menu (Next / Apply of a range, rendered by the search when a date
+   needs confirming): stays in view at the bottom when the calendar scrolls. */
+.token-date-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0.5rem 0 -0.65rem;
+  padding: 0.4rem 0 0.65rem;
+  background: var(--_menu-bg);
+}
