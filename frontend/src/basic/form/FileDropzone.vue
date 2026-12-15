@@ -24,7 +24,10 @@
       :icon-name="displayName ? 'file-earmark' : 'cloud-arrow-up'"
       :size="40"
     />
-    <span class="drag-drop-title">{{ displayName || titleText }}</span>
+    <span
+      class="drag-drop-title"
+      :title="displayName || undefined"
+    >{{ displayName || titleText }}</span>
     <span
       v-if="hintText"
       class="drag-drop-hint"

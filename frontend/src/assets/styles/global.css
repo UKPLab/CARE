@@ -441,9 +441,17 @@ html .input-group:has(.drag-drop-area) > * {
 }
 
 .drag-drop-area .drag-drop-title {
+  max-width: 100%;
   font-size: .95rem;
   font-weight: 550;
   color: var(--bs-body-color);
+  /* A long file name (often one word joined by "_") breaks anywhere and stops after two
+     lines instead of running out of the box; the full name is in the title tooltip. */
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .drag-drop-area .drag-drop-hint {
