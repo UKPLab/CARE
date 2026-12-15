@@ -22,7 +22,7 @@ const helpers = require("../../../utils/helper/ai/helpers.js");
  * @param {number} studySessionId - Study session identifier.
  * @param {number} studyStepId - Study step identifier.
  * @param {Object} [options] - Validation options.
- * @param {boolean} [options.requireOpen=false] - Reject finished sessions and closed or expired studies.
+ * @param {boolean} [options.requireOpen=false] - Reject finished sessions (unless the study allows multiple submissions) and closed or expired studies.
  * @param {string|null} [options.currentStepKey=null] - When set, require the session's current step; the key is the error otherwise.
  * @returns {Promise<Object>} Validated user, models, session, and step.
  */
@@ -47,7 +47,11 @@ async function loadStudyStepContext(
     }
     if (requireOpen) {
         if (studySession.end) {
-            throw new TranslatableError("errors.studies.studySession.alreadyFinished");
+            // A finished session stays writable only when the study allows multiple submissions
+            const study = await models["study"].getById(studySession.studyId);
+            if (!study?.multipleSubmit) {
+                throw new TranslatableError("errors.studies.studySession.alreadyFinished");
+            }
         }
         await models["study"].checkStudyOpen(studySession.studyId);
     }

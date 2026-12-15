@@ -36,7 +36,7 @@
                 :study-step-id="step.id"
                 :document-id="step.documentId"
                 :service="aiChatService"
-                :read-only="readOnly || studySessionFinished"
+                :read-only="readOnly"
             />
           </template>
         </StepView>
