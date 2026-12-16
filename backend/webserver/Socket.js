@@ -796,6 +796,8 @@ module.exports = class Socket {
             // Nested scopes (e.g. reviewer "from previous sessions") re-resolve another table's
             // query-scoped selection without shipping id lists through the client.
             resolveQueryTableIds: (params) => this.resolveQueryTableIds(params),
+            // Users connected to this server right now (Users dashboard "active" chip / sort).
+            connectedUserIds: () => this.connectedUserIds(),
         };
 
         // Rows a wizard step means but a filter item cannot name (join over other tables). The model
@@ -999,6 +1001,31 @@ module.exports = class Socket {
             includeIds: sel.allMatching ? null : (sel.ids || []),
             transaction,
         });
+    }
+
+    /**
+     * Users picked in a user BackendTable: a selection snapshot (getSelection, select-all
+     * included) or plain ids. Either way the ids are resolved through the viewer's user read
+     * scope, so a client cannot name a user it could not list, and deleted users drop out.
+     *
+     * @param {Object} params
+     * @param {Object} [params.selection] { allMatching, excludeIds, ids, filter, query, scope }
+     * @param {Array} [params.ids] user ids, when no selection is sent
+     * @param {import("sequelize").Transaction} [transaction]
+     * @returns {Promise<number[]>}
+     */
+    resolveUserSelectionIds({selection = null, ids = []} = {}, transaction = null) {
+        if (selection && typeof selection === "object") {
+            return this.resolveSelectionIds("user", {
+                allMatching: selection.allMatching === true,
+                excludeIds: selection.excludeIds,
+                ids: selection.ids,
+                filter: selection.filter,
+                query: selection.query,
+                scope: selection.scope,
+            }, transaction);
+        }
+        return this.resolveSelectionIds("user", {ids: Array.isArray(ids) ? ids : []}, transaction);
     }
 
     /**
@@ -1802,6 +1829,21 @@ module.exports = class Socket {
             }
             emitRefresh(visibleRows);
         }
+    }
+
+    /**
+     * Ids of the users with an open socket on this server (same rule as buildStats).
+     * @returns {number[]}
+     */
+    connectedUserIds() {
+        const ids = new Set();
+        for (const socketMap of Object.values(this.server.availSockets || {})) {
+            const inst = socketMap?.["UserSocket"];
+            if (inst?.socket?.connectedAt && Number.isInteger(inst.userId) && inst.userId > 0) {
+                ids.add(inst.userId);
+            }
+        }
+        return [...ids];
     }
 
     /**

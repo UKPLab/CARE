@@ -61,12 +61,11 @@
 
 <script>
 import BasicButton from "@/basic/Button.vue";
-import {downloadObjectsAs, formatLocalizedDate} from "@/assets/utils";
+import {downloadObjectsAs, formatLocalizedDate, resolveApiMessage} from "@/assets/utils";
 
 /**
  * Header actions of the users dashboard. Downloads the user list as CSV
- * itself; every other action is emitted for the page to open its modal.
- * The page subscribes to the user table.
+ * itself (userExport); every other action is emitted for the page to open its modal.
  */
 export default {
   name: "UsersToolbar",
@@ -76,9 +75,23 @@ export default {
     systemRoles() {
       return this.$store.getters["admin/getSystemRoles"];
     },
-    usersExport() {
-      return this.$store.getters["table/user/getAll"].filter(user => !user.deleted).map((user) => {
-        return {
+  },
+  methods: {
+    /**
+     * CSV of the users. The users table is paged on the server, so the rows the page used to hold
+     * in Vuex come from the server now (userExport: same rights, rows and columns as before).
+     */
+    downloadUsers() {
+      this.$socket.emit("userExport", {}, (response) => {
+        if (!response?.success) {
+          this.eventBus.emit("toast", {
+            title: this.$t("users.downloadUsers"),
+            message: resolveApiMessage(response),
+            variant: "danger",
+          });
+          return;
+        }
+        const rows = (response.data || []).filter(user => !user.deleted).map((user) => ({
           ID: user.id,
           "First Name": user.firstName,
           "Last Name": user.lastName,
@@ -92,15 +105,11 @@ export default {
           "Created": user.createdAt,
           "External ID": user.extId,
           "Verified": user.emailVerified,
-          "Roles": user.roles.map(role => this.systemRoles.find((r) => r.id === role)?.name).join(", "),
-        };
+          "Roles": (user.roles || []).map(role => this.systemRoles.find((r) => r.id === role)?.name).join(", "),
+        }));
+        const filename = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14) + '_users';
+        downloadObjectsAs(rows, filename, "csv");
       });
-    },
-  },
-  methods: {
-    downloadUsers() {
-      const filename = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14) + '_users';
-      downloadObjectsAs(this.usersExport, filename, "csv");
     },
   },
 };

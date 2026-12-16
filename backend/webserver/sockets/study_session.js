@@ -268,6 +268,14 @@ class StudySessionSocket extends Socket {
         }
         const study = await this.models['study'].getById(sourceSession.studyId, {transaction: options.transaction});
         await this.assertWriteAccess("study", sourceSession.studyId, options);
+        // Users from the picker's BackendTable selection (or plain ids), resolved on the server.
+        const userIds = await this.resolveUserSelectionIds({
+            selection: data.selection,
+            ids: data.userIds,
+        }, options.transaction);
+        if (userIds.length === 0) {
+            throw new TranslatableError("errors.users.userNotFound");
+        }
         if (study.limitSessionsPerUser !== null) {
             await this.models["study"].updateById(study.id, {
                 limitSessionsPerUser: study.limitSessionsPerUser + 1 // we only add 1 because there is a list of unique userIds, so the limit of session per user will only ever increase by one.
@@ -275,13 +283,13 @@ class StudySessionSocket extends Socket {
         }   
          if (study.limitSessions !== null) {
             await this.models["study"].updateById(study.id, {
-                limitSessions: study.limitSessions + data.userIds.length // we add the length of userIds because we are creating a session for each userId, so the limit of session per user will increase by the number of userIds.
+                limitSessions: study.limitSessions + userIds.length // we add the length of userIds because we are creating a session for each userId, so the limit of session per user will increase by the number of userIds.
             }, {transaction: options.transaction});
         }   
 
 
-        for (const userId of data.userIds){
-            studySessions.push(await this.models["study_session"].duplicateStudySession(data.studySession.id, {userId: userId}, options));
+        for (const userId of userIds) {
+            studySessions.push(await this.models["study_session"].duplicateStudySession(sourceSession.id, {userId: userId}, options));
         }
         return studySessions;
     }

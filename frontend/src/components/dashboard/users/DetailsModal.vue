@@ -134,20 +134,36 @@ export default {
   },
   methods: {
     /**
-     * Open the modal and load a writable draft from the Vuex user row.
+     * Open the modal and load a writable draft of the user from the server (userGetDetails,
+     * admins only). The users table is paged on the server, so Vuex has no user rows.
      * @param {number} userId - User id to edit
      */
     open(userId) {
       this.userId = userId;
-      this.loadFormFromStore(userId);
+      this.applyDetails(null);
       this.$refs.modal.open();
+      this.$refs.modal.waiting = true;
+      this.$socket.emit("userGetDetails", userId, (response) => {
+        // Closed or opened for another user meanwhile: drop the answer.
+        if (this.userId !== userId) return;
+        this.$refs.modal.waiting = false;
+        if (!response?.success) {
+          this.eventBus.emit("toast", {
+            title: this.$t("errors.users.userNotFound"),
+            message: resolveApiMessage(response),
+            variant: "danger",
+          });
+          this.$refs.modal.close();
+          return;
+        }
+        this.applyDetails(response.data);
+      });
     },
     /**
-     * Copy store user into local formData / userDetails (draft for editing).
-     * @param {number} userId - User id
+     * Copy the loaded user into local formData / userDetails (draft for editing).
+     * @param {Object|null} user - userGetDetails result (roles as names), or null for an empty form
      */
-    loadFormFromStore(userId) {
-      const user = this.$store.getters["table/user/get"](userId);
+    applyDetails(user) {
       if (!user) {
         this.formData = {
           userName: "",
@@ -165,9 +181,7 @@ export default {
         firstName: user.firstName || "",
         lastName: user.lastName || "",
         email: user.email || "",
-        roles: (user.roles || [])
-            .map((roleId) => this.systemRoles.find((r) => r.id === roleId)?.name)
-            .filter(Boolean),
+        roles: (user.roles || []).filter(Boolean),
       };
       this.userDetails = {
         acceptTerms: user.acceptTerms,

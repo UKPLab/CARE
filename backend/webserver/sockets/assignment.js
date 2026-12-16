@@ -169,7 +169,8 @@ class AssignmentSocket extends Socket {
      * @socketEvent assignmentAdd
      * @param {Object} data The data for adding reviewers
      * @param {number} data.studyId The ID of the study to which reviewers are to be added
-     * @param {Array<Object>} data.reviewer Reviewers to add
+     * @param {Array<Object>} [data.reviewer] Reviewers to add (rows with id)
+     * @param {Object} [data.selection] user BackendTable selection, instead of data.reviewer
      * @param {Object} options holds the managed transaction of the database
      * @returns {Promise<void>} Resolves once reviewers have been added
      * @throws {TranslatableError} If the study does not exist or the caller may not manage it
@@ -182,7 +183,16 @@ class AssignmentSocket extends Socket {
         if (!(await this.checkUserAccess(study.userId))) {
             throw new TranslatableError("errors.studies.noPermissionManageStudies");
         }
-        return await this.addReviewer(data, options);
+        // The reviewer picker sends its BackendTable selection; plain reviewer rows still work.
+        // Both are resolved on the server, so only users the caller may list are added.
+        const userIds = await this.resolveUserSelectionIds({
+            selection: data.selection,
+            ids: Array.isArray(data.reviewer) ? data.reviewer.map((reviewer) => reviewer?.id ?? reviewer) : [],
+        }, options.transaction);
+        if (userIds.length === 0) {
+            throw new TranslatableError("errors.users.userNotFound");
+        }
+        return await this.addReviewer({...data, reviewer: userIds.map((id) => ({id}))}, options);
     }
 
     /**

@@ -9,6 +9,13 @@ const SequelizeSimpleCache = require("sequelize-simple-cache");
 const {includesCondition} = require("../../utils/helper/queryTableSearch.js");
 const {NUMERIC_OPERATORS} = require("../../utils/helper/queryTableColumnFilters.js");
 const {uniquePositiveInts} = require("../../utils/helper/positiveInt.js");
+const {SECRET_COLUMNS} = require("../../utils/helper/sensitiveColumns.js");
+
+/** Consent and verification flags of the Users dashboard; NULL reads as "no". */
+const USER_FLAG_COLUMNS = ["acceptTerms", "acceptStats", "acceptDataSharing", "emailVerified"];
+
+/** NULL-free SQL of a flag, so "no" chips and keyset sorting also cover rows never set. */
+const flagSql = (column) => `COALESCE("user"."${column}", false)`;
 
 module.exports = (sequelize, DataTypes) => {
     class User extends MetaModel {
@@ -351,7 +358,8 @@ module.exports = (sequelize, DataTypes) => {
                         deleted: false,
                     },
                     attributes: {
-                        exclude: ["passwordHash", "salt", "deleted"],
+                        // Secrets (password, tokens, TOTP) never leave the server.
+                        exclude: [...SECRET_COLUMNS, "deleted"],
                     },
                     include: [
                         {
@@ -673,6 +681,51 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
+         * Whether a queryTable viewer is an administrator. Users dashboard chips and sorts on
+         * presence and consent are admin-only, so they cannot be used to probe those values.
+         * @param {Object} [ctx]
+         * @returns {Promise<boolean>}
+         */
+        static async isAdminViewer(ctx = {}) {
+            return typeof ctx.isAdmin === "function" && !!(await ctx.isAdmin());
+        }
+
+        /**
+         * "Is connected right now" as SQL over the given user ids (sockets of this server).
+         * @param {Object} [ctx]
+         * @param {function(): number[]} [ctx.connectedUserIds]
+         * @returns {string} boolean SQL expression
+         */
+        static isActiveSql(ctx = {}) {
+            const ids = typeof ctx.connectedUserIds === "function"
+                ? uniquePositiveInts(ctx.connectedUserIds())
+                : [];
+            return ids.length ? `("user"."id" IN (${ids.join(",")}))` : "(false)";
+        }
+
+        /**
+         * ORDER BY for the Users dashboard (admins): NULL-free flags and last login, and the
+         * live "active" state, so keyset paging stays stable.
+         * @param {Object} [ctx]
+         * @returns {Promise<Object<string, {sql: string}>>}
+         */
+        static async getQueryTableSortColumns(ctx = {}) {
+            if (!(await User.isAdminViewer(ctx))) {
+                return {};
+            }
+            const columns = {
+                isActive: {sql: User.isActiveSql(ctx)},
+                lastLoginAt: {
+                    sql: 'COALESCE(date_trunc(\'milliseconds\', "user"."lastLoginAt"), \'epoch\'::timestamptz)',
+                },
+            };
+            for (const column of USER_FLAG_COLUMNS) {
+                columns[column] = {sql: flagSql(column)};
+            }
+            return columns;
+        }
+
+        /**
          * @returns {Promise<Array<Object>>}
          */
         static async getQueryTableInjects(ctx = {}) {
@@ -699,10 +752,15 @@ module.exports = (sequelize, DataTypes) => {
             if (await User.canReadReviewerCounts(ctx)) {
                 columns.push("studySessions", "documents");
             }
-            const privateInfo = typeof ctx.hasAccess === "function"
-                && await ctx.hasAccess("frontend.dashboard.studies.view.userPrivateInfo");
+            const admin = await User.isAdminViewer(ctx);
+            if (admin || (typeof ctx.hasAccess === "function"
+                && await ctx.hasAccess("frontend.dashboard.studies.view.userPublicInfo"))) {
+                columns.push("userName");
+            }
+            const privateInfo = admin || (typeof ctx.hasAccess === "function"
+                && await ctx.hasAccess("frontend.dashboard.studies.view.userPrivateInfo"));
             if (privateInfo) {
-                columns.push("extId", "firstName", "lastName");
+                columns.push("extId", "firstName", "lastName", "email");
             }
             return columns;
         }
@@ -740,6 +798,22 @@ module.exports = (sequelize, DataTypes) => {
             }
             if (privateInfo) {
                 spec.extId = {type: "numeric", operators: NUMERIC_OPERATORS};
+            }
+            // Users dashboard. Plain columns are also checked against the viewer's readable
+            // columns; the SQL ones (flags, presence) are admin-only.
+            Object.assign(spec, {
+                firstName: {type: "text"},
+                lastName: {type: "text"},
+                userName: {type: "text"},
+                email: {type: "text"},
+                lastLoginAt: {type: "date"},
+                createdAt: {type: "date"},
+            });
+            if (await User.isAdminViewer(ctx)) {
+                spec.isActive = {type: "boolean", sql: User.isActiveSql(ctx)};
+                for (const column of USER_FLAG_COLUMNS) {
+                    spec[column] = {type: "boolean", sql: flagSql(column)};
+                }
             }
             return spec;
         }

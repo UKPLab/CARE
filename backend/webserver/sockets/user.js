@@ -5,6 +5,7 @@ const {inject} = require("../../utils/helper/generic");
 const _ = require("lodash");
 const {Op} = require("sequelize");
 const { genPwdHash, genSalt } = require("../auth/utils.js");
+const {hiddenColumns} = require("../../utils/helper/sensitiveColumns.js");
 
 const MONITOR_USERS_ROOM = "room:monitor:users";
 const ADMIN_ROLE_NAME = "admin";
@@ -97,7 +98,49 @@ class UserSocket extends Socket {
         if (!(await this.isAdmin())) {
             throw new TranslatableError("errors.users.userRightsArgumentMismatch");
         }
-        return await this.models["user"].getUserDetails(data);
+        const userId = Number(data);
+        if (!Number.isInteger(userId) || userId <= 0) {
+            throw new TranslatableError("errors.users.userNotFound");
+        }
+        return await this.models["user"].getUserDetails(userId);
+    }
+
+    /**
+     * The user ids behind a user BackendTable selection (select-all included), for a dialog that
+     * saves its picks itself (e.g. sharing an assignment with users). Read only: the ids are
+     * resolved through the caller's user read scope, so only users it may list come back.
+     *
+     * @socketEvent userSelectionIds
+     * @param {Object} data
+     * @param {Object} data.selection { allMatching, excludeIds, ids, filter, query, scope }
+     * @returns {Promise<number[]>}
+     * @throws {TranslatableError} when no selection is sent
+     */
+    async getUserSelectionIds(data) {
+        if (!data?.selection || typeof data.selection !== "object") {
+            throw new TranslatableError("errors.users.userNotFound");
+        }
+        return await this.resolveUserSelectionIds({selection: data.selection});
+    }
+
+    /**
+     * The users for the CSV download of the Users dashboard: the same rows and columns the
+     * dashboard used to receive in its Vuex user table (sendTable), so the download is unchanged
+     * now that the table is paged on the server. The user read rights decide (an admin gets
+     * everyone); roles come as role ids, like before.
+     *
+     * @socketEvent userExport
+     * @returns {Promise<Object[]>}
+     * @throws {TranslatableError} when the viewer may not read the user table
+     */
+    async exportUsers() {
+        const {filter, attributes, accessAllowed} = await this.getReadFilter(
+            this.userId, {deleted: false}, {exclude: hiddenColumns()}, "user", this.rolesUpdatedAt
+        );
+        if (!accessAllowed) {
+            throw new TranslatableError("errors.permission.noPermissionToAccesData");
+        }
+        return await this.models["user"].getAll({where: filter, attributes});
     }
 
     /**
@@ -655,6 +698,8 @@ class UserSocket extends Socket {
         this.createSocket("userUpdateDetails", this.updateUserDetails, {}, true);
         this.createSocket("userResetPwd", this.resetUserPwd, {}, false);
         this.createSocket("userGetDetails", this.getUserDetails, {}, false);
+        this.createSocket("userExport", this.exportUsers, {}, false);
+        this.createSocket("userSelectionIds", this.getUserSelectionIds, {}, false);
         this.createSocket("userConsentUpdate", this.updateUserConsent, {}, true);
         this.createSocket("userBulkCreate", this.bulkCreateUsers, {}, false);
         this.createSocket("userMoodleUserGetAll", this.getUsersFromCourse, {}, false);

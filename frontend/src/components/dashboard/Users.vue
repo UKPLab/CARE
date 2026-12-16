@@ -1,14 +1,7 @@
 <template>
   <div>
-  <DashboardListPage
-      :title="$t('users.title')"
-      :columns="columns"
-      :data="users"
-      :buttons="buttons"
-      :table-options="options"
-      @action="chooseAction"
-  >
-    <template #headerActions>
+  <Card :title="$t('users.title')">
+    <template #headerElements>
       <UsersToolbar
           @live-sessions="openSessionDetailsModal()"
           @rights-management="openRightsManagementModal"
@@ -18,7 +11,21 @@
           @add-user="openUserAddModal"
       />
     </template>
-  </DashboardListPage>
+    <template #body>
+      <BackendTable
+          ref="usersBackendTable"
+          table="user"
+          :columns="columns"
+          :query-filter-schema="userFilterSchema"
+          :query-search-columns="userSearchColumns"
+          :enrich-row="enrichUserRow"
+          :options="options"
+          :buttons="buttons"
+          :max-table-height="tableHeight"
+          @action="chooseAction"
+      />
+    </template>
+  </Card>
   <DetailsModal
       v-if="modals.details"
       ref="detailsModal"
@@ -69,20 +76,27 @@ import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import PasswordModal from "@/basic/modal/PasswordModal.vue";
 import {formatLocalizedDate, resolveApiMessage} from "@/assets/utils";
 import ActiveSessionsModal from "./users/ActiveSessionsModal.vue";
-import DashboardListPage from "@/basic/dashboard/ListPage.vue";
-import { withSearch } from "@/basic/dashboard/constants.js";
+import Card from "@/basic/dashboard/card/Card.vue";
+import BackendTable from "@/basic/BackendTable.vue";
+import { DEFAULT_DASHBOARD_TABLE_OPTIONS, DASHBOARD_TABLE_HEIGHT } from "@/basic/dashboard/constants.js";
+import { NUMERIC_OPERATORS } from "@/basic/table/searchTokens.js";
 import { dashboardRowAction, dashboardRowButton } from "@/basic/dashboard/actions.js";
 
 /**
  * Display user list by users' role
  *
+ * Users come page by page from the server (queryTable on user); nothing is loaded into Vuex.
+ * Created, edited and deleted users arrive as user deltas. "Active" is whether the user has an
+ * open session: the dot follows the live monitor, the chip and the sort are resolved on the
+ * server from the same connections (user.isActiveSql).
+ *
  * @author: Linyin Huang, Karim Ouf, Dennis Zyska
  */
 export default {
   name: "DashboardUsers",
-  subscribeTable: ["user"],
   components: {
-    DashboardListPage,
+    Card,
+    BackendTable,
     DetailsModal,
     PasswordModal,
     RightsModal,
@@ -115,21 +129,28 @@ export default {
         confirm: false,
         activeSessions: false,
       },
-      options: withSearch({
-        sort: {
-          column: "id",
-          order: "ASC",
+      // Mutable: BackendTable writes pagination.total.
+      options: {
+        ...DEFAULT_DASHBOARD_TABLE_OPTIONS,
+        pagination: {
+          serverSide: true,
+          itemsPerPage: DEFAULT_DASHBOARD_TABLE_OPTIONS.pagination,
+          total: 0,
         },
-      }),
+        search: true,
+        sort: {column: "id", order: "ASC"},
+      },
+      tableHeight: DASHBOARD_TABLE_HEIGHT,
+      activeRefetchTimer: null,
     };
   },
   computed: {
     columns() {
       return [
+        // Filtered with the "Active" search chip, not a column menu.
         {
           name: '',
           key: 'activeIndicator',
-          filterKey: 'isActive',
           type: 'icon',
           sortable: true,
           sortKey: 'isActive',
@@ -137,10 +158,6 @@ export default {
           fixed: 'left',
           style: { width: '1px', whiteSpace: 'nowrap', textAlign: 'center' },
           typeOptions: { size: 6 },
-          filter: [
-            { key: 'true', name: this.$t('common.active') },
-            { key: 'false', name: this.$t('common.inactive') },
-          ],
         },
         {name: this.$t('common.id'), key: "id", sortable: true, fixed: "left"},
         {name: this.$t('users.columns.firstName'), key: "firstName", fixed: "left"},
@@ -151,24 +168,38 @@ export default {
         {name: this.$t('users.columns.acceptStats'), key: "acceptStats", sortable: true},
         {name: this.$t('users.columns.acceptDataSharing'), key: "acceptDataSharing", sortable: true},
         {name: this.$t('users.columns.verified'), key: "emailVerified"},
-        {name: this.$t('users.columns.lastLogin'), key: "lastLoginAt", sortable: true},
+        // Display copy; sort on the raw value the server sends.
+        {name: this.$t('users.columns.lastLogin'), key: "lastLogin", sortable: true, sortKey: "lastLoginAt"},
       ];
+    },
+    /** Filter chips; mirrors user.getQueryTableFilterColumns (the server drops other keys). */
+    userFilterSchema() {
+      return {
+        isActive: {label: this.$t('common.active'), type: "boolean"},
+        id: {label: this.$t('common.id'), type: "numeric", operators: NUMERIC_OPERATORS},
+        firstName: {label: this.$t('users.columns.firstName'), type: "text"},
+        lastName: {label: this.$t('users.columns.lastName'), type: "text"},
+        userName: {label: this.$t('users.columns.userName'), type: "text"},
+        email: {label: this.$t('users.columns.email'), type: "text"},
+        acceptTerms: {label: this.$t('users.columns.acceptTerms'), type: "boolean"},
+        acceptStats: {label: this.$t('users.columns.acceptStats'), type: "boolean"},
+        acceptDataSharing: {label: this.$t('users.columns.acceptDataSharing'), type: "boolean"},
+        emailVerified: {label: this.$t('users.columns.verified'), type: "boolean"},
+        lastLoginAt: {label: this.$t('users.columns.lastLogin'), type: "date"},
+      };
+    },
+    userSearchColumns() {
+      return ["id", "firstName", "lastName", "userName", "email"];
+    },
+    /** Ids with an open session, from the live monitor. */
+    activeUserIds() {
+      return new Set((this.monitorStats?.connectedUsers || []).map((u) => u.userId));
+    },
+    activeUserKey() {
+      return [...this.activeUserIds].sort((a, b) => a - b).join(",");
     },
     monitorStats() {
       return this.$store.getters["admin/getMonitorStats"];
-    },
-    users() {
-      const activeIds = new Set(this.monitorStats.connectedUsers.map(u => u.userId));
-      return this.$store.getters["table/user/getAll"].map((user) => {
-        const isActive = activeIds.has(user.id);
-        return {
-          ...this.formatUserData(user),
-          isActive,
-          activeIndicator: isActive
-            ? { icon: 'circle-fill', color: '#198754', title: this.$t('common.online') }
-            : { icon: 'circle', color: '#6c757d', title: this.$t('common.offline') },
-        };
-      });
     },
     buttons() {
       // Every user row button reports the user id in its stats.
@@ -188,12 +219,20 @@ export default {
     },
   },
 
+  watch: {
+    // Someone logged in or out: the dots, and an "Active" chip or sort, need the rows again.
+    activeUserKey() {
+      clearTimeout(this.activeRefetchTimer);
+      this.activeRefetchTimer = setTimeout(() => this.$refs.usersBackendTable?.refetchCurrentWindow?.(), 500);
+    },
+  },
   mounted() {
     this.$socket.emit("userMonitorSubscribe", {}, (response) => {
         this.$store.commit("admin/SOCKET_monitorStatsUpdate", response);
     });
   },
   beforeUnmount() {
+    clearTimeout(this.activeRefetchTimer);
     this.$socket.emit("userMonitorUnsubscribe", {});
   },
   methods: {
@@ -229,12 +268,21 @@ export default {
       this.modals.confirm = true;
       this.$nextTick(() => this.$refs.confirmModal?.open(name, message, warning, cb));
     },
-    formatUserData(user) {
-      const formatDate = (date) => (date ? formatLocalizedDate(date) : "-");
-
+    /**
+     * Display cells of one row. Raw values (lastLoginAt, isActive) stay on the row for sorting,
+     * chips and the "sessions" button filter.
+     * @param {Object} user user row from the server
+     * @returns {Object}
+     */
+    enrichUserRow(user) {
+      const isActive = this.activeUserIds.has(user.id);
       return {
         ...user,
-        lastLoginAt: formatDate(user.lastLoginAt),
+        lastLogin: user.lastLoginAt ? formatLocalizedDate(user.lastLoginAt) : "-",
+        isActive,
+        activeIndicator: isActive
+          ? { icon: 'circle-fill', color: '#198754', title: this.$t('common.online') }
+          : { icon: 'circle', color: '#6c757d', title: this.$t('common.offline') },
       };
     },
     chooseAction(data) {

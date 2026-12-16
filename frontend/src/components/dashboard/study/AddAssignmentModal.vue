@@ -9,37 +9,47 @@
       <span>{{$t('dashboard.study.addSingleAssignment')}}</span>
     </template>
     <template #body>
-      <BasicTable
-        v-model="selectedReviewer"
+      <!-- Mounted only while open: the user table is queried page by page from the server. -->
+      <BackendTable
+        v-if="isOpen"
+        ref="reviewerTable"
+        table="user"
         :columns="reviewerTableColumns"
-        :data="reviewerTable"
+        :query-filter-schema="reviewerFilterSchema"
+        :query-search-columns="reviewerSearchColumns"
         :options="reviewerTableOptions"
-        :max-table-height="400"
+        :max-table-height="'50vh'"
+        @selection-change="onSelectionChange"
       />
     </template>
-
     <template #footer>
       <div class="btn-group">
         <BasicButton
-          :title="(selectedReviewer.length === 1) ? $t('dashboard.study.addReviewer') : $t('dashboard.study.addReviewers')"
+          :title="(selection.count === 1) ? $t('dashboard.study.addReviewer') : $t('dashboard.study.addReviewers')"
           class="btn btn-primary"
-          :disabled="selectedReviewer.length === 0"
+          :disabled="selection.count === 0"
           @click="addReviewers"
         />
       </div>
     </template>
-
   </BasicModal>
 </template>
 
 <script>
 import BasicModal from "@/basic/Modal.vue";
 import BasicButton from "@/basic/Button.vue";
-import BasicTable from "@/basic/Table.vue";
+import BackendTable from "@/basic/BackendTable.vue";
 import { resolveApiMessage } from "@/assets/utils";
+import { NUMERIC_OPERATORS } from "@/basic/table/searchTokens.js";
+import { cloneSelection, emptySelection } from "@/basic/table/emptySelection.js";
 
 /**
  * Modal for adding a single assignment
+ *
+ * Reviewers are picked in a server-paged user table (queryTable on user); no user list is loaded
+ * into Vuex. The selection (select-all included) is resolved again on the server
+ * (assignmentAdd → resolveUserSelectionIds), within the users the caller may list.
+ *
  * @author: Dennis Zyska
  */
 export default {
@@ -47,7 +57,7 @@ export default {
   components: {
     BasicModal,
     BasicButton,
-    BasicTable,
+    BackendTable,
   },
   inject: {
     mainModal: {
@@ -57,7 +67,8 @@ export default {
   emits: ["hide"],
   data() {
     return {
-      selectedReviewer: [],
+      isOpen: false,
+      selection: emptySelection(),
       studyId: 0,
       reviewerTableOptions: {
         striped: true,
@@ -66,10 +77,13 @@ export default {
         borderless: false,
         small: false,
         selectableRows: true,
-        scrollY: true,
-        scrollX: true,
+        pagination: {
+          serverSide: true,
+          itemsPerPage: 10,
+          total: 0,
+        },
         search: true,
-        pagination: 10,
+        sort: {column: "id", order: "ASC"},
       },
     };
   },
@@ -88,11 +102,24 @@ export default {
 
       return columns;
     },
-    reviewerTable() {
-      return this.$store.getters["table/user/getAll"];
+    /** Filter chips; mirrors user.getQueryTableFilterColumns (the server drops other keys). */
+    reviewerFilterSchema() {
+      const schema = {
+        id: {label: this.$t('common.id'), type: "numeric", operators: NUMERIC_OPERATORS},
+        userName: {label: this.$t('common.userName'), type: "text"},
+      };
+      if (this.canReadPrivateInformation) {
+        schema.firstName = {label: this.$t('common.firstName'), type: "text"};
+        schema.lastName = {label: this.$t('common.lastName'), type: "text"};
+      }
+      return schema;
     },
-    users() {
-      return this.$store.getters["admin/getAssignmentUserInfos"].filter(user => user.role != null);
+    reviewerSearchColumns() {
+      const columns = ["id", "userName"];
+      if (this.canReadPrivateInformation) {
+        columns.push("firstName", "lastName");
+      }
+      return columns;
     },
     canReadPrivateInformation() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view.userPrivateInfo");
@@ -101,18 +128,25 @@ export default {
   methods: {
     open(id) {
       this.studyId = id;
+      this.selection = emptySelection();
+      this.isOpen = true;
       this.mainModal?.suspendByChild();
       this.$refs.assignmentModal.open();
     },
     resetModal() {
-      this.selectedReviewer = [];
+      this.isOpen = false;
+      this.selection = emptySelection();
       this.mainModal?.resumeFromChild();
       this.$emit("hide");
     },
+    onSelectionChange() {
+      this.selection = cloneSelection(this.$refs.reviewerTable?.getSelection());
+    },
     addReviewers() {
       this.$refs.assignmentModal.waiting = true;
+      const {allMatching, excludeIds, ids, filter, query, scope} = this.selection;
       this.$socket.emit("assignmentAdd", {
-        reviewer: this.selectedReviewer,
+        selection: {allMatching, excludeIds, ids, filter, query, scope},
         studyId: this.studyId,
       }, (res) => {
         this.$refs.assignmentModal.waiting = false;
@@ -133,7 +167,6 @@ export default {
       });
     },
   },
-
 };
 </script>
 

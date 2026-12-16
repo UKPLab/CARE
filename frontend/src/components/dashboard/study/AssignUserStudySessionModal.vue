@@ -4,33 +4,37 @@
       :steps="steps"
       :validation="stepValid"
       size="xl"
+      @step-change="onStepChange"
+      @hide="reset"
       @submit="assignUsers">
     <template #title>
       <h5 class="modal-title">{{ $t('studies.assignUserSession.title') }}</h5>
     </template>
-
     <template v-if="!studySession" #error>
       <p class="text-center text-danger">{{ $t('studies.assignUserSession.noSessionSelected') }}</p>
       <p class="text-center">{{ $t('studies.assignUserSession.selectSessionToProceed') }}</p>
     </template>
-
     <template #step-1>
       <h6 class="text-secondary mb-3">{{ $t('studies.assignUserSession.selectUsers') }}</h6>
       <p class="text-muted">{{ $t('studies.assignUserSession.selectUsersDescription') }}</p>
-      <BasicTable
-          v-model="selectedUsers"
+      <!-- Users come page by page from the server (queryTable on user), not from Vuex. -->
+      <BackendTable
+          v-if="studySession"
+          ref="userTable"
+          table="user"
           :columns="userTableColumns"
-          :data="userTable"
+          :query-filter-schema="userFilterSchema"
+          :query-search-columns="userSearchColumns"
+          :enrich-row="enrichUserRow"
           :options="userTableOptions"
-          :max-table-height="400"
+          :max-table-height="'50vh'"
+          @selection-change="onSelectionChange"
       />
     </template>
-
     <template #step-2>
       <p>
         {{ $t('studies.assignUserSession.confirmCopy') }}
       </p>
-
       <div class="container">
         <div class="row mb-2">
           <div class="col-3"><strong>{{ $t('studies.assignUserSession.studySessionId') }}</strong></div>
@@ -42,41 +46,55 @@
         </div>
         <div class="row mb-2">
           <div class="col-3"><strong>{{ $t('studies.assignUserSession.selectedUsers') }}</strong></div>
-          <div class="col-9">{{ selectedUsers.length }}</div>
+          <div class="col-9">{{ selection.count }}</div>
         </div>
       </div>
-
-      <h6 class="text-secondary mt-3">{{ $t('studies.assignUserSession.usersAssignedToCopy') }}</h6>
-      <ul class="list-group">
-        <li
-            v-for="user in selectedUsers"
-            :key="user.id"
-            class="list-group-item">
-          {{ user.firstName }} {{ user.lastName }}
-          <span class="text-muted">({{ user.userName }})</span>
-        </li>
-      </ul>
+      <!-- Names of the ticked rows; "select all" has no rows on the client, the count says it. -->
+      <template v-if="selection.rows.length > 0">
+        <h6 class="text-secondary mt-3">{{ $t('studies.assignUserSession.usersAssignedToCopy') }}</h6>
+        <ul class="list-group">
+          <li
+              v-for="user in selection.rows"
+              :key="user.id"
+              class="list-group-item">
+            {{ user.firstName }} {{ user.lastName }}
+            <span class="text-muted">({{ user.userName }})</span>
+          </li>
+        </ul>
+      </template>
     </template>
   </StepperModal>
 </template>
 
 <script>
-import BasicTable from "@/basic/Table.vue";
+import BackendTable from "@/basic/BackendTable.vue";
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import { resolveApiMessage } from "@/assets/utils";
+import { NUMERIC_OPERATORS } from "@/basic/table/searchTokens.js";
+import {
+  applySavedSelection,
+  cloneSelection,
+  emptySelection,
+  selectionRestoreInfo,
+} from "@/basic/table/emptySelection.js";
 
 /**
  * Modal for assigning users to a study session using a stepper
+ *
+ * Users are picked in a server-paged user table (queryTable on user); no user list is loaded into
+ * Vuex. The selection (select-all included) is resolved again on the server
+ * (studySessionCopy → resolveUserSelectionIds), within the users the caller may list.
+ *
  * @author: Karim Ouf
  */
 export default {
   name: "AssignUserStudySessionModal",
-  subscribeTable: ["user"],
-  components: {StepperModal, BasicTable},
+  components: {StepperModal, BackendTable},
   data() {
     return {
       studySession: null,
-      selectedUsers: [],
+      // Snapshot of the table selection: the stepper unmounts step 1 on the confirmation step.
+      selection: emptySelection(),
       userTableOptions: {
         striped: true,
         hover: true,
@@ -84,10 +102,13 @@ export default {
         borderless: false,
         small: false,
         selectableRows: true,
-        scrollY: true,
-        scrollX: true,
-        onlyOneRowSelectable: false,
+        pagination: {
+          serverSide: true,
+          itemsPerPage: 10,
+          total: 0,
+        },
         search: true,
+        sort: {column: "id", order: "ASC"},
       },
     };
   },
@@ -100,43 +121,21 @@ export default {
     },
     stepValid() {
       return [
-        this.selectedUsers.length > 0,
+        this.selection.count > 0,
         true,
       ];
     },
-    users() {
-      return this.$store.getters["table/user/getAll"];
+    canReadPrivateInformation() {
+      return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view.userPrivateInfo");
     },
-    roles() {
-      return this.$store.getters["admin/getSystemRoles"] || [];
-    },
+    /** Owner of the session, from the session row (study_session injects), not from Vuex. */
     originalUserName() {
-      if (!this.studySession?.userId) return this.$t('common.unknown');
-      const user = this.$store.getters["table/user/get"](this.studySession.userId);
-      return user ? `${user.firstName} ${user.lastName} (${user.userName})` : this.$t('common.unknown');
-    },
-    userTable() {
-      return this.users.map((u) => {
-        let newU = {
-          ...u,
-          userName: u.userName || this.$t('common.na'),
-          firstName: u.firstName || this.$t('common.unknown'),
-          lastName: u.lastName || this.$t('common.unknown'),
-        };
-        newU.rolesNames = (u.roles || [])
-          .map((role) => {
-            const foundRole = (this.roles || []).find((roleObj) => roleObj.id === role);
-            return foundRole ? foundRole.name : null;
-          })
-          .filter(name => name !== null)
-          .join(", ");
-        return newU;
-      });
-    },
-    userRoles() {
-      return [...new Set(this.userTable.flatMap(obj => {
-        return obj.rolesNames.split(/,\s*/).filter(n => n !== "");
-      }))];
+      const session = this.studySession;
+      if (!session?.userId) return this.$t('common.unknown');
+      const name = [session.firstName, session.lastName].filter(Boolean).join(" ");
+      const userName = session.userName;
+      if (!name && !userName) return this.$t('common.unknown');
+      return userName ? `${name} (${userName})`.trim() : name;
     },
     userTableColumns() {
       return [
@@ -144,12 +143,30 @@ export default {
         { name: this.$t('users.columns.userName'), key: "userName" },
         { name: this.$t('users.columns.firstName'), key: "firstName", sortable: true },
         { name: this.$t('users.columns.lastName'), key: "lastName", sortable: true },
-        {
-          name: this.$t('users.columns.roles'),
-          key: "rolesNames",
-          filter: this.userRoles.map(r => ({ key: r, name: r })),
-        },
+        { name: this.$t('users.columns.roles'), key: "rolesNames" },
       ];
+    },
+    /** Filter chips; mirrors user.getQueryTableFilterColumns (the server drops other keys). */
+    userFilterSchema() {
+      const schema = {
+        id: {label: this.$t('common.id'), type: "numeric", operators: NUMERIC_OPERATORS},
+        userName: {label: this.$t('users.columns.userName'), type: "text"},
+      };
+      if (this.canReadPrivateInformation) {
+        schema.firstName = {label: this.$t('users.columns.firstName'), type: "text"};
+        schema.lastName = {label: this.$t('users.columns.lastName'), type: "text"};
+      }
+      // A user's roles in one cell: `is not` excludes users with that role.
+      schema.rolesNames = {label: this.$t('users.columns.roles'), type: "text", list: true};
+      return schema;
+    },
+    userSearchColumns() {
+      const columns = ["id", "userName"];
+      if (this.canReadPrivateInformation) {
+        columns.push("firstName", "lastName");
+      }
+      columns.push("rolesNames");
+      return columns;
     },
   },
   methods: {
@@ -162,22 +179,50 @@ export default {
       this.$refs.assignUserStepper.close();
     },
     reset() {
-      this.selectedUsers = [];
+      this.selection = emptySelection();
       this.studySession = null;
+    },
+    /**
+     * Display cells of a user row; missing names read as before ("unknown" / "n/a").
+     * @param {Object} row user row
+     * @returns {Object}
+     */
+    enrichUserRow(row) {
+      return {
+        ...row,
+        userName: row.userName || this.$t('common.na'),
+        firstName: row.firstName || this.$t('common.unknown'),
+        lastName: row.lastName || this.$t('common.unknown'),
+        rolesNames: row.rolesNames || "",
+      };
+    },
+    onSelectionChange() {
+      this.selection = cloneSelection(this.$refs.userTable?.getSelection());
+    },
+    /** Back on step 1: put the search and the ticks back into the remounted table. */
+    onStepChange(step) {
+      if (step !== 0) return;
+      const saved = this.selection;
+      const restore = selectionRestoreInfo(saved);
+      if (!restore) return;
+      this.$nextTick(() => applySavedSelection(this.$refs.userTable, saved, restore));
     },
     assignUsers() {
       this.$refs.assignUserStepper.setWaiting(true);
+      const {allMatching, excludeIds, ids, filter, query, scope, count} = this.selection;
 
       this.$socket.emit("studySessionCopy", {
-        studySession: this.studySession,
-        userIds: this.selectedUsers.map((u) => u.id),
+        studySession: {id: this.studySession.id},
+        selection: {allMatching, excludeIds, ids, filter, query, scope},
       }, (res) => {
         this.$refs.assignUserStepper.setWaiting(false);
         if (res.success) {
           this.close();
           this.eventBus.emit("toast", {
             title: this.$t('studies.assignUserSession.toasts.copiedTitle'),
-            message: this.$t('studies.assignUserSession.toasts.copiedMessage', { count: this.selectedUsers.length }),
+            message: this.$t('studies.assignUserSession.toasts.copiedMessage', {
+              count: Array.isArray(res.data) ? res.data.length : count,
+            }),
             variant: "success",
           });
         } else {
