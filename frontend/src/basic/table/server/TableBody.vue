@@ -31,9 +31,12 @@
                   :loading="controller.resultsLoading"
                   :clear-search="controller.clearSearch"
                 >
-                  <!-- Hold the empty scene until the search results are in, so it does not flash. -->
+                  <!-- Hold the empty scene until the search results are in, so it does not flash.
+                       Hidden, not removed: removing it collapsed the row while loading, so a modal
+                       around the table shrank for a moment and cut off the search menu. -->
                   <TableEmptyState
-                    v-if="!controller.resultsLoading || controller.hasActiveSearch"
+                    :style="!controller.resultsLoading || controller.hasActiveSearch ? null : {visibility: 'hidden'}"
+                    :aria-hidden="!controller.resultsLoading || controller.hasActiveSearch ? null : 'true'"
                     :searching="controller.hasActiveSearch"
                     :search-text="controller.search.trim()"
                     :action-label="controller.hasActiveSearch ? '' : controller.emptyAction?.label"
