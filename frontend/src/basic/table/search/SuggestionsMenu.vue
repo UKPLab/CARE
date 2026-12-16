@@ -69,11 +69,12 @@
           key="to"
           :model-value="controller.formDateValueTo"
           :options="rangeToOptions"
+          :date-only="!isDateTimePicker"
           @update:model-value="controller.setFormDateValueTo($event)"
         />
         <!-- Date and time arrive one after the other, so a datetime chip waits for Apply (Next for the start of a range). -->
         <div
-          v-if="isDateTimePicker"
+          v-if="isDateTimePicker || isDateRangePicker"
           class="token-date-actions d-flex justify-content-end align-items-center gap-2"
         >
           <small
@@ -238,9 +239,9 @@ showDatePicker() {
 isDateTimePicker() {
       return this.showDatePicker && this.controller.schema[this.controller.pending.key]?.type === "datetime";
     },
-/** `..` on a datetime chip: pick both ends. */
+/** `..` on a date or datetime chip: pick both ends. */
 isDateRangePicker() {
-      if (!this.isDateTimePicker) return false;
+      if (!this.showDatePicker) return false;
       const {key, operator} = this.controller.pending;
       return (operator || defaultOperator(this.controller.schema, key)) === "..";
     },
@@ -249,6 +250,12 @@ rangeTimeZone() {
       return undefined;
     },
 rangeStartLabel() {
+      if (!this.isDateTimePicker) {
+        const day = this.controller.formDateValue ? new Date(this.controller.formDateValue) : null;
+        return day && !Number.isNaN(day.getTime())
+          ? day.toLocaleDateString(this.controller.$i18n?.locale || undefined, {day: "numeric", month: "short", year: "numeric"})
+          : "";
+      }
       return formatRangeStart(this.controller.formDateValue, this.controller.$i18n?.locale, this.rangeTimeZone);
     },
 /** The TO calendar starts at the day of the start: earlier days cannot be picked. */
@@ -261,13 +268,13 @@ rangeToOptions() {
 rangeEndTooEarly() {
       const {formDateValue, formDateValueTo} = this.controller;
       if (!this.isDateRangePicker || this.rangeStep !== "to" || !formDateValue || !formDateValueTo) return false;
-      return new Date(formDateValueTo).getTime() <= new Date(formDateValue).getTime();
+      return !this.rangeInOrder(formDateValue, formDateValueTo);
     },
 formDateTimeReady() {
       if (!this.controller.formDateValue) return false;
       if (!this.isDateRangePicker) return true;
       return !!this.controller.formDateValueTo
-        && new Date(this.controller.formDateValue).getTime() < new Date(this.controller.formDateValueTo).getTime();
+        && this.rangeInOrder(this.controller.formDateValue, this.controller.formDateValueTo);
     },
 menuOpen() {
       return this.controller.suggestionsOpen && (this.suggestions.length > 0 || this.showDatePicker);
@@ -299,6 +306,8 @@ showDatePicker(open) {
         }
         const day = parseIsoDate(this.controller.draft.trim());
         this.controller.formDateValue = day ? `${day}T00:00:00` : null;
+        this.controller.formDateValueTo = null;
+        this.rangeStep = "from";
       }
     }},
 methods:{
@@ -312,8 +321,17 @@ matchesDraft(label, text = null) {
       if (!needle) return true;
       return String(label).toLowerCase().includes(needle);
     },
+/**
+ * Whether a picked range is in order: days may be the same (both included), instants need the
+ * end after the start.
+ */
+rangeInOrder(from, to) {
+      if (!this.isDateTimePicker) return localIsoDate(new Date(from)) <= localIsoDate(new Date(to));
+      return new Date(from).getTime() < new Date(to).getTime();
+    },
 onFormDatePicked(iso) {
-      if (this.isDateTimePicker) {
+      // A datetime chip, and the start of any range, wait for Next / Apply.
+      if (this.isDateTimePicker || this.isDateRangePicker) {
         // Kept until Apply: picking the day emits 00:00 before the time is chosen.
         this.controller.formDateValue = iso || null;
         return;
@@ -356,11 +374,20 @@ appendListItem(text) {
       this.controller.suggestionsOpen = true;
       this.controller.focusDraft("end");
     },
-/** Commit the picked date and time as the value of the pending `datetime` chip. */
+/** Commit the picked date and time (or date range) as the value of the pending chip. */
 applyFormDateTime() {
       if (!this.formDateTimeReady) return;
-      const from = parseDateTime(this.controller.formDateValue);
-      const value = this.isDateRangePicker ? [from, parseDateTime(this.controller.formDateValueTo)] : from;
+      let value;
+      if (!this.isDateTimePicker) {
+        // Date range: calendar days, both included.
+        value = [
+          localIsoDate(new Date(this.controller.formDateValue)),
+          localIsoDate(new Date(this.controller.formDateValueTo)),
+        ];
+      } else {
+        const from = parseDateTime(this.controller.formDateValue);
+        value = this.isDateRangePicker ? [from, parseDateTime(this.controller.formDateValueTo)] : from;
+      }
       this.controller.commitPending(value);
       this.controller.formDateValue = null;
       this.controller.formDateValueTo = null;

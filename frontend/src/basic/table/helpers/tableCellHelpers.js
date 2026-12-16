@@ -149,6 +149,12 @@ matchesColumnFilter(row, key, filter) {
       if (entry.list && !Array.isArray(filter.value) && filter.operator === "!=") {
         return matchesTokenList(value, "!=", [filter.value]);
       }
+      // Days between two days, both included.
+      if (entry.type === "date" && filter.operator === ".." && Array.isArray(filter.value)) {
+        const rowDay = this.rowCalendarDay(value);
+        const [from, to] = filter.value.map((item) => String(item || "").slice(0, 10));
+        return !!rowDay && rowDay >= from && rowDay <= to;
+      }
       if (entry.type === "datetime" && filter.operator === ".." && Array.isArray(filter.value)) {
         const rowTime = new Date(value).getTime();
         const [from, to] = filter.value.map((item) => new Date(item).getTime());
@@ -158,8 +164,13 @@ matchesColumnFilter(row, key, filter) {
 
       if (Array.isArray(filter.value)) {
         if (entry.type === "date") {
-          const days = filter.value.map((item) => String(item || "").slice(0, 10)).filter(Boolean);
+          // `null` in the list is "no date" (the "Empty" choice).
+          const wantsEmpty = filter.value.some((item) => item === null || item === "" || /^null$/i.test(String(item)));
+          const days = filter.value
+            .filter((item) => item !== null && item !== "" && !/^null$/i.test(String(item)))
+            .map((item) => String(item).slice(0, 10));
           const rowDay = this.rowCalendarDay(value);
+          if (!rowDay) return wantsEmpty;
           if (filter.operator === "%") {
             return days.includes(rowDay);
           }

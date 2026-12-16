@@ -299,14 +299,36 @@ function buildCondition({entry, operator, value}) {
         return applyOps(entry, {[op]: instant});
     }
 
+    // Calendar days between two days, both included: `..` [from, to].
+    if (entry.type === "date" && operator === "..") {
+        if (!Array.isArray(value) || value.length !== 2) {
+            return null;
+        }
+        const [from, to] = value.map(parseIsoDate);
+        if (!from || !to || from > to) {
+            return null;
+        }
+        return applyOps(entry, {
+            [Op.gte]: new Date(`${from}T00:00:00.000Z`),
+            [Op.lt]: new Date(`${nextIsoDate(to)}T00:00:00.000Z`),
+        });
+    }
+
     // Chip value is a list: `[1, 2]`, `[null]`, …
     if (Array.isArray(value)) {
         if (entry.type === "date") {
+            // `null` / "" / "null" in the list is "no date" (the "Empty" choice): IS NULL.
+            const isMissing = (item) => item === null || item === ""
+                || (typeof item === "string" && /^null$/i.test(item.trim()));
             const parts = value
+                .filter((item) => !isMissing(item))
                 .map((item) => parseIsoDate(item))
                 .filter(Boolean)
                 .map((day) => applyOps(entry, dateRangeOps("=", day)))
                 .filter(Boolean);
+            if (value.some(isMissing)) {
+                parts.push(applyOps(entry, {[Op.is]: null}));
+            }
             if (parts.length === 0) {
                 return null;
             }

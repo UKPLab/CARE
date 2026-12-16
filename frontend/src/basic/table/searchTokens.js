@@ -60,6 +60,7 @@ export const DATE_OPERATOR_HINTS = {
   "<": "common.searchOp.before",
   "<=": "common.searchOp.onOrBefore",
   "..": "common.searchOp.between",
+  "%": "common.searchOp.containsAny",
 };
 
 // Types whose value is typed rather than picked from a list — the token stays incomplete until a
@@ -84,7 +85,7 @@ const OPERATORS_BY_TYPE = {
   boolean: ["=", "!=", "%"],
   enum: ["=", "!=", "%"],
   numeric: NUMERIC_OPERATORS_NE,
-  date: ["=", ">", ">=", "<", "<=", "%"],
+  date: ["=", "..", ">", ">=", "<", "<=", "%"],
   datetime: ["..", ">=", ">", "<", "<="],
   text: ["=", "!=", "~", "%"],
 };
@@ -455,7 +456,10 @@ function coerceRange(schema, key, value, t) {
   if (!parsed?.items || parsed.items.length !== 2 || parsed.items.includes(null)) return null;
   const [from, to] = parsed.items.map((item) => coerceScalar(schema, key, item, t));
   if (from === null || to === null) return null;
-  if (new Date(from).getTime() >= new Date(to).getTime()) return null;
+  // Days include both ends (one day is a range too); instants need the end after the start.
+  if (ownEntry(schema, key)?.type === "date" ? from > to : new Date(from).getTime() >= new Date(to).getTime()) {
+    return null;
+  }
   return [from, to];
 }
 
@@ -541,6 +545,8 @@ export function tokenLabel(schema, token, t, locale) {
     case "..":
       return label("range", {from: shown[0], to: shown[1]});
     case "=":
+      // "Empty" on a date reads "is empty", not "on empty".
+      if (isDate && values.every((item) => item === null)) return label("is", {value: anyOf});
       if (isDate) return compare("=");
       // `=` with several items: the cell holds exactly these (multi-value cells such as roles).
       return values.length > 1 ? label("isExactly", {value: allOf}) : label("is", {value: anyOf});

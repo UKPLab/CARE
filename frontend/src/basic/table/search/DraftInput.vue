@@ -76,7 +76,7 @@ inputPlaceholder() {
         const operator = picked || defaultOperator(this.controller.schema, key);
         const t = this.controller.$t.bind(this.controller);
         const type = this.controller.schema[key].type;
-        if (type === "date") return t("common.typeDateHint");
+        if (type === "date") return t(operator === ".." ? "common.typeDateTimeRangeHint" : "common.typeDateHint");
         if (type === "datetime") {
           return t(operator === ".." ? "common.typeDateTimeRangeHint" : "common.typeDateTimeHint");
         }
