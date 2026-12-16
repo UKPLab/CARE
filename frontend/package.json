@@ -17,6 +17,8 @@
     "frontend-i18n-check": "node scripts/check-i18n-keys.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
     "@pgrabovets/json-view": "^2.8.1",
     "@popperjs/core": "^2.11.8",
     "@vitejs/plugin-vue": "^6.0.11",
@@ -26,7 +28,6 @@
     "bootstrap": "^5.3.9",
     "bootstrap-icons": "^1.13.2",
     "bootstrap-vue-3": "^0.5.1",
-    "bootstrap5-tags": "^1.7.17",
     "chart.js": "^4.6.2",
     "dagre": "^0.8.5",
     "deep-equal": "^2.2.3",

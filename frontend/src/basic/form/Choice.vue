@@ -1,14 +1,24 @@
 <template>
   <FormElement :options="options">
     <template #element>
-      <table class="table table-hover">
+      <table class="table table-hover mb-0 choice-table">
         <tbody>
+          <tr v-if="!choices.length && emptyMessage">
+            <td class="text-secondary border-0 px-0 py-2">
+              {{ emptyMessage }}
+            </td>
+          </tr>
           <WorkflowChoiceRow
-v-for="(choice,index) in choices" :key="'entry_' + index"
-            :choice="choice" :fields="fields" :values="currentData[index]"
-            :document-id="getResolvedDocumentId(choice.id)" :workflow-steps="workflowSteps"
-            @update-field="(key,value) => updateFieldValue(index,key,value)"
-            @update-configuration="handleConfigUpdate($event,choice.id)" />
+            v-for="(choice, index) in choices"
+            :key="'entry_' + index"
+            :choice="choice"
+            :fields="fields"
+            :values="currentData[index]"
+            :document-id="getResolvedDocumentId(choice.id)"
+            :workflow-steps="workflowSteps"
+            @update-field="(key, value) => updateFieldValue(index, key, value)"
+            @update-configuration="handleConfigUpdate($event, choice.id)"
+          />
         </tbody>
       </table>
     </template>
@@ -16,8 +26,10 @@ v-for="(choice,index) in choices" :key="'entry_' + index"
 </template>
 
 <script>
-import WorkflowChoiceRow from './WorkflowChoiceRow.vue';
 import FormElement from "@/basic/form/Element.vue";
+import WorkflowChoiceRow from "@/basic/form/WorkflowChoiceRow.vue";
+import { translateMaybeKey } from "@/assets/utils";
+
 
 /**
  * Show a table to insert new elements
@@ -55,6 +67,9 @@ export default {
     },
     isTemplateMode() {
       return this.formData?.isTemplateMode || false;
+    },
+    emptyMessage() {
+      return this.options.emptyText ? translateMaybeKey(this.options.emptyText) : "";
     },
     workflowSteps() {
       if (!this.formData) return [];
@@ -238,7 +253,7 @@ export default {
             if (value === null) {
               const workflowStepId = this.currentData[index]?.id;
               const workflowStep = this.workflowSteps.find((s) => s.id === workflowStepId);
-              if (workflowStep && [2, 4].includes(workflowStep.stepType)) {
+              if (workflowStep && [2, 4].includes(Number(workflowStep.stepType))) {
                 return true;
               }
               return false;
@@ -263,7 +278,6 @@ export default {
         this.currentData = updatedCurrentData;
       }
     },
-
     updateFieldValue(index, fieldKey, value) {
       if (index >= 0 && index < this.currentData.length) {
         // Create a new array to trigger the watcher
@@ -344,3 +358,10 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+.choice-table {
+  width: 100%;
+  table-layout: fixed;
+}
+</style>

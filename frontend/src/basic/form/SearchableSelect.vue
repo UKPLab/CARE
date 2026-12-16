@@ -113,14 +113,13 @@ export default {
 };
 </script>
 <style scoped>
-
 .searchable-select {
   position: relative;
 }
 
 .searchable-select-toggle {
   width: 100%;
-  background-color: var(--bs-body-bg, #fff);
+  background-color: var(--bs-body-bg);
 }
 
 button.searchable-select-toggle {
@@ -161,5 +160,15 @@ input.searchable-select-toggle {
 .searchable-select-options {
   overflow-y: auto;
   max-height: 16rem;
+}
+
+/* Searchable variant: same row look as the listbox below */
+.searchable-select-menu {
+  padding: .25rem;
+  border-radius: var(--care-radius-lg);
+}
+
+.searchable-select-options .dropdown-item {
+  border-radius: var(--care-radius-sm);
 }
 </style>

@@ -43,7 +43,7 @@ export default {
 }
 </script>
 
-<style>
+<style scoped>
 /* Floats above page content but below Bootstrap modals (z-index 1050+).
    The id selector outranks Bootstrap's .btn radius, border and padding. */
 #problemReportButton {
@@ -62,8 +62,8 @@ export default {
   border-radius: 50%;
   color: var(--care-on-primary);
   background: var(--care-primary);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s ease-in-out, box-shadow 0.15s ease-in-out, filter 0.15s ease-in-out;
+  box-shadow: var(--care-shadow-2);
+  transition: transform var(--care-dur-fast) var(--care-ease), box-shadow var(--care-dur-fast) var(--care-ease), filter var(--care-dur-fast) var(--care-ease);
 }
 
 #problemReportButton:hover,
@@ -71,7 +71,7 @@ export default {
   color: var(--care-on-primary);
   background: var(--care-primary);
   filter: brightness(0.92);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--care-shadow-3);
   transform: translate(-8px, -8px);
 }
 
@@ -80,8 +80,8 @@ export default {
 }
 
 #problemReportButton:focus-visible {
-  outline: 2px solid var(--care-primary);
-  outline-offset: 3px;
+  outline: none;
+  box-shadow: var(--care-shadow-3), var(--care-focus-ring);
 }
 
 @media (hover: none) {

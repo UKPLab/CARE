@@ -2,7 +2,10 @@
     class="table-scroll-shell"
     :class="{ 'table-infinite-shell': controller.isInfiniteMode }"
   >
-  <div :class="{ 'table-infinite-main': controller.isInfiniteMode }">
+  <div
+    class="table-scroll-frame"
+    :class="{ 'table-infinite-main': controller.isInfiniteMode }"
+  >
   <div
     :ref="el => controller.setViewRef('tableWrapper', el)"
     class="table-wrapper"
@@ -19,7 +22,17 @@
       class="table"
     >
       <TableHeader :ref="el => controller.setViewRef('TableHeader', el)" />
-      <TableBody :ref="el => controller.setViewRef('TableBody', el)" />
+      <TableBody :ref="el => controller.setViewRef('TableBody', el)">
+        <template
+          v-if="$slots.empty"
+          #empty="empty"
+        >
+          <slot
+            name="empty"
+            v-bind="empty"
+          />
+        </template>
+      </TableBody>
     </table>
     <div
       v-if="controller.queryLoadingVisible && !controller.isInfiniteMode"
@@ -46,6 +59,12 @@
       :text="$t('common.loading')"
     />
   </div>
+  <ScrollHints
+    :left="controller.scrollHintLeft"
+    :right="controller.scrollHintRight"
+    :frame="controller.scrollHintFrame"
+    @scroll="controller.scrollTableBy"
+  />
   </div>
   <InfiniteScrollbar :ref="el => controller.setViewRef('InfiniteScrollbar', el)" />
   </div></template>
@@ -54,10 +73,11 @@ import TableHeader from "./TableHeader.vue";
 import TableBody from "./TableBody.vue";
 import InfiniteScrollbar from "./InfiniteScrollbar.vue";
 import Loader from "@/basic/Loading.vue";
+import ScrollHints from "../ScrollHints.vue";
 
 export default {
 name:"BackendScrollShell",
-components: {TableHeader,TableBody,InfiniteScrollbar,Loader},
+components: {TableHeader,TableBody,InfiniteScrollbar,Loader,ScrollHints},
 inject: { controller: { from: "backendTableController" } },
 methods: {
 enterInfiniteMode() {
@@ -293,7 +313,7 @@ handleInfiniteDelta(delta) {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.45);
+  background: color-mix(in srgb, var(--bs-body-bg) 45%, transparent);
   pointer-events: none;
 }
 :deep(.table-virtual.table-striped > tbody > tr > *) {

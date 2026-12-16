@@ -1,30 +1,31 @@
 <template>
-  <div v-if="showReplies">
-    <span
+  <div
+      v-if="showReplies"
+      :class="{'anno-replies': level === 1}"
+  >
+    <div
         v-for="c in displayedComments"
         :key="c.id"
+        :class="{'anno-reply': level === 1}"
     >
       <slot :reply="c"/>
-    </span>
-    <div class="btn-group">
+    </div>
+    <div
+      v-if="showExtenderButton || numChildComments > defaultNumComments"
+      class="anno-reply-more"
+    >
       <BasicButton
       v-if="showExtenderButton"
       ref="showMore"
-      class="btn btn-light btn-sm"
-      :text="$t('common.showMore')"
+      class="btn btn-sm btn-link"
+      :text="$t('common.showMoreCount', { count: numChildComments - maxComments })"
       @click="$emit('update:maxComments', maxComments + 5)"
       />
       <BasicButton
       v-if="!showExtenderButton && numChildComments > defaultNumComments"
-      class="btn btn-light btn-sm"
+      class="btn btn-sm btn-link"
       :text="$t('common.showLess')"
       @click="showLess"
-      />
-      <BasicButton
-      v-if="showHideButton"
-      class="btn btn-light btn-sm"
-      :text="$t('common.hideReplies')"
-      @click="$emit('update:maxComments', defaultNumComments); $emit('update:showReplies', !showReplies)"
       />
     </div>
 
@@ -36,11 +37,12 @@ import BasicButton from "@/basic/Button.vue";
 
 /** Reply thread list
  *
- * Displays the replies to a comment, oldest first, with show more / show less / hide controls. Used for the
+ * Displays the replies to a comment, oldest first, with show more / show less controls. Used for the
  * replies of an annotation card (level 1) and, recursively, for the replies to a reply (level 2 and deeper).
  * Each reply is rendered through the default slot ({reply}), so the thread does not depend on the comment
- * component that renders it. showReplies/maxComments stay with the parent, which also has controls for them;
- * this component emits update:showReplies/update:maxComments and exposes expandForNewReply().
+ * component that renders it. showReplies/maxComments stay with the parent, which also has controls for them
+ * (the card's reply count toggle, a reply's chevron); this component emits update:showReplies/update:maxComments
+ * and exposes expandForNewReply().
  *
  * @author Nils Dycke, Dennis Zyska
  *
@@ -95,10 +97,6 @@ export default {
     showExtenderButton() {
       return this.numChildComments > this.maxComments;
     },
-    // Replies of a card can always be hidden; deeper threads only once more than the default are shown
-    showHideButton() {
-      return this.level > 1 ? this.maxComments > this.defaultNumComments : this.numChildComments > 0;
-    },
   },
   methods: {
     expandForNewReply() {
@@ -118,3 +116,25 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+.anno-replies {
+  display: flex;
+  flex-direction: column;
+  gap: .65rem;
+  margin-top: .35rem;
+}
+
+.anno-reply {
+  border: 0;
+  border-radius: var(--care-radius-md);
+  background: color-mix(in srgb, var(--care-primary) 8%, transparent);
+  padding: .55rem .7rem;
+}
+
+.anno-reply-more {
+  display: flex;
+  justify-content: flex-end;
+  gap: .35rem;
+}
+</style>

@@ -153,6 +153,8 @@ async function openPdf({pageCount = 6, acceptStats = true, ObserveVisibility} = 
         setElementText: noop,
         parentNode: node => node.parent ?? null,
         nextSibling: node => node.parent?.children[node.parent.children.indexOf(node) + 1] ?? null,
+        // The zoom toolbar is teleported into a slot of the annotator; any node will do here.
+        querySelector: () => ({children: []}),
     })
     const app = createApp({
         provide: () => ({

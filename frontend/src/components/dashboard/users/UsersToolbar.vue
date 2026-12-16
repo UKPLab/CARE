@@ -1,54 +1,5 @@
 <template>
-  <div class="btn-group gap-2 flex-wrap">
-    <BasicButton
-        class="btn-secondary btn-sm"
-        :title="$t('users.liveSessions')"
-        :text="$t('users.liveSessions')"
-        icon="people-fill"
-        @click="$emit('live-sessions')"
-    />
-    <BasicButton
-        class="btn-secondary btn-sm"
-        :title="$t('users.downloadUsers')"
-        :text="$t('users.downloadUsers')"
-        icon="download"
-        @click="downloadUsers"
-    />
-    <BasicButton
-        class="btn-secondary btn-sm"
-        :title="$t('users.rights.managementTitle')"
-        :text="$t('users.rights.managementTitle')"
-        icon="shield-lock"
-        @click="$emit('rights-management')"
-    />
-    <BasicButton
-      class="btn-secondary btn-sm"
-      :title="$t('users.roleManagement.button')"
-      :text="$t('users.roleManagement.button')"
-      icon="person-plus"
-      @click="$emit('role-management')"
-    />
-    <BasicButton
-        class="btn-secondary btn-sm"
-        :title="$t('users.uploadPassword')"
-        :text="$t('users.uploadPassword')"
-        icon="key"
-        @click="$emit('upload-passwords')"
-    />
-    <BasicButton
-        class="btn-secondary btn-sm"
-        :title="$t('users.importCsv')"
-        :text="$t('users.importCsv')"
-        icon="filetype-csv"
-        @click="$emit('import', 'csv')"
-    />
-    <BasicButton
-        class="btn-secondary btn-sm"
-        :title="$t('users.importViaMoodle')"
-        :text="$t('users.importViaMoodle')"
-        icon="box-arrow-in-down"
-        @click="$emit('import', 'moodle')"
-    />
+  <HeaderActions :actions="headerActions">
     <BasicButton
         class="btn-primary btn-sm"
         :title="$t('users.addUser')"
@@ -56,11 +7,12 @@
         icon="person-plus"
         @click="$emit('add-user')"
     />
-  </div>
+  </HeaderActions>
 </template>
 
 <script>
 import BasicButton from "@/basic/Button.vue";
+import HeaderActions from "@/basic/dashboard/HeaderActions.vue";
 import {downloadObjectsAs, formatLocalizedDate} from "@/assets/utils";
 
 /**
@@ -70,9 +22,21 @@ import {downloadObjectsAs, formatLocalizedDate} from "@/assets/utils";
  */
 export default {
   name: "UsersToolbar",
-  components: { BasicButton },
+  components: { BasicButton, HeaderActions },
   emits: ["live-sessions", "rights-management", "role-management", "upload-passwords", "import", "add-user"],
   computed: {
+    /** Secondary header buttons; collapse into "..." when the header is too narrow. */
+    headerActions() {
+      return [
+        {key: "liveSessions", text: this.$t('users.liveSessions'), icon: "people-fill", onClick: () => this.$emit('live-sessions')},
+        {key: "downloadUsers", text: this.$t('users.downloadUsers'), icon: "download", onClick: () => this.downloadUsers()},
+        {key: "rightsManagement", text: this.$t('users.rights.managementTitle'), icon: "shield-lock", onClick: () => this.$emit('rights-management')},
+        {key: "roleManagement", text: this.$t('users.roleManagement.button'), icon: "person-plus", onClick: () => this.$emit('role-management')},
+        {key: "uploadPassword", text: this.$t('users.uploadPassword'), icon: "key", onClick: () => this.$emit('upload-passwords')},
+        {key: "importCsv", text: this.$t('users.importCsv'), icon: "filetype-csv", onClick: () => this.$emit('import', 'csv')},
+        {key: "importMoodle", text: this.$t('users.importViaMoodle'), icon: "box-arrow-in-down", onClick: () => this.$emit('import', 'moodle')},
+      ];
+    },
     systemRoles() {
       return this.$store.getters["admin/getSystemRoles"];
     },

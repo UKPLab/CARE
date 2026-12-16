@@ -80,7 +80,6 @@ The **sidebar** organizes all annotation threads:
 - ``Sidebar.vue``: Container that can be resized or hidden. Handles scrolling to/from highlights.  
 - ``AnnoCard.vue``: Root annotation card, showing tag, author, and first comment.  
 - ``Comment.vue``: Displays replies with inline editing.  
-- ``TagSelector.vue``: Allows changing or assigning tags.  
 - ``VoteButtons.vue``: Provides upvote/downvote interaction on comments.  
 - ``Collaboration.vue``: Manages real-time synchronization of comments and annotations, ensuring that all user interactions on documents are shared across clients.
 

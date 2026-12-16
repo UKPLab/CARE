@@ -7,7 +7,7 @@
     @mouseenter="onMouseEnter"
     @mouseleave="onMouseLeave"
   >
-    <FloatingInfoContent :selected-item="selectedItem"/>
+    <FloatingInfoContent :selected-item="selectedItem" :is-pinned="isPinned" @dismiss="$emit('dismiss')"/>
   </div>
 </template>
 
@@ -24,8 +24,8 @@ import FloatingInfoContent from "./FloatingInfoContent.vue";
  */
 export default {
   name: "FloatingInfoPanel",
-  components: {FloatingInfoContent},
-
+  components: { FloatingInfoContent },
+  
   props: {
     show: {
       type: Boolean,
@@ -66,17 +66,18 @@ export default {
       default: 0
     }
   },
-
+  
   emits: [
     'pin-changed',
     'mouse-enter',
     'mouse-leave',
     'close-requested',
+    'dismiss',
     'update:selectedItem',
     'update:referenceElement',
     'update:show'
   ],
-
+  
   data() {
     return {
       localIsPinned: this.isPinned,
@@ -85,7 +86,7 @@ export default {
       panelStyle: {}
     };
   },
-
+  
   watch: {
     isPinned(newVal) {
       this.localIsPinned = newVal;
@@ -100,7 +101,7 @@ export default {
         this.clearCloseTimer();
       }
     },
-
+    
     selectedItem() {
       if (this.show) {
         this.$nextTick(() => {
@@ -108,7 +109,7 @@ export default {
         });
       }
     },
-
+    
     referenceElement() {
       if (this.show) {
         this.$nextTick(() => {
@@ -117,25 +118,25 @@ export default {
       }
     }
   },
-
+  
   mounted() {
     // Listen for global mouse events to handle outside clicks
     document.addEventListener('mousedown', this.onGlobalMouseDown);
-
+    
     // Listen for window resize to recalculate position
     window.addEventListener('resize', this.onWindowResize);
   },
-
+  
   beforeUnmount() {
     this.clearCloseTimer();
     document.removeEventListener('mousedown', this.onGlobalMouseDown);
     window.removeEventListener('resize', this.onWindowResize);
   },
-
+  
   methods: {
     calculatePosition() {
       if (!this.referenceElement) return;
-
+      
       let refRect;
       if (typeof this.referenceElement === 'string') {
         const element = document.querySelector(this.referenceElement);
@@ -149,61 +150,61 @@ export default {
       } else {
         return;
       }
-
+      
       const windowWidth = window.innerWidth;
       const windowHeight = window.innerHeight;
       const panelWidth = typeof this.width === 'number' ? this.width : parseInt(this.width) || 350;
-
+      
       let left, top;
       let computedMaxHeight = this.maxHeight;
-
+      
       switch (this.position) {
         case 'left':
           left = refRect.left - panelWidth - this.offset;
           top = refRect.top;
-
+          
           // Adjust if panel would go off-screen
           if (left < 0) {
             left = refRect.right + this.offset;
           }
           break;
-
+          
         case 'right':
           left = refRect.right + this.offset;
           top = refRect.top;
-
+          
           // Adjust if panel would go off-screen
           if (left + panelWidth > windowWidth) {
             left = refRect.left - panelWidth - this.offset;
           }
           break;
-
+          
         case 'top':
           left = refRect.left;
           top = refRect.top - this.offset;
-
+          
           // Center horizontally relative to reference element
           left = left - (panelWidth - refRect.width) / 2;
           break;
-
+          
         case 'bottom':
           left = refRect.left;
           top = refRect.bottom + this.offset;
-
+          
           // Center horizontally relative to reference element
           left = left - (panelWidth - refRect.width) / 2;
           break;
       }
-
+      
       // Ensure panel stays within viewport bounds
       left = Math.max(10, Math.min(left, windowWidth - panelWidth - 10));
       top = Math.max(10, Math.min(top, windowHeight - 200)); // Leave some space at bottom
-
+      
       // Calculate max height if not provided
       if (!computedMaxHeight) {
         computedMaxHeight = Math.max(200, windowHeight - top - 20);
       }
-
+      
       this.panelStyle = {
         position: 'fixed',
         left: left + 'px',
@@ -213,28 +214,28 @@ export default {
         zIndex: 9999
       };
     },
-
+    
     togglePin() {
       this.localIsPinned = !this.localIsPinned;
       this.$emit('pin-changed', this.localIsPinned);
-
+      
       if (!this.localIsPinned) {
         this.requestClose();
       }
     },
-
+    
     onMouseEnter() {
       this.isHovering = true;
       this.clearCloseTimer();
       this.$emit('mouse-enter');
     },
-
+    
     onMouseLeave() {
       this.isHovering = false;
       this.$emit('mouse-leave');
       this.requestClose();
     },
-
+    
     requestClose() {
       if (this.localIsPinned) return;
       this.clearCloseTimer();
@@ -244,15 +245,15 @@ export default {
         }
       }, this.closeDelay);
     },
-
+    
     clearCloseTimer() {
       if (this.closeTimer) {
         clearTimeout(this.closeTimer);
         this.closeTimer = null;
       }
     },
-
-
+    
+    
     onWindowResize() {
       if (this.show) {
         this.$nextTick(() => {
@@ -260,7 +261,7 @@ export default {
         });
       }
     },
-
+    
     // Public methods for parent components
     open(item, referenceElement = null) {
       this.clearCloseTimer();
@@ -270,19 +271,19 @@ export default {
       }
       this.$emit('update:show', true);
     },
-
+    
     close() {
       this.localIsPinned = false;
       this.isHovering = false;
       this.clearCloseTimer();
       this.$emit('update:show', false);
     },
-
+    
     pin() {
       this.localIsPinned = true;
       this.$emit('pin-changed', true);
     },
-
+    
     unpin() {
       this.localIsPinned = false;
       this.$emit('pin-changed', false);
@@ -294,29 +295,13 @@ export default {
 
 <style scoped>
 .floating-info-panel {
-  background: var(--bs-body-bg, white);
-  border: 1px solid var(--bs-border-color, #dee2e6);
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--care-radius-lg);
+  box-shadow: var(--care-shadow-3);
   overflow-y: auto;
   font-size: 0.875rem;
-}
-
-.floating-info-panel::-webkit-scrollbar {
-  width: 6px;
-}
-
-.floating-info-panel::-webkit-scrollbar-track {
-  background: var(--bs-tertiary-bg, #f1f1f1);
-  border-radius: 3px;
-}
-
-.floating-info-panel::-webkit-scrollbar-thumb {
-  background: var(--bs-secondary-color, #c1c1c1);
-  border-radius: 3px;
-}
-
-.floating-info-panel::-webkit-scrollbar-thumb:hover {
-  background: var(--bs-body-color, #a8a8a8);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--bs-secondary-rgb), .35) transparent;
 }
 </style>

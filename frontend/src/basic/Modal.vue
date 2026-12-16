@@ -270,7 +270,7 @@ export default {
       this.waiting = false;
       this.progress = false;
       this.suspendParentModal();
-      this.modal.show();
+      this.modal?.show();
     },
     handleCloseClick() {
       this.closeRequestHandled = false;
@@ -289,7 +289,7 @@ export default {
     },
     hide() {
       if (this.isShown) {
-        this.modal.hide();
+        this.modal?.hide();
       } else {
         this.hideWaiting = true;
       }

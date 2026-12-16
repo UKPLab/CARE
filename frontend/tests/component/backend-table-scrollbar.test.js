@@ -35,6 +35,7 @@ const stubs = {
     TButtonGroup: {render: () => null},
     Pagination: {render: () => null},
     TableSearch: {render: () => null},
+    LoadIcon: {render: () => null},
     Loader: {render: () => null},
 }
 const modules = new Map()

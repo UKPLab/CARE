@@ -206,13 +206,9 @@ export default {
 </script>
 
 <style scoped>
-.alert {
-  border-left: 4px solid var(--bs-info, #0dcaf0);
-}
-
 .form-text {
   font-size: 0.875rem;
-  color: var(--bs-secondary-color, #6c757d);
+  color: var(--bs-secondary-color);
 }
 
 .spinner-border-sm {

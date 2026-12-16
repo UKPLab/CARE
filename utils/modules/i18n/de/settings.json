@@ -26,6 +26,33 @@
       "description": "Legt fest, wie oft der Trigger-Warteschlangenprozess nach ausstehenden Aufträgen sucht. Neue Aufträge starten weiterhin sofort, wenn ein Ereignis ausgelöst wird. Erfordert einen Serverneustart."
     }
   },
+  "footerLinks": {
+    "preview": "Vorschau",
+    "chooseIcon": "Symbol wählen",
+    "titlePlaceholder": "Titel (Tooltip)",
+    "url": "Adresse",
+    "urlPlaceholder": "https://…",
+    "remove": "Link entfernen",
+    "add": "Link hinzufügen ({count}/{max})",
+    "resetHint": "Zurück zu den Standard-Links von CARE",
+    "searchIcons": "Symbole suchen, z. B. mail, youtube",
+    "moreIcons": "{shown} von {total} Symbolen, suchen, um weitere zu finden",
+    "tabUpload": "Hochladen",
+    "uploadHint": "Bis {size} KB. Ein quadratisches Bild passt am besten.",
+    "uploadWrongType": "Bitte ein PNG-, JPEG-, WebP- oder SVG-Bild wählen.",
+    "uploadTooLarge": "Das Bild ist größer als {size} KB.",
+    "uploadFailed": "Das Bild konnte nicht gelesen werden.",
+    "errors": {
+      "url": "Eine Adresse mit https://, http:// oder mailto: eingeben.",
+      "icon": "Ein Symbol wählen.",
+      "title": "Der Titel ist zu lang."
+    },
+    "tabStandard": "Standard",
+    "tabMine": "Meine Symbole",
+    "noCustomIcons": "Noch keine hochgeladenen Symbole. Im Tab Hochladen eines hinzufügen.",
+    "removeIcon": "Aus meinen Symbolen entfernen",
+    "libraryFull": "Meine Symbole ist voll ({max}). Zuerst ein ungenutztes Symbol entfernen."
+  },
   "problemReport": {
     "group": "Problemberichte",
     "form": "Berichtsformular",

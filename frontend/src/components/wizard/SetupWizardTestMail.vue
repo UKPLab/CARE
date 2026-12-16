@@ -4,8 +4,8 @@
           <p class="small text-muted mb-2">
             Sends a short fixed message so you can verify delivery before finishing setup.
           </p>
-          <div class="form-group row my-2">
-            <label class="col-md-4 col-form-label text-md-right" for="setup-test-mail-to">Recipient</label>
+          <div class="row my-2">
+            <label class="col-md-4 col-form-label text-md-end" for="setup-test-mail-to">Recipient</label>
             <div class="col-md-6 d-flex flex-column flex-sm-row gap-2 align-items-sm-start">
               <input
                 id="setup-test-mail-to"
@@ -76,6 +76,3 @@ export default {
   },
 };
 </script>
-<style scoped>
-.step-group-heading {font-size: 1.1rem; font-weight: 600;}
-</style>

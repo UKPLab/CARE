@@ -19,7 +19,7 @@
           <dt>{{ $t('workflow.stepType') }}</dt>
           <dd>
             <span class="badge" :class="stepTypeBadgeClass">
-              <BasicIcon :icon-name="stepTypeIcon" :size="12" color="#fff" class="me-1" />
+              <BasicIcon :icon-name="stepTypeIcon" :size="12" class="me-1" />
               {{ stepTypeLabel }}
             </span>
           </dd>
@@ -39,8 +39,8 @@
 
           <dt>{{ $t('workflow.allowBackward') }}</dt>
           <dd>
-            <span class="badge" :class="step.allowBackward ? 'text-bg-success' : 'text-bg-secondary'">
-              <BasicIcon :icon-name="step.allowBackward ? 'check-circle' : 'x-circle'" :size="12" color="#fff" class="me-1" />
+            <span class="badge" :class="step.allowBackward ? 'bg-success' : 'bg-secondary'">
+              <BasicIcon :icon-name="step.allowBackward ? 'check-circle' : 'x-circle'" :size="12" class="me-1" />
               {{ step.allowBackward ? $t('common.yes') : $t('common.no') }}
             </span>
           </dd>
@@ -105,11 +105,10 @@ export default {
     },
     stepTypeBadgeClass() {
       switch (this.step?.stepType) {
-        case 1: return "text-bg-primary";
-        case 2: return "text-bg-info";
-        case 3: return "text-bg-warning";
-        case 4: return "text-bg-dark";
-        default: return "text-bg-secondary";
+        case 1: return "badge-care-primary";
+        case 2: return "bg-info";
+        case 3: return "bg-warning";
+        default: return "bg-secondary";
       }
     },
     stepTypeIcon() {
@@ -166,17 +165,6 @@ export default {
 </script>
 
 <style scoped>
-.section-title {
-  font-size: 0.7rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--bs-secondary-color, #6c757d);
-  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
-  padding-bottom: 0.25rem;
-  margin-bottom: 0.5rem;
-}
-
 .info-grid {
   display: grid;
   grid-template-columns: 10rem 1fr;
@@ -187,7 +175,7 @@ export default {
 
 .info-grid dt {
   font-weight: 500;
-  color: var(--bs-body-color, #495057);
+  color: var(--bs-body-color);
   font-size: 0.875rem;
   align-self: start;
   padding-top: 0.1rem;
@@ -200,8 +188,8 @@ export default {
 }
 
 .config-block {
-  background: var(--bs-tertiary-bg, #f8f9fa);
-  border: 1px solid var(--bs-border-color, #dee2e6);
+  background: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
   border-radius: 0.375rem;
   padding: 0.75rem 1rem;
   font-size: 0.8rem;

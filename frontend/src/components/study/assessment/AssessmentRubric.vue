@@ -22,35 +22,34 @@
         <span class="fw-bold">{{ rubric.name || $t("assessment.rubric.unnamedRubric") }}</span>
       </div>
 
-      <div class="d-flex align-items-center">
-        <!-- Rubric info icon -->
+      <div class="d-flex align-items-center gap-1">
         <span
             v-if="rubric.description"
-            class="info-icon me-2"
-            style="cursor: help;"
-            @click.stop="
-            $emit('toggle-info-panel-pin', {
-              group: rubric,
-              criterion: null,
-            })
-          "
-            @mouseenter="
-            $emit('open-info-panel', {
-              group: rubric,
-              criterion: null,
-            })
-          "
-            @mouseleave="$emit('close-info-panel')"
+            class="info-icon-wrap"
+            @click.stop
         >
-          <LoadIcon icon-name="info-circle" :size="14"/>
+          <BasicButton
+              class="btn-icon btn-sm info-icon"
+              :aria-label="$t('assessment.criteria.infoAbout', { name: rubric.name })"
+              :aria-pressed="infoPressed(rubric)"
+              :props="{ criterionName: rubric.name }"
+              @click="$emit('toggle-info-panel-pin', { group: rubric, criterion: null })"
+              @mouseenter="$emit('open-info-panel', { group: rubric, criterion: null })"
+              @mouseleave="$emit('close-info-panel')"
+          >
+            <LoadIcon icon-name="info-circle" :size="14"/>
+          </BasicButton>
         </span>
-
-        <!-- Rubric score badge -->
         <span
-            class="badge"
+            class="badge d-inline-flex align-items-center gap-1"
             :class="readOnly || isGroupSaved ? 'bg-success' : 'bg-secondary'"
             :title="$t('assessment.rubric.scoreTitle', { score: groupScore, max: groupMax })"
         >
+          <LoadIcon
+              v-if="readOnly || isGroupSaved"
+              icon-name="check-lg"
+              :size="12"
+          />
           {{ $t("assessment.rubric.scoreBadge", { score: groupScore }) }}
         </span>
       </div>
@@ -67,6 +66,8 @@
           <AssessmentCriteria
               :ref="el => { if (el) criterionRefs[index] = el; }"
               :criterion="criterion"
+              :info-pinned="infoPinned"
+              :pinned-item="pinnedItem"
               :read-only="readOnly"
               :model-value="criterionState(criterion)"
               :is-expanded="expandedCriterionIndex === index"
@@ -110,12 +111,14 @@
  */
 import AssessmentCriteria from "@/components/study/assessment/AssessmentCriteria.vue";
 import LoadIcon from "@/basic/Icon.vue";
+import BasicButton from "@/basic/Button.vue";
 import {useId} from "vue";
 
 export default {
   name: "AssessmentRubric",
   components: {
     LoadIcon,
+    BasicButton,
     AssessmentCriteria,
   },
   props: {
@@ -130,6 +133,16 @@ export default {
     isExpanded: {
       type: Boolean,
       required: true,
+    },
+    infoPinned: {
+      type: Boolean,
+      required: false,
+      default: false,
+    },
+    pinnedItem: {
+      type: Object,
+      required: false,
+      default: null,
     },
     assessmentState: {
       type: Object,
@@ -207,6 +220,9 @@ export default {
     },
   },
   methods: {
+    infoPressed(item) {
+      return this.infoPinned && item === this.pinnedItem;
+    },
     criterionState(criterion) {
       return this.assessmentState[criterion.name] || {
         assessment: "",
@@ -260,5 +276,18 @@ export default {
 </script>
 
 <style scoped>
+.card > .card-header {
+  padding: .6rem .75rem;
+}
+
+.criteria-list {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+}
+
+.info-icon-wrap {
+  display: inline-flex;
+}
 
 </style>

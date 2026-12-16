@@ -1,26 +1,39 @@
 <template>
   <div
     v-if="!collapsed"
-    :class="{blockquoteMain: comment.annotationId, blockquoteSub: !comment.referenceAnnotation}"
-    class="comment card-text blockquote pb-1"
+    class="comment card-text"
   >
     <div v-if="editing">
       <textarea
         ref="textarea"
         v-model="comment.text"
-        class="form-control"
+        class="form-control anno-note"
         :placeholder="$t('components.comment.enterText')"
         @keydown.ctrl.enter.exact.prevent="$emit('submit')"
         @keydown.meta.enter.exact.prevent="$emit('submit')"
         @keydown.esc.exact.prevent="$emit('escape')"
         @copy="onCopy"
         @paste="onPaste"
+        @input="$emit('update:textError', false)"
       />
+      <div
+        v-if="textError"
+        class="feedback-invalid invalid"
+      >
+        {{ $t('errors.element.fieldRequired') }}
+      </div>
     </div>
-    <div v-else-if="comment.text != null && comment.text.length > 0" @copy="onCopy">
+    <div
+      v-else-if="comment.text != null && comment.text.length > 0"
+      :class="{ 'anno-comment-body': level === 0 }"
+      @copy="onCopy"
+    >
       {{ comment.text }}
     </div>
-    <div v-else>
+    <div
+      v-else
+      class="anno-comment-empty"
+    >
       <i>{{ $t('components.comment.noComment')}}</i>
     </div>
     <div
@@ -47,24 +60,17 @@
       </span>
     </div>
 
-    <TagSelector
-      v-if="comment"
-      v-model="comment.tags"
-      :disabled="!edit"
-      :is-editor="comment.userId === $store.getters['auth/getUserId']"
-    />
     <slot/>
   </div>
 </template>
 
 <script>
-import TagSelector from "./TagSelector.vue";
 import IconLoading from "@/basic/icon/IconLoading.vue";
 
 /**
  * Content of a comment in the annotation sidebar
  *
- * Shows the comment text (a textarea while it is edited), its sentiment and its tags; the default slot
+ * Shows the comment text (a textarea while it is edited) and its sentiment; the default slot
  * holds the actions and replies of a reply. The component stays mounted while the comment is collapsed,
  * so the sentiment of every comment is requested when the comment is created, as before.
  *
@@ -72,7 +78,7 @@ import IconLoading from "@/basic/icon/IconLoading.vue";
  */
 export default {
   name: "CommentBody",
-  components: {TagSelector, IconLoading},
+  components: {IconLoading},
   inject: {
     currentStudyStep: {default: null},
     documentId: {default: null},
@@ -85,10 +91,14 @@ export default {
     collapsed: {type: Boolean, default: false},
     // Shows the textarea
     editing: {type: Boolean, default: false},
-    // The card's own comment is being edited: tags can change, no sentiment spinner
+    // The card's own comment is being edited: no sentiment spinner
     edit: {type: Boolean, default: false},
+    // 0 for the card's main comment, whose text is shown boxed; 1 and deeper for replies
+    level: {type: Number, default: 1},
+    // Shows that the text is required (replies and document notes)
+    textError: {type: Boolean, default: false},
   },
-  emits: ['submit', 'escape'],
+  emits: ['submit', 'escape', 'update:textError'],
   data() {
     return {awaitingNlpResult: false};
   },
@@ -186,19 +196,27 @@ export default {
 
 <style scoped>
 .comment {
-  color: var(--bs-secondary-color, #666666);
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  margin: 0;
+  color: var(--bs-body-color);
   font-style: normal;
 }
 
-.blockquote {
-  padding-right: 0;
+.anno-note {
+  border-radius: var(--care-radius-md);
 }
 
-.blockquoteSub {
-  margin-left: 4px;
+.anno-comment-body {
+  padding: .55rem .7rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--care-radius-md);
+  background: var(--bs-tertiary-bg);
 }
 
-.blockquoteMain {
-  margin-left: 0
+.anno-comment-empty {
+  color: var(--bs-secondary-color);
+  font-size: .8125rem;
 }
 </style>

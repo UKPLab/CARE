@@ -51,6 +51,93 @@ You can use it by simply importing it and inserting the headerElements, body and
       - Boolean
 
 
+**StatusCard**
+
+The card for dashboard items that have a status: studies, the user's own studies (My Sessions),
+submissions and study sessions. It draws the status pill, the id and title, a meta line, a counter with
+a bar, a date line, the footer and the loading placeholder, so all these cards look the same. A page
+only maps its own status to a ``tone`` and fills the props and slots. To change how every status card
+looks, edit ``StatusCard.vue`` (and its parts ``StatusCardProgress``, ``StatusCardTimeline`` and
+``StatusCardSkeleton``), not the pages. Place the cards in a ``<div class="status-card-grid">``.
+
+.. code-block:: html
+
+    <div class="status-card-grid">
+        <StatusCard
+            v-for="(study, i) in studies"
+            :key="study.id"
+            :index="i"
+            :item-id="study.id"
+            :title="study.name"
+            :tone="study.open ? 'success' : 'neutral'"
+            :state-label="study.open ? $t('studies.status.running') : $t('studies.status.closed')"
+            :meta="[{ icon: 'person', text: study.ownerName }]"
+        >
+            <template #footer>
+                <BasicButton class="status-card-primary" :title="$t('studies.cards.open')" @click="open(study)" />
+            </template>
+        </StatusCard>
+    </div>
+
+.. code-block:: javascript
+
+    import StatusCard from '@/basic/dashboard/card/StatusCard.vue';
+
+.. list-table:: StatusCard properties (most used)
+    :header-rows: 1
+
+    * - Prop
+      - Description
+      - Default
+      - Type
+    * - tone
+      - Colour of the card's edge and pill: ``neutral``, ``primary``, ``success``, ``warning``, ``danger`` or ``violet``
+      - ``neutral``
+      - String
+    * - stateLabel
+      - Text of the status pill; no pill when empty
+      - ``""``
+      - String
+    * - itemId / title
+      - The ``#id`` and the title in the header
+      - None
+      - Number or String / String
+    * - meta
+      - Items of the meta line: ``[{ key?, icon?, text, title? }]``
+      - ``[]``
+      - Array
+    * - progress
+      - Counter with a bar: ``{ label, value, suffix?, percent, unbounded? }``
+      - None
+      - Object
+    * - timeline
+      - Date line: ``{ icon, tone: running | pending | soon | muted, label, relative?, exact? }``
+      - None
+      - Object
+    * - locked / live / dimmed
+      - Closed for good (lock and hatched background) / happening now (the pill's dot pulses) / over (muted title)
+      - False
+      - Boolean
+    * - titleClickable / cardClickable
+      - The title, or the whole card, emits ``title-click``
+      - False
+      - Boolean
+    * - compact
+      - Smaller card for use inside another card or panel
+      - False
+      - Boolean
+    * - skeleton
+      - Show the grey loading placeholder
+      - False
+      - Boolean
+
+The other props (``expanded``, ``controls``, ``index``, ``liveState``) are described in the component.
+Slots: ``badges`` (icons before the id), ``meta`` (end of the meta line), ``progress-hint`` (line under the bar,
+use the class ``status-card-hint``), the default slot, ``footer`` (actions) and ``details`` (content under
+the footer, e.g. a table). The footer classes (``status-card-primary``, ``status-card-actions``...) are listed
+at the top of the component's script.
+
+
 **DashboardListPage**
 
 Shared shell for a dashboard list page: a card wrapping ``BasicTable``. Import from

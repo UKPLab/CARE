@@ -282,6 +282,7 @@
         "duplicatePlaceholderOptions": "This template has duplicate options on one placeholder: {tokens}. Each option name (e.g. wordRange) may appear at most once per placeholder."
     },
     "settings": {
+        "footerLinksInvalid": "Footer links: every link needs an http(s) or mailto address and an icon, at most 5 links, and an uploaded icon must be below 50 KB.",
         "errorLoading": "Error Loading Settings",
         "errorSaving": "Error Saving Settings",
         "failedToImport": "Failed to import settings",
@@ -364,7 +365,8 @@
     },
     "page": {
         "notFoundTitle": "404 not found",
-        "notFoundMessage": "The page you are looking for does not exist."
+        "notFoundMessage": "The page you are looking for does not exist.",
+        "goToDashboard": "Go to dashboard"
     },
     "download": {
         "abortedTitle": "Download aborted",

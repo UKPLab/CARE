@@ -119,7 +119,10 @@
       "noDueDate": "kein Fälligkeitsdatum",
       "unlimited": "Unbegrenzt",
       "remainingLeft": "{count} Submission(s) übrig",
-      "overdueBy": "Überfällig seit {time}"
+      "overdueBy": "Überfällig seit {time}",
+      "submitted": "Abgegeben",
+      "uploadRevision": "Überarbeitung hochladen",
+      "uploadForOthersHint": "Sie können für andere Nutzer hochladen"
     },
     "modal": {
       "submitText": "Assignment speichern",
@@ -239,7 +242,6 @@
     },
     "upload": {
       "help": "Laden Sie eine Metadaten-Datei im Format `.json` oder `.csv` hoch. CARE extrahiert die verfügbaren Felder, damit Sie Ziel und Zuordnungen in den nächsten Schritten festlegen können.",
-      "loadedFile": "Geladene Datei:",
       "parsedSummary": "{rows} Zeilen mit {fields} Feldern gelesen.",
       "errors": {
         "unsupportedFormat": "Nicht unterstütztes Dateiformat. Bitte laden Sie .json oder .csv hoch.",

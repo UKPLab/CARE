@@ -338,11 +338,6 @@ export default {
   min-height: 400px;
 }
 
-.alert {
-  border-left: 4px solid var(--bs-info, #0dcaf0);
-  margin-bottom: 1rem;
-}
-
 /* Ensure the graph has adequate space */
 .workflow-editor :deep(.graph) {
   height: 500px;

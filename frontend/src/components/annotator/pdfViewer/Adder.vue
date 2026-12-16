@@ -3,7 +3,7 @@
       ref="menu"
       :visible="isVisible"
       :read-only="readOnly"
-      :has-ai-chat="hasAiChat"
+      :has-ai-chat="hasAiChat && !retagAnnotationId"
       :document-id="documentId"
       :study-session-id="studySessionId"
       :study-step-id="studyStepId"
@@ -68,6 +68,7 @@ export default {
       pendingCallback: null,
       dragThreshold: 5,
       isDoubleClick: false,
+      retagAnnotationId: null,
       startX: 0, 
       startY: 0,
     }
@@ -78,6 +79,9 @@ export default {
     },
     assignableTags() {
         return this.$store.getters["table/tag/getFiltered"](e => e.tagSetId === this.tagSetId && !e.deleted);
+    },
+    userId() {
+      return this.$store.getters['auth/getUserId'];
     },
     studySession() {
       return this.$store.getters["table/study_session/get"](this.studySessionId);
@@ -136,8 +140,12 @@ export default {
     show(x, y) { this.$refs.menu?.show(x, y); this.isVisible = true; },
     getTextLayerForRange(range) { return getPDFTextLayerForRange(range, this.$el.closest(".has-transparent-text-layer")); },
     describe(root, range) { return describePDFRange(this.pdf, root, range, this.$el.closest(".has-transparent-text-layer")); },
-    doubleClickHandler() {
+    /** A double click on an existing highlight of the user opens the menu to change its tag. */
+    doubleClickHandler(event) {
       this.isDoubleClick = true;
+      const node = event.target?.closest?.("highlight, .svg-highlight");
+      const annotationId = Number(node?.dataset?.annotationId);
+      this.retagAnnotationId = annotationId || null;
     },
     positionTracker(event) {
       //tracks the start position when the user presses down left click and possibly starts a selection
@@ -185,6 +193,26 @@ export default {
       }
     },
     async annotate(tag) {
+      if (this.retagAnnotationId) {
+        const annotationId = this.retagAnnotationId;
+        this.retagAnnotationId = null;
+        this.$socket.emit("annotationUpdate", {
+          annotationId,
+          tagId: tag.id,
+        }, (res) => {
+          if (!res.success) {
+            this.eventBus.emit("toast", {
+              title: this.$t("errors.tags.tagUpdateFailed"),
+              message: resolveApiMessage(res),
+              variant: "danger",
+            });
+          }
+        });
+        this.isVisible = false;
+        document.getSelection()?.removeAllRanges();
+        return;
+      }
+
       const ranges = this.selectedRanges;
       this.selectedRanges = [];
 
@@ -241,6 +269,31 @@ export default {
       document.getSelection()?.removeAllRanges();
     },
     async _onSelection(event, context = this.studyContext()) {
+      if (!this.readOnly) {
+        const existingHighlight = event.target?.closest?.("highlight, .svg-highlight");
+        if (existingHighlight && !(this.isDoubleClick && this.retagAnnotationId && this.canRetag(this.retagAnnotationId))) {
+          this.retagAnnotationId = null;
+          this._onClearSelection();
+          return;
+        }
+        if (this.isDoubleClick && this.retagAnnotationId && this.canRetag(this.retagAnnotationId)) {
+          if (this.assignableTags.length === 0) {
+            this.eventBus.emit('toast', {
+              title: this.$t('errors.tags.emptyTagset.title'),
+              message: this.$t('errors.tags.emptyTagset.message'),
+              variant: "danger"
+            });
+            this._onClearSelection();
+            return;
+          }
+          document.getSelection()?.removeAllRanges();
+          this.selectedRanges = [];
+          this.show(event.clientX, event.clientY);
+          return;
+        }
+      }
+      this.retagAnnotationId = null;
+
       // get selection
       const selection = /** @type {Selection} */ (document.getSelection());
       if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
@@ -307,9 +360,14 @@ export default {
         range1.endOffset === range2.endOffset
       );
     },
+    canRetag(annotationId) {
+      const annotation = this.$store.getters["table/annotation/get"](annotationId);
+      return !!annotation && annotation.userId === this.userId;
+    },
     _onClearSelection() {
       this.isVisible = false;
       this.selectedRanges = [];
+      this.retagAnnotationId = null;
     },
   }
 }

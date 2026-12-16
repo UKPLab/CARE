@@ -1,10 +1,10 @@
 <template>
   <div class="edits-section">
     <div v-for="(dateGroups, dateCategory) in edits" :key="dateCategory">
-      <h4 class="group-header">{{ dateCategory }}</h4>
+      <h4 class="h6">{{ dateCategory }}</h4>
 
       <div v-for="(group, exactDate) in dateGroups" :key="exactDate">
-        <h5 class="date-header">{{ exactDate }}</h5>
+        <h5 class="small text-muted">{{ exactDate }}</h5>
 
         <ul class="list-group">
           <li v-for="edit in group" :key="edit.id" class="list-group-item">
@@ -55,7 +55,7 @@ export default {
 <style scoped>
 .edits-section {
   padding: 10px;
-  border-bottom: 1px solid var(--bs-border-color, #ddd);
+  border-bottom: 1px solid var(--bs-border-color);
   margin-bottom: 10px;
 }
 

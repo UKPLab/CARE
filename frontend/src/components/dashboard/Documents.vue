@@ -1,6 +1,7 @@
 <template>
   <DashboardListPage
     :title="$t('documents.title')"
+    :empty-action="emptyAction"
     :columns="columns"
     :data="docs"
     :buttons="buttons"
@@ -8,24 +9,16 @@
     @action="action"
   >
     <template #headerActions>
-      <div class="btn-group gap-2">
-      <BasicButton
-          v-if="canUploadDocument"
-          class="btn-primary btn-sm"
-          :title="$t('documents.addDocument')"
-          :text="$t('documents.uploadDocument')"
-          icon="upload"
-          @click="$refs.uploadModal.open()"
-      />
-      <BasicButton
-          v-if="showCreateButton"
-          class="btn-primary btn-sm"
-          :title="$t('documents.createDocument')"
-          :text="$t('documents.createDocument')"
-          icon="file-earmark-plus"
-          @click="$refs.createModal.open()"
-      />
-      </div>
+      <HeaderActions :actions="headerActions">
+        <BasicButton
+            v-if="canUploadDocument"
+            class="btn-primary btn-sm"
+            :title="$t('documents.addDocument')"
+            :text="$t('documents.uploadDocument')"
+            icon="upload"
+            @click="$refs.uploadModal.open()"
+        />
+      </HeaderActions>
     </template>
     <template #afterTable>
       <EditorDownload ref="editorDownload"/>
@@ -49,8 +42,10 @@ import EditModal from "./documents/EditModal.vue";
 import EditorDownload from "@/components/editor/editor/EditorDownload.vue";
 import DownloadPDFModal from "./documents/DownloadPDFModal.vue";
 import DashboardListPage from "@/basic/dashboard/ListPage.vue";
+import HeaderActions from "@/basic/dashboard/HeaderActions.vue";
 import { DEFAULT_DASHBOARD_TABLE_OPTIONS } from "@/basic/dashboard/constants.js";
 import { DASHBOARD_BADGES, dashboardRowAction, confirmSoftDelete } from "@/basic/dashboard/actions.js";
+import { isOwnListedDocument } from "@/assets/utils";
 
 /**
  * Document list component
@@ -67,6 +62,7 @@ export default {
   components: {
     UploadModal,
     DashboardListPage,
+    HeaderActions,
     BasicButton,
     PublishModal,
     ConfirmModal,
@@ -84,6 +80,22 @@ export default {
     canUploadDocument() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.documents.upload");
     },
+    /** Secondary header buttons; collapse into "..." when the header is too narrow. */
+    headerActions() {
+      if (!this.showCreateButton) return [];
+      return [
+        {key: "createDocument", text: this.$t('documents.createDocument'), icon: "file-earmark-plus", onClick: () => this.$refs.createModal.open()},
+      ];
+    },
+    /** Same as the header upload button; offered while the table is empty. */
+    emptyAction() {
+      if (!this.canUploadDocument) return null;
+      return {
+        label: this.$t('documents.uploadDocument'),
+        icon: "upload",
+        handler: () => this.$refs.uploadModal.open(),
+      };
+    },
     columns() {
       return [
         {name: this.$t('common.id'), key: "id"},
@@ -93,7 +105,7 @@ export default {
           multiline: true,
           width: 5,
         },
-        {name: this.$t('common.createdAt'), key: "createdAt"},
+        {name: this.$t('common.createdAt'), key: "createdAt", type: "datetime"},
         {name: this.$t('common.type'), key: "typeName"},
         {
           name: this.$t('common.public'),
@@ -101,11 +113,6 @@ export default {
           type: "badge",
         },
       ];
-    },
-    documents() {
-      return this.$store.getters["table/document/getFiltered"](
-          (doc) => doc.projectId === this.projectId && doc.type !== 4
-      );
     },
     projectId() {
       return this.$store.getters["settings/getValueAsInt"]("projects.default");
@@ -213,8 +220,9 @@ export default {
       return buttons;
     },
     docs() {
-      return this.documents
-          .filter((doc) => doc.userId === this.userId && doc.parentDocumentId === null && doc.hideInFrontend === false && doc.type !== 3)
+      return this.$store.getters["table/document/getFiltered"](
+          (doc) => isOwnListedDocument(doc, this.userId, this.projectId)
+      )
           .map((d) => {
             let newD = {...d};
             const uploadedByOwner = d.uploadedByUserId === this.userId || d.uploadedByUserId === null;

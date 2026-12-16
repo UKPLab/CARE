@@ -1,19 +1,22 @@
 <template>
   <FormElement v-if="'nodes' in currentData" ref="formElement" :data-table="dataTable" :options="options">
     <template #element>
-      <div class="card border-1 text-start rounded-0 w-100">
+      <div class="card text-start w-100">
         <GraphToolbar
-          :editable="editable" :selected-nodes="selectedNodes"
-          :activate-edit-node="activateEditNode" :activate-add-node="activateAddNode"
-          :activate-remove-node="activateRemoveNode" :activate-paste-node="Boolean(activatePasteNode)"
+          :editable="editable"
+          :activate-edit-node="activateEditNode"
+          :activate-add-node="activateAddNode"
+          :activate-remove-node="activateRemoveNode"
+          :activate-paste-node="Boolean(activatePasteNode)"
           @inspect="inspectNode(selectedNodes[0])"
           @copy="copyNode(selectedNodes[0])"
           @add-before="addNodePrevious(selectedNodes[0])"
           @add-after="addNodeAfter(selectedNodes[0])"
           @remove="removeNode(selectedNodes[0])"
           @edit="editNode(selectedNodes[0])"
-          @paste-before="pasteNodeBefore(selectedNodes[0])"
-          @paste-after="pasteNodeAfter(selectedNodes[0])" />
+          @paste-before="$emit('add:nodePrevious', selectedNodes[0], copiedNodeData)"
+          @paste-after="$emit('add:nodeAfter', selectedNodes[0], copiedNodeData)"
+        />
         <div class="card-body">
           <v-network-graph
             ref="graph"
@@ -38,6 +41,7 @@
 import FormElement from "@/basic/form/Element.vue"
 import { VNetworkGraph } from "v-network-graph";
 import * as vNG from "v-network-graph";
+import GraphToolbar from "@/basic/graph/GraphToolbar.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import dagre from "dagre";
 import deepEqual from "deep-equal";
@@ -51,10 +55,8 @@ const nodeSize = 40;
  * Currently only supports linear directed graphs
  *
  * @author: Dennis Zyska, Karim Ouf
- *
+ * 
  */
-import GraphToolbar from './GraphToolbar.vue';
-
 export default {
   name: "FormGraph",
   components: {
@@ -168,7 +170,6 @@ export default {
       },
       deep: true
     },
-
   },
   mounted() {
     this.setCurrentData(this.modelValue);
@@ -189,7 +190,7 @@ export default {
       }
       if (!('nodes' in modelValue['layouts'])) {
         modelValue['layouts']['nodes'] = {};
-      }
+      }   
       this.currentData = modelValue;
     },
     /**
@@ -200,6 +201,7 @@ export default {
       // if (Object.keys(this.currentData['nodes']).length <= 1 || Object.keys(this.currentData['edges']).length === 0) {
       //   return
       // }
+
 
       // convert graph
       // ref: https://github.com/dagrejs/dagre/wiki
@@ -262,12 +264,6 @@ export default {
     copyNode(id) {
       this.$emit("copy:node", id);
     },
-    pasteNodeBefore(id) {
-      this.$emit("add:nodePrevious", id, this.copiedNodeData);
-    },
-    pasteNodeAfter(id) {
-      this.$emit("add:nodeAfter", id, this.copiedNodeData);
-    },
     deleteSubNodes(nodeId) {
       const node = Number(nodeId)
       Object.entries(this.currentData['edges']).forEach(([edgeId, edge]) => {
@@ -297,7 +293,7 @@ export default {
           if (res) {
             this.deleteSubNodes(nodeId);
             this.selectedNodes = [];
-            this.updateLayout("LR");
+            this.updateLayout("LR");  
           }
           this.mainModal?.show();
         }
@@ -320,10 +316,4 @@ export default {
   width: 100%;
   height: 300px;
 }
-
-.rotate-180 {
-  transform: scale(-1, -1);
-
-}
-
 </style>

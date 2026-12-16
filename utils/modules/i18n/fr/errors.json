@@ -282,6 +282,7 @@
         "duplicatePlaceholderOptions": "Ce modèle contient des options en double sur une variable : {tokens}. Chaque nom d'option (par ex. wordRange) ne peut apparaître qu'une fois par variable."
     },
     "settings": {
+        "footerLinksInvalid": "Liens du pied de page : chaque lien doit avoir une adresse http(s) ou mailto et une icône, 5 liens au maximum, et une icône importée doit faire moins de 50 Ko.",
         "errorLoading": "Erreur lors du chargement des paramètres",
         "errorSaving": "Erreur lors de l'enregistrement des paramètres",
         "failedToImport": "Impossible d'importer les paramètres",
@@ -364,7 +365,8 @@
     },
     "page": {
         "notFoundTitle": "404 : page introuvable",
-        "notFoundMessage": "La page que vous recherchez n'existe pas."
+        "notFoundMessage": "La page que vous recherchez n'existe pas.",
+        "goToDashboard": "Aller au tableau de bord"
     },
     "download": {
         "abortedTitle": "Téléchargement interrompu",

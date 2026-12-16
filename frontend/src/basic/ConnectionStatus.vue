@@ -1,5 +1,5 @@
 <template>
-  <div v-if="disconnected" class="modal-backdrop fade show" style="opacity: 0.75">
+  <div v-if="disconnected" class="modal-backdrop fade show opacity-75">
     <Loader
 text-class="text-light" class="text disconnect-error" :loading="true"
             :size="5" :text="$t('errors.connectionError')" />

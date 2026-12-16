@@ -26,6 +26,33 @@
       "description": "Fréquence, en minutes, à laquelle le service de la file des déclencheurs recherche des tâches en attente. Les nouvelles tâches démarrent quand même immédiatement lorsqu'un événement se produit. Nécessite un redémarrage du serveur."
     }
   },
+  "footerLinks": {
+    "preview": "Aperçu",
+    "chooseIcon": "Choisir une icône",
+    "titlePlaceholder": "Titre (info-bulle)",
+    "url": "Adresse",
+    "urlPlaceholder": "https://…",
+    "remove": "Supprimer le lien",
+    "add": "Ajouter un lien ({count}/{max})",
+    "resetHint": "Revenir aux liens CARE par défaut",
+    "searchIcons": "Rechercher des icônes, p. ex. mail, youtube",
+    "moreIcons": "{shown} icônes sur {total}, recherchez pour en trouver d'autres",
+    "tabUpload": "Importer",
+    "uploadHint": "Jusqu'à {size} Ko. Une image carrée convient le mieux.",
+    "uploadWrongType": "Veuillez choisir une image PNG, JPEG, WebP ou SVG.",
+    "uploadTooLarge": "L'image dépasse {size} Ko.",
+    "uploadFailed": "L'image n'a pas pu être lue.",
+    "errors": {
+      "url": "Saisissez une adresse commençant par https://, http:// ou mailto:.",
+      "icon": "Choisissez une icône.",
+      "title": "Le titre est trop long."
+    },
+    "tabStandard": "Standard",
+    "tabMine": "Mes icônes",
+    "noCustomIcons": "Aucune icône importée pour l'instant. Importez-en une dans l'onglet Importer.",
+    "removeIcon": "Retirer de mes icônes",
+    "libraryFull": "Mes icônes est plein ({max}). Retirez d'abord une icône inutilisée."
+  },
   "problemReport": {
     "group": "Signalements de problème",
     "form": "Formulaire de signalement",

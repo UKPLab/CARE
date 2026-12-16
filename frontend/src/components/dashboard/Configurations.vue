@@ -1,6 +1,7 @@
 <template>
   <DashboardListPage
       :title="$t('basic.configuration.filesTitle')"
+      :empty-action="emptyAction"
       :columns="columns"
       :data="configurationsTable"
       :buttons="buttons"
@@ -8,26 +9,7 @@
       @action="action"
   >
     <template #headerActions>
-      <div class="btn-group gap-2">
-        <BasicButton
-            class="btn-secondary btn-sm"
-            :text="$t('basic.configuration.uploadButton')"
-            :title="$t('basic.configuration.uploadTooltip')"
-            icon="upload"
-            @click="$refs.importFormatModal.open('configuration', null, {
-              socket:{
-                name: 'configurationAdd',
-              }
-            })"
-        />
-        <BasicButton
-            class="btn-secondary btn-sm"
-            :text="$t('common.exportAll')"
-            :title="$t('modals.importExport.wiring.configuration.exportAllTooltip')"
-            icon="download"
-            @click="$refs.exportFormatModal.open(null, 'configuration')"
-        />
-      </div>
+      <HeaderActions :actions="headerActions" />
     </template>
   </DashboardListPage>
 
@@ -53,12 +35,12 @@
 </template>
 
 <script>
-import BasicButton from "@/basic/Button.vue";
 import ExportFormatModal from "@/basic/modal/ExportFormatModal.vue";
 import ImportFormatModal from "@/basic/modal/ImportFormatModal.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import Modal from "@/basic/Modal.vue";
 import DashboardListPage from "@/basic/dashboard/ListPage.vue";
+import HeaderActions from "@/basic/dashboard/HeaderActions.vue";
 import { withSearch } from "@/basic/dashboard/constants.js";
 import ConfigurationEditModal from "./configurations/ConfigurationEditModal.vue";
 import { dashboardRowAction, confirmSoftDelete } from "@/basic/dashboard/actions.js";
@@ -74,7 +56,7 @@ export default {
   subscribeTable: ["configuration"],
   components: {
     DashboardListPage,
-    BasicButton,
+    HeaderActions,
     ExportFormatModal,
     ImportFormatModal,
     ConfirmModal,
@@ -89,6 +71,21 @@ export default {
     };
   },
   computed: {
+    /** Header buttons; collapse into "..." when the header is too narrow. */
+    headerActions() {
+      return [
+        {key: "upload", text: this.$t('basic.configuration.uploadButton'), title: this.$t('basic.configuration.uploadTooltip'), icon: "upload", onClick: () => this.$refs.importFormatModal.open('configuration', null, { socket: { name: 'configurationAdd' } })},
+        {key: "exportAll", text: this.$t('common.exportAll'), title: this.$t('modals.importExport.wiring.configuration.exportAllTooltip'), icon: "download", onClick: () => this.$refs.exportFormatModal.open(null, 'configuration')},
+      ];
+    },
+    /** Same as the header create button; offered while the table is empty. */
+    emptyAction() {
+      return {
+        label: this.$t('basic.configuration.uploadButton'),
+        icon: "upload",
+        handler: () => this.$refs.importFormatModal.open('configuration', null, { socket: { name: 'configurationAdd' } }),
+      };
+    },
     columns() {
       return [
         {name: this.$t('common.name'), key: "name", sortable: true},
@@ -192,8 +189,8 @@ export default {
 }
 
 .json-content {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  border: 1px solid var(--bs-border-color, #dee2e6);
+  background-color: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color);
   border-radius: 0.375rem;
   padding: 1rem;
   margin: 0;
@@ -202,6 +199,6 @@ export default {
   line-height: 1.5;
   white-space: pre-wrap;
   word-wrap: break-word;
-  color: var(--bs-body-color, #212529);
+  color: var(--bs-body-color);
 }
 </style>

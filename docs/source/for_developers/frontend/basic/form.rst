@@ -303,13 +303,15 @@ The following types are available:
 
 .. _form-type-datetime:
 
-`Datetime`: No specific options.
+`Datetime`: a date field, with an optional time. The popup is the calendar panel (``CalendarPanel.vue``).
 
 -----
 
 .. _form-type-select:
 
 `Select`: There are two ways to define the options of a select field, either by passing an object or use data from a autotable in (:doc:`../vuex_store`).
+
+The option list, the filter dropdown (``FilterDropdown.vue``) and the popup of every native ``<select>`` (see :doc:`../plugins`) share their keyboard handling and positioning in ``basic/form/listbox.js``; change that file to change how all of them behave.
 
 Passing an object:
 
@@ -473,7 +475,9 @@ Only Select and Text fields are supported.
 
 .. _form-type-file:
 
-`File`: The ``file`` field type allows uploading a file using a standard file input.
+`File`: The ``file`` field type allows uploading a file through the shared drop area ``basic/form/FileDropzone.vue``
+(drag a file onto it or click to choose one). The import dialogs use the same drop area, so use it for any
+new file picker too: props ``accept``, ``hint``, ``fileName`` and ``disabled``, and a ``change`` event with the chosen file.
 It is typically used for attaching documents such as PDFs or Delta files in forms.
 The field stores the uploaded `File` object, which is then passed to the backend via socket communication.
 

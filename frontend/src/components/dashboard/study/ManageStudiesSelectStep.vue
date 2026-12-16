@@ -1,43 +1,30 @@
 <template>
-  <div>
-    <div class="filters-container mb-3">
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <label for="workflowSelect" class="mb-0 fw-bold">{{ $t('dashboard.study.filterWorkflows') }}</label>
-        <select
-          id="workflowSelect"
-          :value="workflowFilter"
-          class="form-select form-select-sm"
-          style="width: auto;"
-          @change="$emit('update:workflowFilter', $event.target.value)"
-        >
-          <option value="all">{{ $t('dashboard.sessionOverview.allWorkflows') }}</option>
-          <option
-            v-for="workflow in workflowOptions"
-            :key="workflow.value"
-            :value="workflow.value.toString()"
-          >
-            {{ workflow.name }}
-          </option>
-        </select>
-      </div>
-    </div>
-    <BackendTable
-      ref="studyTable"
-      table="study"
-      :columns="columns"
-      :query-filter="studyQueryFilter"
-      :query-filter-schema="studyFilterSchema"
-      :query-search-columns="studySearchColumns"
-      :enrich-row="(row) => enrichStudyRow(row)"
-      :options="tableOptions"
-      :max-table-height="'50vh'"
-      @selection-change="onSelectionChange"
+  <div class="filters-container mb-3">
+    <BasicFilterDropdown
+      :model-value="workflowFilter"
+      :label="$t('dashboard.study.filterWorkflows')"
+      icon="diagram-3"
+      :options="workflowFilterOptions"
+      @update:model-value="$emit('update:workflowFilter', $event)"
     />
   </div>
+  <BackendTable
+    ref="studyTable"
+    table="study"
+    :columns="columns"
+    :query-filter="studyQueryFilter"
+    :query-filter-schema="studyFilterSchema"
+    :query-search-columns="studySearchColumns"
+    :enrich-row="(row) => enrichStudyRow(row)"
+    :options="tableOptions"
+    :max-table-height="'50vh'"
+    @selection-change="onSelectionChange"
+  />
 </template>
 
 <script>
 import BackendTable from "@/basic/BackendTable.vue";
+import BasicFilterDropdown from "@/basic/FilterDropdown.vue";
 import { resolveApiMessage } from "@/assets/utils";
 import {NUMERIC_OPERATORS} from "@/basic/table/searchTokens.js";
 import {
@@ -60,7 +47,7 @@ import {
  */
 export default {
   name: "ManageStudiesSelectStep",
-  components: { BackendTable },
+  components: { BackendTable, BasicFilterDropdown },
   props: {
     /** bulkClose, bulkOpen or bulkDelete */
     mode: {
@@ -149,7 +136,9 @@ export default {
       return columns;
     },
     workflowOptions() {
-      return this.workflowIds
+      // The chosen workflow keeps its name while the list is loading again after "Previous"
+      const chosen = this.workflowFilter === "all" ? [] : [Number(this.workflowFilter)];
+      return [...new Set([...this.workflowIds, ...chosen])]
         .map((id) => {
           const wf = this.$store.getters["table/workflow/get"](id);
           return {
@@ -158,6 +147,13 @@ export default {
           };
         })
         .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    /** Options for the workflow filter dropdown; values stay strings like the old <select>. */
+    workflowFilterOptions() {
+      return [
+        { value: "all", label: this.$t("dashboard.sessionOverview.allWorkflows") },
+        ...this.workflowOptions.map((wf) => ({ value: wf.value.toString(), label: wf.name })),
+      ];
     },
     columns() {
       return [
@@ -237,9 +233,13 @@ export default {
 
 <style scoped>
 .filters-container {
-  padding: 1rem;
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  border-radius: 0.25rem;
-  border-left: 3px solid var(--bs-secondary-color, #6c757d);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem 1.5rem;
+  padding: .625rem .875rem;
+  background-color: var(--bs-tertiary-bg);
+  border: 1px solid var(--bs-border-color-translucent);
+  border-radius: var(--care-radius-lg);
 }
 </style>

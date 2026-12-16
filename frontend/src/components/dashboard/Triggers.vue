@@ -1,6 +1,7 @@
 <template>
   <DashboardListPage
     :title="$t('triggers.dashboard.title')"
+    :empty-action="emptyAction"
     :columns="columns"
     :data="triggers"
     :buttons="buttons"
@@ -42,6 +43,14 @@ export default {
     TriggerViewModal,
   },
   computed: {
+    /** Same as the header create button; offered while the table is empty. */
+    emptyAction() {
+      return {
+        label: this.$t('triggers.dashboard.create'),
+        icon: "plus-lg",
+        handler: () => this.openCreate(),
+      };
+    },
     columns() {
       return [
         { name: this.$t("triggers.common.name"), key: "name" },

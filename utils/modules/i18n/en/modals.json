@@ -50,8 +50,6 @@
         },
         "import": {
             "defaultTitle": "Import",
-            "selectFile": "Select file ({extensions}):",
-            "selectedFile": "Selected: {file}",
             "selectItemsPrefix": "Select which items to import from",
             "confirmQuestion": "Are you sure you want to import the following {table}?",
             "genericItems": "items",

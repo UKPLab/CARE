@@ -48,3 +48,5 @@ export default {
   },
 };
 </script>
+
+<style scoped src="./table.css"></style>

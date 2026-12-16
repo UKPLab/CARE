@@ -7,14 +7,9 @@
     >
       <LoadIcon
         v-if="column.sortable"
-        :class="{
-          'bg-success': sortColumn === column.key,
-          'bg-opacity-50': sortColumn === column.key,
-          'bg-opacity-10': sortColumn !== column.key,
-          'bg-black': sortColumn !== column.key,
-        }"
+        :class="sortColumn === column.key ? 'table-sort-icon--active' : 'table-sort-icon--idle'"
         :icon-name="sortColumn === column.key ? sortIcon : 'sort-down'"
-        class="me-1"
+        class="table-sort-icon me-1"
         style="cursor: pointer"
         @click="$emit('sort', 'sortKey' in column ? column.sortKey : column.key)"
       />
@@ -163,9 +158,61 @@ export default {
 </script>
 
 <style scoped>
+/* Sort control. Idle: a soft chip tinted from the text colour, readable in both
+   themes without competing with the sorted column. Hovering the header hints that
+   it is clickable; hovering the icon brightens it fully. The icon is a child
+   component, hence :deep() from the <th> root. */
+th :deep(.table-sort-icon) {
+  border-radius: 3px;
+  transition: color var(--care-dur-fast) var(--care-ease), background-color var(--care-dur-fast) var(--care-ease);
+}
+
+th :deep(.table-sort-icon--idle) {
+  color: var(--bs-secondary-color);
+  background-color: color-mix(in srgb, var(--bs-body-color) 8%, transparent);
+}
+
+[data-bs-theme="dark"] th :deep(.table-sort-icon--idle) {
+  background-color: color-mix(in srgb, var(--bs-body-color) 10%, transparent);
+}
+
+th:hover :deep(.table-sort-icon--idle) {
+  color: var(--bs-emphasis-color);
+  background-color: color-mix(in srgb, var(--bs-body-color) 14%, transparent);
+}
+
+th :deep(.table-sort-icon--idle:hover) {
+  background-color: color-mix(in srgb, var(--bs-body-color) 20%, transparent);
+}
+
+/* Sorted column: the theme's primary colour (blue in light, the accent in dark),
+   the same as other active controls, instead of Bootstrap's green. */
+th :deep(.table-sort-icon--active) {
+  color: var(--care-primary);
+  background-color: color-mix(in srgb, var(--care-primary) 18%, transparent);
+}
+
+[data-bs-theme="dark"] th :deep(.table-sort-icon--active) {
+  background-color: color-mix(in srgb, var(--care-primary) 28%, transparent);
+}
+
+th :deep(.table-sort-icon--active:hover) {
+  background-color: color-mix(in srgb, var(--care-primary) 26%, transparent);
+}
+
+[data-bs-theme="dark"] th :deep(.table-sort-icon--active:hover) {
+  background-color: color-mix(in srgb, var(--care-primary) 36%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  th :deep(.table-sort-icon) {
+    transition: none;
+  }
+}
+
 .table-wrapper thead th:has(.dropdown-menu.show) {
   z-index: 5 !important;
-  background: var(--bs-body-bg, #fff);
+  background: var(--bs-body-bg);
 }
 
 .table-wrapper thead th .dropdown-menu {

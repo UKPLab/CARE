@@ -184,10 +184,10 @@ commitRaw(refocusDraft = false) {
 <style scoped>
 .token-chip {
   margin-inline-end: var(--token-chip-gap);
-  background-color: var(--bs-secondary-bg, #e9ecef);
-  border: 1px solid var(--bs-border-color, #dee2e6);
-  color: var(--bs-body-color, #212529);
-  font-weight: 400;
+  font-weight: 500;
+  color: var(--care-primary);
+  background-color: color-mix(in srgb, var(--care-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--care-primary) 25%, transparent);
   cursor: pointer;
 }
 </style>

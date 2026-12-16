@@ -30,10 +30,10 @@ rawWidth() {
   margin-inline-end: var(--token-chip-gap);
   min-width: 3ch;
   padding: 0 0.25rem;
-  border: 1px solid var(--bs-primary, #0d6efd);
+  border: 1px solid var(--care-primary);
   border-radius: 0.25rem;
   background: transparent;
-  font-family: var(--bs-font-monospace, monospace);
+  font-family: var(--bs-font-monospace);
   outline: none;
 }
 </style>

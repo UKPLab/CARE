@@ -11,7 +11,7 @@
     :current-page="controller.currentPage"
     :items-per-page="controller.isInfiniteMode ? 0 : controller.limit"
     :items-per-page-list="controller.itemsPerPageList"
-    :allow-all="true"
+    :allow-all="!controller.showCards"
     :show-page-numbers="false"
     :window-first="controller.windowFirstVisible"
     :window-last="controller.windowLastVisible"
