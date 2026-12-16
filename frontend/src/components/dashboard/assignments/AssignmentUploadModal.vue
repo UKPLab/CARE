@@ -83,7 +83,7 @@ import { resolveApiMessage } from "@/assets/utils";
 export default {
   name: "AssignmentUploadModal",
   components: { BasicForm, SubmissionUserPicker, StepperModal, ConfirmModal },
-  subscribeTable: ["user", "assignment", "configuration"],
+  subscribeTable: ["configuration"],
   data() {
     return {
       selectedUser: [],
@@ -218,7 +218,11 @@ export default {
     },
   },
   methods: {
-    open(assignmentId = null, submission = null) {
+    async open(assignmentId = null, submission = null) {
+      if (assignmentId) {
+        // Only the assignment being uploaded to; its validator is preselected below.
+        await this.$subscribeAppDataByIds("assignment", [assignmentId]);
+      }
       const isReplacement = submission !== null;
 
       this.files = null;
@@ -240,8 +244,8 @@ export default {
 
       if (this.canUploadForOthers && isReplacement) {
         // Replacing an existing submission — user is already known, skip selection step.
-        const user = this.$store.getters["table/user/get"](submission.userId);
-        this.selectedUser = user ? [user] : [{ id: submission.userId }];
+        // Only the id is sent with the upload.
+        this.selectedUser = [{ id: submission.userId }];
         this.userPreselected = true;
       } else if (this.canUploadForOthers) {
         // New upload by an admin — user must be selected in step 2.
@@ -249,8 +253,7 @@ export default {
         this.userPreselected = false;
       } else {
         // Regular user — always uploading for themselves.
-        const currentUser = this.$store.getters["table/user/get"](this.currentUserId);
-        this.selectedUser = currentUser ? [currentUser] : [{ id: this.currentUserId }];
+        this.selectedUser = [{ id: this.currentUserId }];
         this.userPreselected = false;
       }
 

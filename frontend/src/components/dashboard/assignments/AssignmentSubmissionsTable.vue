@@ -1,8 +1,14 @@
 <template>
   <div>
-    <BasicTable
+    <BackendTable
+      v-if="assignmentId"
+      ref="submissionsTable"
+      table="submission"
       :columns="columns"
-      :data="tableRows"
+      :query-filter="queryFilter"
+      :query-filter-schema="filterSchema"
+      :query-search-columns="searchColumns"
+      :enrich-row="enrichRow"
       :options="tableOptions"
       :buttons="tableButtons"
       @action="handleAction"
@@ -13,11 +19,12 @@
 </template>
 
 <script>
-import BasicTable from "@/basic/Table.vue";
+import BackendTable from "@/basic/BackendTable.vue";
 import AssignmentUploadModal from "@/components/dashboard/assignments/AssignmentUploadModal.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import { dashboardRowAction } from "@/basic/dashboard/actions.js";
-import { withSearch } from "@/basic/dashboard/constants.js";
+import { DEFAULT_DASHBOARD_TABLE_OPTIONS } from "@/basic/dashboard/constants.js";
+import { NUMERIC_OPERATORS } from "@/basic/table/searchTokens.js";
 import { resolveApiMessage } from "@/assets/utils";
 import { isAssignmentPastDeadline } from "@/assets/assignmentDeadline.js";
 import JSZip from "jszip";
@@ -26,23 +33,19 @@ import FileSaver from "file-saver";
 /**
  * Table displaying submissions for a specific assignment.
  *
- * Can be used standalone via the assignmentId prop or with pre-fetched rows.
- * Shows submission metadata (name, creation date, last update) and
- * provides actions to download, replace, or delete individual submissions.
- * Supports bulk download as a ZIP archive.
+ * Server-paged (queryTable on submission, filtered by assignmentId): the submissions, users and
+ * documents are no longer loaded into Vuex. The server sends, per row, how often its documents are
+ * used in studies (studyUsageCount) and the submitter's name when the viewer may see it; the read
+ * rights decide which submissions are listed, as before (all with viewAll, else the own ones).
+ * The documents of a submission are only loaded when it is downloaded.
+ * Provides actions to download, replace, or delete individual submissions.
  *
  * @author Karim Ouf
  */
 export default {
   name: "AssignmentSubmissionsTable",
-  components: { BasicTable, AssignmentUploadModal, ConfirmModal },
-  subscribeTable: ["submission", "user", "document", "assignment"],
+  components: { BackendTable, AssignmentUploadModal, ConfirmModal },
   props: {
-    rows: {
-      type: Array,
-      required: false,
-      default: () => [],
-    },
     assignmentId: {
       type: Number,
       required: false,
@@ -51,17 +54,40 @@ export default {
   },
   data() {
     return {
-      tableOptions: withSearch(),
+      // Mutable: BackendTable writes pagination.total.
+      tableOptions: {
+        ...DEFAULT_DASHBOARD_TABLE_OPTIONS,
+        pagination: {
+          serverSide: true,
+          itemsPerPage: DEFAULT_DASHBOARD_TABLE_OPTIONS.pagination,
+          total: 0,
+        },
+        search: true,
+        sort: { column: "createdAt", order: "DESC" },
+      },
     };
   },
   computed: {
     columns() {
       return [
-        { name: this.$t("submission.dashboard.columns.id"), key: "id" },
-        { name: this.$t("assignments.dashboard.submissionsTable.columns.name"), key: "name" },
-        { name: this.$t("submission.dashboard.columns.createdAt"), key: "createdAt", type: "datetime" },
-        { name: this.$t("assignments.dashboard.submissionsTable.columns.updatedAt"), key: "updatedAt", type: "datetime" },
+        { name: this.$t("submission.dashboard.columns.id"), key: "id", sortable: true },
+        { name: this.$t("assignments.dashboard.submissionsTable.columns.name"), key: "name", sortable: true },
+        { name: this.$t("submission.dashboard.columns.createdAt"), key: "createdAt", type: "datetime", sortable: true },
+        { name: this.$t("assignments.dashboard.submissionsTable.columns.updatedAt"), key: "updatedAt", type: "datetime", sortable: true },
       ];
+    },
+    queryFilter() {
+      return [{ key: "assignmentId", value: this.assignmentId }];
+    },
+    filterSchema() {
+      return {
+        id: { label: this.$t("submission.dashboard.columns.id"), type: "numeric", operators: NUMERIC_OPERATORS },
+        createdAt: { label: this.$t("submission.dashboard.columns.createdAt"), type: "date" },
+        updatedAt: { label: this.$t("assignments.dashboard.submissionsTable.columns.updatedAt"), type: "date" },
+      };
+    },
+    searchColumns() {
+      return ["id", "name"];
     },
     hasAdminRights() {
       return this.$store.getters["auth/isAdmin"] || this.$store.getters["auth/checkRight"]("frontend.dashboard.assignments.viewAll");
@@ -84,47 +110,10 @@ export default {
       }
       return this.$store.getters["table/assignment/get"](this.assignmentId);
     },
-    tableRows() {
-      if (!this.assignmentId) {
-        return this.rows;
-      }
-
-      const submissions = this.$store.getters["table/submission/getFiltered"](
-        (submission) => submission.assignmentId === this.assignmentId && !submission.deleted
-      ) || [];
-      
-      return submissions
-        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-        .map((submission) => {
-          const user = this.$store.getters["table/user/get"](submission.userId);
-          const submissionDocuments = this.$store.getters["table/document/getFiltered"](
-            (document) => document.submissionId === submission.id && !document.deleted
-          ) || [];
-        
-          const studyUsageCount = submissionDocuments
-            .reduce((total, document) => total + Number(document.studyUsageCount || 0), 0);
-          const isStudyLocked = studyUsageCount > 0;
-          const isOpen = this.assignment.closed === null && !isAssignmentPastDeadline(this.assignment);
-          const canReplaceDelete = ((submission.userId === this.currentUserId && this.assignment.allowReUpload) || this.canReplaceDeleteSubmissions && !isStudyLocked) && isOpen;
-
-          return {
-            id: submission.id,
-            userId: submission.userId,
-            assignmentId: this.assignmentId,
-            canDownload: this.hasAdminRights || (submission.userId === this.currentUserId),
-            canReplaceDelete: canReplaceDelete,
-            // Admins may also replace (not delete) after the assignment is closed or past its deadline.
-            canReplace: canReplaceDelete || (this.isAdmin && !isStudyLocked),
-            isStudyLocked,
-            studyUsageCount,
-            name: submission.name || "-",
-            userName: user?.userName || this.authUser?.userName || "unknown",
-            group: submission.group ?? "-",
-            description: submission.description || "",
-            createdAt: submission.createdAt,
-            updatedAt: submission.updatedAt,
-          };
-        });
+    /** What the row rights depend on: a change re-enriches the rows in view. */
+    assignmentStateKey() {
+      const assignment = this.assignment;
+      return assignment ? [assignment.closed, assignment.end, assignment.allowReUpload].join("|") : "";
     },
     tableButtons() {
       return [
@@ -149,7 +138,50 @@ export default {
       ];
     },
   },
+  watch: {
+    /** Only this table's assignment, not the whole table (its rules drive the row buttons). */
+    assignmentId: {
+      handler(id) {
+        if (id) this.$subscribeAppDataByIds("assignment", [id]);
+      },
+      immediate: true,
+    },
+    // Also when the assignment arrives after the first page: rows enriched without it get fresh buttons.
+    assignmentStateKey(next, previous) {
+      if (next !== previous) {
+        this.$refs.submissionsTable?.refetchCurrentWindow?.();
+      }
+    },
+  },
   methods: {
+    /**
+     * Row rights, the same rules as before; the server row already carries studyUsageCount.
+     * @param {Object} submission queryTable row
+     * @returns {Object}
+     */
+    enrichRow(submission) {
+      const assignment = this.assignment || {};
+      const studyUsageCount = Number(submission.studyUsageCount || 0);
+      const isStudyLocked = studyUsageCount > 0;
+      const isOpen = assignment.closed === null && !isAssignmentPastDeadline(assignment);
+      const canReplaceDelete = ((submission.userId === this.currentUserId && assignment.allowReUpload) || this.canReplaceDeleteSubmissions && !isStudyLocked) && isOpen;
+      const ownName = submission.userId === this.currentUserId ? this.authUser?.userName : null;
+
+      return {
+        ...submission,
+        assignmentId: this.assignmentId,
+        canDownload: this.hasAdminRights || (submission.userId === this.currentUserId),
+        canReplaceDelete: canReplaceDelete,
+        // Admins may also replace (not delete) after the assignment is closed or past its deadline.
+        canReplace: canReplaceDelete || (this.isAdmin && !isStudyLocked),
+        isStudyLocked,
+        studyUsageCount,
+        name: submission.name || "-",
+        userName: submission.userName || ownName || "unknown",
+        group: submission.group ?? "-",
+        description: submission.description || "",
+      };
+    },
     handleAction(data) {
       switch (data.action) {
         case "downloadSubmission":
@@ -165,6 +197,8 @@ export default {
     },
     async downloadSubmission(submission) {
       try {
+        // Only now: the documents of this one submission, not the whole document table.
+        await this.$subscribeAppDataByIds("document", [submission.id], "submissionId");
         const docs = this.$store.getters["table/document/getFiltered"](
           (d) => d.submissionId === submission.id && !d.deleted
         ) || [];

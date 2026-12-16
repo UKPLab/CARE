@@ -21,6 +21,25 @@ module.exports = (sequelize, DataTypes) => {
 			},
 		];
 
+		/**
+		 * The Assignments dashboard shows each assignment's shares ("Assigned to", built by the
+		 * server). When shares change, their assignments are re-sent so an open table updates,
+		 * as the Vuex share table did.
+		 * @param {Object[]} rows changed share rows
+		 * @returns {Array<{table: string, rows: Object[], operation: string}>}
+		 */
+		static getCompanionBroadcasts(rows) {
+			const assignmentIds = [...new Set(rows.map((row) => row.assignmentId).filter((id) => id != null))];
+			if (!assignmentIds.length) {
+				return [];
+			}
+			return [{
+				table: "assignment",
+				rows: assignmentIds.map((id) => ({id})),
+				operation: "update",
+			}];
+		}
+
 		static associate(models) {
 			AssignmentShare.belongsTo(models["assignment"], {
 				foreignKey: "assignmentId",

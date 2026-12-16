@@ -69,7 +69,10 @@ import { resolveApiMessage } from "@/assets/utils.js";
 export default {
   name: "ImportModal",
   components: { MoodleOptions, BasicTable, ImportResultSummary, StepperModal },
-  subscribeTable: [{ table: "user", filter: [{ type: "not", key: "extId", value: null }] }, {table: 'project'}, "assignment_share", "user_role_matching"],
+  // Users are not subscribed as a whole: only those whose extId is among the Moodle submissions,
+  // once these are fetched (getMoodleSubmissions).
+  // Shares: only those of the assignment being imported into, loaded in open().
+  subscribeTable: [{table: 'project'}],
   data() {
     return {
       moodleOptions: {},
@@ -200,6 +203,9 @@ export default {
   },
   methods: {
     open(assignmentId = null) {
+      if (assignmentId) {
+        this.$subscribeAppDataByIds("assignment_share", [assignmentId], "assignmentId");
+      }
       this.assignmentId = assignmentId;
       this.reset();
       this.$refs.importStepper.open();
@@ -224,11 +230,14 @@ export default {
     getMoodleSubmissions() {
       if (!this.$refs.moodleOptionsForm?.validate()) return;
       this.$refs.importStepper.setWaiting(true);
-      this.$socket.emit("documentGetMoodleSubmissions", { options: this.moodleOptions }, (res) => {
-        this.$refs.importStepper.setWaiting(false);
+      this.$socket.emit("documentGetMoodleSubmissions", { options: this.moodleOptions }, async (res) => {
         if (res.success) {
+          const extIds = (res["data"] || []).map((submission) => submission.userid);
+          await this.$subscribeAppDataByIds("user", extIds, "extId");
+          this.$refs.importStepper.setWaiting(false);
           this.downloadedSubmissions = res["data"];
         } else {
+          this.$refs.importStepper.setWaiting(false);
           this.$refs.importStepper.reset();
           this.eventBus.emit("toast", {
             title: this.$t('dashboard.importModal.failedGetSubmissions'),

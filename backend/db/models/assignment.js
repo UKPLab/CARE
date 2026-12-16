@@ -1,7 +1,9 @@
 'use strict';
 const MetaModel = require("../MetaModel.js");
-const { Op } = require("sequelize");
+const { Op, literal } = require("sequelize");
 const TranslatableError = require("../../utils/TranslatableError");
+const { positiveInt } = require("../../utils/helper/positiveInt.js");
+const { NUMERIC_OPERATORS } = require("../../utils/helper/queryTableColumnFilters.js");
 const { assertStartBeforeEnd } = require("../../utils/helper/assertStartBeforeEnd.js");
 
 module.exports = (sequelize, DataTypes) => {
@@ -155,6 +157,194 @@ module.exports = (sequelize, DataTypes) => {
 					{ userId },
 					{ disable: { [Op.not]: true } },
 				],
+			};
+		}
+
+		/**
+		 * User name columns the viewer may read: the same rights as the user table's accessMap,
+		 * so the "Assigned to" cell shows what the user rows in Vuex used to show.
+		 * @param {Object} [ctx]
+		 * @param {function(string): Promise<boolean>} [ctx.hasAccess]
+		 * @returns {Promise<{userName: boolean, fullName: boolean}>}
+		 */
+		static async shareNameRights(ctx = {}) {
+			const hasAccess = typeof ctx.hasAccess === "function" ? ctx.hasAccess : async () => false;
+			return {
+				userName: await hasAccess("frontend.dashboard.studies.view.userPublicInfo"),
+				fullName: await hasAccess("frontend.dashboard.studies.view.userPrivateInfo"),
+			};
+		}
+
+		/**
+		 * The live shares of the row's assignment, oldest first, as JSON:
+		 * `[{roleName, userId, userName, firstName, lastName}]`. The client builds the
+		 * "Assigned to" text from it as before. User entries need a user read right: without one
+		 * the user row was not readable, so the share was not shown.
+		 * @param {{userName: boolean, fullName: boolean}} rights from shareNameRights
+		 * @returns {string} SQL expression on "assignment"
+		 */
+		static sharesSql(rights) {
+			const readUsers = rights.userName || rights.fullName;
+			const userColumn = (column, allowed) => (allowed ? `"u"."${column}"` : "NULL");
+			return "(SELECT COALESCE(json_agg(json_build_object("
+				+ `'roleName', "r"."name", 'userId', "u"."id",`
+				+ ` 'userName', ${userColumn("userName", rights.userName)},`
+				+ ` 'firstName', ${userColumn("firstName", rights.fullName)},`
+				+ ` 'lastName', ${userColumn("lastName", rights.fullName)}`
+				+ `) ORDER BY "s"."id"), '[]'::json)`
+				+ ' FROM "assignment_share" AS "s"'
+				+ ' LEFT JOIN "user_role" AS "r" ON "r"."id" = "s"."roleId" AND "r"."deleted" = false'
+				+ ` LEFT JOIN "user" AS "u" ON "u"."id" = "s"."userId" AND "u"."deleted" = false AND ${readUsers}`
+				+ ' WHERE "s"."assignmentId" = "assignment"."id" AND "s"."deleted" = false)';
+		}
+
+		/**
+		 * The "Assigned to" text the dashboard shows, comma-separated, for the list chip:
+		 * per live share the role name, else the user name the viewer may read. Users without
+		 * a readable name are left out (the client shows a "User #id" label for them).
+		 * @param {{userName: boolean, fullName: boolean}} rights from shareNameRights
+		 * @returns {string} SQL expression on "assignment"
+		 */
+		static assignedNamesSql(rights) {
+			const label = [`NULLIF("r"."name", '')`];
+			if (rights.userName) label.push(`NULLIF("u"."userName", '')`);
+			if (rights.fullName) {
+				label.push(`NULLIF(TRIM(COALESCE("u"."firstName", '') || ' ' || COALESCE("u"."lastName", '')), '')`);
+			}
+			return `(SELECT COALESCE(string_agg(COALESCE(${label.join(", ")}), ', ' ORDER BY "s"."id"), '')`
+				+ ' FROM "assignment_share" AS "s"'
+				+ ' LEFT JOIN "user_role" AS "r" ON "r"."id" = "s"."roleId" AND "r"."deleted" = false'
+				+ ' LEFT JOIN "user" AS "u" ON "u"."id" = "s"."userId" AND "u"."deleted" = false'
+				+ ' WHERE "s"."assignmentId" = "assignment"."id" AND "s"."deleted" = false)';
+		}
+
+		/**
+		 * The dashboard's submission status: closed when `closed` is set or `end` has passed,
+		 * notStarted before `start`, else open (Assignments.vue getSubmissionStatus).
+		 * @returns {string} SQL expression on "assignment"
+		 */
+		static submissionStatusSql() {
+			return "(CASE"
+				+ ' WHEN "assignment"."closed" IS NOT NULL THEN \'closed\''
+				+ ' WHEN "assignment"."start" IS NOT NULL AND NOW() < "assignment"."start" THEN \'notStarted\''
+				+ ' WHEN "assignment"."end" IS NOT NULL AND NOW() > "assignment"."end" THEN \'closed\''
+				+ " ELSE 'open' END)";
+		}
+
+		/**
+		 * Does any live share of the row's assignment match the needle in the given SQL text?
+		 * @param {string} textSql SQL text over "r" (user_role) and "u" (user)
+		 * @param {string} needle lower-cased search text
+		 * @returns {Object} Sequelize condition
+		 */
+		static shareSearchCondition(textSql, needle) {
+			return literal('EXISTS (SELECT 1 FROM "assignment_share" AS "s"'
+				+ ' LEFT JOIN "user_role" AS "r" ON "r"."id" = "s"."roleId" AND "r"."deleted" = false'
+				+ ' LEFT JOIN "user" AS "u" ON "u"."id" = "s"."userId" AND "u"."deleted" = false'
+				+ ' WHERE "s"."assignmentId" = "assignment"."id" AND "s"."deleted" = false'
+				+ ` AND STRPOS(LOWER(${textSql}), ${sequelize.escape(needle)}) > 0)`);
+		}
+
+		/**
+		 * Rows of a scoped assignment queryTable. Narrows the read ACL, never widens it.
+		 *
+		 * - `listed: true`: the Assignments dashboard. With `admin.viewAll` every readable
+		 *   assignment, otherwise listedFilter (same as the dashboard's Vuex list on dev).
+		 *
+		 * @param {Object} scope
+		 * @param {Object} [ctx]
+		 * @returns {Promise<Object|null>} WHERE fragment, or null when no known scope is set
+		 * @throws {TranslatableError} when a known scope key is present but unusable
+		 */
+		static async getQueryTableScopeFilter(scope, ctx = {}) {
+			if (scope?.listed === undefined) {
+				return null;
+			}
+			const userId = positiveInt(ctx.userId);
+			if (scope.listed !== true || !userId || typeof ctx.hasAccess !== "function") {
+				throw new TranslatableError("errors.queryTable.scopeInvalid");
+			}
+			if (await ctx.hasAccess("frontend.dashboard.assignments.admin.viewAll")) {
+				return null;
+			}
+			return Assignment.listedFilter(userId);
+		}
+
+		/**
+		 * `shares` for the "Assigned to" column, with the user names the viewer may read.
+		 * @param {Object} ctx
+		 * @returns {Promise<Array<Object>>}
+		 */
+		static async getQueryTableInjects(ctx = {}) {
+			return [{
+				type: "sql",
+				table: "assignment",
+				on: "id",
+				fields: {shares: Assignment.sharesSql(await Assignment.shareNameRights(ctx))},
+			}];
+		}
+
+		/**
+		 * Free-text keys: id, name and the "Assigned to" names (role names; user names with the
+		 * user read rights).
+		 * @param {Object} ctx
+		 * @returns {Promise<string[]>}
+		 */
+		static async getQueryTableSearchColumns(ctx = {}) {
+			const rights = await Assignment.shareNameRights(ctx);
+			const columns = ["id", "name", "assignedRoleNames"];
+			if (rights.userName) columns.push("assignedUserNames");
+			if (rights.fullName) columns.push("assignedUserFullNames");
+			return columns;
+		}
+
+		/**
+		 * Search the "Assigned to" names. Which keys are allowed comes from
+		 * getQueryTableSearchColumns (rights-aware), checked here through canSearch.
+		 * @param {string} needle lower-cased search text
+		 * @param {Object} ctx
+		 * @param {function(string): boolean} ctx.canSearch
+		 * @returns {Object[]} Sequelize conditions
+		 */
+		static getQueryTableSearchConditions(needle, ctx = {}) {
+			const canSearch = typeof ctx.canSearch === "function" ? ctx.canSearch : () => false;
+			const conditions = [];
+			if (canSearch("assignedRoleNames")) {
+				conditions.push(Assignment.shareSearchCondition('"r"."name"', needle));
+			}
+			if (canSearch("assignedUserNames")) {
+				conditions.push(Assignment.shareSearchCondition('"u"."userName"', needle));
+			}
+			if (canSearch("assignedUserFullNames")) {
+				conditions.push(Assignment.shareSearchCondition(
+					`TRIM(COALESCE("u"."firstName", '') || ' ' || COALESCE("u"."lastName", ''))`, needle));
+			}
+			return conditions;
+		}
+
+		/**
+		 * Keys the Assignments search bar may filter on. Status and "Assigned to" are computed
+		 * like the cells; the names follow the user read rights.
+		 * @param {Object} [ctx]
+		 * @returns {Promise<Object>}
+		 */
+		static async getQueryTableFilterColumns(ctx = {}) {
+			return {
+				submissionStatus: {
+					type: "enum",
+					values: ["notStarted", "open", "closed"],
+					sql: Assignment.submissionStatusSql(),
+				},
+				assignedRoles: {
+					type: "text",
+					list: true,
+					sql: Assignment.assignedNamesSql(await Assignment.shareNameRights(ctx)),
+				},
+				id: {type: "numeric", operators: NUMERIC_OPERATORS},
+				maxRevisions: {type: "numeric", operators: NUMERIC_OPERATORS},
+				parentAssignmentId: {type: "numeric", operators: NUMERIC_OPERATORS},
+				disable: {type: "boolean"},
+				allowReUpload: {type: "boolean"},
 			};
 		}
 

@@ -5,6 +5,7 @@
     :validation="stepValidation"
     :submit-text="$t('assignments.dashboard.modal.submitText')"
     @submit="submit"
+    @hide="isOpen = false"
   >
     <template #title>
       <h5 class="modal-title">{{ modalTitle }}</h5>
@@ -41,12 +42,18 @@
 
         <div v-else>
           <p class="text-muted mb-2">{{ $t('assignments.dashboard.modal.step1.usersHint') }}</p>
-          <BasicTable
-            v-model="selectedUsers"
+          <!-- Server-paged (queryTable on user), mounted only while the dialog is open. -->
+          <BackendTable
+            v-if="isOpen"
+            ref="userTable"
+            table="user"
             :columns="userColumns"
-            :data="availableUsers"
-            :options="selectionTableOptions"
+            :query-filter-schema="userFilterSchema"
+            :query-search-columns="userSearchColumns"
+            :options="userTableOptions"
             :max-table-height="300"
+            @selection-change="onUserSelectionChange"
+            @vue:mounted="restoreUserSelection"
           />
         </div>
       </div>
@@ -78,9 +85,12 @@
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import BasicForm from "@/basic/Form.vue";
 import BasicTable from "@/basic/Table.vue";
+import BackendTable from "@/basic/BackendTable.vue";
 import BasicButton from "@/basic/Button.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import { resolveApiMessage } from "@/assets/utils";
+import { NUMERIC_OPERATORS } from "@/basic/table/searchTokens.js";
+import { applySavedSelection, cloneSelection, emptySelection, selectionRestoreInfo } from "@/basic/table/emptySelection.js";
 
 /**
  * Multi-step modal for creating and editing assignments.
@@ -94,15 +104,35 @@ import { resolveApiMessage } from "@/assets/utils";
  */
 export default {
 	name: "AssignmentModal",
-	components: { StepperModal, BasicForm, BasicTable, BasicButton, ConfirmModal },
-	subscribeTable: ["assignment", "user_role", "user", "assignment_share", "study", "workflow", "configuration"],
+	components: { StepperModal, BasicForm, BasicTable, BackendTable, BasicButton, ConfirmModal },
+	// Users are picked page by page from the server (queryTable), not loaded into Vuex.
+	// The edited assignment and its shares are loaded by id in open(), not as whole tables.
+	subscribeTable: ["user_role", "workflow", "configuration"],
 	data() {
 		return {
 			assignmentId: 0,
 			isCopy: false,
 			formData: {},
+			isOpen: false,
 			selectedRoles: [],
-			selectedUsers: [],
+			// Snapshot of the user table selection (getSelection); kept while step 2 is shown.
+			userSelection: emptySelection(),
+			// Mutable: BackendTable writes pagination.total.
+			userTableOptions: {
+				striped: true,
+				hover: true,
+				bordered: false,
+				borderless: false,
+				small: false,
+				selectableRows: true,
+				pagination: {
+					serverSide: true,
+					itemsPerPage: 10,
+					total: 0,
+				},
+				search: true,
+				sort: { column: "id", order: "ASC" },
+			},
 			selectionTableOptions: {
 				striped: true,
 				hover: true,
@@ -158,15 +188,23 @@ export default {
 		availableRoles() {
 			return (this.$store.getters["table/user_role/getAll"] || []).filter((role) => !role.deleted);
 		},
-		availableUsers() {
-			return (this.$store.getters["table/user/getAll"] || []).filter((user) => !user.deleted);
+		userFilterSchema() {
+			return {
+				id: { label: this.$t("dashboard.uploadModal.columns.id"), type: "numeric", operators: NUMERIC_OPERATORS },
+				userName: { label: this.$t("dashboard.uploadModal.columns.userName"), type: "text" },
+				firstName: { label: this.$t("dashboard.uploadModal.columns.firstName"), type: "text" },
+				lastName: { label: this.$t("dashboard.uploadModal.columns.lastName"), type: "text" },
+			};
+		},
+		userSearchColumns() {
+			return ["id", "userName", "firstName", "lastName"];
 		},
 		existingAssignmentRoles() {
  			return this.$store.getters["table/assignment_share/getFiltered"]((e) => e.assignmentId === this.assignmentId) || [];
 		},
 		stepValidation() {
 			return [
-				this.selectedRoles.length > 0 || this.selectedUsers.length > 0,
+				this.selectedRoles.length > 0 || this.userSelection.count > 0,
 				this.isAssignmentFormValid,
 			];
 		},
@@ -191,7 +229,38 @@ export default {
 	methods: {
 		onModeSwitchChange() {
 			this.selectedRoles = [];
-			this.selectedUsers = [];
+			this.userSelection = emptySelection();
+		},
+		onUserSelectionChange() {
+			this.userSelection = cloneSelection(this.$refs.userTable?.getSelection());
+		},
+		/** The user table mounts again (back on step 1, or the mode switch): tick the saved picks. */
+		restoreUserSelection() {
+			const saved = this.userSelection;
+			const restore = selectionRestoreInfo(saved);
+			if (!restore) return;
+			this.$nextTick(() => applySavedSelection(this.$refs.userTable, saved, restore));
+		},
+		/**
+		 * The picked user ids, always resolved by the server (userSelectionIds): select-all has no
+		 * ids on the client, and only users this viewer may list and that are not deleted come back.
+		 * Before, the list held only such users, so a share with a deleted user was dropped on save.
+		 * @returns {Promise<number[]>}
+		 */
+		resolveSelectedUserIds() {
+			const selection = this.userSelection;
+			if (!selection.allMatching && !(selection.ids || []).length) {
+				return Promise.resolve([]);
+			}
+			const {allMatching, excludeIds, ids, filter, query, scope} = selection;
+			return new Promise((resolve, reject) => {
+				this.$socket.emit("userSelectionIds", {
+					selection: {allMatching, excludeIds, ids, filter, query, scope},
+				}, (res) => {
+					if (res?.success) resolve((res.data || []).map(Number));
+					else reject(res);
+				});
+			});
 		},
 		/**
 		 * Opens the same ConfirmModal, with the same title and message, that
@@ -222,14 +291,21 @@ export default {
 			}
 			return defaults;
 		},
-		open(assignmentId = 0, copy = false) {
+		async open(assignmentId = 0, copy = false) {
+			if (assignmentId !== 0) {
+				// The form and the share selection below read these rows from the store.
+				await Promise.all([
+					this.$subscribeAppDataByIds("assignment", [assignmentId]),
+					this.$subscribeAppDataByIds("assignment_share", [assignmentId], "assignmentId"),
+				]);
+			}
 			this.originalDates = null;
 			this.assignmentId = assignmentId;
 			this.isCopy = copy;
 			this.assignByUser = false;
 			this.formData = this.getDefaultFormData();
 			this.selectedRoles = [];
-			this.selectedUsers = [];
+			this.userSelection = emptySelection();
 
 			if (assignmentId !== 0) {
 				const assignment = this.$store.getters["table/assignment/get"](assignmentId);
@@ -254,7 +330,14 @@ export default {
 						this.selectedRoles = this.availableRoles.filter(r => roleIds.has(r.id));
 					} else if (userIds.size > 0) {
 						this.assignByUser = true;
-						this.selectedUsers = this.availableUsers.filter(u => userIds.has(u.id));
+						// Ticked once the user table mounts (restoreUserSelection).
+						const picked = [...userIds];
+						this.userSelection = {
+							...emptySelection(),
+							ids: picked,
+							rows: picked.map((id) => ({ id })),
+							count: picked.length,
+						};
 					}
 				}
 			}
@@ -266,16 +349,33 @@ export default {
 				this.formData.parentAssignmentId = assignmentId;
 			}
 
+			this.isOpen = true;
 			this.$refs.stepperModal.open();
 		},
 		close() {
 			this.$refs.stepperModal.close();
 		},
-		submit() {
+		async submit() {
 			const isValidated = this.$refs.assignmentForm?.validate?.() ?? false;
 			if (!isValidated) return;
 
 			this.$refs.stepperModal.setWaiting(true);
+
+			// Resolved before anything is saved: a failure here leaves the assignment unchanged.
+			let selectedUserIds = [];
+			if (this.assignByUser) {
+				try {
+					selectedUserIds = await this.resolveSelectedUserIds();
+				} catch (res) {
+					this.$refs.stepperModal.setWaiting(false);
+					this.eventBus.emit("toast", {
+						title: this.$t("assignments.dashboard.modal.toasts.saveFailed"),
+						message: resolveApiMessage(res),
+						variant: "danger",
+					});
+					return;
+				}
+			}
 
 			const payload = {
 				...this.formData,
@@ -302,13 +402,13 @@ export default {
 
 				// Diff existing entries against current selection
 				const toDelete = this.assignByUser
-					? existing.filter(e => !this.selectedUsers.some(u => Number(u.id) === e.userId))
+					? existing.filter(e => !selectedUserIds.includes(e.userId))
 					: existing.filter(e => !this.selectedRoles.some(r => Number(r.id) === e.roleId));
 
 				const toCreate = this.assignByUser
-					? this.selectedUsers
-						.filter(u => !existing.some(e => e.userId === Number(u.id)))
-						.map(u => ({ assignmentId: savedAssignmentId, userId: Number(u.id), roleId: null }))
+					? selectedUserIds
+						.filter(id => !existing.some(e => e.userId === id))
+						.map(id => ({ assignmentId: savedAssignmentId, userId: id, roleId: null }))
 					: this.selectedRoles
 						.filter(r => !existing.some(e => e.roleId === Number(r.id)))
 						.map(r => ({ assignmentId: savedAssignmentId, roleId: Number(r.id), userId: null }));

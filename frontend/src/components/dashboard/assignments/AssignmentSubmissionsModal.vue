@@ -65,7 +65,6 @@ import { isAssignmentPastDeadline } from "@/assets/assignmentDeadline.js";
  */
 export default {
   name: "AssignmentSubmissionsModal",
-  subscribeTable: ["submission", "user", "assignment", "document"],
   components: { BasicModal, BasicButton, AssignmentUploadModal, AssignmentSubmissionsTable, ConfirmModal, ImportModal },
   data() {
     return {
@@ -165,9 +164,18 @@ export default {
       );
     },
   },
+  mounted() {
+    // Only the viewer's own submissions (revision count, upload button); the submissions of an
+    // assignment are listed by AssignmentSubmissionsTable, page by page from the server.
+    if (this.currentUserId) {
+      this.$subscribeAppData({ table: "submission", filter: [{ key: "userId", value: this.currentUserId }] });
+    }
+  },
   methods: {
     open(assignmentId) {
       this.assignmentId = assignmentId;
+      // Only the opened assignment, not the whole table; the title and buttons fill in once it is here.
+      this.$subscribeAppDataByIds("assignment", [assignmentId]);
       this.$refs.assignmentSubmissionsModal.open();
     },
     openUploadModal() {

@@ -1,13 +1,6 @@
 <template>
-  <DashboardListPage
-    :title="$t('sidebar.nav.assignments')"
-    :columns="tableColumns"
-    :data="assignmentTable"
-    :buttons="tableButtons"
-    :table-options="tableOptions"
-    @action="action"
-  >
-    <template #headerActions>
+  <Card :title="$t('sidebar.nav.assignments')">
+    <template #headerElements>
       <div class="btn-group gap-2">
         <BasicButton
           class="btn-primary btn-sm"
@@ -18,7 +11,22 @@
         />
       </div>
     </template>
-  </DashboardListPage>
+    <template #body>
+      <BackendTable
+        table="assignment"
+        :columns="tableColumns"
+        :query-scope="assignmentQueryScope"
+        :query-scope-matcher="assignmentScopeMatcher"
+        :query-filter-schema="assignmentFilterSchema"
+        :query-search-columns="assignmentSearchColumns"
+        :enrich-row="enrichAssignmentRow"
+        :options="tableOptions"
+        :buttons="tableButtons"
+        :max-table-height="tableHeight"
+        @action="action"
+      />
+    </template>
+  </Card>
   <AssignmentModal ref="assignmentModal" />
   <AssignmentSubmissionsModal ref="assignmentSubmissionsModal" />
   <AssignmentMetadataModal ref="assignmentMetadataModal" />
@@ -33,17 +41,26 @@ import AssignmentSubmissionsModal from "@/components/dashboard/assignments/Assig
 import AssignmentMetadataModal from "@/components/dashboard/assignments/AssignmentMetadataModal.vue";
 import ImportModal from "@/components/dashboard/submission/ImportModal.vue";
 import AssignmentConfirmDialog from "@/components/dashboard/assignments/AssignmentConfirmDialog.vue";
-import DashboardListPage from "@/basic/dashboard/ListPage.vue";
-import { withSearch } from "@/basic/dashboard/constants.js";
+import Card from "@/basic/dashboard/card/Card.vue";
+import BackendTable from "@/basic/BackendTable.vue";
+import { DEFAULT_DASHBOARD_TABLE_OPTIONS, DASHBOARD_TABLE_HEIGHT } from "@/basic/dashboard/constants.js";
+import { NUMERIC_OPERATORS } from "@/basic/table/searchTokens.js";
 import { DASHBOARD_BADGES, dashboardRowAction, dashboardRowButton } from "@/basic/dashboard/actions.js";
 import { resolveApiMessage } from "@/assets/utils";
 import { isAssignmentPastDeadline } from "@/assets/assignmentDeadline.js";
 
+/**
+ * Assignments dashboard.
+ *
+ * Assignments come page by page from the server (queryTable on assignment, scope `listed`);
+ * the "Assigned to" names come with each row (`shares`), so no assignment, share or user
+ * table is loaded into Vuex. The modals load the assignment they open by id.
+ */
 export default {
   name: "DashboardAssignments",
-  subscribeTable: ["assignment", "assignment_share", "user_role", "user"],
   components: {
-    DashboardListPage,
+    Card,
+    BackendTable,
     BasicButton,
     AssignmentModal,
     AssignmentSubmissionsModal,
@@ -53,15 +70,27 @@ export default {
   },
   data() {
     return {
-      tableOptions: withSearch(),
+      // Mutable: BackendTable writes pagination.total.
+      tableOptions: {
+        ...DEFAULT_DASHBOARD_TABLE_OPTIONS,
+        pagination: {
+          serverSide: true,
+          itemsPerPage: DEFAULT_DASHBOARD_TABLE_OPTIONS.pagination,
+          total: 0,
+        },
+        // Same order as the Vuex list on dev.
+        sort: { column: "id", order: "ASC" },
+        search: true,
+      },
+      tableHeight: DASHBOARD_TABLE_HEIGHT,
     };
   },
   computed: {
     tableColumns() {
       const yesNo = { true: this.$t("common.yes"), false: this.$t("common.no") };
       return [
-        { name: this.$t("submission.dashboard.columns.id"), key: "id" },
-        { name: this.$t("common.name"), key: "name" },
+        { name: this.$t("submission.dashboard.columns.id"), key: "id", sortable: true },
+        { name: this.$t("common.name"), key: "name", sortable: true },
         {
           name: this.$t("assignments.dashboard.columns.submissionStatus"),
           key: "submissionStatus",
@@ -144,49 +173,78 @@ export default {
     userId() {
       return this.$store.getters["auth/getUserId"];
     },
-    assignments() {
-      if (this.canViewAllAssignments) {
-        return this.$store.getters["table/assignment/getAll"] || [];
-      }
-
-      return this.$store.getters["table/assignment/getFiltered"](
-        (assignment) => assignment.userId === this.userId || !assignment.disable
-      ) || [];
+    /** Rows of the dashboard: Assignment.getQueryTableScopeFilter, `listed`. */
+    assignmentQueryScope() {
+      return { listed: true };
     },
-    assignmentTable() {
-      const rolesById = (this.$store.getters["table/user_role/getAll"] || []).reduce((acc, role) => {
-        acc[role.id] = role.name;
-        return acc;
-      }, {});
-      const usersById = (this.$store.getters["table/user/getAll"] || []).reduce((acc, user) => {
-        acc[user.id] = user.userName || `${user.firstName} ${user.lastName}`.trim() || this.$t("assignments.dashboard.fallback.userLabel", { id: user.id });
-        return acc;
-      }, {});
-      return this.assignments.map((assignment) => {
-        const entries = this.$store.getters["table/assignment_share/getFiltered"]((e) => e.assignmentId === assignment.id) || [];
-        const assignedRoles = entries
-          .map((e) => (e.roleId ? rolesById[e.roleId] : null) || (e.userId ? usersById[e.userId] : null))
-          .filter(Boolean)
-          .join(", ") || "-";
-        const isOwner = assignment.userId === this.userId;
-        const canEditAssignment = isOwner || this.canEditAssignments;
-        return {
-          ...assignment,
-          isOwner,
-          canEditAssignment,
-          canCloseAssignment: canEditAssignment && !assignment.closed,
-          submissionStatus: this.getSubmissionStatus(assignment),
-          assignedRoles,
-          maxRevisions: assignment.maxRevisions === -1 ? "∞" : (assignment.maxRevisions ?? 0),
-          disable: assignment.disable,
-          start: assignment.start ? new Date(assignment.start).toLocaleString() : "-",
-          end: assignment.end ? new Date(assignment.end).toLocaleString() : "-",
-          allowReUpload: assignment.allowReUpload,
-        };
-      });
+    /** Filter chips; mirrors assignment.getQueryTableFilterColumns (the server drops other keys). */
+    assignmentFilterSchema() {
+      return {
+        id: { label: this.$t("submission.dashboard.columns.id"), type: "numeric", operators: NUMERIC_OPERATORS },
+        submissionStatus: {
+          label: this.$t("assignments.dashboard.columns.submissionStatus"),
+          type: "enum",
+          options: [
+            { value: "notStarted", label: this.$t("assignments.dashboard.status.notStarted") },
+            { value: "open", label: this.$t("assignments.dashboard.status.open") },
+            { value: "closed", label: this.$t("assignments.dashboard.status.closed") },
+          ],
+        },
+        // Role and user names, comma-separated like the cell.
+        assignedRoles: { label: this.$t("assignments.dashboard.columns.assignedTo"), type: "text", list: true },
+        maxRevisions: { label: this.$t("assignments.dashboard.columns.maxRevisions"), type: "numeric", operators: NUMERIC_OPERATORS },
+        parentAssignmentId: { label: this.$t("assignments.dashboard.columns.parentAssignmentId"), type: "numeric", operators: NUMERIC_OPERATORS },
+        disable: { label: this.$t("assignments.dashboard.columns.disable"), type: "boolean" },
+        allowReUpload: { label: this.$t("assignments.dashboard.columns.allowReUpload"), type: "boolean" },
+      };
+    },
+    /** The server keeps only the name keys the viewer may read (getQueryTableSearchColumns). */
+    assignmentSearchColumns() {
+      return ["id", "name", "assignedRoleNames", "assignedUserNames", "assignedUserFullNames"];
     },
   },
   methods: {
+    /**
+     * Whether a live row still belongs to this list (same rule as the server scope).
+     * @param {Object} row assignment row
+     * @returns {boolean}
+     */
+    assignmentScopeMatcher(row) {
+      // Same rule as Assignment.listedFilter: own, or not disabled.
+      return this.canViewAllAssignments || row.userId === this.userId || !row.disable;
+    },
+    /**
+     * Display cells and button flags of one row, as the Vuex list built them on dev.
+     * "Assigned to" comes from `shares` (role name, or the user name the viewer may read).
+     * @param {Object} assignment assignment row with `shares`
+     * @returns {Object}
+     */
+    enrichAssignmentRow(assignment) {
+      const assignedRoles = (Array.isArray(assignment.shares) ? assignment.shares : [])
+        .map((share) => share.roleName || (share.userId ? this.shareUserLabel(share) : null))
+        .filter(Boolean)
+        .join(", ") || "-";
+      const isOwner = assignment.userId === this.userId;
+      const canEditAssignment = isOwner || this.canEditAssignments;
+      return {
+        ...assignment,
+        isOwner,
+        canEditAssignment,
+        canCloseAssignment: canEditAssignment && !assignment.closed,
+        submissionStatus: this.getSubmissionStatus(assignment),
+        assignedRoles,
+        maxRevisions: assignment.maxRevisions === -1 ? "∞" : (assignment.maxRevisions ?? 0),
+      };
+    },
+    /**
+     * @param {Object} share user share with the names the viewer may read
+     * @returns {string}
+     */
+    shareUserLabel(share) {
+      return share.userName
+        || `${share.firstName || ""} ${share.lastName || ""}`.trim()
+        || this.$t("assignments.dashboard.fallback.userLabel", { id: share.userId });
+    },
     getSubmissionStatus(assignment) {
       if (assignment.closed) {
         return "closed";
@@ -292,9 +350,7 @@ export default {
       this.$refs.confirmDialog.confirmDelete(params);
     },
     copyAssignment(params) {
-      const originalAssignment = this.$store.getters["table/assignment/get"](params.id);
-
-      if (!originalAssignment) {
+      if (!params?.id) {
         this.eventBus.emit("toast", {
           title: this.$t("assignments.dashboard.toasts.copyFailed.title"),
           message: this.$t("assignments.dashboard.toasts.copyFailed.message"),

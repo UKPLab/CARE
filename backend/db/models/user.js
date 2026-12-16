@@ -37,6 +37,34 @@ module.exports = (sequelize, DataTypes) => {
          * This method is not a part of Sequelize lifecycle.
          * The `models/index` file will call this method automatically.
          */
+        /**
+         * The Assignments dashboard shows the names of users an assignment is shared with
+         * ("Assigned to", built by the server). When such a user changes (rename, delete), the
+         * assignments are re-sent so an open table updates, as the Vuex user rows did.
+         * @param {Object[]} rows changed user rows
+         * @returns {Promise<Array<{table: string, rows: Object[], operation: string}>>}
+         */
+        static async getCompanionBroadcasts(rows) {
+            const userIds = uniquePositiveInts(rows.map((row) => row.id));
+            if (!userIds.length) {
+                return [];
+            }
+            const shares = await sequelize.models.assignment_share.findAll({
+                attributes: ["assignmentId"],
+                where: {userId: {[Op.in]: userIds}, deleted: false},
+                raw: true,
+            });
+            const assignmentIds = [...new Set(shares.map((share) => share.assignmentId).filter((id) => id != null))];
+            if (!assignmentIds.length) {
+                return [];
+            }
+            return [{
+                table: "assignment",
+                rows: assignmentIds.map((id) => ({id})),
+                operation: "update",
+            }];
+        }
+
         static associate(models) {
             // define association here
             User.hasMany(models["user_role_matching"], {

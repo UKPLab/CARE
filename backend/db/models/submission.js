@@ -243,7 +243,10 @@ module.exports = (sequelize, DataTypes) => {
                 type: "sql",
                 table: "submission",
                 on: "id",
-                fields: {rolesNames: Submission.assignmentRoleNamesSql()},
+                fields: {
+                    rolesNames: Submission.assignmentRoleNamesSql(),
+                    studyUsageCount: Submission.studyUsageCountSql(),
+                },
             }];
             if (fields.length > 0) injects.push({
                 type: "parent",
@@ -252,6 +255,17 @@ module.exports = (sequelize, DataTypes) => {
                 fields,
             });
             return injects;
+        }
+
+        /**
+         * How often the submission's documents are used in study steps (sum of
+         * document.studyUsageCount). Above 0 the submission may not be replaced or deleted, the
+         * same check the submissionDelete socket and the replace path make.
+         * @returns {string} SQL expression correlated with the submission row
+         */
+        static studyUsageCountSql() {
+            return 'COALESCE((SELECT SUM(COALESCE("document"."studyUsageCount", 0)) FROM "document"'
+                + ' WHERE "document"."submissionId" = "submission"."id" AND "document"."deleted" = false), 0)::integer';
         }
 
         /**
@@ -283,7 +297,7 @@ module.exports = (sequelize, DataTypes) => {
          * @returns {Promise<string[]>}
          */
         static async getQueryTableSearchColumns(ctx = {}) {
-            const columns = ["id", "rolesNames"];
+            const columns = ["id", "name", "rolesNames"];
             columns.push(...await Submission.assignmentNameFields(ctx));
             return columns;
         }
@@ -300,6 +314,7 @@ module.exports = (sequelize, DataTypes) => {
                 id: {type: "numeric", operators: NUMERIC_OPERATORS},
                 assignmentId: {type: "numeric", operators: ["%"]},
                 createdAt: {type: "date"},
+                updatedAt: {type: "date"},
                 rolesNames: {type: "text", operators: ["%"], sql: Submission.assignmentRoleNamesSql()},
             };
             const names = await Submission.assignmentNameFields(ctx);

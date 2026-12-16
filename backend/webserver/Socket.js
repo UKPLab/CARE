@@ -271,7 +271,13 @@ module.exports = class Socket {
                     const model = this.models[table];
                     if (typeof model?.getCompanionBroadcasts === "function") {
                         for (const [operation, rows] of byOp) {
-                            companionBroadcasts.push(...model.getCompanionBroadcasts(rows, operation));
+                            // May be async: a companion can need a lookup (users -> assignments they are shared on).
+                            // A failing lookup only skips that companion, not the table broadcasts below.
+                            try {
+                                companionBroadcasts.push(...await model.getCompanionBroadcasts(rows, operation));
+                            } catch (e) {
+                                this.logger.error("Companion broadcast of " + table + " failed: " + e.message);
+                            }
                         }
                     }
                     // Mixed ops in one txn (e.g. study create+update): pass null so query-mode gets Stale.

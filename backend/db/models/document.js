@@ -115,6 +115,25 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
+         * A submission row shows how often its documents are used in studies (studyUsageCount,
+         * summed by the server). When documents change, their submissions are re-sent so an open
+         * submissions table updates its replace / delete buttons, as the Vuex tables did.
+         * @param {Object[]} rows changed document rows
+         * @returns {Array<{table: string, rows: Object[], operation: string}>}
+         */
+        static getCompanionBroadcasts(rows) {
+            const submissionIds = [...new Set(rows.map((row) => row.submissionId).filter((id) => id != null))];
+            if (!submissionIds.length) {
+                return [];
+            }
+            return [{
+                table: "submission",
+                rows: submissionIds.map((id) => ({id})),
+                operation: "update",
+            }];
+        }
+
+        /**
          * Rows of a scoped document queryTable. Narrows the read ACL, never widens it.
          *
          * - `ownListed: {projectId}`: the Documents dashboard, i.e. the viewer's own listed

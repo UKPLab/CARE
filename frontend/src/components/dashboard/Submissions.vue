@@ -115,7 +115,7 @@ import { isAssignmentPastDeadline } from "@/assets/assignmentDeadline.js";
 
 export default {
   name: "DashboardSubmission",
-  subscribeTable: ["assignment", "submission", "user", "document"],
+  subscribeTable: ["assignment"],
   components: { Card, NavTabs, BasicButton, LoadIcon, AssignmentUploadModal, AssignmentSubmissionsTable, ConfirmModal },
   data() {
     return {
@@ -162,6 +162,13 @@ export default {
     closedAssignments() {
       return this.assignments.filter((assignment) => this.getAssignmentStatus(assignment) === "closed");
     },
+  },
+  mounted() {
+    // Only the viewer's own submissions (revision count, upload button); the submissions of an
+    // assignment are listed by AssignmentSubmissionsTable, page by page from the server.
+    if (this.userId) {
+      this.$subscribeAppData({ table: "submission", filter: [{ key: "userId", value: this.userId }] });
+    }
   },
   methods: {
     getAssignmentStatus(assignment) {

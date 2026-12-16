@@ -80,7 +80,6 @@ export default {
     StepPreview,
     StepResult,
   },
-  subscribeTable: ["assignment", "submission", "document", "user"],
   data() {
     return {
       assignmentId: 0,
@@ -199,6 +198,10 @@ export default {
   },
   methods: {
     open(assignmentId) {
+      // The target dropdown lists visibleAssignments: loaded when the modal opens, not with the page.
+      this.$subscribeAppData(this.canViewAllAssignments || this.canEditAssignments
+        ? { table: "assignment" }
+        : { table: "assignment", filter: [{ key: "userId", value: this.userId }] });
       this.assignmentId = assignmentId;
       this.resetModal();
       this.selectedAssignmentId = assignmentId;
