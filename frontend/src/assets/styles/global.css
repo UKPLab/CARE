@@ -833,8 +833,10 @@ html .modal-footer .btn-group > .btn {
 
 /* A table inside a stepper fills the room left under the header and
    footer. The rows scroll; the search ring, the selection count and
-   the pagination stay outside that scroll, so neither is clipped. */
-html .modal .content-container:has(.table-scroll-shell) {
+   the pagination stay outside that scroll, so neither is clipped.
+   BackendTable wraps its rows in .table-scroll-shell, BasicTable only in
+   .table-scroll-frame: both count. */
+html .modal .content-container:has(.table-scroll-shell, .table-scroll-frame) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -845,7 +847,9 @@ html .modal .content-container:has(.table-scroll-shell) {
 /* Every wrapper between the container and the table passes the height on: a step
    component adds its own root div(s) around the table (e.g. AssignmentSelectionStep),
    and a wrapper that keeps its full height pushes the pagination out of view. */
-html .modal .content-container div:has(.table-scroll-shell) {
+/* :not(shell): the BackendTable shell holds a frame too, but lays itself out
+   (a row in "All" mode, see below). */
+html .modal .content-container div:has(.table-scroll-shell, .table-scroll-frame):not(.table-scroll-shell) {
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -854,7 +858,8 @@ html .modal .content-container div:has(.table-scroll-shell) {
 }
 
 /* Search, selection count, pagination: their own height, never squeezed */
-html .modal .content-container div:has(.table-scroll-shell) > :not(.table-scroll-shell, :has(.table-scroll-shell)) {
+html .modal .content-container div:has(.table-scroll-shell, .table-scroll-frame):not(.table-scroll-shell)
+  > :not(.table-scroll-shell, .table-scroll-frame, :has(.table-scroll-shell, .table-scroll-frame)) {
   flex: 0 0 auto;
 }
 
@@ -867,7 +872,8 @@ html .modal .table-scroll-frame {
   min-height: 0;
 }
 
-html .modal .table-scroll-shell {
+html .modal .table-scroll-shell,
+html .modal .content-container .table-scroll-frame {
   min-height: 8rem;
 }
 

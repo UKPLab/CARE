@@ -6,6 +6,12 @@
     :aria-hidden="skeleton ? 'true' : null"
     @click="onCardClick"
   >
+    <!-- Status wash and edge, clipped to the rounded corners here: the card itself does not clip,
+         so a popup in the details (the table search menu, a date picker) can reach past it. -->
+    <span
+      class="status-card-deco"
+      aria-hidden="true"
+    />
     <StatusCardSkeleton v-if="skeleton" />
 
     <template v-else>
@@ -290,7 +296,8 @@ export default {
   gap: 0.6rem;
   min-width: 0;
   padding: 0.85rem 1rem 0.75rem;
-  overflow: hidden;
+  /* No overflow: hidden here: it cut off the search menu of a table in the details.
+     The wash and the edge are clipped by .status-card-deco instead. */
   isolation: isolate;
   background: var(--care-card-surface);
   border: 1px solid var(--care-card-border);
@@ -314,8 +321,18 @@ export default {
 .status-card--danger { --care-card-accent: var(--bs-danger); }
 .status-card--violet { --care-card-accent: rgb(var(--care-violet-rgb)); }
 
+/* Layer for the wash and the edge, clipped to the card's rounded corners. */
+.status-card-deco {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
 /* Soft wash of the status colour from the top edge. */
-.status-card::before {
+.status-card-deco::before {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
@@ -328,7 +345,7 @@ export default {
 }
 
 /* Status edge on the left. */
-.status-card::after {
+.status-card-deco::after {
   content: "";
   position: absolute;
   inset: 0 auto 0 0;
@@ -355,7 +372,7 @@ export default {
   border-color: color-mix(in srgb, var(--care-card-accent) 35%, transparent);
 }
 
-.status-card:hover::before {
+.status-card:hover .status-card-deco::before {
   opacity: 1;
 }
 
@@ -368,7 +385,7 @@ export default {
 }
 
 /* Locked = sealed: hatched wash, a fading edge and a lock in the pill. */
-.status-card--locked::before {
+.status-card--locked .status-card-deco::before {
   background:
     repeating-linear-gradient(-45deg, color-mix(in srgb, var(--care-card-accent) 7%, transparent) 0 1px, transparent 1px 9px),
     radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--care-card-accent) 16%, transparent), transparent 70%);
@@ -376,7 +393,7 @@ export default {
   mask-image: linear-gradient(180deg, #000 30%, transparent);
 }
 
-.status-card--locked::after {
+.status-card--locked .status-card-deco::after {
   background: linear-gradient(180deg, var(--care-card-accent), color-mix(in srgb, var(--care-card-accent) 25%, transparent));
 }
 
@@ -634,7 +651,7 @@ button.status-card-title:focus-visible,
   animation-delay: calc(min(var(--i, 0), 10) * 30ms);
 }
 
-.status-card--compact::before {
+.status-card--compact .status-card-deco::before {
   display: none;
 }
 
@@ -689,8 +706,8 @@ button.status-card-title:focus-visible,
   gap: 0.75rem;
 }
 
-.status-card--skeleton::before,
-.status-card--skeleton::after {
+.status-card--skeleton .status-card-deco::before,
+.status-card--skeleton .status-card-deco::after {
   display: none;
 }
 
