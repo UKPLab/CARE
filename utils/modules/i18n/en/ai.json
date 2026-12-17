@@ -305,7 +305,9 @@
     "placeholder": "Ask about this study...",
     "switchModel": "Switch model",
     "noModels": "No models available",
-    "contextNearLimit": "This conversation is getting long. Starting a new conversation usually gives clearer answers.",
+    "contextNearLimit": "This conversation is getting long. A new one gives clearer answers.",
+    "contextTooLong": "This conversation is too long to continue.",
+    "startNew": "Start new",
     "loading": "Loading chat...",
     "startStudyChat": "Start a study chat",
     "startFreshConversation": "Start a fresh conversation",
@@ -341,6 +343,7 @@
     "followUpQuestion": "Follow-up question",
     "questionNumber": "Q{number}",
     "question": "Question",
+    "notStarted": "The student did not start this Dialogue.",
     "errors": {
       "requestFailed": "Dialogue request failed",
       "abortFailed": "Failed to stop Dialogue request",

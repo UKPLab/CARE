@@ -9,6 +9,7 @@
         />
 
         <div v-if="errorMessage" class="alert alert-danger py-2">{{ errorMessage }}</div>
+        <div v-if="hasAssessment && !copiedDialogue" class="alert alert-info py-2">{{ $t("ai.dialogue.notStarted") }}</div>
 
         <DialogueConversationBody
             ref="body"
@@ -18,7 +19,7 @@
             :context-key="`${studySessionId}:${studyStepId}`"
             :loading="loading && !messages.length && !currentQuestion"
             :is-busy="isBusy"
-            :read-only="readOnly"
+            :read-only="finalReadOnly"
             :active-request="activeRequest"
             :sending="sending"
             :aborting="aborting"
@@ -46,7 +47,11 @@
             @failed="handleRequestFailed"
         />
       </div>
-      <DialogueInstructions :study-description="studyDescription" :question-help="questionHelp" :is-shown="isShown" />
+      <DialogueInstructions :study-description="studyDescription" :question-help="questionHelp" :is-shown="isShown">
+        <template v-for="(slot, slotName) in $slots" :key="slotName" #[slotName]>
+          <slot :name="slotName"/>
+        </template>
+      </DialogueInstructions>
     </div>
   </div>
 </template>
@@ -58,6 +63,8 @@ import DialogueConversationBody from "@/components/dialogue/DialogueConversation
 import DialogueHeader from "@/components/dialogue/DialogueHeader.vue";
 import aiRequestMixin from "@/basic/service/aiRequestMixin";
 import {resolveApiMessage} from "@/assets/utils";
+import {DIALOGUE_CONVERSATION_KEY} from "@/assets/serviceDocumentDataKeys.js";
+import {computed} from "vue";
 
 const emptyConversationSnapshot = () => ({
   activeConversationId: null, messages: [],
@@ -89,6 +96,11 @@ export default {
       type: Number,
       required: true,
     },
+  },
+  provide() {
+    return {
+      documentId: computed(() => this.documentId),
+    };
   },
   props: {
     studyStepId: {
@@ -144,6 +156,22 @@ export default {
         service.type === "aiDialogue" && service.name === "dialogueContext"
       ) || {};
     },
+
+    // A step with a rubric grades a Dialogue copied from another study
+    hasAssessment() {
+      return !!this.config?.settings?.configurationId;
+    },
+
+    componentReadOnly() {
+      return this.currentStudyStep?.configuration?.readOnlyComponents?.includes('dialogue') || false;
+    },
+    finalReadOnly() {
+      return this.readOnly || this.componentReadOnly;
+    },
+
+    copiedDialogue() {
+      return this.studyData[this.studyStepId]?.data?.[DIALOGUE_CONVERSATION_KEY] || null;
+    },
   },
   watch: {
     studySessionId() {
@@ -155,9 +183,18 @@ export default {
 
     complete: {
       handler(value) {
-        this.$emit("update:ready", value);
+        // Graded steps are ready once their assessment is
+        if (!this.hasAssessment) {
+          this.$emit("update:ready", value);
+        }
       },
       immediate: true,
+    },
+
+    copiedDialogue() {
+      if (this.hasAssessment) {
+        this.showCopiedDialogue();
+      }
     },
   },
   sockets: {
@@ -218,6 +255,10 @@ export default {
      * @returns {Promise<void>}
      */
     loadDialogue({silent = false} = {}) {
+      if (this.hasAssessment) {
+        this.showCopiedDialogue();
+        return Promise.resolve();
+      }
       return this.loadSnapshot({
         silent,
         fetch: (context) => this.$aiAssistant.getDialogueConversation({
@@ -252,6 +293,17 @@ export default {
       });
     },
     /**
+     * Shows the Dialogue copied to this step's document.
+     *
+     * @returns {void}
+     */
+    showCopiedDialogue() {
+      const dialogue = this.copiedDialogue || {};
+      this.conversationSnapshot = {activeConversationId: null, messages: dialogue.messages || []};
+      this.plan = dialogue.plan || {};
+      this.complete = !!dialogue.complete;
+    },
+    /**
      * Starts a request for the current answer.
      *
      * @param {Object} answer - Submitted Dialogue answer.
@@ -259,7 +311,7 @@ export default {
      */
     sendAnswer(answer) {
       const skipped = answer.skipped === true;
-      if (this.readOnly || this.isBusy || !this.currentQuestion || (this.retryableMessageId && !skipped)) {
+      if (this.finalReadOnly || this.isBusy || !this.currentQuestion || (this.retryableMessageId && !skipped)) {
         return;
       }
       if (skipped ? !this.plan.allowSkip : !answer.answerText?.trim()) {
@@ -294,7 +346,7 @@ export default {
      * @returns {void}
      */
     retryMessage(message) {
-      if (this.readOnly || this.isBusy || Number(message?.id) !== this.retryableMessageId) {
+      if (this.finalReadOnly || this.isBusy || Number(message?.id) !== this.retryableMessageId) {
         return;
       }
       this.errorMessage = "";

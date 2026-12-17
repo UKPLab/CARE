@@ -254,3 +254,27 @@ export function splitDialogueQuestionText(message) {
   return {before, anchor, after};
 }
 
+/**
+ * Pairs each Dialogue answer with the question it answers, e.g. as AI grading input.
+ * Entries with the same questionId are a main question and its follow-ups.
+ *
+ * @param {Object[]} messages - Dialogue messages in chronological order.
+ * @returns {Object[]} Question id, question, answer, and skip flag per answer.
+ */
+export function buildDialogueAnswers(messages = []) {
+  const answers = [];
+  let question = "";
+  for (const message of messages) {
+    if (isDialogueQuestion(message)) {
+      question = message.content;
+    } else if (isDialogueAnswer(message)) {
+      answers.push({
+        questionId: message.metadata.dialogue.questionId ?? null,
+        question,
+        answer: message.content,
+        skipped: message.metadata.dialogue.skipped === true,
+      });
+    }
+  }
+  return answers;
+}

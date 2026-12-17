@@ -95,6 +95,26 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
+         * Find an active study step belonging to a study and referencing a document.
+         * @param {number} studyId - The study ID
+         * @param {number} documentId - The document ID
+         * @param {Object} [options={}] - Sequelize query options (e.g. transaction)
+         * @returns {Promise<Object|null>} Plain `{ id }` record or null when no active step matches
+         */
+        static async findByStudyAndDocument(studyId, documentId, options = {}) {
+            return await this.findOne({
+                where: {
+                    studyId,
+                    documentId,
+                    deleted: false,
+                },
+                attributes: ["id"],
+                raw: true,
+                ...options,
+            });
+        }
+
+        /**
          * Get the study steps of a study, sorted by their order.
          *
          * A soft-deleted step breaks the studyStepPrevious chain (getAllByKey excludes it, so the

@@ -34,6 +34,17 @@
         v-model="files"
         :fields="fileFields"
       />
+      <!-- Admin replace only: emails are off unless explicitly ticked.
+           Separate form so the option is not sent as a file; mt-3 matches the form's g-3 field gap. -->
+      <div
+        v-if="showEmailOption"
+        class="mt-3"
+      >
+        <BasicForm
+          v-model="emailOptions"
+          :fields="emailOptionFields"
+        />
+      </div>
       <!--
         Declared here (and identically in step-3 below) inside the step's own slot content,
         not as a sibling of StepperModal, so it renders as a genuine descendant of the
@@ -86,9 +97,36 @@ export default {
       assignmentId: null,
       replacementSubmissionId: null,
       userPreselected: false,
+      emailOptions: {
+        sendNotificationEmails: null,
+      },
     };
   },
   computed: {
+    isAdmin() {
+      return this.$store.getters["auth/isAdmin"];
+    },
+    showEmailOption() {
+      return this.isAdmin && this.replacementSubmissionId !== null;
+    },
+    emailOptionFields() {
+      return [
+        {
+          key: "sendNotificationEmails",
+          label: this.$t("assignments.dashboard.uploadModal.fields.sendNotificationEmails.label"),
+          help: this.$t("assignments.dashboard.uploadModal.fields.sendNotificationEmails.help"),
+          type: "checkbox",
+          selectionMode: "single",
+          options: [
+            {
+              label: this.$t("assignments.dashboard.uploadModal.fields.sendNotificationEmails.option"),
+              value: true,
+            },
+          ],
+          default: null,
+        },
+      ];
+    },
     canUploadForOthers() {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.assignments.uploadForOthers");
     },
@@ -188,6 +226,7 @@ export default {
       this.assignmentId = assignmentId;
       this.replacementSubmissionId = isReplacement ? submission.id : null;
       this.userPreselected = false;
+      this.emailOptions = { sendNotificationEmails: null };
       this.submissionMeta = {
         name: submission?.name,
         description: submission?.description
@@ -299,6 +338,8 @@ export default {
         submissionId: this.replacementSubmissionId,
         name: (this.submissionMeta.name || "").trim() || null,
         description: (this.submissionMeta.description || "").trim() || null,
+        // Only read by the backend for admin replacements; unticked means no emails.
+        sendNotificationEmails: this.emailOptions.sendNotificationEmails === true,
         files: Object.keys(this.files).map((k) => ({
           content: this.files[k],
           fileName: this.files[k].name,

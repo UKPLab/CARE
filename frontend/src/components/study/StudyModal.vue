@@ -6,6 +6,7 @@
       :size="showSessions ? 'lg' : 'md'"
       :name="infoOnly ? 'studyInfo' : 'studyStart'"
       :remove-close="!studyClosed && !infoOnly"
+      @hide="$emit('hide')"
   >
     <template #title>
       <span v-if="showSessions">
@@ -127,7 +128,7 @@ export default {
       default: false,
     }
   },
-  emits: ["start", "finish"],
+  emits: ["start", "finish", "hide"],
   data() {
     return {
       hash: null,
@@ -202,6 +203,14 @@ export default {
     },
   },
   methods: {
+    /**
+     * Whether the modal is currently shown.
+     *
+     * @returns {boolean}
+     */
+    isShown() {
+      return this.$refs.modal?.isShown;
+    },
     open() {
       this.$refs.modal?.open();
     },

@@ -28,7 +28,8 @@
     "cancel": "Cancel",
     "retry": "Retry",
     "rerun": "Re-run",
-    "viewError": "View error message"
+    "viewError": "View error message",
+    "viewHistory": "Attempt history"
   },
   "status": {
     "enabled": "Enabled",
@@ -49,11 +50,51 @@
   },
   "logs": {
     "title": "Trigger logs",
+    "assignment": "Assignment",
+    "user": "User",
     "attempts": "Attempts",
     "started": "Started",
     "errorMessageTitle": "Error message",
     "deletedTrigger": "<Deleted Trigger>",
-    "noErrorMessage": "No error message recorded."
+    "noErrorMessage": "No error message recorded.",
+    "history": {
+      "title": "Attempt history",
+      "attempt": "Attempt",
+      "completed": "Completed",
+      "empty": "No execution attempts recorded yet."
+    },
+    "manage": {
+      "button": "Manage logs",
+      "title": "Manage trigger logs",
+      "selectAction": "Select action",
+      "selectActionPlaceholder": "Select an action...",
+      "selectLogs": "Select logs",
+      "confirm": "Confirm",
+      "confirmCancel": "Confirm cancellation",
+      "confirmRetry": "Confirm retry",
+      "confirmRerun": "Confirm re-run",
+      "noSharedAction": "These logs have no action in common. Adjust your selection to continue.",
+      "modes": {
+        "cancel": "Cancel pending / running logs",
+        "retry": "Retry failed / cancelled logs",
+        "rerun": "Re-run completed logs"
+      },
+      "noError": "No error",
+      "selectedLogs": "Selected logs",
+      "cancelledTitle": "Logs cancelled",
+      "cancelledMessage": "Cancelled {count} trigger log(s).",
+      "cancelFinishedTitle": "Cancel finished",
+      "noneCancelled": "No trigger logs were cancelled.",
+      "retriedTitle": "Retries queued",
+      "retriedMessage": "Queued {count} trigger log(s) for retry.",
+      "retryFinishedTitle": "Retry finished",
+      "noneRetried": "No trigger logs were retried.",
+      "rerunTitle": "Re-runs queued",
+      "rerunMessage": "Queued {count} trigger log(s) for re-run.",
+      "rerunFinishedTitle": "Re-run finished",
+      "noneRerun": "No trigger logs were re-run.",
+      "partialMessage": "{count} of {total} trigger logs processed, {failed} failed."
+    }
   },
   "editor": {
     "editTitle": "Edit trigger",
@@ -137,6 +178,7 @@
     "cancelTitle": "Cancel failed",
     "retryTitle": "Retry failed",
     "rerunTitle": "Re-run failed",
+    "detailsTitle": "Failed to load details",
     "details": "Failed to load trigger execution details",
     "action": "The trigger action failed",
     "unknown": "Unknown error"

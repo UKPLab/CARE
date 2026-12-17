@@ -159,6 +159,8 @@ export default {
 .conversation-menu {
   min-width: 16rem;
   max-width: 22rem;
+  max-height: 50vh;
+  overflow-y: auto;
   padding: 0.35rem;
 }
 

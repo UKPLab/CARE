@@ -3,6 +3,8 @@
  */
 
 export const ASSESSMENT_RESULT_KEY = "assessment_result";
+// Dialogue copied to a step's document when it is assigned for grading
+export const DIALOGUE_CONVERSATION_KEY = "dialogue_conversation";
 
 export function buildServiceSkillKey(serviceName, skillName) {
   if (!serviceName || !skillName) return null;
