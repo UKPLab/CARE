@@ -144,8 +144,12 @@ export default {
         }
       });
     },
-    open() {
+    /**
+     * @param {number} [startStep=0] Index of the step to open on, e.g. to skip steps whose data is already known
+     */
+    open(startStep = 0) {
       this.reset();
+      this.currentStep = startStep;
       this.$refs.stepperModal.open();
     },
     handleCloseRequest() {

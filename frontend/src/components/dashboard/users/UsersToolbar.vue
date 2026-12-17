@@ -30,10 +30,10 @@
     />
     <BasicButton
         class="btn-secondary btn-sm"
-        :title="$t('users.uploadPassword')"
-        :text="$t('users.uploadPassword')"
+        :title="$t('users.shareLogin.button')"
+        :text="$t('users.shareLogin.button')"
         icon="key"
-        @click="$emit('upload-passwords')"
+        @click="$emit('share-login')"
     />
     <BasicButton
         class="btn-secondary btn-sm"
@@ -71,7 +71,7 @@ import {downloadObjectsAs, formatLocalizedDate} from "@/assets/utils";
 export default {
   name: "UsersToolbar",
   components: { BasicButton },
-  emits: ["live-sessions", "rights-management", "role-management", "upload-passwords", "import", "add-user"],
+  emits: ["live-sessions", "rights-management", "role-management", "share-login", "import", "add-user"],
   computed: {
     systemRoles() {
       return this.$store.getters["admin/getSystemRoles"];

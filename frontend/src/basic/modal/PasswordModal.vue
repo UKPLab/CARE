@@ -33,6 +33,7 @@ import BasicModal from "@/basic/Modal.vue";
 import BasicForm from "@/basic/Form.vue";
 import BasicButton from "@/basic/Button.vue";
 import { resolveApiMessage } from "@/assets/utils";
+import { newPasswordError } from "@/basic/modal/passwordValidation.js";
 
 /**
  * Modal for resetting user's password
@@ -127,22 +128,11 @@ export default {
     },
     validatePassword() {
       const { confirmPassword, password } = this.$refs.form.modelValue;
-      if (password !== confirmPassword) {
+      const error = newPasswordError(password, confirmPassword);
+      if (error) {
         this.eventBus.emit("toast", {
           title: this.$t('errors.validation.validationError'),
-          message: this.$t('errors.validation.auth.passwordsDoNotMatch'),
-          variant: "danger",
-        });
-        return false;
-      }
-      const hasInvalidCharacter = [...password].some((c) => {
-        const codePoint = c.codePointAt(0) || 0;
-        return codePoint <= 31 || codePoint === 127 || codePoint > 0xFFFF;
-      });
-      if (/^\s*$/.test(password) || hasInvalidCharacter) {
-        this.eventBus.emit("toast", {
-          title: this.$t('errors.validation.validationError'),
-          message: this.$t('errors.validation.auth.passwordInvalidChars'),
+          message: this.$t(error),
           variant: "danger",
         });
         return false;

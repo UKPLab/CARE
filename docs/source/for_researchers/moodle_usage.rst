@@ -87,6 +87,9 @@ CARE handles three scenarios:
 - Duplicate users are merged based on email match
 - Conflicts (e.g., mismatched emails) require manual correction
 
+After the import, the ``Share Login`` button in the last step lets you send the new users their login
+details through Moodle. See :doc:`sharing_login`.
+
 Moodle role labels can vary by Moodle instance and may include multilingual markup such as ``{mlang de}Lehrende{mlang}{mlang other}Lecturer{mlang}``. CARE hides this markup in the mapping step while keeping the original Moodle role string for the import.
 
 CSV user import also includes a role mapping step. CARE reads the distinct values from the CSV ``roles`` column and asks the admin to map each value to a CARE role before previewing the import. Multiple roles in one CSV cell should be separated by commas.

@@ -1,6 +1,7 @@
 'use strict';
 
-const { decodeToken, generateToken } = require('../../auth/utils');
+const { decodeToken } = require('../../auth/utils');
+const { sendPasswordLinkMail } = require('../../utils/passwordShare');
 
 /**
  * Register password reset routes.
@@ -40,31 +41,11 @@ function registerPasswordRoutes(server, helpers) {
                 });
             }
 
-            // Generate token with encoded expiry from settings
-            const tokenExpiry = await email.getPasswordResetTokenExpiry();
-            const resetToken = generateToken(tokenExpiry);
-
-            // Store the full token and timestamp in the database
-            user.resetToken = resetToken;
-            user.lastPasswordResetEmailSent = new Date();
-            await user.save();
-
-            // Send email with the full encoded token
-            const baseUrl = await email.getBaseUrl();
-            const resetLink = `http://${baseUrl}/reset-password?token=${resetToken}`;
-            const emailContent = await email.getEmailContent(
-                'email.template.passwordReset',
-                'passwordReset',
-                {
-                    userId: user.id,
-                    baseUrl,
-                    link: resetLink,
-                    userName: user.userName,
-                    tokenExpiry,
-                }
-            );
-
-            await server.sendMail(user.email, emailContent.subject, emailContent.body, { isHtml: emailContent.isHtml });
+            await sendPasswordLinkMail(server, user, {
+                expiryHours: await email.getPasswordResetTokenExpiry(),
+                settingKey: 'email.template.passwordReset',
+                fallbackKey: 'passwordReset',
+            });
             return res.status(200).json({ message: 'auth.api.passwordResetLinkSent' });
         } catch (err) {
             server.logger.error('Failed to find user:', err);
@@ -74,12 +55,11 @@ function registerPasswordRoutes(server, helpers) {
 
     /**
      * Apply a password reset using a previously issued token.
+     * Not gated by app.login.forgotPassword: that setting only controls the public request form,
+     * while admins can also issue tokens (password setup mails) when it is off.
      */
     server.app.post('/auth/reset-password', async (req, res) => {
         const { token, newPassword } = req.body;
-        if (await server.db.models['setting'].get('app.login.forgotPassword') !== 'true') {
-            return res.status(400).json({ message: 'auth.api.passwordResetDisabled' });
-        }
         if (!token || !newPassword) {
             return res.status(400).json({ message: 'auth.api.tokenAndPasswordRequired' });
         }

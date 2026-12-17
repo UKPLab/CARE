@@ -25,12 +25,18 @@ export default defineComponent({
         return {};
       },
     },
+    // Assignments loaded earlier ([id, title, maxGrade]), so a re-created form keeps its dropdown
+    initialAssignments: {
+      type: Array,
+      required: false,
+      default: () => [],
+    },
   },
-  emits: ["update:modelValue", "select-assignment"],
+  emits: ["update:modelValue", "select-assignment", "assignments-change"],
   data() {
     return {
       moodleOptions: {},
-      assignments: [],
+      assignments: [...this.initialAssignments],
       assignmentMaxGrades: {}, // Map of assignmentID -> maxGrade
     };
   },
@@ -125,6 +131,10 @@ export default defineComponent({
     },
   },
   watch: {
+    // Lets a parent keep the loaded list and check that the chosen assignment came from it
+    assignments() {
+      this.$emit("assignments-change", this.assignments);
+    },
     moodleOptions: {
       handler() {
 
