@@ -31,7 +31,7 @@ We welcome contributions from the community. If you'd like to report a bug, prop
 
 ## Contact 
 
-Don't hesitate to report an issue on GitHub or reach us directly via [Discord](https://discord.gg/4uX9aCZ6G7) if something is broken or if you have further questions.
+Don't hesitate to report an issue on GitHub or reach us directly via [Discord](https://care.ukp.informatik.tu-darmstadt.de/discord) if something is broken or if you have further questions.
 
 https://care.ukp.informatik.tu-darmstadt.de \
 https://www.ukp.tu-darmstadt.de \

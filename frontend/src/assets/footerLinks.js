@@ -31,7 +31,7 @@ const link = (title, url, icon) => ({title, url, icon});
  * translates "Documentation" and "Website" while they are unchanged.
  */
 export const DEFAULT_FOOTER_LINKS = Object.freeze([
-  link("Discord", "https://discord.gg/pdXKucA46T", "bi:discord"),
+  link("Discord", "https://care.ukp.informatik.tu-darmstadt.de/discord", "bi:discord"),
   link("GitHub", "https://github.com/UKPLab/CARE", "bi:github"),
   link("Documentation", "https://ukplab.github.io/CARE/main/", "care:docs"),
   link("Website", "https://care.ukp.informatik.tu-darmstadt.de/", "bi:globe2"),

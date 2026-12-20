@@ -8,7 +8,7 @@ developer contributing to the extension of CARE or as a researcher using it for 
 
 The project originated from the `Intertext Initiative <https://intertext.ukp-lab.de/>`_ at the `UKP Lab <https://www.informatik.tu-darmstadt.de/ukp/ukp_home/index.en.jsp>`_, `TU Darmstadt <https://www.tu-darmstadt.de/index.en.jsp>`_, and is supported by the ATHENE Center, DFG, and the European Union.
 
-For a live demo, visit https://demo.care.ukp.informatik.tu-darmstadt.de. Join our `Discord <https://discord.gg/4uX9aCZ6G7>`_ to reach the team directly or discuss the project with the community.
+For a live demo, visit https://demo.care.ukp.informatik.tu-darmstadt.de. Join our `Discord <https://care.ukp.informatik.tu-darmstadt.de/discord>`_ to reach the team directly or discuss the project with the community.
 
 .. toctree::
    :maxdepth: 1
