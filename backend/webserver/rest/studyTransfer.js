@@ -9,7 +9,7 @@
 
 const TranslatableError = require("../../utils/TranslatableError");
 const yaml = require('js-yaml');
-const {assertCanManageStudy, assertUsableTagSet, checkedStepDocuments, pickStudyFields, stepDocumentsFromStudy, studyAiLimits, userCanViewStudy} = require('./studies');
+const {assertCanManageStudy, assertStudyReferences, assertUsableTagSet, checkedStepDocuments, pickStudyFields, stepDocumentsFromStudy, studyAiLimits, userCanViewStudy} = require('./studies');
 const {canOf} = require('../utils/restHelpers');
 
 // ExportFormatModal strips these from child rows. The parent row only drops id.
@@ -25,7 +25,8 @@ const EXPORT_CHILD_STRIP = [
 ];
 
 /**
- * Mirrors StudySocket.saveStudyAsTemplate (studySaveAsTemplate). Differs: owner or fullAccess from the token.
+ * Mirrors StudySocket.saveStudyAsTemplate (studySaveAsTemplate). Differs: owner or fullAccess from the token;
+ * a template saved from a study does not keep its closed, userIdClosed, or parentStudyId.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -64,10 +65,14 @@ async function saveStudyAsTemplate({userId, id, onlyTemplate, templateData, aiLi
     await assertCanManageStudy(options, userId, currentStudy, 'errors.studies.noPermissionSaveAsTemplate');
 
     const stepDocuments = await stepDocumentsFromStudy(models, currentStudy.id);
+    // The template starts fresh: not closed, and not a version of the study it was saved from.
     const newStudyData = {
         ...currentStudy,
         id: undefined,
         hash: undefined,
+        closed: undefined,
+        userIdClosed: undefined,
+        parentStudyId: undefined,
         template: true,
     };
     // The template keeps the study's AI cost limits, like the dashboard's "save as template".
@@ -147,6 +152,8 @@ function parseStudyImport(content, format) {
 /**
  * Mirrors the dashboard export modal for study and study_step. Same file shape: the description
  * stays the stored JSON string of editor data, which POST /rest/v1/studies/import accepts.
+ * Differs: the AI cost limits (aiCostLimitTotal, aiCostLimitPerSession, aiCostLimitPerUser) are added,
+ * so an import of the file keeps them.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -166,7 +173,9 @@ async function exportStudy({userId, studyId, format}, options) {
         throw new TranslatableError('errors.studies.notAllowedToSeeStudy');
     }
     const steps = await models['study_step'].getAllByKey('studyId', study.id) || [];
-    const records = buildStudyExportRecords([study], {[study.id]: steps});
+    // The AI cost limits live in ai_budget, not on the study row: added so an import of this file keeps them.
+    const limits = (await studyAiLimits(models, [study.id])).get(study.id);
+    const records = buildStudyExportRecords([{...study, ...limits}], {[study.id]: steps});
     const extension = format === 'yaml' ? 'yaml' : 'json';
     return {
         format: extension,
@@ -199,6 +208,8 @@ async function importStudies({userId, items}, options) {
         const stepDocuments = Array.isArray(item.stepDocuments)
             ? await checkedStepDocuments(options.models, userId, item.stepDocuments, canOf(options))
             : [];
+        await assertStudyReferences(options.models, userId, {workflowId: pickStudyFields(item).workflowId, stepDocuments},
+            options.transaction);
         const template = await saveStudyAsTemplate({
             userId,
             onlyTemplate: true,

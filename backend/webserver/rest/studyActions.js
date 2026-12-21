@@ -34,8 +34,9 @@ function normalizeStudyIds(studyIds) {
 }
 
 /**
- * Run an action for each study. Inside a transaction all run in it; otherwise each study gets its own
- * transaction, and a failed study is skipped and returned with its error (one study alone throws instead).
+ * Run an action for each study. Inside a transaction (the single-study routes) all run in it and the
+ * first error is thrown; otherwise (the bulk routes) each study gets its own transaction, and a failed
+ * study is skipped and returned with its error, also when it is the only one.
  *
  * @param {Array} studyIds the study ids
  * @param {Object} options the REST options (models, transaction, startTransaction, logger)
@@ -68,9 +69,6 @@ async function runForEachStudy(studyIds, options, action) {
                 await transaction.rollback();
             } catch (_rollbackError) {
                 // already rolled back
-            }
-            if (ids.length === 1) {
-                throw err;
             }
             if (options.logger) {
                 options.logger.error(err);

@@ -61,7 +61,7 @@ function registerRestStudyRoutes(server) {
     server.app.get('/rest/v1/study-templates', needView, (req, res) => read(req, res, 'list study templates', async (options) =>
         ({templates: await listStudyTemplates({userId: req.apiUserId}, options)})));
 
-    server.app.post('/rest/v1/studies/import', needManage, heavyRateLimit(server), (req, res) => {
+    server.app.post('/rest/v1/studies/import', needView, heavyRateLimit(server), (req, res) => {
         const parsed = readImportItems(req.body);
         if (parsed.error) {
             return res.status(400).json({message: parsed.error});
@@ -98,12 +98,12 @@ function registerRestStudyRoutes(server) {
             return {deletedCount: result.deletedCount, failed: failedStudies(result.failed)};
         }));
 
-    server.app.post('/rest/v1/studies', needManage, (req, res) => {
+    server.app.post('/rest/v1/studies', needView, (req, res) => {
         if (req.body?.templateId === undefined || req.body?.templateId === null || req.body?.templateId === '') {
             return res.status(400).json({message: 'errors.rest.templateIdRequired'});
         }
         const templateId = readInteger(req.body.templateId);
-        if (templateId === null) {
+        if (templateId === null || templateId < 1) {
             return res.status(400).json({message: 'errors.rest.invalidTemplateId'});
         }
         const parsed = readStudyFields(req.body);
@@ -123,7 +123,7 @@ function registerRestStudyRoutes(server) {
     });
 
     // A file answer, not JSON, so this read does not use runRead.
-    server.app.get('/rest/v1/studies/:idOrHash/export', needManage, async (req, res) => {
+    server.app.get('/rest/v1/studies/:idOrHash/export', needView, async (req, res) => {
         const format = exportFormat(req.query);
         if (!format) {
             return res.status(400).json({message: 'errors.rest.unsupportedExportFormat'});
@@ -148,13 +148,13 @@ function registerRestStudyRoutes(server) {
         }
     });
 
-    server.app.post('/rest/v1/studies/:idOrHash/template', needManage, (req, res) =>
+    server.app.post('/rest/v1/studies/:idOrHash/template', needView, (req, res) =>
         write(req, res, 201, 'save study template', async (options) => {
             const study = await existingStudy(req.params.idOrHash, options);
             return {study: await shownOne(options, await saveStudyAsTemplate({userId: req.apiUserId, id: study.id}, options))};
         }));
 
-    server.app.post('/rest/v1/studies/:idOrHash/close', needManage, (req, res) =>
+    server.app.post('/rest/v1/studies/:idOrHash/close', needView, (req, res) =>
         write(req, res, 200, 'close study', async (options) => {
             const study = await existingStudy(req.params.idOrHash, options);
             const result = await closeStudies({
@@ -165,7 +165,7 @@ function registerRestStudyRoutes(server) {
             return {study: await shownOne(options, result.studies[0])};
         }));
 
-    server.app.post('/rest/v1/studies/:idOrHash/open', needManage, (req, res) =>
+    server.app.post('/rest/v1/studies/:idOrHash/open', needView, (req, res) =>
         write(req, res, 200, 'open study', async (options) => {
             const study = await existingStudy(req.params.idOrHash, options);
             const result = await openStudies({userId: req.apiUserId, studyIds: [study.id]}, options);
@@ -175,7 +175,7 @@ function registerRestStudyRoutes(server) {
     server.app.get('/rest/v1/studies/:idOrHash', needView, (req, res) => read(req, res, 'get study', async (options) =>
         ({study: await shownOne(options, await listedStudy(req.apiUserId, req.params.idOrHash, options))})));
 
-    server.app.patch('/rest/v1/studies/:idOrHash', needManage, (req, res) => {
+    server.app.patch('/rest/v1/studies/:idOrHash', needView, (req, res) => {
         const parsed = readStudyFields(req.body);
         if (parsed.error) {
             return res.status(400).json({message: parsed.error});
@@ -196,7 +196,7 @@ function registerRestStudyRoutes(server) {
         });
     });
 
-    server.app.delete('/rest/v1/studies/:idOrHash', needManage, (req, res) =>
+    server.app.delete('/rest/v1/studies/:idOrHash', needView, (req, res) =>
         write(req, res, 200, 'delete study', async (options) => {
             const study = await existingStudy(req.params.idOrHash, options);
             await deleteStudies({userId: req.apiUserId, studyIds: [study.id]}, options);

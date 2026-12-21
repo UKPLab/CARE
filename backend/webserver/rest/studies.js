@@ -9,11 +9,12 @@
 
 const TranslatableError = require("../../utils/TranslatableError");
 const {Op} = require('sequelize');
-const {canOf, countActive, findActive, findOneActive, loadByIdOrHash, pickFields} = require('../utils/restHelpers');
+const {canOf, countActive, findActive, findOneActive, loadByIdOrHash, pickFields, readInteger} = require('../utils/restHelpers');
 const {defaultProjectFor} = require('./projects');
 const {userHasDocumentAccess} = require('./documents');
 
 const STUDIES_FULL_ACCESS = 'frontend.dashboard.studies.fullAccess';
+const STUDIES_MANAGE = 'frontend.dashboard.studies.canManageStudies';
 
 // What REST returns for a study. A new column stays out of REST until it is added here.
 const STUDY_PUBLIC_FIELDS = [
@@ -100,7 +101,9 @@ const STUDY_FIELDS = [
 
 /**
  * Whether the caller may change a study: who created it (see ownsStudyRecord), or anyone with
- * studies.fullAccess on the token. Every manage check of the REST API goes through here.
+ * studies.canManageStudies on the token (admins by default). Same as the dashboard, where any user
+ * writes their own studies and only admins write other users' ones; studies.fullAccess only widens
+ * what may be read. Every manage check of the REST API goes through here.
  *
  * @param {Function} can checks a right of the token
  * @param {number} userId the token owner's user id
@@ -111,7 +114,7 @@ async function userCanManageStudy(can, userId, study) {
     if (!study) {
         return false;
     }
-    return ownsStudyRecord(userId, study) || await can(STUDIES_FULL_ACCESS);
+    return ownsStudyRecord(userId, study) || await can(STUDIES_MANAGE);
 }
 
 /**
@@ -291,6 +294,83 @@ async function checkedStepDocuments(models, userId, stepDocuments, can) {
     return checked;
 }
 
+// The dialogue plan configuration type (configuration.type); see rest/configurations.js.
+const DIALOGUE_PLAN_TYPE = 2;
+
+/**
+ * The configuration ids a step names, with the type each must have (null: any). Same keys as the
+ * in-use check when a configuration is deleted: settings.configurationId, else configurationId, and
+ * settings.dialoguePlanConfigurationId.
+ *
+ * @param {Object} configuration the step configuration
+ * @returns {Array<Object>} {value, type} for each named configuration
+ */
+function stepConfigurationRefs(configuration) {
+    const config = configuration && typeof configuration === 'object' ? configuration : {};
+    const settings = config.settings && typeof config.settings === 'object' ? config.settings : {};
+    return [
+        {value: settings.configurationId ?? config.configurationId, type: null},
+        {value: settings.dialoguePlanConfigurationId, type: DIALOGUE_PLAN_TYPE},
+    ].filter((ref) => ref.value !== undefined && ref.value !== null && ref.value !== '');
+}
+
+/**
+ * Check what a study request points at before it is saved: the workflow exists, every step in
+ * stepDocuments is a step of that workflow, and every configuration a step names exists, is visible
+ * to the caller (not hidden, or their own), and a dialogue plan setting names a dialogue plan.
+ * Without this a missing workflow fails in the database (500), an unknown step is silently dropped,
+ * and another user's hidden configuration could be used and then never deleted by its owner.
+ * Steps copied from a template are not checked: their owner chose them.
+ *
+ * @param {Object} models the database models
+ * @param {number} userId the token owner's user id
+ * @param {Object} refs
+ * @param {number|null} [refs.workflowId] the study's workflow
+ * @param {Array<Object>} [refs.stepDocuments] the checked step documents from the request
+ * @param {Object} [transaction] the write's transaction
+ * @returns {Promise<void>}
+ * @throws {TranslatableError} errors.rest.workflowNotFound, stepNotInWorkflow, stepConfigurationNotFound,
+ *     stepConfigurationNoAccess, or stepConfigurationWrongType
+ */
+async function assertStudyReferences(models, userId, {workflowId, stepDocuments}, transaction) {
+    const steps = Array.isArray(stepDocuments) ? stepDocuments : [];
+    if (workflowId !== null && workflowId !== undefined) {
+        if (!(await findOneActive(models['workflow'], {id: workflowId}, {transaction}))) {
+            throw new TranslatableError('errors.rest.workflowNotFound');
+        }
+        if (steps.length > 0) {
+            const own = await findActive(models['workflow_step'], {workflowId}, {attributes: ['id'], transaction});
+            const ids = new Set(own.map((step) => step.id));
+            if (steps.some((step) => !ids.has(Number(step.id)))) {
+                throw new TranslatableError('errors.rest.stepNotInWorkflow');
+            }
+        }
+    }
+
+    const refs = steps.flatMap((step) => stepConfigurationRefs(step.configuration));
+    if (refs.length === 0) {
+        return;
+    }
+    const wanted = refs.map((ref) => readInteger(ref.value));
+    if (wanted.some((id) => id === null || id < 1)) {
+        throw new TranslatableError('errors.rest.stepConfigurationNotFound');
+    }
+    const rows = await findActive(models['configuration'], {id: [...new Set(wanted)]}, {transaction});
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    refs.forEach((ref, index) => {
+        const row = byId.get(wanted[index]);
+        if (!row) {
+            throw new TranslatableError('errors.rest.stepConfigurationNotFound');
+        }
+        if (row.hideInFrontend && row.userId !== userId) {
+            throw new TranslatableError('errors.rest.stepConfigurationNoAccess');
+        }
+        if (ref.type !== null && row.type !== ref.type) {
+            throw new TranslatableError('errors.rest.stepConfigurationWrongType');
+        }
+    });
+}
+
 /**
  * The study fields REST may set, taken from a body or a template row.
  *
@@ -422,7 +502,7 @@ async function applyAiLimits(models, userId, studyId, aiLimits, transaction) {
  * @param {Object} [data.aiLimits] the AI cost limits; the template's when not given
  * @param {Object} options the REST options (models, transaction, can)
  * @returns {Promise<Object>} the new study
- * @throws {TranslatableError} when the template is missing, not visible, or not a template, the name is empty, or the tag set may not be used
+ * @throws {TranslatableError} when the template is missing, not visible, or not a template, the name is empty, the tag set may not be used, or a workflow, step, or configuration reference is wrong (see assertStudyReferences)
  */
 async function createStudy({userId, templateId, fields, stepDocuments, aiLimits = {}}, options) {
     const models = options.models;
@@ -455,6 +535,10 @@ async function createStudy({userId, templateId, fields, stepDocuments, aiLimits 
     const steps = Array.isArray(stepDocuments)
         ? await checkedStepDocuments(models, userId, stepDocuments, canOf(options))
         : await stepDocumentsFromStudy(models, template.id);
+    await assertStudyReferences(models, userId, {
+        workflowId: payload.workflowId,
+        stepDocuments: Array.isArray(stepDocuments) ? steps : undefined,
+    }, options.transaction);
 
     // Without limits in the request the new study keeps the template's, like the dashboard form.
     const limits = {...(await studyAiLimits(models, [template.id], options.transaction)).get(template.id), ...aiLimits};
@@ -496,6 +580,15 @@ async function updateStudyFields({userId, studyId, fields, stepDocuments, aiLimi
     const context = {currentUserId: userId};
     if (Array.isArray(stepDocuments)) {
         context.stepDocuments = await checkedStepDocuments(models, userId, stepDocuments, canOf(options));
+    }
+    // The workflow is checked when it changes or new steps are sent; steps are checked against it.
+    if ((allowed.workflowId !== undefined && allowed.workflowId !== study.workflowId) || context.stepDocuments) {
+        await assertStudyReferences(models, userId, {
+            workflowId: allowed.workflowId !== undefined ? allowed.workflowId : study.workflowId,
+            stepDocuments: context.stepDocuments,
+        }, options.transaction);
+    }
+    if (Array.isArray(stepDocuments)) {
         // New step documents make a new study version; it keeps the limits unless the request changes them.
         Object.assign(context, (await studyAiLimits(models, [study.id], options.transaction)).get(study.id), aiLimits);
     } else {
@@ -520,6 +613,7 @@ module.exports = {
     publicStudiesWithLimits,
     STUDY_FIELDS,
     assertCanManageStudy,
+    assertStudyReferences,
     assertUsableTagSet,
     checkedStepDocuments,
     createStudy,

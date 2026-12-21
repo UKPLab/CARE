@@ -25,7 +25,10 @@ const STUDY_ERRORS = {
         'errors.studies.studyIdRequired': 'errors.rest.studyIdsRequired',
     },
     notFound: new Set(['errors.rest.studyNotFound', 'errors.rest.templateNotFound']),
-    forbidden: new Set(['errors.rest.studyNoAccess', 'errors.rest.documentNoAccess', 'errors.rest.tagSetNoAccess']),
+    forbidden: new Set([
+        'errors.rest.studyNoAccess', 'errors.rest.documentNoAccess', 'errors.rest.tagSetNoAccess',
+        'errors.rest.stepConfigurationNoAccess',
+    ]),
 };
 
 const BOOLEAN_FIELDS = new Set([
@@ -35,12 +38,13 @@ const BOOLEAN_FIELDS = new Set([
     'resumable',
     'multipleSubmit',
 ]);
-const INTEGER_FIELDS = new Set([
-    'workflowId',
-    'tagSetId',
-    'timeLimit',
-    'limitSessions',
-    'limitSessionsPerUser',
+// Integer fields and the smallest value each takes: ids start at 1, limits at 0 (0 means no limit).
+const INTEGER_FIELDS = new Map([
+    ['workflowId', 1],
+    ['tagSetId', 1],
+    ['timeLimit', 0],
+    ['limitSessions', 0],
+    ['limitSessionsPerUser', 0],
 ]);
 const DATE_FIELDS = new Set(['start', 'end']);
 // Bulk open, close, and delete take at most this many ids per request.
@@ -165,7 +169,8 @@ function readStudyDescription(value, allowJsonString) {
 
 /**
  * Read and type-check the study fields, AI cost limits, and step documents of a create or update.
- * Keys that are not study fields are ignored. The description must be editor data (see readStudyDescription).
+ * Keys that are not study fields are ignored. The description must be editor data (see readStudyDescription)
+ * or null. workflowId and tagSetId must be at least 1, the time and session limits at least 0, or null.
  *
  * @param {Object} body request body
  * @param {boolean} [descriptionAsJsonString] also accept the description as a JSON string of editor data (import)
@@ -174,7 +179,8 @@ function readStudyDescription(value, allowJsonString) {
 function readStudyFields(body, descriptionAsJsonString = false) {
     const fields = {};
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
-        return {fields};
+        // Answered like an empty body: no fields (callers also read aiLimits).
+        return {fields, aiLimits: {}};
     }
     for (const key of STUDY_FIELDS) {
         if (body[key] === undefined) {
@@ -191,6 +197,12 @@ function readStudyFields(body, descriptionAsJsonString = false) {
             continue;
         }
         if (key === 'description') {
+            // null clears the description, like the other optional fields. The dashboard shows a
+            // study without a description as "click to start" and its form editor as empty.
+            if (body[key] === null) {
+                fields[key] = null;
+                continue;
+            }
             fields[key] = readStudyDescription(body[key], descriptionAsJsonString);
             if (fields[key] === null) {
                 return {error: 'errors.rest.invalidStudyDescription'};
@@ -210,7 +222,7 @@ function readStudyFields(body, descriptionAsJsonString = false) {
                 continue;
             }
             const parsed = readInteger(body[key]);
-            if (parsed === null) {
+            if (parsed === null || parsed < INTEGER_FIELDS.get(key)) {
                 return {error: 'errors.rest.invalidStudyField'};
             }
             fields[key] = parsed;
