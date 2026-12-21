@@ -7,7 +7,7 @@ const {sendKnownError, readInteger} = require('../../utils/restHelpers');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, uploadFiles} = require('./routeHelpers');
 const {docTypes} = require('../../../db/models/document.js');
-const {replaceDocumentFile, storedFilePath} = require('../../rest/documentReplace');
+const {DOCUMENTS_REPLACE_FILE, replaceDocumentFile, storedFilePath} = require('../../rest/documentReplace');
 const {addDocument, removeWrittenFiles} = require('../../rest/documentUpload');
 const {createDocument, listDocuments, updateDocumentFields, userHasDocumentAccess, ownsDocument, publicDocument, readDocumentContent, loadDocumentByIdOrHash} = require('../../rest/documents');
 const {listDocumentAnnotations, listDocumentComments} = require('../../rest/notes');
@@ -159,10 +159,11 @@ function registerRestDocumentRoutes(server) {
                 throw new TranslatableError('errors.rest.invalidProjectId');
             }
         }
+        // Like projectId: null means no template; any other value sent must be a template id.
         let templateId;
-        if (req.body?.templateId) {
+        if (req.body?.templateId !== undefined && req.body.templateId !== null) {
             templateId = readInteger(req.body.templateId);
-            if (templateId === null) {
+            if (templateId === null || templateId < 1) {
                 throw new TranslatableError('errors.rest.invalidTemplateId');
             }
         }
@@ -194,7 +195,9 @@ function registerRestDocumentRoutes(server) {
         }
     });
 
-    server.app.put('/rest/v1/documents/:idOrHash/file', needDocuments, heavyRateLimit(server), uploadFiles(1), (req, res) => {
+    // The replace right is checked before the upload is read, so a key without it does not send the file first.
+    const needReplace = requireTokenRight(server, DOCUMENTS_REPLACE_FILE);
+    server.app.put('/rest/v1/documents/:idOrHash/file', needDocuments, needReplace, heavyRateLimit(server), uploadFiles(1), (req, res) => {
         // Files written before a failure are removed again after rollback, never after commit.
         const writtenFiles = [];
         return runWrite(server, req, res, {

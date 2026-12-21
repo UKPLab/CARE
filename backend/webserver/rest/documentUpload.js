@@ -52,9 +52,39 @@ function removeWrittenFiles(filePaths, logger) {
 }
 
 /**
+ * Whether a file's content fits its extension: a PDF starts with %PDF- (within the first 1024 bytes,
+ * as readers allow), a ZIP with a PK record, and a .delta file is JSON. Without this a text file
+ * named .pdf is stored as a PDF and only fails when someone opens it.
+ *
+ * @param {Buffer} file the file content
+ * @param {string} extension the lowercase extension with its dot (.pdf, .zip, .delta)
+ * @returns {boolean}
+ */
+function fileMatchesExtension(file, extension) {
+    const bytes = Buffer.isBuffer(file) ? file : Buffer.from(file);
+    if (extension === '.pdf') {
+        return bytes.subarray(0, 1024).includes('%PDF-');
+    }
+    if (extension === '.zip') {
+        const signature = bytes.subarray(0, 4).toString('binary');
+        return ['PK\x03\x04', 'PK\x05\x06', 'PK\x07\x08'].includes(signature);
+    }
+    if (extension === '.delta') {
+        try {
+            JSON.parse(bytes.toString());
+            return true;
+        } catch (_error) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
  * Mirrors DocumentSocket.addDocument (documentAdd), nearly line for line. Differs: the owner is always the
- * token's user (REST offers no upload in someone else's name), there are no socket emits, and PDF annotations
- * are not imported: that needs the PDF text the dashboard extracts in the browser.
+ * token's user (REST offers no upload in someone else's name), there are no socket emits, the file content
+ * must fit its extension (see fileMatchesExtension), and PDF annotations are not imported: that needs the
+ * PDF text the dashboard extracts in the browser.
  *
  * @param {Object} data
  * @param {number} data.actingUserId the token owner's user id
@@ -63,7 +93,7 @@ function removeWrittenFiles(filePaths, logger) {
  * @param {number} [data.projectId] the project id
  * @param {Object} options the REST options (models, transaction, server, logger, writtenFiles)
  * @returns {Promise<Object>} {doc, errors}
- * @throws {TranslatableError} errors.file.noFileUploaded or errors.file.invalidFileType
+ * @throws {TranslatableError} errors.file.noFileUploaded, errors.file.invalidFileType, or errors.rest.fileContentMismatch
  */
 async function addDocument(data, options) {
     const models = options.models;
@@ -81,6 +111,9 @@ async function addDocument(data, options) {
     // No .json: nothing would be created from it (the socket list has it, the upload dialog does not).
     if (![".pdf", ".delta", ".zip"].includes(fileType)) {
         throw new TranslatableError("errors.file.invalidFileType");
+    }
+    if (!fileMatchesExtension(data.file, fileType)) {
+        throw new TranslatableError("errors.rest.fileContentMismatch", {type: fileType});
     }
 
     if (fileType === ".delta") {
@@ -169,6 +202,7 @@ async function addDocument(data, options) {
 module.exports = {
     UPLOAD_PATH,
     addDocument,
+    fileMatchesExtension,
     removeWrittenFiles,
     writeTrackedFile,
 };

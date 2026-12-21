@@ -7,6 +7,7 @@
  * ("Mirrors …"). Called by the routes in routes/rest/.
  */
 
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const TranslatableError = require("../../utils/TranslatableError");
@@ -16,7 +17,7 @@ const {canOf} = require('../utils/restHelpers');
 const {docTypes} = require('../../db/models/document.js');
 const {generateError} = require('../../utils/helper/generic.js');
 const {loadDocumentByIdOrHash, ownsDocument, userHasDocumentAccess} = require('./documents');
-const {writeTrackedFile} = require('./documentUpload');
+const {fileMatchesExtension, writeTrackedFile} = require('./documentUpload');
 
 // Replacing a file clears the document's annotations, so it needs this right even on an own document.
 const DOCUMENTS_REPLACE_FILE = 'frontend.dashboard.assignments.replaceDeleteSubmissions';
@@ -72,7 +73,7 @@ async function clearDocumentAnnotations(models, documentId, options) {
 
 /**
  * Mirrors DocumentSocket.replaceDocumentFile (documentReplaceFile). Differs: a token right instead of admin, own documents
- * only, and a failed rename after commit reports the document id, not server paths.
+ * only, the file content must fit its extension, and a failed rename after commit reports the document id, not server paths.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -143,6 +144,9 @@ async function replaceDocumentFile({userId, documentId, idOrHash, file, name}, o
             actual: fileExtension || "-",
         });
     }
+    if (!fileMatchesExtension(file, expectedExtension)) {
+        throw new TranslatableError("errors.rest.fileContentMismatch", {type: expectedExtension});
+    }
 
     if (document.type === docTypes.DOC_TYPE_PDF) {
         await clearDocumentAnnotations(models, document.id, options);
@@ -165,7 +169,9 @@ async function replaceDocumentFile({userId, documentId, idOrHash, file, name}, o
             );
         }
     }
-    const tempPath = `${target}.replace-tmp`;
+    // One temporary file per replacement: two replacements of the same document must not share
+    // one, or one's rename or rollback cleanup would move or delete the other's file.
+    const tempPath = `${target}.${crypto.randomUUID()}.replace-tmp`;
     await writeTrackedFile(options, tempPath, bytes);
     options.transaction.afterCommit(() => {
         try {
@@ -196,6 +202,7 @@ async function replaceDocumentFile({userId, documentId, idOrHash, file, name}, o
 }
 
 module.exports = {
+    DOCUMENTS_REPLACE_FILE,
     replaceDocumentFile,
     storedFilePath,
 };
