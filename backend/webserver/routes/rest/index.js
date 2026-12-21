@@ -19,6 +19,23 @@ const {registerRestWorkflowRoutes} = require('./workflows');
 const {registerRestConfigurationRoutes} = require('./configurations');
 
 /**
+ * A request body must be JSON, or multipart for the upload routes. Anything else (text/plain, a form)
+ * is answered 415 instead of being read as an empty body and blamed on a field.
+ *
+ * @param {Object} req express request
+ * @param {Object} res express response
+ * @param {Function} next the next middleware
+ * @returns {Object|undefined} the response, or undefined after next()
+ */
+function requireJsonBody(req, res, next) {
+    const hasBody = Number(req.headers['content-length']) > 0 || req.headers['transfer-encoding'] !== undefined;
+    if (hasBody && !req.is(['application/json', 'multipart/form-data'])) {
+        return res.status(415).json({message: 'errors.rest.jsonRequired'});
+    }
+    return next();
+}
+
+/**
  * Register the REST API under /rest/v1: its middleware, every route file, and the JSON 404.
  * Bearer tokens only; the cookie session is not used as identity here.
  *
@@ -31,6 +48,7 @@ function registerRestRoutes(server) {
     server.app.use('/rest/v1', createFailedAuthRateLimit(server));
     server.app.use('/rest/v1', createBearerAuthMiddleware(server));
     server.app.use('/rest/v1', createRestRateLimit(server));
+    server.app.use('/rest/v1', requireJsonBody);
     server.app.use('/rest/v1', createRestIdempotency(server));
     registerRestDocumentRoutes(server);
     registerRestStudyRoutes(server);

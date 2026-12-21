@@ -86,8 +86,17 @@ function readId(raw) {
     return /^\d+$/.test(String(raw)) ? readInteger(String(raw)) : null;
 }
 
+// Database errors a request value causes, answered 400 instead of 500: a text longer than its
+// column (names are at most 255 characters), and a NUL or other character PostgreSQL cannot store.
+const BAD_VALUE_CODES = {
+    '22001': 'errors.rest.valueTooLong',
+    '22021': 'errors.rest.invalidCharacter',
+    '22P05': 'errors.rest.invalidCharacter',
+};
+
 /**
- * Answer an error the way every REST route does: a known key with its status, otherwise 500.
+ * Answer an error the way every REST route does: a known key with its status, a value the database
+ * cannot store with 400, otherwise 500.
  *
  * @param {Server} server main server instance
  * @param {Object} res express response
@@ -98,6 +107,12 @@ function readId(raw) {
 function answerError(server, res, spec, err) {
     if (sendKnownError(res, err, spec.errors)) {
         return undefined;
+    }
+    // MetaModel rethrows database errors with the original as `cause`.
+    const dbError = err?.original ? err : err?.cause;
+    const badValue = BAD_VALUE_CODES[dbError?.original?.code ?? dbError?.parent?.code];
+    if (badValue) {
+        return res.status(400).json({message: badValue});
     }
     server.logger.error(`REST ${spec.label} failed: ` + err);
     return res.status(500).json({message: 'errors.server.unknownError'});
@@ -196,29 +211,29 @@ async function runWrite(server, req, res, spec, work) {
  * @returns {Promise<Object|undefined>} the response
  */
 async function runRead(server, req, res, spec, work) {
-    let leaseRowId = null;
+    let lease = null;
     if (req.idempotencyKey) {
-        const lease = await reserveKeyWithLease(server, req);
-        if (lease.rowId === undefined) {
-            return answerFromRow(res, lease.row, lease.state);
+        const reserved = await reserveKeyWithLease(server, req);
+        if (reserved.lease === undefined) {
+            return answerFromRow(res, reserved.row, reserved.state);
         }
-        leaseRowId = lease.rowId;
+        lease = reserved.lease;
     }
     try {
         const body = await work(restOptions(server, req));
         if (body === null) {
-            if (leaseRowId !== null) {
-                await finishLease(server, leaseRowId, null);
+            if (lease !== null) {
+                await finishLease(server, lease, null);
             }
             return res.status(404).json({message: spec.notFound});
         }
-        if (leaseRowId !== null) {
-            await finishLease(server, leaseRowId, 200, body);
+        if (lease !== null) {
+            await finishLease(server, lease, 200, body);
         }
         return res.status(200).json(body);
     } catch (err) {
-        if (leaseRowId !== null) {
-            await finishLease(server, leaseRowId, null).catch((cleanupError) =>
+        if (lease !== null) {
+            await finishLease(server, lease, null).catch((cleanupError) =>
                 server.logger.error('Idempotency lease cleanup failed: ' + cleanupError));
         }
         return answerError(server, res, spec, err);

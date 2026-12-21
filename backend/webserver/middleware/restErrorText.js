@@ -1,6 +1,6 @@
 'use strict';
 
-const {translateMaybeKey} = require('../../utils/i18n');
+const {translateMaybeKey, hasKey} = require('../../utils/i18n');
 
 /**
  * Body for a REST error: the i18n key in `message` (stable, for code), the English sentence in
@@ -19,7 +19,8 @@ function restErrorBody(key, params) {
 }
 
 /**
- * Add the English sentence to every REST error answered with {message: "errors..."}.
+ * Add the English sentence to every REST error answered with {message: "errors..."}, or with another
+ * known i18n key (the login check answers auth.api.authenticationRequired).
  * Routes keep sending the key only; this fills in `error` in one place.
  *
  * @param {Object} req express request
@@ -31,7 +32,8 @@ function restErrorText(req, res, next) {
     const json = res.json.bind(res);
     res.json = (body) => {
         if (body && typeof body === 'object' && !Array.isArray(body)
-            && typeof body.message === 'string' && body.message.startsWith('errors.') && body.error === undefined) {
+            && typeof body.message === 'string' && body.error === undefined
+            && (body.message.startsWith('errors.') || hasKey(body.message))) {
             return json({...body, ...restErrorBody(body.message, body.params)});
         }
         return json(body);

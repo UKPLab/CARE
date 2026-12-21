@@ -27,11 +27,13 @@ function createBearerAuthMiddleware(server) {
                 return res.status(403).json({message: 'errors.rest.apiTokensDisabled'});
             }
 
+            // The scheme name is case-insensitive (RFC 7235), so "bearer" and "BEARER" work too.
             const header = req.headers.authorization;
-            if (!header || typeof header !== 'string' || !header.startsWith('Bearer ')) {
+            const match = typeof header === 'string' ? /^bearer +(.*)$/i.exec(header) : null;
+            if (!match) {
                 return res.status(401).json({message: 'errors.rest.missingBearer'});
             }
-            const secret = header.slice('Bearer '.length).trim();
+            const secret = match[1].trim();
             if (!secret) {
                 return res.status(401).json({message: 'errors.rest.missingBearer'});
             }

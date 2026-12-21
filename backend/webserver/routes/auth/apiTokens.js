@@ -2,6 +2,7 @@
 
 const {Op} = require('sequelize');
 const {readInteger} = require('../../utils/restHelpers');
+const {restErrorText, restBodyErrors} = require('../../middleware/restErrorText');
 
 const {
     generateSecret,
@@ -17,6 +18,8 @@ const {
 
 // Active tokens one user may hold at a time.
 const MAX_TOKENS_PER_USER = 25;
+// Longest key name: the name column is a VARCHAR(255).
+const MAX_TOKEN_NAME_LENGTH = 255;
 // The right of the API tokens page; every route below needs it.
 const API_TOKENS_VIEW = 'frontend.dashboard.api_tokens.view';
 
@@ -49,6 +52,9 @@ function publicTokenRow(token, rights) {
 function registerApiTokenRoutes(server, helpers) {
     const {shared} = helpers;
     const models = server.db.models;
+
+    // Same error shape as /rest/v1: the key in message, the English sentence in error.
+    server.app.use('/auth/api-tokens', restErrorText);
 
     /**
      * Tokens on, and the user holds the API tokens page right: the same rule as the dashboard page,
@@ -142,6 +148,10 @@ function registerApiTokenRoutes(server, helpers) {
             if (!name) {
                 await t.rollback();
                 return res.status(400).json({message: 'errors.rest.tokenNameRequired'});
+            }
+            if (name.length > MAX_TOKEN_NAME_LENGTH) {
+                await t.rollback();
+                return res.status(400).json({message: 'errors.rest.tokenNameTooLong', params: {max: MAX_TOKEN_NAME_LENGTH}});
             }
 
             // Optional ISO date in the future. Leaving it out means no expiry.
@@ -238,6 +248,9 @@ function registerApiTokenRoutes(server, helpers) {
             return res.status(500).json({message: 'errors.server.unknownError'});
         }
     });
+
+    // Broken or oversized JSON from the global body parser: JSON, not the HTML error page.
+    server.app.use('/auth/api-tokens', restBodyErrors);
 }
 
 module.exports = {registerApiTokenRoutes};
