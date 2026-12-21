@@ -313,12 +313,16 @@ module.exports = (sequelize, DataTypes) => {
 
             // individualHooks: true makes Sequelize load each matching row
             // and fire the per-instance afterUpdate hook. 
+            // Without currentUserId: the budget owner check (ai_budget.validateUpdate) is for changing a
+            // limit. Here the budgets only follow their study, and whoever may delete or version the
+            // study was already checked; otherwise an admin could not delete a review study whose
+            // budget belongs to the student.
             await db.ai_budget.update(
                 {deleted: true, deletedAt: new Date()},
                 {
                     where: {deleted: false, [Op.or]: orClauses},
                     transaction,
-                    context: options.context,
+                    context: {...options.context, currentUserId: undefined},
                     individualHooks: true,
                 }
             );
