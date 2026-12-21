@@ -40,7 +40,7 @@ import ApiTokenCreateModal from "./apiTokens/ApiTokenCreateModal.vue";
 import {dashboardRowAction} from "@/basic/dashboard/actions.js";
 import axios from "axios";
 import getServerURL from "@/assets/serverUrl";
-import {formatLocalizedDateTime, resolveApiMessage} from "@/assets/utils";
+import {escapeHtml, formatLocalizedDateTime, resolveApiMessage} from "@/assets/utils";
 
 /**
  * Personal API tokens. List/create/revoke use cookie HTTP, not sockets.
@@ -139,7 +139,8 @@ export default {
       const row = data.params;
       this.$refs.revokeConfirm.open(
         this.$t("dashboard.apiTokens.revoke"),
-        this.$t("dashboard.apiTokens.revokeConfirm", {name: row.name}),
+        // ConfirmModal shows the message as HTML, so the name is escaped to stay plain text.
+        this.$t("dashboard.apiTokens.revokeConfirm", {name: escapeHtml(row.name)}),
         null,
         async (ok) => {
           if (!ok) {

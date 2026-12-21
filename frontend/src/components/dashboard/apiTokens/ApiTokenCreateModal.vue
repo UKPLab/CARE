@@ -3,7 +3,7 @@
     ref="modal"
     name="apiTokenCreate"
     size="lg"
-    :close-guard="hasSecretOnScreen"
+    :close-guard="isCloseBlocked"
     @close-requested="onCloseRequested"
   >
     <template #title>
@@ -61,6 +61,7 @@
           v-model="name"
           class="form-control"
           type="text"
+          maxlength="255"
         >
         <div class="mt-3">
           <label
@@ -134,6 +135,7 @@
         <BasicButton
           class="btn-secondary"
           :text="$t('common.close')"
+          :disabled="creating"
           @click="requestClose"
         />
         <BasicButton
@@ -164,7 +166,8 @@ import {resolveApiMessage} from "@/assets/utils";
  * A new key starts with nothing ticked. Presets tick "all my rights" or one role's rights.
  * The secret starts hidden; the eye button shows it and the clipboard button copies it without showing
  * it. While the secret is on screen, every way of closing (Close button, header X, Escape, backdrop click)
- * asks first, because the secret cannot be shown again once the dialog is closed.
+ * asks first, because the secret cannot be shown again once the dialog is closed. While the key is being
+ * created, closing is not possible at all, so the secret cannot arrive after the dialog is gone.
  *
  * @emits created after a key was created, so the list can reload
  */
@@ -246,17 +249,27 @@ export default {
       this.secretVisible = !this.secretVisible;
     },
     /**
-     * Close guard for the modal, evaluated on every close attempt.
-     *
      * @returns {boolean} true while the secret is on screen, so closing has to be confirmed
      */
     hasSecretOnScreen() {
       return this.createdSecret !== "";
     },
     /**
+     * Close guard for the modal, evaluated on every close attempt.
+     *
+     * @returns {boolean} true while the key is being created or its secret is on screen
+     */
+    isCloseBlocked() {
+      return this.creating || this.hasSecretOnScreen();
+    },
+    /**
      * Close, but ask first while the secret is on screen, whether or not it was shown or copied.
+     * Does nothing while the key is being created.
      */
     requestClose() {
+      if (this.creating) {
+        return;
+      }
       if (!this.hasSecretOnScreen()) {
         this.close();
         return;
@@ -274,8 +287,13 @@ export default {
     },
     /**
      * Handles the header X and every close the guard blocked (Escape, backdrop click) like the Close button.
+     * While the key is being created, the close is dropped without asking.
      */
     onCloseRequested() {
+      if (this.creating) {
+        this.$refs.modal.markCloseRequestHandled();
+        return;
+      }
       if (this.hasSecretOnScreen()) {
         this.$refs.modal.markCloseRequestHandled();
         this.requestClose();
