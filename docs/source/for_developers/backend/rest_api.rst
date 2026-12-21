@@ -19,8 +19,9 @@ Two doors
 * **Cookie** ``/auth/api-tokens`` — logged-in users create, list, and revoke keys
   (the dashboard). Scripts never call these paths.
 * **Bearer** ``/rest/v1/...`` — every request sends
-  ``Authorization: Bearer <secret>``. Identity is always the key owner. A
-  ``userId`` in the JSON body is ignored.
+  ``Authorization: Bearer <secret>``. The word ``Bearer`` may be in any case
+  (``bearer`` works too). Identity is always the key owner. A ``userId`` in the
+  JSON body is ignored.
 
 Secrets start with ``care_``. CARE stores only a SHA-256 hash. The full secret
 is returned once on create.
@@ -72,7 +73,11 @@ clients share this budget.
 
 Admins change these under Settings, General, API keys. Over budget is ``429``
 ``errors.rest.rateLimitExceeded`` until the minute is over. Every response
-carries ``RateLimit`` and ``RateLimit-Policy`` headers with the remaining count.
+carries ``RateLimit`` and ``RateLimit-Policy`` headers: one named entry per
+budget that applies (the per-user one, the expensive-write one on those routes,
+and ``failedAuthPerMinute`` for the IP address), each with the remaining count
+and ``t``, the seconds until it resets. The IP entry counts failed requests of
+everyone on that address.
 Each expensive route adds ``heavyRateLimit(server)`` from
 ``middleware/restRateLimit.js`` in its own definition, so the marking sits on the
 route.
@@ -91,8 +96,15 @@ in ``error``, and ``params`` when the sentence has placeholders::
     { "message": "errors.rest.studyNoAccess", "error": "You do not have access to this study." }
 
 Scripts should compare ``message``, which stays stable; ``error`` is for people.
-Broken JSON in a body is ``400`` ``errors.rest.invalidJson``. A body over the
-JSON size limit is ``413`` ``errors.rest.bodyTooLarge``. A path or method that
+A request body must be JSON (``Content-Type: application/json``), or multipart
+on the upload routes; any other body, for example ``text/plain`` or a form, is
+``415`` ``errors.rest.jsonRequired``. Broken JSON in a body is ``400``
+``errors.rest.invalidJson``. A JSON body over 100 KB is ``413``
+``errors.rest.bodyTooLarge``; this also caps JSON or YAML imports of studies,
+templates, and workflows. A text longer than its column (names are at most 255
+characters) is ``400`` ``errors.rest.valueTooLong``, and a character the
+database cannot store (such as NUL in template content) is ``400``
+``errors.rest.invalidCharacter``, on every route. A path or method that
 matches no REST route is ``404`` ``errors.rest.routeNotFound``, so a script can
 tell a wrong URL from a missing item (which has its own ``…NotFound`` key).
 
@@ -104,6 +116,11 @@ is ``400`` with the field's own error key. An id that large in a path is
 
 REST answers carry no names of other users. Where an error has to name a
 reviewer (review assignment planning), it says ``user <id>``.
+
+No list route pages its results; it returns every row the key may see. Query
+parameters a route does not know, such as ``?limit=`` or ``?offset=``, are
+ignored. Boolean columns that were never set, such as ``closed`` on a study or
+project, are ``null``, not ``false``.
 
 Transactions and retries
 ------------------------
@@ -119,11 +136,13 @@ after commit. Files an upload wrote before a failure are deleted again.
 Retrying a read, a ``PATCH``, or a ``DELETE`` is safe (a second delete is
 ``404``). A retried create would create twice, so ``POST`` requests accept an
 optional ``Idempotency-Key`` header (1 to 255 visible ASCII characters, for
-example a random UUID):
+example a random UUID; anything else, including an empty header, is ``400``
+``errors.rest.invalidIdempotencyKey``):
 
 * the first request runs normally, and a successful answer is kept for 24 hours;
 * a repeat from the same API key with the same idempotency key, route, and body returns that
-  answer with the header ``Idempotent-Replayed: true`` and does nothing again;
+  answer with the header ``Idempotent-Replayed: true`` and does nothing again.
+  The order of keys in the JSON body does not matter; the order of list items does;
 * the same idempotency key for another route or body, or from another API key of
   the same user, is ``422`` ``errors.rest.idempotencyKeyReused``;
 * a repeat while the first is still running waits for it and then gets its
@@ -176,7 +195,9 @@ from a named right on the key:
   ``frontend.dashboard.assignments.viewAll``
 * replace the file of an own document —
   ``frontend.dashboard.assignments.replaceDeleteSubmissions``
-* see and manage other users' studies — ``frontend.dashboard.studies.fullAccess``
+* see other users' studies — ``frontend.dashboard.studies.fullAccess``
+* change other users' studies, and the bulk study routes —
+  ``frontend.dashboard.studies.canManageStudies``
 * list the users of a role — ``backend.socket.user.getUsers.<role>`` or ``.all``
 
 Writing to another user's document is not possible over REST at all. Rename,
@@ -191,12 +212,19 @@ Cookie paths
 
 All four need the API keys page right ``frontend.dashboard.api_tokens.view``
 (admins hold every right); without it they are ``403``
-``errors.rest.apiTokensNoAccess``.
+``errors.rest.apiTokensNoAccess``. Without a login they are ``401``
+``auth.api.authenticationRequired``. Errors have the same shape as on
+``/rest/v1`` (``message``, ``error``, ``params``), and broken JSON is ``400``
+``errors.rest.invalidJson``.
 
 * ``GET /auth/api-tokens`` — own keys. Admins see all (including ``userId``).
 * ``POST /auth/api-tokens`` — body ``{ "name": "...", "rights": ["..."] }``.
+  ``name`` is required (``400`` ``errors.rest.tokenNameRequired``) and at most 255
+  characters after trimming (``400`` ``errors.rest.tokenNameTooLong``, with ``params.max``).
   ``rights`` is required and not empty (``400`` ``errors.rest.tokenRightsRequired``),
-  and may only hold rights the owner can attach (``403``). Optional
+  and may only hold rights the owner can attach (``403``
+  ``errors.rest.cannotGrantMissingRight``). Entries that are not strings are
+  dropped. Optional
   ``expiresAt``, an ISO date in the future; without it the key does not expire.
   An expired key is ``401`` ``errors.rest.expiredBearer`` on ``/rest/v1``. The
   dashboard form offers 30, 90 (default), or 365 days, or never. Guest-only
@@ -210,8 +238,9 @@ All four need the API keys page right ``frontend.dashboard.api_tokens.view``
   cut down to what the user can attach). Key rows in the list and create
   responses include their ``rights``. The dashboard form starts with nothing
   ticked and needs at least one right.
-* ``DELETE /auth/api-tokens/:id`` — owner or admin. Non-admins cannot revoke
-  another user's key.
+* ``DELETE /auth/api-tokens/:id`` — owner or admin. A non-admin revoking
+  another user's key gets ``403`` ``errors.rest.cannotRevokeForeignToken``; an
+  unknown id, or a key already revoked, is ``404`` ``errors.rest.tokenNotFound``.
 
 REST documents
 --------------
@@ -230,10 +259,14 @@ methods in ``sockets/document.js`` are separate and unchanged.
 * ``GET /rest/v1/documents`` — list. The owner's documents, or all documents
   with ``frontend.dashboard.assignments.viewAll`` on the key.
 * ``POST /rest/v1/documents`` — JSON. Blank HTML (``type`` 1, default) or modal
-  (``type`` 2). Body ``{ "name": "..." }``. Optional ``projectId``,
+  (``type`` 2). Body ``{ "name": "..." }`` (required, ``400``
+  ``errors.rest.documentNameRequired``). Optional ``projectId``,
   ``templateId``. ``uploadedByUserId`` stays null (same as UI Create). PDF/ZIP
-  types are rejected here. The project and the template must be the caller's
-  own or public; otherwise the request is ``400``.
+  types are rejected here. The project must be the caller's own or public, and
+  the template a document template (``type`` 4, the one the dashboard offers)
+  that is the caller's own or public; otherwise the request is ``400``. A
+  ``templateId`` that is sent must be a positive integer (``null`` means no
+  template), otherwise ``400`` ``errors.rest.invalidTemplateId``.
 * ``POST /rest/v1/documents/upload`` — multipart field ``file`` (``.pdf``,
   ``.zip``, ``.delta``). Same as UI Upload (``addDocument``). Also needs key
   right ``frontend.dashboard.documents.upload``, like the dashboard. Optional
@@ -245,7 +278,10 @@ methods in ``sockets/document.js`` are separate and unchanged.
   instead of reading the ``413``; nothing is saved either way. A multipart request without ``Content-Length``
   (chunked) is ``411`` ``errors.rest.contentLengthRequired``, because its size
   cannot be checked first; this applies to every upload route. Other file types are ``400``
-  ``errors.file.invalidFileType``. File names keep non-ASCII characters.
+  ``errors.file.invalidFileType``. The content must fit the extension: a PDF
+  starts with ``%PDF-``, a ZIP with a ``PK`` record, and a ``.delta`` file is
+  JSON; otherwise ``400`` ``errors.rest.fileContentMismatch`` (``params.type``
+  names the extension). File names keep non-ASCII characters.
   ``importAnnotations`` is ``400`` ``errors.rest.importAnnotationsNotSupported``:
   importing a PDF's annotations needs the PDF text that the dashboard upload reads
   in the browser, so it stays a dashboard action.
@@ -261,7 +297,9 @@ methods in ``sockets/document.js`` are separate and unchanged.
   return ``errors.rest.documentHasNoBinaryFile``.
 * ``PUT /rest/v1/documents/:idOrHash/file`` — replace PDF/ZIP bytes of an own
   document. Needs ``frontend.dashboard.assignments.replaceDeleteSubmissions``
-  on the key. Id and hash stay the same. If the new file cannot be moved into
+  on the key, checked before the upload is read (``403``
+  ``errors.rest.missingTokenRight``). The new file must fit the document's
+  type, as for upload. Id and hash stay the same. If the new file cannot be moved into
   place after the cleared annotations were saved, the answer is ``500``
   ``errors.rest.replacePromoteFailed``; the new file stays on the server and the
   log says where.
@@ -272,9 +310,13 @@ the key must not see or change it: ``403`` ``errors.rest.documentNoAccess``.
 REST studies
 ------------
 
-List and get need key right ``frontend.dashboard.studies.view``. Create,
-patch, open, close, delete, template, import, and export need
-``frontend.dashboard.studies.canManageStudies``. The ``:idOrHash`` parameter
+All study routes need key right ``frontend.dashboard.studies.view`` (the Studies
+page). As in the dashboard, a caller may change the studies they created; changing
+another user's study needs ``frontend.dashboard.studies.canManageStudies`` (admins
+by default), and ``frontend.dashboard.studies.fullAccess`` only widens what may be
+read. The bulk routes ``POST /rest/v1/studies/close``, ``/open``, and ``/delete``
+need ``frontend.dashboard.studies.canManageStudies``, like the dashboard's Manage
+studies action. The ``:idOrHash`` parameter
 accepts the numeric id or the study hash. A study is returned with the fields in
 ``STUDY_PUBLIC_FIELDS`` in ``rest/studies.js`` (no ``deleted``, ``deletedAt``,
 or ``userIdClosed``), plus the study's AI cost limits ``aiCostLimitTotal``,
@@ -289,8 +331,9 @@ optional ``attributes`` object. Other keys are dropped. Example::
 
     { "description": { "ops": [ { "insert": "Your text\n" } ] } }
 
-The server stores it as a JSON string, as the dashboard does. Plain text, an
-empty string, ``null``, or an object without an ``ops`` list is rejected with
+The server stores it as a JSON string, as the dashboard does. ``null`` clears
+the description (answers then have ``description`` and ``descriptionText``
+``null``). Plain text, an empty string, or an object without an ``ops`` list is rejected with
 ``400`` ``errors.rest.invalidStudyDescription``. An empty description is
 ``{ "ops": [ { "insert": "\n" } ] }`` (what the dashboard editor saves) or
 ``{ "ops": [] }``. Every answer that returns a study or study template has
@@ -313,28 +356,51 @@ dashboards once at the end.
 * ``GET /rest/v1/studies/:idOrHash`` — one study as JSON. A template is not
   part of this list, so it is ``403``.
 * ``POST /rest/v1/studies`` — create from a study template via ``study.add``.
-  Body ``{ "templateId": 1 }`` plus any fields the create form sends (``name``,
+  Body ``{ "templateId": 1 }`` (required, ``400`` ``errors.rest.templateIdRequired``) plus any fields the create form sends (``name``,
   ``description``, ``workflowId``, ``tagSetId``, limits, dates, switches,
   ``stepDocuments``, and the three AI cost limits). ``userId`` in the body is
   ignored. Without AI cost limits the study keeps the template's, as in the
   dashboard form. A ``tagSetId`` must be the caller's own or a public tag set,
   the ones ``GET /rest/v1/tag-sets`` lists: another user's private one is
   ``403`` ``errors.rest.tagSetNoAccess``, a missing or deleted one ``400``
-  ``errors.rest.tagSetNotFound``.
+  ``errors.rest.tagSetNotFound``. ``templateId`` must be a positive whole number
+  (``400`` ``errors.rest.invalidTemplateId``). ``public`` is not a study field
+  and is ignored.
 * ``PATCH /rest/v1/studies/:idOrHash`` — those same fields. A closed study or a
   template is rejected. ``tagSetId`` is checked as above only when it changes,
   so sending a study back with its current tag set is never refused. AI cost limits are changed in place, so money already
   spent still counts; ``0`` or ``null`` removes a limit. An AI cost limit must be
   a number of at least ``0`` or ``null`` (``400`` ``errors.rest.invalidStudyField``).
+  ``timeLimit``, ``limitSessions``, and ``limitSessionsPerUser`` must be ``0`` or
+  more (``0`` = no limit), ``workflowId`` and ``tagSetId`` ``1`` or more, or
+  ``null`` (``400`` ``errors.rest.invalidStudyField``).
   In both routes each ``stepDocuments`` entry is
   ``{ "id": <workflowStepId>, "documentId": <id or null>, "configuration": {} }``.
   Other keys are dropped. The caller must have access to every linked document,
   because a study's owner can read the documents in its steps.
+  What a study points at is checked before it is saved, in both routes and in
+  import (steps copied from the template are not checked; their owner chose
+  them):
+
+  * the ``workflowId`` exists (``400`` ``errors.rest.workflowNotFound``);
+  * each ``stepDocuments`` ``id`` is a step of that workflow (``400``
+    ``errors.rest.stepNotInWorkflow``);
+  * a configuration a step names (``settings.configurationId``,
+    ``configurationId``, or ``settings.dialoguePlanConfigurationId``) exists
+    (``400`` ``errors.rest.stepConfigurationNotFound``), is not another user's
+    hidden one (``403`` ``errors.rest.stepConfigurationNoAccess``), and a
+    dialogue plan setting names a dialogue plan (``400``
+    ``errors.rest.stepConfigurationWrongType``). Otherwise a study could use a
+    configuration its owner cannot see, and the owner could then never delete it.
 * ``POST /rest/v1/studies/:idOrHash/close`` — close one study. Optional
   ``{ "notifySessions": true }`` sends the existing close emails.
 * ``POST /rest/v1/studies/:idOrHash/open`` — reopen one study (``closed``
   cleared, same as Restart).
-* ``DELETE /rest/v1/studies/:idOrHash`` — soft-delete via ``deleteById``.
+* ``DELETE /rest/v1/studies/:idOrHash`` — soft-delete via ``deleteById``. The
+  study's AI budgets are deleted with it, also when the budget belongs to
+  another user (a review study's budget belongs to the reviewed student).
+  Changing another user's AI cost limits stays with the budget's owner
+  (``400`` ``errors.budget.notOwned``).
 * ``POST /rest/v1/studies/close`` — body ``{ "ids": [1, 2], "notifySessions": false }``.
 * ``POST /rest/v1/studies/open`` — body ``{ "ids": [1, 2] }``.
 * ``POST /rest/v1/studies/delete`` — body ``{ "ids": [1, 2] }``.
@@ -345,14 +411,21 @@ dashboards once at the end.
   the error a single-study request would get, for example
   ``{ "closedCount": 1, "studies": [...], "failed": [{ "id": 6, "message":
   "errors.rest.studyNoAccess", "error": "..." }] }``. ``failed`` is empty when
-  every study changed. A bulk request with a single id answers its error
-  directly instead.
+  every study changed. A bulk request with a single id answers the same way
+  (``200`` with ``failed``); only the single-study routes answer the error
+  directly.
 * ``POST /rest/v1/studies/:idOrHash/template`` — save that study as a template
-  (``studySaveAsTemplate``).
+  (``studySaveAsTemplate``). The template starts open, without ``closed``,
+  ``userIdClosed``, or ``parentStudyId``.
 * ``GET /rest/v1/studies/:idOrHash/export?format=json`` — the study plus
-  ``study_step`` rows, JSON or ``format=yaml``. Same shape as the dashboard
-  export modal. The ``description`` in the file stays the stored JSON string, as
-  in the dashboard export.
+  ``study_step`` rows, JSON or ``format=yaml`` (another format is ``400``
+  ``errors.rest.unsupportedExportFormat``). Same shape as the dashboard
+  export modal, plus the three AI cost limits, so an import of the file keeps
+  them. The ``description`` in the file stays the stored JSON string, as in the
+  dashboard export. Export is a read: anyone who may see the study may export
+  it, so ``frontend.dashboard.studies.fullAccess`` exports other users' studies
+  too. The file includes ``deleted``, ``deletedAt``, and ``userIdClosed``, as the
+  dashboard export does.
 * ``POST /rest/v1/studies/import`` — that same JSON array, or
   ``{ "format": "yaml", "content": "..." }``. Creates templates the way the
   dashboard import does (``studySaveAsTemplate`` with ``onlyTemplate``).
@@ -362,18 +435,19 @@ dashboards once at the end.
   rows, as the dashboard import does, so an export imports with its steps; every
   linked document must exist here and be accessible, else ``400``
   ``errors.rest.stepDocumentNotFound`` or ``403`` ``errors.rest.documentNoAccess``.
-  A ``tagSetId`` is checked as in ``POST /rest/v1/studies``.
+  A ``tagSetId`` and the workflow, steps, and configurations are checked as in
+  ``POST /rest/v1/studies``. An item without ``workflowId`` creates a template
+  without a workflow, as the dashboard import does.
   Because exports store the description as a JSON string, import also accepts
   ``description`` as a JSON string of editor data; ``POST`` and ``PATCH`` accept
   only the object.
 
 Who may change a study (edit, open, close, delete, save as template, copy a
-session): whoever created it, or a key with
-``frontend.dashboard.studies.fullAccess``. "Created" is ``createdByUserId``,
+session, delete a session): whoever created it, or a key with
+``frontend.dashboard.studies.canManageStudies``. "Created" is ``createdByUserId``,
 falling back to ``userId`` for studies without it. A review study made from an
 assignment has the teacher in ``createdByUserId`` and the assignment user in
-``userId``, so the teacher may change it and the assignment user may not. This
-is the same rule as the study list and session delete.
+``userId``, so the teacher may change it and the assignment user may not.
 
 Missing study: ``404`` ``errors.rest.studyNotFound``. Study exists but the
 key must not see or change it: ``403`` ``errors.rest.studyNoAccess``.
@@ -414,7 +488,8 @@ Create assignments from a study template::
 
 * ``type`` — what ``items`` are: ``document`` (default), ``submission``, or
   ``study_session``. One review study is created per item, owned by the item's
-  owner. ``study_session`` also needs ``workflowMapping``
+  owner. Each review study keeps the template's AI cost limits, like a study
+  created from the template. ``study_session`` also needs ``workflowMapping``
   (``{ "<workflowStepId>": <workflowStepId of the source study> | "previousSubmission" }``),
   the same mapping the dashboard sends.
 * ``mode`` — who reviews what:
@@ -452,7 +527,12 @@ created.
 
 Key rights follow the dashboard: one item in mode ``everyReviewer``, or adding
 reviewers, needs ``frontend.dashboard.studies.addSingleAssignments``. Anything
-else needs ``frontend.dashboard.studies.addBulkAssignments``.
+else needs ``frontend.dashboard.studies.addBulkAssignments``. A key with neither
+right is ``403`` ``errors.rest.missingTokenRight`` before the body is read.
+
+Ids in the body (``templateId``, ``studyId``, ``items``, ``reviewers``,
+``counts`` user ids, ``workflowMapping`` values) may be numbers or strings of
+digits, like every id in the API.
 
 Items the caller may assign: any with ``frontend.dashboard.assignments.viewAll``;
 otherwise documents the caller can open, their own submissions, and sessions of
@@ -489,19 +569,28 @@ on ownership. Starting and finishing need ``frontend.dashboard.my_sessions.view`
   ``errors.studies.studyNotStarted``), and a finished session is ``400``
   ``errors.studies.studySession.alreadyFinished``. The session limits are not
   checked, since the session is already counted in them. A session that already
-  started comes back unchanged; its start time is kept.
+  started comes back unchanged; its start time is kept. Two starts of the same
+  session at once set the start time once and send one start email.
 * ``POST /rest/v1/sessions/:idOrHash/finish`` — finish an own session. A
-  finished session, or a closed study, is ``400``.
-* ``POST /rest/v1/sessions/:idOrHash/copy`` — body ``{ "userIds": [7, 8] }``.
+  session that has not started is ``400`` ``errors.rest.sessionNotStarted``
+  (the dashboard shows Finish only after Start). A finished session, or a closed
+  study, is ``400``. Of two finishes at once, one
+  succeeds and the other is ``400`` ``errors.studies.studySession.alreadyFinished``.
+* ``POST /rest/v1/sessions/:idOrHash/copy`` — body ``{ "userIds": [7, 8] }``
+  (numbers or strings of digits).
   Gives each user a copy of the session (``studySessionCopy``) and raises the
-  study's session limits. Needs
-  ``frontend.dashboard.studies.canManageStudies`` and the right to manage that
-  study. ``201``.
+  study's session limits that are above ``0``; ``0`` and ``null`` stay no limit. Needs
+  ``frontend.dashboard.studies.view`` and the right to change that study (see
+  REST studies). ``201``. Each user must be one the key may list
+  (``backend.socket.user.getUsers.<role>`` or ``.all``, as for ``GET
+  /rest/v1/users``), like the user table the dashboard's copy dialog picks from;
+  any other id, or one that does not exist, is ``404`` ``errors.rest.userNotFound``
+  with ``params.id``, and nothing is copied. A session of a closed study is
+  ``400`` ``errors.studies.studyClosed``, since its copy could not be started.
 
 * ``DELETE /rest/v1/sessions/:idOrHash`` — soft-delete a session of a study the
-  caller created, or any with ``frontend.dashboard.studies.fullAccess``. Needs
-  ``frontend.dashboard.studies.canManageStudies``. Same as the Delete action in
-  the dashboard's session table.
+  caller may change (see REST studies). Needs ``frontend.dashboard.studies.view``.
+  Same as the Delete action in the dashboard's session table.
 
 Reopening a finished session is not in REST. The user story "Reopen a
 Participant's Finished Session" describes it, but no dashboard or socket code
@@ -516,7 +605,10 @@ is ``404``. Someone else's session is ``403`` ``errors.rest.sessionNoAccess``.
   ``{ "studyStepId", "documentId", "sessions": [ { ...session, "scores": { "<criterion>": <points> } } ] }``.
   The sessions are the ones the caller may see, by the same rule as the session
   list. Scores saved for a session win; otherwise scores saved on the step's
-  document are used. Same key rights as the session list. The function is
+  document are used. Without ``frontend.dashboard.studies.fullAccess`` on the
+  key, only score rows the caller saved are used, for sessions and for the
+  document fallback, as on the dashboard for non-admins. Same key rights as the
+  session list. The function is
   ``studyAssessmentScores`` in ``rest/assessments.js``.
 
 REST templates
@@ -528,7 +620,7 @@ study templates, which are under ``/rest/v1/study-templates``. All routes need
 ``rest/templates.js``.
 
 * ``GET /rest/v1/templates`` — the caller's own templates and public ones,
-  without content.
+  without content. ``sourceId`` is set on a linked copy of a public template.
 * ``GET /rest/v1/templates/export`` — the caller's own templates with each saved
   language body, in the dashboard's export shape. ``?id=N`` exports one.
 * ``POST /rest/v1/templates/import`` — what export returns
@@ -543,14 +635,27 @@ Editing own templates (not email templates):
   ``type`` 4 (document, general), 5 (document, study), or 8 (prompt). Starts
   without text.
 * ``PATCH /rest/v1/templates/:id`` — ``name``, ``description``, ``defaultLanguage``.
+  A value of the wrong type is ``400`` ``errors.rest.invalidTemplateField``; other
+  keys (``public``, ``sourceId``, ``userId``) are ignored.
 * ``PUT /rest/v1/templates/:id/content/:language`` — the whole text of one
   language as a Quill delta (``{ "ops": [...] }``); adds the language if new.
   Unsaved dashboard drafts for that language are dropped, so the editor does not
   reapply old edits on top.
 * ``DELETE /rest/v1/templates/:id/content/:language`` — remove a language (not
-  the default one).
+  the default one: ``400`` ``errors.rest.cannotRemoveDefaultLanguage``; a
+  language the template does not have is ``errors.rest.templateLanguageNotFound``).
 * ``POST /rest/v1/templates/:id/copy`` — copy another user's public template.
+* ``POST /rest/v1/templates/:id/detach`` — unlink an own copy from its source
+  (``templateDetach``). Returns ``{ "template": ... }`` with ``sourceId`` null. A
+  template that is not a copy is ``400`` ``errors.templates.notACopy``.
 * ``DELETE /rest/v1/templates/:id``.
+
+A copy (``sourceId`` set) is read-only, as in the dashboard: ``PATCH``,
+``PUT …/content/:language`` and ``DELETE …/content/:language`` are ``400``
+``errors.templates.copiedCannotBeEdited`` until it is detached. Deleting a copy
+is allowed. Setting or removing a language updates the template's
+``updatedAt``, so copies of a public template show "Update available" in the
+dashboard.
 
 Email templates are system settings. They are never returned, created, or
 changed over REST, whatever the key's rights. Placeholder definitions stay in
@@ -597,8 +702,12 @@ REST annotations and comments (read-only)
 
 Both need ``frontend.dashboard.documents.view`` and access to the document.
 With ``frontend.dashboard.studies.fullAccess`` on the key every note of the
-document is returned. Otherwise the caller gets their own notes and the notes
-made in sessions of studies they own. Drafts are never returned. On an
+document is returned. Otherwise the caller gets their own notes, and other
+users' notes made in a study session when the study is collaborative and the
+caller has a session in it, or when the study is closed and the caller has a
+session in it, created it, or is its user (for a review study, the reviewed
+student). This is the dashboard's rule. Other users' notes without a study
+session are not returned. Drafts are never returned. On an
 anonymous note that is not the caller's own, ``userId`` is ``null``. The
 functions are ``listDocumentAnnotations`` and ``listDocumentComments`` in
 ``rest/notes.js``. Creating or changing notes
@@ -699,6 +808,8 @@ needs ``frontend.dashboard.tags.view`` and works on own tag sets only.
   deleted.
 * ``DELETE /rest/v1/tag-sets/:id`` — deletes the set and its tags.
 
+A field of the wrong type is ``400`` ``errors.rest.invalidTagSetField``.
+
 REST workflows
 --------------
 
@@ -707,8 +818,13 @@ Functions are in ``rest/workflows.js``. Reading needs
 writing needs ``frontend.dashboard.workflows.view`` and works on own workflows.
 
 * ``GET /rest/v1/workflows`` and ``GET /rest/v1/workflows/:id`` — workflows with
-  their ``steps`` in order. A step ``id`` is what ``stepDocuments`` and
-  ``workflowMapping`` refer to.
+  their ``steps`` in order, each ``{ "id", "name", "stepType", "allowBackward",
+  "workflowStepDocument" }``. A step ``id`` is what ``stepDocuments`` and
+  ``workflowMapping`` refer to. This is not the shape ``PUT …/steps`` and import
+  take (below): it has no ``configuration``, and ``workflowStepDocument`` is a
+  step id, not a position. A GET answer sent back unchanged would drop step
+  configurations and document links; build the write body from the step list
+  below, or copy the workflow.
 * ``POST /rest/v1/workflows/:id/copy`` — ``{ "name" }`` optional. Copies the
   workflow and its steps; the caller owns the copy.
 * ``POST /rest/v1/workflows/import`` — the dashboard's workflow export file (one
@@ -739,7 +855,7 @@ Functions are in ``rest/configurations.js``.
 * ``PATCH /rest/v1/configurations/:id`` — ``name``, ``description``, ``content``,
   ``hideInFrontend``.
 * ``DELETE /rest/v1/configurations/:id`` — only while no assignment, submission,
-  or study step uses it.
+  or study step uses it (as assessment configuration or as dialogue plan).
 
 Writing needs ``frontend.dashboard.configurations.manage`` and works on own
 configurations. That right is granted to admins only, matching the dashboard,
@@ -752,13 +868,14 @@ REST users
 ----------
 
 * ``GET /rest/v1/users?email=a@x.org,b@x.org`` or ``?extId=17,18`` — look up
-  users by exact email or external id, at most 100 keys per request. Returns
-  ``{ "users": [ { "id", "roles" } ] }``, plus the ``email`` or ``extId`` the
-  caller asked with. Names are not returned: a script needs only the id, and an
+  users by exact email or external id, at most 100 keys per request (``400``
+  ``errors.rest.userLookupTooMany``). Email matching is exact, including case.
+  Returns ``{ "users": [ { "id", "roles" } ] }`` (each role once), plus the
+  ``email`` or ``extId`` the caller asked with. Names are not returned: a script needs only the id, and an
   AI agent using a key gets no personal data it did not already send.
 
 There is no route that lists all users. A request without ``email`` or
-``extId`` is ``400``. A user is returned only when the key and its owner hold
+``extId`` is ``400`` ``errors.rest.userLookupRequired``. A user is returned only when the key and its owner hold
 ``backend.socket.user.getUsers.<role>`` for one of that user's roles, or
 ``backend.socket.user.getUsers.all``. Users the caller may not see are left out
 without an error. The function is ``findUsers`` in ``rest/users.js``.
