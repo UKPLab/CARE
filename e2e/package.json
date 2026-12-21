@@ -1,0 +1,19 @@
+{
+  "name": "care-e2e",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report",
+    "serve": "node server.cjs",
+    "browser": "node browser.cjs"
+  },
+  "devDependencies": {
+    "@playwright/cli": "0.1.26",
+    "@playwright/test": "1.66.0"
+  }
+}
