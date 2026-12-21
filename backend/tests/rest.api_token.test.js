@@ -127,6 +127,42 @@ describe('REST API tokens', () => {
                 .send({name: '   '});
             expect(empty.statusCode).toBe(400);
             expect(empty.body.message).toBe('errors.rest.tokenNameRequired');
+            // Same error shape as /rest/v1: the English sentence comes with the key.
+            expect(empty.body.error).toBe('Key name is required.');
+        });
+
+        test('key routes answer broken JSON and a missing login as JSON with the English text', async () => {
+            const {cookie} = await adminSession();
+            const broken = await request(server.http)
+                .post('/auth/api-tokens')
+                .set('Cookie', cookie)
+                .set('Content-Type', 'application/json')
+                .send('{"name": "x", rights: }');
+            expect(broken.statusCode).toBe(400);
+            expect(broken.headers['content-type']).toMatch(/json/);
+            expect(broken.body.message).toBe('errors.rest.invalidJson');
+            expect(broken.body.error).toBe('The request body is not valid JSON.');
+            expect(broken.text).not.toContain('node_modules');
+            const anonymous = await request(server.http).get('/auth/api-tokens');
+            expect(anonymous.statusCode).toBe(401);
+            expect(anonymous.body).toEqual({message: 'auth.api.authenticationRequired', error: 'Authentication required'});
+        });
+
+        test('create rejects a name longer than 255 characters with a 400', async () => {
+            const {cookie} = await adminSession();
+            const rights = ['frontend.dashboard.documents.view'];
+            const tooLong = await request(server.http)
+                .post('/auth/api-tokens')
+                .set('Cookie', cookie)
+                .send({name: 'n'.repeat(256), rights});
+            expect(tooLong.statusCode).toBe(400);
+            expect(tooLong.body.message).toBe('errors.rest.tokenNameTooLong');
+            expect(tooLong.body.params).toEqual({max: 255});
+
+            // The limit counts after trimming, and 255 characters still fit the column.
+            const longest = await mint(cookie, {name: '  ' + 'n'.repeat(255) + '  ', rights});
+            expect(longest.token.name).toBe('n'.repeat(255));
+            await revoke(cookie, longest.token.id);
         });
 
         test('create returns secret once and never keyHash', async () => {
@@ -582,6 +618,22 @@ describe('REST API tokens', () => {
                 .set('Authorization', 'Bearer ');
             expect(res.statusCode).toBe(401);
             expect(res.body.message).toBe('errors.rest.missingBearer');
+        });
+
+        test('the Bearer scheme name may be in any case', async () => {
+            const {cookie} = await adminSession();
+            const created = await request(server.http).post('/auth/api-tokens').set('Cookie', cookie)
+                .send({name: 'scheme case', rights: ['frontend.dashboard.documents.view']});
+            try {
+                for (const scheme of ['bearer', 'BEARER', 'Bearer']) {
+                    const res = await request(server.http)
+                        .get('/rest/v1/documents')
+                        .set('Authorization', `${scheme} ${created.body.secret}`);
+                    expect({scheme, status: res.statusCode}).toEqual({scheme, status: 200});
+                }
+            } finally {
+                await request(server.http).delete('/auth/api-tokens/' + created.body.token.id).set('Cookie', cookie);
+            }
         });
 
         test('REST with another auth scheme is 401', async () => {

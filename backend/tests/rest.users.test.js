@@ -91,6 +91,18 @@ describe('REST users lookup', () => {
         expect(user.roles).toContain('user');
     });
 
+    test('a role stored twice for a user is listed once', async () => {
+        const role = await models['user_role'].findOne({where: {name: 'user'}, raw: true});
+        const extra = await models['user_role_matching'].create({userId: alice.id, userRoleId: role.id});
+        try {
+            const res = await lookup({email: alice.email});
+            const roles = res.body.users[0].roles;
+            expect(roles.filter((name) => name === 'user')).toHaveLength(1);
+        } finally {
+            await models['user_role_matching'].destroy({where: {id: extra.id}});
+        }
+    });
+
     test('an unknown email returns an empty list', async () => {
         const res = await lookup({email: 'nobody.at.all@example.test'});
         expect(res.statusCode).toBe(200);

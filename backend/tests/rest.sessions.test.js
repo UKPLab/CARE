@@ -145,7 +145,98 @@ describe('REST study sessions', () => {
         expect(bad.body.message).toBe('errors.rest.sessionUserIdsRequired');
         const unknownUser = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds: [99999999]});
         expect(unknownUser.statusCode).toBe(404);
-        expect(unknownUser.body.message).toBe('errors.rest.reviewerNotFound');
+        expect(unknownUser.body.message).toBe('errors.rest.userNotFound');
+        expect(unknownUser.body.params).toEqual({id: 99999999});
+        for (const userIds of [[0], [-1], ['abc'], [1.5]]) {
+            const res = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds});
+            expect({userIds, status: res.statusCode}).toEqual({userIds, status: 400});
+        }
+    });
+
+    test('copy takes user ids as strings of digits too', async () => {
+        const source = (await call('post', `/rest/v1/studies/${study.id}/sessions`)).body.session;
+        const res = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds: [String(other.id)]});
+        expect(res.statusCode).toBe(201);
+        expect(res.body.sessions.map((row) => row.userId)).toEqual([other.id]);
+    });
+
+    test('copy only reaches users the key may list, like the dashboard user table', async () => {
+        const source = (await call('post', `/rest/v1/studies/${study.id}/sessions`)).body.session;
+        // Mentors only: the plain user `other` is not on this key's user list.
+        const mentorsOnly = (await request(server.http).post('/auth/api-tokens').set('Cookie', cookie).send({
+            name: 'copy mentors only',
+            rights: ['frontend.dashboard.studies.view', 'backend.socket.user.getUsers.mentor'],
+        })).body;
+        try {
+            const before = (await models['study_session'].getAllByKey('studyId', study.id)).length;
+            const res = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds: [other.id]}, mentorsOnly);
+            expect(res.statusCode).toBe(404);
+            expect(res.body.message).toBe('errors.rest.userNotFound');
+            expect((await models['study_session'].getAllByKey('studyId', study.id)).length).toBe(before);
+        } finally {
+            await request(server.http).delete('/auth/api-tokens/' + mentorsOnly.token.id).set('Cookie', cookie);
+        }
+    });
+
+    test('a session of a closed study cannot be copied', async () => {
+        const closing = await models['study'].add({
+            name: 'REST copy closed', workflowId: workflow.id, userId: adminId, template: false, enableEmailNotifications: false,
+        }, {context: {stepDocuments: []}});
+        try {
+            const source = (await call('post', `/rest/v1/studies/${closing.id}/sessions`)).body.session;
+            await models['study'].updateById(closing.id, {closed: new Date()}, {hooks: false});
+            const res = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds: [other.id]});
+            expect(res.statusCode).toBe(400);
+            expect(res.body.message).toBe('errors.studies.studyClosed');
+        } finally {
+            for (const session of await models['study_session'].getAllByKey('studyId', closing.id)) {
+                await models['study_session'].deleteById(session.id);
+            }
+            await models['study'].deleteById(closing.id);
+        }
+    });
+
+    test('a session that has not started cannot be finished', async () => {
+        const waiting = await models['study_session'].add({studyId: study.id, userId: adminId});
+        const res = await call('post', `/rest/v1/sessions/${waiting.id}/finish`);
+        expect(res.statusCode).toBe(400);
+        expect(res.body.message).toBe('errors.rest.sessionNotStarted');
+        expect((await models['study_session'].getById(waiting.id)).end).toBeFalsy();
+        expect((await call('post', `/rest/v1/sessions/${waiting.id}/start`)).statusCode).toBe(200);
+        expect((await call('post', `/rest/v1/sessions/${waiting.id}/finish`)).statusCode).toBe(200);
+    });
+
+    test('copy raises only session limits above 0: 0 and null stay no limit', async () => {
+        const limited = await models['study'].add({
+            name: 'REST copy limits',
+            workflowId: workflow.id,
+            userId: adminId,
+            template: false,
+            multipleSubmit: true,
+            limitSessions: 0,
+            limitSessionsPerUser: 2,
+            enableEmailNotifications: false,
+        }, {context: {stepDocuments: []}});
+        const limitsOf = async () => {
+            const row = await models['study'].findOne({where: {id: limited.id}, raw: true});
+            return {limitSessions: row.limitSessions, limitSessionsPerUser: row.limitSessionsPerUser};
+        };
+        try {
+            const source = (await call('post', `/rest/v1/studies/${limited.id}/sessions`)).body.session;
+            const first = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds: [other.id]});
+            expect(first.statusCode).toBe(201);
+            expect(await limitsOf()).toEqual({limitSessions: 0, limitSessionsPerUser: 3});
+
+            await models['study'].updateById(limited.id, {limitSessions: null, limitSessionsPerUser: 0});
+            const second = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds: [other.id]});
+            expect(second.statusCode).toBe(201);
+            expect(await limitsOf()).toEqual({limitSessions: null, limitSessionsPerUser: 0});
+        } finally {
+            for (const session of await models['study_session'].getAllByKey('studyId', limited.id)) {
+                await models['study_session'].deleteById(session.id);
+            }
+            await models['study'].deleteById(limited.id);
+        }
     });
 
     test('assessment returns the scores saved for each visible session', async () => {
@@ -185,6 +276,59 @@ describe('REST study sessions', () => {
             await models['study_session'].deleteById(session.id);
         } finally {
             await models['study'].deleteById(graded.id);
+        }
+    });
+
+    test('assessment scores, the fallback ones too, only come from rows the caller may read', async () => {
+        const doc = await models['document'].add({name: 'REST assessment document', type: 1, userId: adminId});
+        const graded = await models['study'].add({
+            name: 'REST assessment read filter',
+            workflowId: workflow.id,
+            userId: adminId,
+            template: false,
+            enableEmailNotifications: false,
+        }, {context: {stepDocuments: [{id: step.id, documentId: doc.id, configuration: {configurationId: 4243}}]}});
+        // The study owner without studies.fullAccess: like a non-admin on the dashboard, only own rows.
+        const overview = (await request(server.http).post('/auth/api-tokens').set('Cookie', cookie)
+            .send({name: 'assessment overview', rights: ['frontend.dashboard.session_overview.view']})).body;
+        const rows = [];
+        try {
+            const studyStep = (await models['study_step'].getAllByKey('studyId', graded.id))[0];
+            const scored = await models['study_session'].add({studyId: graded.id, userId: other.id});
+            const unscored = await models['study_session'].add({studyId: graded.id, userId: other.id});
+            rows.push(await models['document_data'].add({
+                userId: other.id, studySessionId: scored.id, studyStepId: studyStep.id,
+                key: 'assessment_result', value: [{name: 'clarity', score: 2}],
+            }));
+            // A document-level row of another user: the fallback for sessions without scores.
+            const documentRow = await models['document_data'].add({
+                userId: other.id, documentId: doc.id, studySessionId: null, studyStepId: null,
+                key: 'assessment_result', value: [{name: 'clarity', score: 3}],
+            });
+            rows.push(documentRow);
+            const scoresOf = async (token) => {
+                const res = await call('get', `/rest/v1/studies/${graded.id}/assessment?configurationId=4243`, undefined, token);
+                expect(res.statusCode).toBe(200);
+                return Object.fromEntries(res.body.sessions.map((session) => [session.id, session.scores]));
+            };
+
+            expect(await scoresOf(full)).toEqual({[scored.id]: {clarity: 2}, [unscored.id]: {clarity: 3}});
+            expect(await scoresOf(overview)).toEqual({[scored.id]: {}, [unscored.id]: {}});
+
+            // Once the document row is the caller's own, it is the fallback for both sessions:
+            // the other user's session row stays hidden.
+            await models['document_data'].updateById(documentRow.id, {userId: adminId});
+            expect(await scoresOf(overview)).toEqual({[scored.id]: {clarity: 3}, [unscored.id]: {clarity: 3}});
+        } finally {
+            for (const row of rows) {
+                await models['document_data'].deleteById(row.id).catch(() => {});
+            }
+            for (const session of await models['study_session'].getAllByKey('studyId', graded.id)) {
+                await models['study_session'].deleteById(session.id);
+            }
+            await models['study'].deleteById(graded.id);
+            await models['document'].deleteById(doc.id);
+            await request(server.http).delete('/auth/api-tokens/' + overview.token.id).set('Cookie', cookie);
         }
     });
 
@@ -288,6 +432,47 @@ describe('REST study sessions', () => {
         }
     });
 
+    test('two starts of the same session at once set the start time once and send one email', async () => {
+        const mailed = await models['study'].add({
+            name: 'REST concurrent start',
+            workflowId: workflow.id,
+            userId: adminId,
+            template: false,
+            enableEmailNotifications: true,
+        }, {context: {stepDocuments: []}});
+        // A session made the way the dashboard pre-creates it: no start time yet.
+        const waiting = await models['study_session'].create(
+            {studyId: mailed.id, userId: adminId, hash: require('crypto').randomUUID(), deleted: false}, {hooks: false});
+        const original = server.sendMail;
+        const subjects = [];
+        server.sendMail = async (to, subject) => {
+            subjects.push(subject);
+        };
+        try {
+            const answers = await Promise.all([1, 2].map(() => call('post', `/rest/v1/sessions/${waiting.id}/start`)));
+            expect(answers.map((answer) => answer.statusCode)).toEqual([200, 200]);
+            // The second waits for the first, then gets the session with the first one's start time.
+            expect(answers[0].body.session.start).toBeTruthy();
+            expect(answers[1].body.session.start).toBe(answers[0].body.session.start);
+            const stored = await models['study_session'].findByPk(waiting.id, {raw: true});
+            expect(new Date(stored.start).toISOString()).toBe(new Date(answers[0].body.session.start).toISOString());
+            // The email goes out after commit, before the answer is sent.
+            expect(subjects).toHaveLength(1);
+        } finally {
+            server.sendMail = original;
+            await models['study_session'].deleteById(waiting.id);
+            await models['study'].deleteById(mailed.id);
+        }
+    });
+
+    test('two finishes of the same session at once: one finishes it, the other is told it is finished', async () => {
+        const session = (await call('post', `/rest/v1/studies/${study.id}/sessions`)).body.session;
+        const answers = await Promise.all([1, 2].map(() => call('post', `/rest/v1/sessions/${session.id}/finish`)));
+        expect(answers.map((answer) => answer.statusCode).sort()).toEqual([200, 400]);
+        const refused = answers.find((answer) => answer.statusCode === 400);
+        expect(refused.body.message).toBe('errors.studies.studySession.alreadyFinished');
+    });
+
     test('the creator of an assignment study may copy its sessions without studies.fullAccess', async () => {
         // Like a review study: created by the token owner, userId is the assignment user.
         const assigned = await models['study'].add({
@@ -299,7 +484,7 @@ describe('REST study sessions', () => {
             enableEmailNotifications: false,
         }, {context: {stepDocuments: []}});
         const narrow = (await request(server.http).post('/auth/api-tokens').set('Cookie', cookie)
-            .send({name: 'copy by creator', rights: ['frontend.dashboard.studies.canManageStudies']})).body;
+            .send({name: 'copy by creator', rights: ['frontend.dashboard.studies.view', 'backend.socket.user.getUsers.all']})).body;
         try {
             const source = await models['study_session'].create(
                 {studyId: assigned.id, userId: other.id, hash: require('crypto').randomUUID(), deleted: false}, {hooks: false});

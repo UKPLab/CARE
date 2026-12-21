@@ -171,4 +171,95 @@ describe('REST submissions and document notes', () => {
             }
         });
     });
+
+    // The narrow token has no studies.fullAccess, so it gets the dashboard's study rule for notes.
+    describe('notes made in study sessions', () => {
+        let workflow;
+        let doc;
+        const created = [];
+
+        async function add(model, values, options) {
+            const row = await models[model].add(values, options);
+            created.push([model, row.id]);
+            return row;
+        }
+
+        async function addStudy(values) {
+            return add('study', {
+                name: 'REST notes study', workflowId: workflow.id, template: false, enableEmailNotifications: false,
+                ...values,
+            }, {context: {stepDocuments: []}});
+        }
+
+        async function noteInNewSession(study, userId) {
+            const session = await add('study_session', {studyId: study.id, userId});
+            return add('annotation', {
+                documentId: doc.id, userId, text: 'session note', selectors: {}, draft: false, tagId: rows.tag.id,
+                studySessionId: session.id,
+            });
+        }
+
+        async function sees(kind, id, token = narrow) {
+            const res = await call('get', `/rest/v1/documents/${doc.id}/${kind}`, undefined, token);
+            expect(res.statusCode).toBe(200);
+            return res.body[kind].some((row) => row.id === id);
+        }
+
+        async function close(study) {
+            await models['study'].updateById(study.id, {closed: new Date()});
+        }
+
+        beforeAll(async () => {
+            workflow = await add('workflow', {name: 'REST notes workflow', description: 'for notes'});
+            // A session needs a first study step, which the study copies from this workflow step.
+            await add('workflow_step', {
+                name: 'only step', workflowId: workflow.id, stepType: 1, workflowStepPrevious: null,
+                allowBackward: false, configuration: {},
+            });
+            doc = await add('document', {name: 'study notes document', type: 1, userId: adminId, public: true});
+        });
+
+        afterAll(async () => {
+            for (const [model, id] of created.reverse()) {
+                await models[model].deleteById(id).catch(() => {});
+            }
+        });
+
+        test('the owner of an open, non-collaborative study does not see other participants\' notes until it is closed', async () => {
+            const study = await addStudy({userId: adminId, collab: false});
+            const annotation = await noteInNewSession(study, other.id);
+            const comment = await add('comment', {
+                documentId: doc.id, userId: other.id, text: 'session comment', annotationId: annotation.id,
+                studySessionId: annotation.studySessionId, draft: false,
+            });
+            expect(await sees('annotations', annotation.id)).toBe(false);
+            expect(await sees('comments', comment.id)).toBe(false);
+            // studies.fullAccess on the token still sees everything.
+            expect(await sees('annotations', annotation.id, full)).toBe(true);
+
+            await close(study);
+            expect(await sees('annotations', annotation.id)).toBe(true);
+            expect(await sees('comments', comment.id)).toBe(true);
+        });
+
+        test('the reviewed student (study.userId) of a review study sees the reviewers\' notes only once it is closed', async () => {
+            // A review study: created by the coordinator, study.userId is the student whose work is reviewed.
+            const study = await addStudy({userId: adminId, createdByUserId: other.id, collab: false});
+            const reviewerNote = await noteInNewSession(study, other.id);
+            expect(await sees('annotations', reviewerNote.id)).toBe(false);
+
+            await close(study);
+            expect(await sees('annotations', reviewerNote.id)).toBe(true);
+        });
+
+        test('in an open collaborative study only participants see each other\'s notes', async () => {
+            const joined = await addStudy({userId: other.id, collab: true});
+            await add('study_session', {studyId: joined.id, userId: adminId});
+            const shared = await noteInNewSession(joined, other.id);
+            const notJoined = await addStudy({userId: other.id, collab: true});
+            const hidden = await noteInNewSession(notJoined, other.id);
+            expect(await sees('annotations', shared.id)).toBe(true);
+            expect(await sees('annotations', hidden.id)).toBe(false);
+        });
+    });
 });

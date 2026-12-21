@@ -298,6 +298,25 @@ describe('REST setup resources', () => {
             }
         });
 
+        test('a configuration a study step runs as its dialogue plan cannot be deleted', async () => {
+            const id = (await call('post', '/rest/v1/configurations', {name: 'REST plan in use', type: 'dialoguePlan', content: {}})).body.configuration.id;
+            const steps = [{name: 'Talk', stepType: 1, allowBackward: false, configuration: {}}];
+            const workflowId = (await call('post', '/rest/v1/workflows/import', {name: 'REST dialogue plan workflow', steps})).body.workflows[0].id;
+            const [first] = await models['workflow_step'].getSortedWorkflowSteps(workflowId);
+            const study = await models['study'].add({name: 'uses dialogue plan', workflowId, userId: full.token.userId, template: true},
+                {context: {stepDocuments: [{id: first.id, configuration: {settings: {dialoguePlanConfigurationId: id}}}]}});
+            try {
+                const res = await call('delete', '/rest/v1/configurations/' + id);
+                expect(res.statusCode).toBe(400);
+                expect(res.body.message).toBe('errors.rest.configurationInUse');
+            } finally {
+                await models['study'].deleteById(study.id);
+            }
+            // Once the study and its steps are deleted, nothing uses the plan any more.
+            expect((await call('delete', '/rest/v1/configurations/' + id)).statusCode).toBe(200);
+            await call('delete', '/rest/v1/workflows/' + workflowId);
+        });
+
         test('writes need the manage right; another user cannot change mine', async () => {
             const id = (await call('post', '/rest/v1/configurations', {name: 'REST mine', type: 'dialoguePlan', content: {}})).body.configuration.id;
             const readOnly = (await request(server.http).post('/auth/api-tokens').set('Cookie', cookie)

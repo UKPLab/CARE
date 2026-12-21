@@ -66,6 +66,19 @@ describe('REST documents', () => {
             .send(body);
     }
 
+    /**
+     * The temporary files a replacement of this stored file left next to it.
+     *
+     * @param {string} target the stored file path
+     * @returns {string[]} their paths
+     */
+    function replaceTempFiles(target) {
+        const prefix = path.basename(target) + '.';
+        return fs.readdirSync(path.dirname(target))
+            .filter((name) => name.startsWith(prefix) && name.endsWith('.replace-tmp'))
+            .map((name) => path.join(path.dirname(target), name));
+    }
+
     function writeTempZip(fileName) {
         const zipPath = path.join(os.tmpdir(), fileName);
         fs.writeFileSync(zipPath, Buffer.from('PK\x05\x06' + '\x00'.repeat(18)));
@@ -143,6 +156,43 @@ describe('REST documents', () => {
             const res = await bearerPost({name: 'bad template', templateId: 'nope'});
             expect(res.statusCode).toBe(400);
             expect(res.body.message).toBe('errors.rest.invalidTemplateId');
+        });
+
+        test('POST checks templateId whenever it is sent; null means no template', async () => {
+            for (const templateId of ['', false, true, 0, -1]) {
+                const res = await bearerPost({name: 'bad template', templateId});
+                expect({templateId, status: res.statusCode, message: res.body.message})
+                    .toEqual({templateId, status: 400, message: 'errors.rest.invalidTemplateId'});
+            }
+            const none = await bearerPost({name: 'no template', templateId: null});
+            expect(none.statusCode).toBe(201);
+            await server.db.models['document'].deleteById(none.body.document.id);
+        });
+
+        test('POST fills a document from a document template but refuses an email template', async () => {
+            const models = server.db.models;
+            const added = {
+                document: await models['template'].add({
+                    name: 'REST document template', description: 'for documents', type: 4, userId: ownerId, public: false,
+                }),
+                email: await models['template'].add({
+                    name: 'REST email template', description: 'for mails', type: 1, userId: ownerId, public: false,
+                }),
+            };
+            try {
+                const used = await bearerPost({name: 'from document template', templateId: added.document.id});
+                expect(used.statusCode).toBe(201);
+                await models['document'].deleteById(used.body.document.id);
+                // Applying the template writes the document's .delta file.
+                fs.rmSync(path.join(__dirname, '..', '..', 'files', used.body.document.hash + '.delta'), {force: true});
+
+                const refused = await bearerPost({name: 'from email template', templateId: added.email.id});
+                expect(refused.statusCode).toBe(400);
+                expect(refused.body.message).toBe('errors.rest.invalidTemplateId');
+            } finally {
+                await models['template'].deleteById(added.document.id).catch(() => {});
+                await models['template'].deleteById(added.email.id).catch(() => {});
+            }
         });
     });
 
@@ -285,9 +335,31 @@ describe('REST documents', () => {
                     .attach('file', zipPath, 'typed.pdf');
                 expect(mismatch.statusCode).toBe(400);
                 expect(mismatch.body.message).toBe('errors.documents.replaceTypeMismatch');
+                const notAZip = await request(server.http)
+                    .put('/rest/v1/documents/' + uploaded.body.document.id + '/file')
+                    .set(auth())
+                    .attach('file', Buffer.from('not a zip at all'), 'typed.zip');
+                expect(notAZip.statusCode).toBe(400);
+                expect(notAZip.body.message).toBe('errors.rest.fileContentMismatch');
+                expect(notAZip.body.params).toEqual({type: '.zip'});
             } finally {
                 await server.db.models['document'].deleteById(html.body.document.id);
                 await server.db.models['document'].deleteById(uploaded.body.document.id);
+            }
+        });
+
+        test('an upload whose content does not fit its extension is refused', async () => {
+            for (const [content, name, type] of [
+                ['not a pdf at all', 'fake.pdf', '.pdf'],
+                ['not a zip at all', 'fake.zip', '.zip'],
+                ['{"ops": [', 'broken.delta', '.delta'],
+            ]) {
+                const res = await request(server.http)
+                    .post('/rest/v1/documents/upload')
+                    .set(auth())
+                    .attach('file', Buffer.from(content), name);
+                expect({name, status: res.statusCode, message: res.body.message, params: res.body.params})
+                    .toEqual({name, status: 400, message: 'errors.rest.fileContentMismatch', params: {type}});
             }
         });
 
@@ -475,7 +547,6 @@ describe('REST documents', () => {
             expect(uploaded.statusCode).toBe(201);
             const document = await server.db.models['document'].getById(uploaded.body.document.id);
             const target = storedFilePath(document);
-            const tempPath = target + '.replace-tmp';
             // A directory where the file should go makes the rename after commit fail.
             fs.unlinkSync(target);
             fs.mkdirSync(path.join(target, 'block'), {recursive: true});
@@ -488,10 +559,39 @@ describe('REST documents', () => {
                 expect(res.body.message).toBe('errors.rest.replacePromoteFailed');
                 expect(res.body.params).toEqual({documentId: document.id});
                 expect(JSON.stringify(res.body)).not.toContain(target);
-                expect(fs.existsSync(tempPath)).toBe(true);
+                expect(replaceTempFiles(target)).toHaveLength(1);
             } finally {
                 fs.rmSync(target, {recursive: true, force: true});
-                fs.rmSync(tempPath, {force: true});
+                for (const tempPath of replaceTempFiles(target)) {
+                    fs.rmSync(tempPath, {force: true});
+                }
+                await server.db.models['document'].deleteById(document.id);
+            }
+        });
+
+        test('two replacements of the same document at once both succeed and leave no temporary file', async () => {
+            const uploaded = await request(server.http)
+                .post('/rest/v1/documents/upload')
+                .set(auth())
+                .attach('file', writeTempZip('care-rest-parallel-a.zip'), 'parallel.zip');
+            expect(uploaded.statusCode).toBe(201);
+            const document = await server.db.models['document'].getById(uploaded.body.document.id);
+            const target = storedFilePath(document);
+            const contents = [
+                Buffer.from('PK\x05\x06' + '\x01'.repeat(18)),
+                Buffer.from('PK\x05\x06' + '\x02'.repeat(18)),
+            ];
+            try {
+                const answers = await Promise.all(contents.map((content, index) => request(server.http)
+                    .put('/rest/v1/documents/' + document.id + '/file')
+                    .set(auth())
+                    .attach('file', content, `parallel-${index}.zip`)));
+                // With one shared temporary path, the second rename could find no file and answer 500.
+                expect(answers.map((answer) => answer.statusCode)).toEqual([200, 200]);
+                expect(replaceTempFiles(target)).toEqual([]);
+                const stored = fs.readFileSync(target);
+                expect(contents.some((content) => content.equals(stored))).toBe(true);
+            } finally {
                 await server.db.models['document'].deleteById(document.id);
             }
         });
@@ -680,7 +780,7 @@ describe('REST documents', () => {
             }
         });
 
-        test('non-admin cannot replace a file', async () => {
+        test('a key without the replace right is refused before the upload is read', async () => {
             const zipPath = writeTempZip('care-rest-researcher.zip');
             const uploaded = await request(server.http)
                 .post('/rest/v1/documents/upload')
@@ -694,7 +794,13 @@ describe('REST documents', () => {
                     .set(researcherAuth())
                     .attach('file', replacement, 'own.zip');
                 expect(res.statusCode).toBe(403);
-                expect(res.body.message).toBe('errors.rest.documentNoAccess');
+                expect(res.body.message).toBe('errors.rest.missingTokenRight');
+                // Same answer without a file: the right is checked first.
+                const empty = await request(server.http)
+                    .put('/rest/v1/documents/' + uploaded.body.document.id + '/file')
+                    .set(researcherAuth());
+                expect(empty.statusCode).toBe(403);
+                expect(empty.body.message).toBe('errors.rest.missingTokenRight');
             } finally {
                 await server.db.models['document'].deleteById(uploaded.body.document.id);
             }
