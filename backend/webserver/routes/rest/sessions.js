@@ -2,7 +2,7 @@
 
 const TranslatableError = require('../../../utils/TranslatableError');
 const {requireTokenRight, requireAnyTokenRight} = require('../../middleware/bearerAuth');
-const {loadByIdOrHash, isDbInteger} = require('../../utils/restHelpers');
+const {loadByIdOrHash, readInteger} = require('../../utils/restHelpers');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, readId} = require('./routeHelpers');
 const {studyAssessmentScores} = require('../../rest/assessments');
@@ -13,9 +13,9 @@ const {loadStudyByIdOrHash} = require('../../rest/studies');
 
 const SESSIONS_VIEW = 'frontend.dashboard.my_sessions.view';
 const SESSIONS_OVERVIEW = 'frontend.dashboard.session_overview.view';
-const STUDIES_MANAGE = 'frontend.dashboard.studies.canManageStudies';
+const STUDIES_VIEW = 'frontend.dashboard.studies.view';
 
-const NOT_FOUND = new Set(['errors.rest.sessionNotFound', 'errors.rest.studyNotFound', 'errors.rest.reviewerNotFound',
+const NOT_FOUND = new Set(['errors.rest.sessionNotFound', 'errors.rest.studyNotFound', 'errors.rest.userNotFound',
     'errors.studies.studyNotFound']);
 const FORBIDDEN = new Set(['errors.rest.sessionNoAccess', 'errors.rest.studyNoAccess']);
 
@@ -32,7 +32,8 @@ function registerRestSessionRoutes(server) {
     // act on the caller's own sessions, so they need the participant right.
     const needRead = requireAnyTokenRight(server, [SESSIONS_VIEW, SESSIONS_OVERVIEW]);
     const needView = requireTokenRight(server, SESSIONS_VIEW);
-    const needManage = requireTokenRight(server, STUDIES_MANAGE);
+    // Own studies need only the Studies page right; other users' ones canManageStudies (userCanManageStudy).
+    const needStudies = requireTokenRight(server, STUDIES_VIEW);
 
     const read = (req, res, label, work) => runRead(server, req, res, {label, errors: SESSION_ERRORS}, work);
     const write = (req, res, status, label, work) => runWrite(server, req, res, {status, label, errors: SESSION_ERRORS}, work);
@@ -95,7 +96,7 @@ function registerRestSessionRoutes(server) {
         }
         const study = await studyOrThrow(req.params.idOrHash);
         const sessions = await listStudySessions({userId: req.apiUserId, study}, options);
-        return studyAssessmentScores({study, sessions, configurationId}, options);
+        return studyAssessmentScores({userId: req.apiUserId, study, sessions, configurationId}, options);
     }));
 
     server.app.post('/rest/v1/studies/:idOrHash/sessions', needView, (req, res) =>
@@ -116,16 +117,17 @@ function registerRestSessionRoutes(server) {
             return {session: await finishStudySession({userId: req.apiUserId, sessionId: session.id}, options)};
         }));
 
-    server.app.delete('/rest/v1/sessions/:idOrHash', needManage, (req, res) =>
+    server.app.delete('/rest/v1/sessions/:idOrHash', needStudies, (req, res) =>
         write(req, res, 200, 'delete session', async (options) => {
             const session = await sessionOrThrow(req.params.idOrHash);
             await deleteStudySession({userId: req.apiUserId, session}, options);
             return {success: true};
         }));
 
-    server.app.post('/rest/v1/sessions/:idOrHash/copy', needManage, heavyRateLimit(server), (req, res) => {
-        const userIds = req.body?.userIds;
-        if (!Array.isArray(userIds) || userIds.length === 0 || userIds.some((id) => !isDbInteger(id))) {
+    server.app.post('/rest/v1/sessions/:idOrHash/copy', needStudies, heavyRateLimit(server), (req, res) => {
+        // Ids as numbers or strings of digits, like every other id in the API.
+        const userIds = Array.isArray(req.body?.userIds) ? req.body.userIds.map(readInteger) : [];
+        if (userIds.length === 0 || userIds.some((id) => id === null || id < 1)) {
             return res.status(400).json({message: 'errors.rest.sessionUserIdsRequired'});
         }
         return write(req, res, 201, 'copy session', async (options) => {

@@ -35,20 +35,66 @@ async function listRoles(options) {
  * @param {Object} models the database models
  * @param {number[]} ids the user ids
  * @param {Object} [transaction] the Sequelize transaction
+ * @param {string} [notFoundKey] the error for an id that has no user; reviewers by default
  * @returns {Promise<Array<Object>>} the users (id only; no names, which a script does not need)
- * @throws {TranslatableError} errors.rest.reviewerNotFound for the first id that has no user
+ * @throws {TranslatableError} notFoundKey (errors.rest.reviewerNotFound) for the first id that has no user
  */
-async function loadUsersByIds(models, ids, transaction) {
+async function loadUsersByIds(models, ids, transaction, notFoundKey = 'errors.rest.reviewerNotFound') {
     if (ids.length === 0) {
         return [];
     }
     const users = await models['user'].getAllByKey('id', ids, {attributes: ['id'], transaction});
     for (const id of ids) {
         if (!users.some((user) => user.id === id)) {
-            throw new TranslatableError('errors.rest.reviewerNotFound', {id});
+            throw new TranslatableError(notFoundKey, {id});
         }
     }
     return users;
+}
+
+/**
+ * The users the caller may list, with their role names: those with a role the caller may list users
+ * of (backend.socket.user.getUsers.<role>, or .all). Same rule as the dashboard user table.
+ *
+ * @param {Object} models the database models
+ * @param {number[]} ids the user ids
+ * @param {Function} canSeeRole resolves to true when the caller may list users of that role ('all' for every role)
+ * @param {Object} [transaction] the Sequelize transaction
+ * @returns {Promise<Map<number, string[]>>} user id to its role names, for the listable users only
+ */
+async function listableUsers(models, ids, canSeeRole, transaction) {
+    const listable = new Map();
+    if (ids.length === 0) {
+        return listable;
+    }
+    const roleNameById = Object.fromEntries((await listRoles({models, transaction})).map((role) => [role.id, role.name]));
+    // Roles of all users in one query (same filter as user_role_matching.getUserRolesById).
+    const matches = await models['user_role_matching'].getAllByKey('userId', ids,
+        {attributes: ['userId', 'userRoleId'], transaction});
+    const roleIdsByUser = new Map(ids.map((id) => [id, []]));
+    for (const match of matches) {
+        roleIdsByUser.get(match.userId)?.push(match.userRoleId);
+    }
+    const seeAll = await canSeeRole('all');
+    const roleVisible = {};
+    for (const id of ids) {
+        // A role listed twice for one user is shown once.
+        const roles = [...new Set(roleIdsByUser.get(id).map((roleId) => roleNameById[roleId]).filter(Boolean))];
+        let visible = seeAll;
+        for (const role of roles) {
+            if (visible) {
+                break;
+            }
+            if (roleVisible[role] === undefined) {
+                roleVisible[role] = await canSeeRole(role);
+            }
+            visible = roleVisible[role];
+        }
+        if (visible) {
+            listable.set(id, roles);
+        }
+    }
+    return listable;
 }
 
 /**
@@ -82,32 +128,11 @@ async function findUsers({emails, extIds, canSeeRole}, options) {
         limit: USER_LOOKUP_LIMIT,
     });
 
-    const roleNameById = Object.fromEntries((await listRoles({models})).map((role) => [role.id, role.name]));
-    // Roles of all found users in one query (same filter as user_role_matching.getUserRolesById).
-    const matches = rows.length === 0 ? [] : await models['user_role_matching'].getAllByKey('userId',
-        rows.map((row) => row.id), {attributes: ['userId', 'userRoleId']});
-    const seeAll = await canSeeRole('all');
-    const roleVisible = {};
+    const listable = await listableUsers(models, rows.map((row) => row.id), canSeeRole);
     const users = [];
-    const roleIdsByUser = new Map(rows.map((row) => [row.id, []]));
-    for (const match of matches) {
-        roleIdsByUser.get(match.userId)?.push(match.userRoleId);
-    }
     for (const row of rows) {
-        const roles = roleIdsByUser.get(row.id)
-            .map((roleId) => roleNameById[roleId])
-            .filter(Boolean);
-        let visible = seeAll;
-        for (const role of roles) {
-            if (visible) {
-                break;
-            }
-            if (roleVisible[role] === undefined) {
-                roleVisible[role] = await canSeeRole(role);
-            }
-            visible = roleVisible[role];
-        }
-        if (!visible) {
+        const roles = listable.get(row.id);
+        if (!roles) {
             continue;
         }
         // Echo only the key the caller already supplied, so a lookup by external id does not reveal an email.
@@ -126,6 +151,7 @@ async function findUsers({emails, extIds, canSeeRole}, options) {
 module.exports = {
     USER_LOOKUP_LIMIT,
     findUsers,
+    listableUsers,
     listRoles,
     loadUsersByIds,
 };

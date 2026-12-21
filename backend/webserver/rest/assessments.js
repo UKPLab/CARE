@@ -11,20 +11,28 @@ const {Op} = require('sequelize');
 const {assessmentResultKeys} = require('../sockets/publish_assessment');
 const {pickScoresFromGradeRows} = require('assessment-score');
 const {positiveInt} = require('../../utils/helper/positiveInt.js');
-const {findActive} = require('../utils/restHelpers');
+const {canOf, findActive} = require('../utils/restHelpers');
+
+// Stands in for the dashboard's admin check on document_data, as for other study data over REST.
+const SCORES_SEE_ALL = 'frontend.dashboard.studies.fullAccess';
 
 /**
  * Assessment scores of one study. The caller passes the sessions they may see; this only adds the scores.
- * Mirrors PublishAssessmentSocket.sendAssessmentData (publishAssessmentData). Differs: one study per call, sessions passed in.
+ * Score rows go through the same read rule as the dashboard's document_data ACL
+ * (Socket.getReadFilter): every row with studies.fullAccess on the token, otherwise only rows the
+ * caller saved. This applies to the session rows and to the document rows used as fallback.
+ * Mirrors PublishAssessmentSocket.sendAssessmentData (publishAssessmentData) and resolveSessionScores.
+ * Differs: one study per call, sessions passed in, studies.fullAccess on the token instead of admin.
  *
  * @param {Object} data
+ * @param {number} data.userId the token owner's user id
  * @param {Object} data.study the study row
  * @param {Array<Object>} data.sessions sessions of that study the caller may see
  * @param {number} data.configurationId the assessment configuration the scores belong to
- * @param {Object} options the REST options (models)
+ * @param {Object} options the REST options (models, can)
  * @returns {Promise<Object>} {studyStepId, documentId, sessions}, each session with its scores
  */
-async function studyAssessmentScores({study, sessions, configurationId}, options) {
+async function studyAssessmentScores({userId, study, sessions, configurationId}, options) {
     const models = options.models;
     const studySteps = await models["study_step"].getAllByKey("studyId", study.id) || [];
     const pairs = studySteps.map((step) => ({workflowId: study.workflowId, stepNumber: step.stepNumber}));
@@ -42,7 +50,12 @@ async function studyAssessmentScores({study, sessions, configurationId}, options
     }
 
     const keys = assessmentResultKeys(step);
-    const readRows = (where) => findActive(models["document_data"], {...where, key: {[Op.in]: keys}}, {
+    const ownRowsOnly = !(await canOf(options)(SCORES_SEE_ALL));
+    const readRows = (where) => findActive(models["document_data"], {
+        ...where,
+        key: {[Op.in]: keys},
+        ...(ownRowsOnly ? {userId} : {}),
+    }, {
         attributes: ["id", "documentId", "studySessionId", "studyStepId", "key", "value"],
         order: [["id", "ASC"]],
     });
