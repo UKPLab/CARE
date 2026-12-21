@@ -6,6 +6,7 @@
  */
 
 import { applyPlaceholderReplacements } from "placeholder-tokens";
+import {escapeHtml} from "@/assets/utils";
 
 /**
  * Map API rows to the minimal shape needed for example preview substitution.
@@ -16,30 +17,6 @@ export function mapPlaceholderPreviewRows(apiRows) {
     text: `~${ph.placeholderKey}~`,
     example: ph.placeholderExample != null ? ph.placeholderExample : "",
   }));
-}
-
-/**
- * Escape text for safe insertion as HTML text nodes / innerHTML fragments.
- */
-export function escapeHtmlForPreview(value) {
-  if (value === undefined || value === null) {
-    return "";
-  }
-  let raw;
-  if (typeof value === "object") {
-    try {
-      raw = JSON.stringify(value);
-    } catch (_error) {
-      raw = "";
-    }
-  } else {
-    raw = String(value);
-  }
-  return raw
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
 }
 
 /**
@@ -68,6 +45,6 @@ export function buildExamplePreviewHtml(editorRootInnerHtml, placeholders, optio
     if (!baseKey || !Object.prototype.hasOwnProperty.call(examplesByKey, baseKey)) {
       return undefined;
     }
-    return escapeHtmlForPreview(examplesByKey[baseKey]);
+    return escapeHtml(examplesByKey[baseKey]);
   });
 }
