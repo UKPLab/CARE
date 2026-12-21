@@ -2,7 +2,7 @@
 
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, is} = require('./routeHelpers');
-const {isDbInteger} = require('../../utils/restHelpers');
+const {readInteger} = require('../../utils/restHelpers');
 const {requestHasRight} = require('../../middleware/bearerAuth');
 const {ASSIGNMENT_TYPES, ASSIGNMENT_MODES} = require('../../rest/reviewAssignmentPlans');
 const {createReviewAssignments} = require('../../rest/reviewAssignments');
@@ -26,16 +26,28 @@ const FORBIDDEN = new Set([
 ]);
 
 /**
+ * An id from the body: a positive whole number, or a string of digits (as the docs promise for ids).
+ *
+ * @param {*} raw the value from the body
+ * @returns {number|null} the id, or null when it is not one
+ */
+function readBodyId(raw) {
+    const id = readInteger(raw);
+    return id !== null && id > 0 ? id : null;
+}
+
+/**
  * Read a list of ids from the body.
  *
  * @param {*} raw the list from the body
- * @returns {number[]|null} the unique ids, or null when the value is not a list of integers
+ * @returns {number[]|null} the unique ids, or null when the value is not a list of ids
  */
 function readIds(raw) {
-    if (!Array.isArray(raw) || raw.some((id) => !isDbInteger(id))) {
+    if (!Array.isArray(raw)) {
         return null;
     }
-    return [...new Set(raw)];
+    const ids = raw.map(readBodyId);
+    return ids.includes(null) ? null : [...new Set(ids)];
 }
 
 /**
@@ -52,18 +64,19 @@ function readItemsList(raw, keyName) {
     }
     const map = {};
     for (const entry of raw) {
-        if (!is.object(entry) || !isDbInteger(entry.items) || entry.items < 0) {
+        const items = is.object(entry) ? readInteger(entry.items) : null;
+        if (items === null || items < 0) {
             return null;
         }
-        const key = entry[keyName];
+        const key = keyName === 'userId' ? readBodyId(entry[keyName]) : entry[keyName];
         const validKey = keyName === 'userId'
-            ? isDbInteger(key)
-            : (typeof key === 'string' && key !== '') || isDbInteger(key);
+            ? key !== null
+            : (typeof key === 'string' && key !== '') || readInteger(key) !== null;
         if (!validKey || Object.prototype.hasOwnProperty.call(map, String(key))) {
             return null;
         }
-        if (entry.items > 0) {
-            map[String(key)] = entry.items;
+        if (items > 0) {
+            map[String(key)] = items;
         }
     }
     return Object.keys(map).length > 0 ? map : null;
@@ -79,12 +92,15 @@ function readWorkflowMapping(raw) {
     if (!is.object(raw) || Object.keys(raw).length === 0) {
         return null;
     }
+    const mapping = {};
     for (const [key, value] of Object.entries(raw)) {
-        if (!/^\d+$/.test(key) || !isDbInteger(Number(key)) || !(isDbInteger(value) || value === 'previousSubmission')) {
+        const target = value === 'previousSubmission' ? value : readBodyId(value);
+        if (readBodyId(key) === null || target === null) {
             return null;
         }
+        mapping[key] = target;
     }
-    return raw;
+    return mapping;
 }
 
 /**
@@ -122,20 +138,20 @@ function readAssignmentBody(body) {
     data.reviewerIds = reviewerIds;
 
     if (hasStudy) {
-        if (!isDbInteger(body.studyId)) {
+        data.studyId = readBodyId(body.studyId);
+        if (data.studyId === null) {
             return {error: 'errors.rest.invalidReviewAssignmentField'};
         }
         if (reviewerIds.length === 0) {
             return {error: 'errors.rest.assignmentReviewersRequired'};
         }
-        data.studyId = body.studyId;
         return {data, bulk: false};
     }
 
-    if (!isDbInteger(body.templateId)) {
+    data.templateId = readBodyId(body.templateId);
+    if (data.templateId === null) {
         return {error: 'errors.rest.invalidTemplateId'};
     }
-    data.templateId = body.templateId;
     data.type = body.type === undefined ? 'document' : body.type;
     data.mode = body.mode === undefined ? 'everyReviewer' : body.mode;
     if (!ASSIGNMENT_TYPES.includes(data.type)) {
@@ -180,6 +196,10 @@ function readAssignmentBody(body) {
  */
 function registerRestReviewAssignmentRoutes(server) {
     server.app.post('/rest/v1/review-assignments', heavyRateLimit(server), (req, res) => {
+        // A token with neither right is refused before its body is read.
+        if (!requestHasRight(req, ADD_SINGLE) && !requestHasRight(req, ADD_BULK)) {
+            return res.status(403).json({message: 'errors.rest.missingTokenRight'});
+        }
         const parsed = readAssignmentBody(req.body);
         if (parsed.error) {
             return res.status(400).json({message: parsed.error});

@@ -14,7 +14,7 @@ const {canOf, countActive} = require('../utils/restHelpers');
 const {loadUsersByIds} = require('./users');
 const {createAssignmentStudy, itemStepDocuments} = require('./reviewAssignmentStudies');
 const {getEmailContent} = require('../../utils/helper/email');
-const {userCanViewStudy} = require('./studies');
+const {studyAiLimits, userCanViewStudy} = require('./studies');
 
 /**
  * One study session per reviewer. Raises the study's session limit when it would be exceeded.
@@ -192,12 +192,14 @@ async function createReviewAssignments(data, options) {
 
     const templateSteps = await models['study_step'].getAllByKey('studyId', template.id) || [];
     const workflowSteps = await models['workflow_step'].getSortedWorkflowSteps(template.workflowId);
+    // Each review study keeps the template's AI cost limits, like a study created from it (createStudy).
+    const aiLimits = (await studyAiLimits(models, [template.id], transaction)).get(template.id);
     const created = [];
     for (const {item, reviewerIds: itemReviewerIds} of plan) {
         const documents = await itemStepDocuments(
             models, userId, type, item, workflowSteps, data.workflowMapping, transaction);
         const study = await createAssignmentStudy({
-            userId, template, templateSteps, workflowSteps, type, item, documents,
+            userId, template, templateSteps, workflowSteps, type, item, documents, aiLimits,
             reviewerCount: itemReviewerIds.length,
         }, options);
         const sessions = await addReviewerSessions(study, itemReviewerIds, options, {fresh: true});
