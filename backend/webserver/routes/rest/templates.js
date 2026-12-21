@@ -5,7 +5,7 @@ const {requireTokenRight} = require('../../middleware/bearerAuth');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, readId, readFields, is} = require('./routeHelpers');
 const {isDbInteger} = require('../../utils/restHelpers');
-const {listTemplates, exportTemplates, importTemplate, createTemplate, updateTemplate, setTemplateContent, removeTemplateLanguage, copyTemplate, deleteTemplate} = require('../../rest/templates');
+const {listTemplates, exportTemplates, importTemplate, createTemplate, updateTemplate, setTemplateContent, removeTemplateLanguage, copyTemplate, detachTemplate, deleteTemplate} = require('../../rest/templates');
 
 const TEMPLATE_ERRORS = {
     notFound: new Set(['errors.templates.notFound', 'errors.rest.templateLanguageNotFound']),
@@ -106,6 +106,14 @@ function registerRestTemplateRoutes(server) {
         const id = readId(req.params.id);
         return runWrite(server, req, res, spec('copy template', {status: 201}), async (options) => {
             const template = id && await copyTemplate({userId: req.apiUserId, sourceId: id}, options);
+            return template ? {template} : null;
+        });
+    });
+
+    server.app.post('/rest/v1/templates/:id/detach', needView, (req, res) => {
+        const id = readId(req.params.id);
+        return runWrite(server, req, res, spec('detach template'), async (options) => {
+            const template = id && await detachTemplate({userId: req.apiUserId, id}, options);
             return template ? {template} : null;
         });
     });

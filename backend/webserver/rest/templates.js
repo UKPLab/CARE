@@ -12,7 +12,8 @@ const TranslatableError = require("../../utils/TranslatableError");
 const {Op} = require('sequelize');
 const {findActive, findOneActive} = require('../utils/restHelpers');
 
-const REST_TEMPLATE_FIELDS = ["id", "name", "description", "type", "defaultLanguage", "public", "userId"];
+// sourceId is set while the template is a linked copy of a public template; such a copy is read-only until detached.
+const REST_TEMPLATE_FIELDS = ["id", "name", "description", "type", "defaultLanguage", "public", "userId", "sourceId"];
 
 /**
  * The caller's own templates and public ones, without content.
@@ -94,6 +95,24 @@ async function loadOwnTemplate(options, userId, id) {
 }
 
 /**
+ * An own template whose fields or text may change: not a linked copy. Like the dashboard, a copy
+ * must be detached first (TemplateSocket.editContent, template beforeUpdate hook).
+ *
+ * @param {Object} options the REST options (models, transaction)
+ * @param {number} userId the token owner's user id
+ * @param {number} id the template id
+ * @returns {Promise<Object|null>} the template, or null when it does not exist
+ * @throws {TranslatableError} errors.rest.templateNoAccess or errors.templates.copiedCannotBeEdited
+ */
+async function loadEditableTemplate(options, userId, id) {
+    const template = await loadOwnTemplate(options, userId, id);
+    if (template && template.sourceId) {
+        throw new TranslatableError("errors.templates.copiedCannotBeEdited");
+    }
+    return template;
+}
+
+/**
  * Check placeholders in one language body, as the socket does before saving.
  *
  * @param {Object} content the language body, a delta with ops
@@ -139,8 +158,8 @@ async function createTemplate({userId, name, description, type, defaultLanguage}
 }
 
 /**
- * Change name, description, or default language of an own template. The default language must
- * already have text, if the template has any text.
+ * Change name, description, or default language of an own template that is not a linked copy.
+ * The default language must already have text, if the template has any text.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -148,10 +167,10 @@ async function createTemplate({userId, name, description, type, defaultLanguage}
  * @param {Object} data.fields the fields to change
  * @param {Object} options the REST options (models, transaction)
  * @returns {Promise<Object|null>} the updated template, or null when it does not exist
- * @throws {TranslatableError} errors.templates.importDefaultLanguageMissing
+ * @throws {TranslatableError} errors.templates.importDefaultLanguageMissing or errors.templates.copiedCannotBeEdited
  */
 async function updateTemplate({userId, id, fields}, options) {
-    const template = await loadOwnTemplate(options, userId, id);
+    const template = await loadEditableTemplate(options, userId, id);
     if (!template) {
         return null;
     }
@@ -166,7 +185,8 @@ async function updateTemplate({userId, id, fields}, options) {
 }
 
 /**
- * Set the whole text of one language of an own template (adds the language if it is new).
+ * Set the whole text of one language of an own template that is not a linked copy (adds the
+ * language if it is new). Bumps the template's updatedAt, so copies see "Update available".
  * Mirrors TemplateSocket.editContent, addContent and closeTemplate, which edit through drafts and
  * merge them on close. Differs: writes the saved text directly, and drops the owner's unsaved drafts
  * for that language so the dashboard editor does not reapply old edits on top.
@@ -178,11 +198,12 @@ async function updateTemplate({userId, id, fields}, options) {
  * @param {Object} data.content the language body, a delta with ops
  * @param {Object} options the REST options (models, transaction)
  * @returns {Promise<Object|null>} {templateId, language, content}, or null when the template does not exist
+ * @throws {TranslatableError} errors.templates.copiedCannotBeEdited, or when the content is not valid
  */
 async function setTemplateContent({userId, id, language, content}, options) {
     const models = options.models;
     const transaction = options.transaction;
-    const template = await loadOwnTemplate(options, userId, id);
+    const template = await loadEditableTemplate(options, userId, id);
     if (!template) {
         return null;
     }
@@ -198,11 +219,14 @@ async function setTemplateContent({userId, id, language, content}, options) {
         {deleted: true, deletedAt: new Date()},
         {where: {templateId: template.id, language, draft: true, deleted: false}, transaction}
     );
+    // Copies show "Update available" off the source's updatedAt, as after TemplateSocket.saveTemplate
+    await models["template"].touch(template.id, {transaction});
     return {templateId: template.id, language, content: {ops: content.ops}};
 }
 
 /**
- * Remove one language from an own template. The default language cannot be removed.
+ * Remove one language from an own template that is not a linked copy. The default language cannot
+ * be removed. Bumps the template's updatedAt, so copies see "Update available".
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -210,11 +234,12 @@ async function setTemplateContent({userId, id, language, content}, options) {
  * @param {string} data.language the language code
  * @param {Object} options the REST options (models, transaction)
  * @returns {Promise<boolean|null>} true, or null when the template does not exist
- * @throws {TranslatableError} errors.rest.cannotRemoveDefaultLanguage or errors.rest.templateLanguageNotFound
+ * @throws {TranslatableError} errors.rest.cannotRemoveDefaultLanguage, errors.rest.templateLanguageNotFound,
+ *   or errors.templates.copiedCannotBeEdited
  */
 async function removeTemplateLanguage({userId, id, language}, options) {
     const models = options.models;
-    const template = await loadOwnTemplate(options, userId, id);
+    const template = await loadEditableTemplate(options, userId, id);
     if (!template) {
         return null;
     }
@@ -226,6 +251,7 @@ async function removeTemplateLanguage({userId, id, language}, options) {
         throw new TranslatableError("errors.rest.templateLanguageNotFound");
     }
     await models["template_content"].deleteById(row.id, {transaction: options.transaction});
+    await models["template"].touch(template.id, {transaction: options.transaction});
     return true;
 }
 
@@ -251,6 +277,31 @@ async function copyTemplate({userId, sourceId}, options) {
     }
     const copy = await Template.copyTemplate(source.id, userId, {force: false}, {transaction: options.transaction});
     return plainTemplate(copy);
+}
+
+/**
+ * Detach an own copy from its source, so it can be edited like any own template. It no longer
+ * shows "Update available" for its source.
+ * Mirrors TemplateSocket.detachTemplate (templateDetach). Differs: never email templates; another
+ * user's template is errors.rest.templateNoAccess, as on the other REST template routes.
+ *
+ * @param {Object} data
+ * @param {number} data.userId the token owner's user id
+ * @param {number} data.id the copy's template id
+ * @param {Object} options the REST options (models, transaction)
+ * @returns {Promise<Object|null>} the detached template, or null when it does not exist
+ * @throws {TranslatableError} errors.rest.templateNoAccess or errors.templates.notACopy
+ */
+async function detachTemplate({userId, id}, options) {
+    const template = await loadOwnTemplate(options, userId, id);
+    if (!template) {
+        return null;
+    }
+    if (!template.sourceId) {
+        throw new TranslatableError("errors.templates.notACopy");
+    }
+    const detached = await options.models["template"].detach(template.id, {transaction: options.transaction});
+    return plainTemplate(detached);
 }
 
 /**
@@ -341,6 +392,7 @@ module.exports = {
     copyTemplate,
     createTemplate,
     deleteTemplate,
+    detachTemplate,
     exportTemplates,
     importTemplate,
     listTemplates,
