@@ -6,12 +6,23 @@ dashboard and send it as a Bearer token in the Authorization header. The Vue app
 still uses Socket.IO and the session cookie. This page describes the slice that exists
 today. Update it when a route is added or changed.
 
+Every route is also described in an OpenAPI document: Swagger UI at
+``/rest/docs`` (with **Try it out**), the JSON at ``/rest/v1/openapi.json``,
+and the generated reference in :doc:`rest_openapi`. A route added or changed
+here must be added or changed in ``backend/webserver/rest/openapi/`` too;
+``tests/rest.openapi.test.js`` fails otherwise.
+
 Enable the feature
 ------------------
 
 Set **Enable API keys** in System Settings (key ``system.auth.apiTokens.enabled``).
 Default is off. When off, the API Keys page is hidden and both cookie minting
 and Bearer ``/rest/v1`` return ``errors.rest.apiTokensDisabled``.
+
+**Show API documentation** (``system.auth.apiTokens.docsEnabled``, default on,
+Settings › API keys) publishes ``/rest/docs`` and ``/rest/v1/openapi.json``
+without login while API keys are enabled. Off, or with API keys off, both
+answer ``404`` and the API keys page hides its "API documentation" link.
 
 Who may use API keys
 ~~~~~~~~~~~~~~~~~~~~
@@ -157,9 +168,12 @@ tell a wrong URL from a missing item (which has its own ``…NotFound`` key).
 
 Numbers in a body, form field, or query (ids, counts, limits) must be whole
 numbers that fit a database integer (at most ``2147483647``). A JSON number or
-a string of digits is accepted; ``true``, ``""``, ``"1.5"``, or a larger number
-is ``400`` with the field's own error key. An id that large in a path is
-``404``, since no row can have it.
+a string of digits is accepted and read as a number; ``true``, ``""``,
+``"1.5"``, ``" 5"``, or a larger number is ``400`` with the field's own error
+key. An id must be ``1`` or more, so an id of ``0`` in a body, form field, or
+query is ``400``, never read as "no id". An id that large in a path, or ``0``,
+is ``404``, since no row can have it. AI cost limits are amounts, not ids, and
+take only a JSON number.
 
 REST answers carry no names of other users. Where an error has to name a
 reviewer (review assignment planning), it says ``user <id>``.
@@ -393,8 +407,10 @@ methods in ``sockets/document.js`` are separate and unchanged.
   (chunked) is ``411`` ``errors.rest.contentLengthRequired``, because its size
   cannot be checked first; this applies to every upload route. Other file types are ``400``
   ``errors.file.invalidFileType``. The content must fit the extension: a PDF
-  starts with ``%PDF-``, a ZIP with a ``PK`` record, and a ``.delta`` file is
-  JSON; otherwise ``400`` ``errors.rest.fileContentMismatch`` (``params.type``
+  starts with ``%PDF-``, a ZIP with a ``PK`` record, and a ``.delta`` file is a
+  document delta, ``{ "ops": [...] }`` with insert ops only (each ``insert`` a
+  string or an embed object, which counts as one character, and an optional
+  ``attributes`` object); otherwise ``400`` ``errors.rest.fileContentMismatch`` (``params.type``
   names the extension). File names keep non-ASCII characters.
   ``importAnnotations`` is ``400`` ``errors.rest.importAnnotationsNotSupported``:
   importing a PDF's annotations needs the PDF text that the dashboard upload reads
@@ -483,7 +499,10 @@ dashboards once at the end.
 * ``PATCH /rest/v1/studies/:idOrHash`` — those same fields. A closed study or a
   template is rejected. ``tagSetId`` is checked as above only when it changes,
   so sending a study back with its current tag set is never refused. AI cost limits are changed in place, so money already
-  spent still counts; ``0`` or ``null`` removes a limit. An AI cost limit must be
+  spent still counts; ``0`` or ``null`` removes a limit. A limit whose budget
+  belongs to another user (a review study's budget belongs to the reviewed
+  student) stays with that owner: changing it is ``400`` ``errors.budget.notOwned``,
+  and creating a limit there ``400`` ``errors.budget.entityNotOwned``. An AI cost limit must be
   a number of at least ``0`` or ``null`` (``400`` ``errors.rest.invalidStudyField``).
   ``timeLimit``, ``limitSessions``, and ``limitSessionsPerUser`` must be ``0`` or
   more (``0`` = no limit), ``workflowId`` and ``tagSetId`` ``1`` or more, or
@@ -513,8 +532,6 @@ dashboards once at the end.
 * ``DELETE /rest/v1/studies/:idOrHash`` — soft-delete via ``deleteById``. The
   study's AI budgets are deleted with it, also when the budget belongs to
   another user (a review study's budget belongs to the reviewed student).
-  Changing another user's AI cost limits stays with the budget's owner
-  (``400`` ``errors.budget.notOwned``).
 * ``POST /rest/v1/studies/close`` — body ``{ "ids": [1, 2], "notifySessions": false }``.
 * ``POST /rest/v1/studies/open`` — body ``{ "ids": [1, 2] }``.
 * ``POST /rest/v1/studies/delete`` — body ``{ "ids": [1, 2] }``.
@@ -550,7 +567,9 @@ dashboards once at the end.
   ``{ "format": "yaml", "content": "..." }``. Creates templates the way the
   dashboard import does (``studySaveAsTemplate`` with ``onlyTemplate``).
   Only the study fields accepted by ``POST /rest/v1/studies`` are read from each
-  item, with the same type checks. Owner, closed state, and any other column in
+  item, with the same type checks. Every item needs a non-blank ``name`` of at
+  most 255 characters (``400`` ``errors.rest.studyNameRequired``,
+  ``errors.rest.invalidStudyField``, or ``errors.rest.valueTooLong``). Owner, closed state, and any other column in
   the file are ignored. An item without ``stepDocuments`` uses its ``study_step``
   rows, as the dashboard import does, so an export imports with its steps; every
   linked document must exist here and be accessible, else ``400``
@@ -563,7 +582,8 @@ dashboards once at the end.
   only the object.
 
 Who may change a study (edit, open, close, delete, save as template, copy a
-session, delete a session): whoever created it, or a key with
+session, delete a session, add reviewers with ``studyId`` in ``POST
+/rest/v1/review-assignments``): whoever created it, or a key with
 ``frontend.dashboard.studies.canManageStudies``. "Created" is ``createdByUserId``,
 falling back to ``userId`` for studies without it. A review study made from an
 assignment has the teacher in ``createdByUserId`` and the assignment user in
@@ -637,7 +657,16 @@ Add reviewers to an existing study::
 
     { "studyId": 40, "reviewers": [9] }
 
-Send either ``templateId`` or ``studyId``, not both. Adding reviewers raises the
+Send either ``templateId`` or ``studyId``, not both. A dry run with ``studyId``
+returns ``{ "dryRun": true, "plan": [ { "studyId": 40, "reviewerIds": [9] } ] }``.
+Adding reviewers to a study changes it, so it needs the study manage rule: its
+creator, or ``frontend.dashboard.studies.canManageStudies`` on the key;
+``frontend.dashboard.studies.fullAccess`` is not enough (``403``
+``errors.rest.studyNoAccess``). Every user in ``reviewers`` or ``counts`` must
+be one the key may list (``backend.socket.user.getUsers.<role>`` or ``.all``,
+as for ``GET /rest/v1/users``); any other id is ``404``
+``errors.rest.reviewerNotFound``, the same answer as for a user that does not
+exist, also with ``dryRun``. Adding reviewers raises the
 study's session limit when needed; a study without a limit (0 or empty) keeps none.
 
 A successful write is ``201`` with
@@ -680,7 +709,8 @@ on ownership. Starting and finishing need ``frontend.dashboard.my_sessions.view`
   only their own. Anyone else is ``403`` ``errors.rest.studyNoAccess``; a
   study that does not exist is ``404``.
 * ``POST /rest/v1/studies/:idOrHash/sessions`` — start a new session in that
-  study for the caller (``studySessionStart``). ``201``. A closed study is
+  study for the caller (``studySessionStart``). ``201``. A template is ``400``
+  ``errors.rest.studyNotEditable``, a closed study
   ``400`` ``errors.studies.studyClosed``; the study's session limits and start
   date apply too (``400``). REST checks these itself, because the dashboard only
   hides its Start button.
@@ -699,7 +729,8 @@ on ownership. Starting and finishing need ``frontend.dashboard.my_sessions.view`
   study, is ``400``. Of two finishes at once, one
   succeeds and the other is ``400`` ``errors.studies.studySession.alreadyFinished``.
 * ``POST /rest/v1/sessions/:idOrHash/copy`` — body ``{ "userIds": [7, 8] }``
-  (numbers or strings of digits).
+  (numbers or strings of digits), at most 100 ids with duplicates counted
+  (``400`` ``errors.rest.tooManySessionUserIds``, ``params.max``).
   Gives each user a copy of the session (``studySessionCopy``) and raises the
   study's session limits that are above ``0``; ``0`` and ``null`` stay no limit. Needs
   ``frontend.dashboard.studies.view`` and the right to change that study (see
@@ -753,11 +784,17 @@ study templates, which are under ``/rest/v1/study-templates``. All routes need
   ``errors.rest.emailTemplateType``; a missing or unknown type is ``400``
   ``errors.rest.invalidTemplateType``.
 * ``GET /rest/v1/templates/export`` — the caller's own templates with each saved
-  language body, in the dashboard's export shape. ``?id=N`` exports one.
+  language body, in the dashboard's export shape. ``?id=N`` exports one;
+  ``?id=0`` or any other bad id is ``400`` ``errors.rest.invalidTemplateId``,
+  not "all".
 * ``POST /rest/v1/templates/import`` — what export returns
   (``{ "templates": [...] }``), an array of items, or one item.
   Creates each as a new private template owned by the caller. ``userId``,
-  ``public``, and ``sourceId`` in the file are ignored. If one item is invalid,
+  ``public``, and ``sourceId`` in the file are ignored. ``name`` and
+  ``description`` must be non-blank strings, and ``defaultLanguage`` and each
+  entry's ``language`` a code like ``en`` or ``de-CH`` (``400``
+  ``errors.rest.invalidTemplateField``), as on ``PATCH`` and ``PUT``; each text
+  gets the same checks as ``PUT …/content/:language``. If one item is invalid,
   nothing is created.
 
 Editing own templates (not email templates):
@@ -807,14 +844,17 @@ The functions are in ``rest/submissions.js``. All routes need
 * ``GET /rest/v1/submissions/:id`` — one submission.
 * ``DELETE /rest/v1/submissions/:id`` — soft-delete. Own submissions, or any
   with ``frontend.dashboard.assignments.replaceDeleteSubmissions``. Rejected
-  when the assignment is closed or a document of the submission is used in a
+  when the assignment is closed or past its end, or a document of the submission is used in a
   study.
 * ``POST /rest/v1/submissions`` — upload a new submission. Multipart: one or more
   ``files``, ``assignmentId``, and optionally ``userId`` (for someone else, needs
   ``frontend.dashboard.assignments.uploadForOthers``), ``name``, ``description``.
-  Without an assignment, ``validationConfigurationId`` (and optionally
-  ``projectId``) instead. A ``projectId`` must be an own or public project
-  (``400`` ``errors.rest.invalidProjectId``). At most 10 files (more are ignored) and 100 MB in
+  Without an assignment, ``validationConfigurationId`` instead; with an
+  assignment it is used only when the assignment has none. An optional
+  ``projectId`` (also with an assignment, where it replaces the assignment's
+  project) must be an own or public project (``400``
+  ``errors.rest.invalidProjectId``). An id field sent as ``0`` is ``400``
+  ``errors.rest.invalidSubmissionField``, not "no assignment". At most 10 files (more are ignored) and 100 MB in
   total per request. The files are checked against the validation schema.
   With an assignment the caller must be able to see it, it must be open and not
   past its end, and the upload becomes the next revision within
@@ -918,8 +958,9 @@ Functions are in ``rest/projects.js``.
   documents, assignments, and submissions sent without a ``projectId``.
 * ``PUT /rest/v1/me/project`` — ``{ "projectId": 7 }`` makes that project current,
   the same setting the dashboard's picker writes. It must be an own or public
-  project (``400`` ``errors.rest.invalidProjectId``); a missing or non-integer id
-  is ``400`` ``errors.rest.invalidProjectField``. An open dashboard shows the new
+  project (``400`` ``errors.rest.invalidProjectId``); a missing id, ``0``, or
+  anything but a number or string of digits is ``400``
+  ``errors.rest.invalidProjectField``. An open dashboard shows the new
   project after a reload. Both need the same right as reading projects.
 
 Writes need ``frontend.dashboard.projects.view`` and work on own projects only.
@@ -935,8 +976,9 @@ needs ``frontend.dashboard.tags.view`` and works on own tag sets only.
 * ``GET /rest/v1/tag-sets`` and ``GET /rest/v1/tag-sets/:id`` — own and public
   tag sets, each with its ``tags``.
 * ``POST /rest/v1/tag-sets`` — ``{ "name", "description", "tags": [ { "name", "colorCode", "description" } ] }``.
-  ``colorCode`` is one of ``success``, ``danger``, ``info``, ``dark``,
-  ``warning``, ``secondary``. As in the dashboard, the set goes into the caller's
+  ``colorCode`` is one of ``info``, ``warning``, ``success``, ``danger`` (the
+  colours the tag model and the dashboard allow); anything else is ``400``
+  ``errors.rest.invalidTagSetField``. As in the dashboard, the set goes into the caller's
   current project: their own ``projects.default`` setting (the project picked in
   the dashboard), else the system ``projects.default``. A ``projectId`` in the
   body is ``400`` ``errors.rest.tagSetProjectNotSupported``.
@@ -996,7 +1038,8 @@ Functions are in ``rest/configurations.js``.
 * ``GET /rest/v1/configurations`` and ``GET /rest/v1/configurations/:id`` —
   any valid API key: configurations that are not hidden, and the caller's own.
 * ``POST /rest/v1/configurations`` — ``{ "name", "description", "type", "content", "hideInFrontend" }``,
-  ``type`` is ``assessment``, ``validation``, or ``dialoguePlan`` (or 0, 1, 2).
+  ``type`` is ``assessment``, ``validation``, or ``dialoguePlan`` (or 0, 1, 2, as
+  a number or a string).
 * ``PATCH /rest/v1/configurations/:id`` — ``name``, ``description``, ``content``,
   ``hideInFrontend``.
 * ``DELETE /rest/v1/configurations/:id`` — only while no assignment, submission,
