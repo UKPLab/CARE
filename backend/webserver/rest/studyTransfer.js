@@ -191,26 +191,21 @@ async function exportStudy({userId, studyId, format}, options) {
 const MAX_STUDY_NAME_LENGTH = 255;
 
 /**
- * Check the name of every import entry before anything is written: a non-blank string of at most
+ * Check the name of every import entry before anything is written: present and at most
  * MAX_STUDY_NAME_LENGTH characters, as POST /rest/v1/studies requires for the study it creates.
+ * The entries come from readImportStudies (routes/rest/studyInput.js), which already refused a name
+ * that is not a string or is blank and trimmed the rest; a missing name and the length are left to here.
  *
  * @param {Array<Object>} items the import entries
  * @returns {void}
- * @throws {TranslatableError} errors.rest.studyNameRequired, errors.rest.invalidStudyField, or errors.rest.valueTooLong
+ * @throws {TranslatableError} errors.rest.studyNameRequired or errors.rest.valueTooLong
  */
 function assertImportNames(items) {
     for (const item of items) {
-        const name = item?.name;
-        if (name === undefined || name === null) {
+        if (item.name === undefined) {
             throw new TranslatableError('errors.rest.studyNameRequired');
         }
-        if (typeof name !== 'string') {
-            throw new TranslatableError('errors.rest.invalidStudyField');
-        }
-        if (!name.trim()) {
-            throw new TranslatableError('errors.rest.studyNameRequired');
-        }
-        if (name.trim().length > MAX_STUDY_NAME_LENGTH) {
+        if (item.name.length > MAX_STUDY_NAME_LENGTH) {
             throw new TranslatableError('errors.rest.valueTooLong');
         }
     }
@@ -223,17 +218,15 @@ function assertImportNames(items) {
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
- * @param {Array<Object>} data.items the checked import entries
+ * @param {Array<Object>} data.items the entries as readImportStudies checked them
  * @param {Object} options the REST options (models, transaction, can)
  * @returns {Promise<Array<Object>>} the new templates
  * @throws {TranslatableError} errors.rest.importContentRequired, errors.rest.studyNameRequired,
- *   errors.rest.invalidStudyField, errors.rest.valueTooLong, errors.rest.tagSetNotFound, or errors.rest.tagSetNoAccess
+ *   errors.rest.valueTooLong, errors.rest.tagSetNotFound, or errors.rest.tagSetNoAccess
  */
 async function importStudies({userId, items}, options) {
+    // readImportStudies turns every entry into an object, but an empty list ([] as the body) reaches here.
     if (!Array.isArray(items) || items.length === 0) {
-        throw new TranslatableError('errors.rest.importContentRequired');
-    }
-    if (items.some((item) => !item || typeof item !== 'object' || Array.isArray(item))) {
         throw new TranslatableError('errors.rest.importContentRequired');
     }
     assertImportNames(items);

@@ -92,7 +92,7 @@ function registerRestSessionRoutes(server) {
     // admin owner, otherwise only the caller's own rows (as on the dashboard's Publish Assessment page).
     server.app.get('/rest/v1/studies/:idOrHash/assessment', needRead, (req, res) => read(req, res, 'study assessment', async (options) => {
         const configurationId = readId(req.query.configurationId);
-        if (configurationId === null || configurationId < 1) {
+        if (configurationId === null) {
             throw new TranslatableError('errors.rest.configurationIdRequired');
         }
         const study = await studyOrThrow(req.params.idOrHash);
