@@ -13,6 +13,50 @@ Set **Enable API keys** in System Settings (key ``system.auth.apiTokens.enabled`
 Default is off. When off, the API Keys page is hidden and both cookie minting
 and Bearer ``/rest/v1`` return ``errors.rest.apiTokensDisabled``.
 
+Who may use API keys
+~~~~~~~~~~~~~~~~~~~~
+
+A user may use API keys while they hold the right
+``frontend.dashboard.api_tokens.view`` through any of their roles (admins always
+do). There are no separate settings for this.
+
+To open or close API keys for a role, use Users › Rights Management: pick the
+role and switch ``frontend.dashboard.api_tokens.view`` on or off.
+
+The global switch ``system.auth.apiTokens.enabled`` comes first: while it is off
+nobody can use API keys, whatever their roles (admins included). The page and
+its menu entry are hidden, the cookie routes and ``/rest/v1`` answer ``403``
+``errors.rest.apiTokensDisabled``, and no expiry warnings are sent. Switching it back on makes the existing keys work again.
+
+The right is checked on every request (``loadTokenAccess`` in
+``utils/apiTokenAuth.js``). Taking it away (Rights Management, or removing a role
+in Edit user) stops the user's keys on their next request without a restart:
+``/rest/v1`` answers ``403`` ``errors.rest.apiTokensNotAllowed`` and the cookie
+routes ``403`` ``errors.rest.apiTokensNoAccess``. Giving it back makes the same
+keys work again. Expiry warnings are only sent to owners who hold the right.
+
+Expiry warnings
+~~~~~~~~~~~~~~~
+
+Key owners get an email before a key expires, once per threshold in
+``system.auth.apiTokens.expiryWarningFirstDays`` and
+``system.auth.apiTokens.expiryWarningSecondDays`` (defaults ``7`` and ``1``
+days before expiry; the order does not matter, ``0`` turns that warning off,
+and a value that is not a whole number counts as ``0``). The key list's
+``expiresSoon`` flag uses the larger of the two. A daily job
+(``utils/apiTokenExpiry.js``) sends them;
+``api_token.expiryWarnedDays`` records the smallest threshold already warned
+for, so no warning goes out twice. The text comes from the "Email - General"
+template chosen in ``email.template.apiTokenExpiry`` (placeholders
+``~username~``, ``~tokenName~``, ``~tokenExpiry~`` (the expiry date), and
+``~link~``). Like the other system emails, the default is no template ("None
+(use default email)"): the built-in text in
+``files/email-fallbacks/apiTokenExpiry.txt``, which names the key. Revoked, expired, and never-expiring
+keys, owners without an email, and owners who may not use keys are skipped. No
+warnings are sent while API keys are off or no mail server is set up. The key
+list and create answers mark keys that expire within the largest threshold with
+``expiresSoon: true``.
+
 Two doors
 ---------
 
@@ -102,9 +146,12 @@ on the upload routes; any other body, for example ``text/plain`` or a form, is
 ``errors.rest.invalidJson``. A JSON body over 100 KB is ``413``
 ``errors.rest.bodyTooLarge``; this also caps JSON or YAML imports of studies,
 templates, and workflows. A text longer than its column (names are at most 255
-characters) is ``400`` ``errors.rest.valueTooLong``, and a character the
-database cannot store (such as NUL in template content) is ``400``
-``errors.rest.invalidCharacter``, on every route. A path or method that
+characters) is ``400`` ``errors.rest.valueTooLong``. A NUL character
+(``\u0000``) anywhere in a JSON body, in a string or a key at any depth, or
+in a multipart form field or file name, is ``400``
+``errors.rest.invalidCharacter`` on every route, and nothing is written. The
+key's rights are checked first, so a key without the route's right still gets
+``403``. A path or method that
 matches no REST route is ``404`` ``errors.rest.routeNotFound``, so a script can
 tell a wrong URL from a missing item (which has its own ``…NotFound`` key).
 
@@ -198,7 +245,8 @@ from a named right on the key:
 * see other users' studies — ``frontend.dashboard.studies.fullAccess``
 * change other users' studies, and the bulk study routes —
   ``frontend.dashboard.studies.canManageStudies``
-* list the users of a role — ``backend.socket.user.getUsers.<role>`` or ``.all``
+* look up users of a role — ``backend.socket.user.getUsers.<role>`` or ``.all``
+  (``GET /rest/v1/users`` is ``403`` without any of them)
 
 Writing to another user's document is not possible over REST at all. Rename,
 publish, delete, and file replace work on the caller's own documents only, with
@@ -210,7 +258,7 @@ A key only has the rights listed when it was created. There is no implicit
 Cookie paths
 ------------
 
-All four need the API keys page right ``frontend.dashboard.api_tokens.view``
+The four key routes need the API keys page right ``frontend.dashboard.api_tokens.view``
 (admins hold every right); without it they are ``403``
 ``errors.rest.apiTokensNoAccess``. Without a login they are ``401``
 ``auth.api.authenticationRequired``. Errors have the same shape as on
@@ -224,7 +272,16 @@ All four need the API keys page right ``frontend.dashboard.api_tokens.view``
   ``rights`` is required and not empty (``400`` ``errors.rest.tokenRightsRequired``),
   and may only hold rights the owner can attach (``403``
   ``errors.rest.cannotGrantMissingRight``). Entries that are not strings are
-  dropped. Optional
+  dropped. Rights that no ``/rest/v1`` route checks can never be attached,
+  even when the owner holds them: the AI pages' rights (``ai_budget``,
+  ``ai_hooks``, ``ai_log``, ``ai_models``), ``api_tokens.view``, ``users.view``,
+  ``home.view``, ``home.guestView``, ``triggers.view``, ``trigger_logs.view``,
+  ``studies.view.readOnly``, ``studies.view.userPrivateInfo``, and
+  ``studies.view.userPublicInfo`` (all ``frontend.dashboard.*``),
+  ``frontend.preferences.disableLanguageSelection``, ``study.template.edit``, and
+  ``study.template.delete`` (``NO_API_EFFECT_RIGHTS``). They are not offered and
+  are refused like a right the owner lacks; keys created before keep them, and
+  they do nothing over the API. Optional
   ``expiresAt``, an ISO date in the future; without it the key does not expire.
   An expired key is ``401`` ``errors.rest.expiredBearer`` on ``/rest/v1``. The
   dashboard form offers 30, 90 (default), or 365 days, or never. Guest-only
@@ -234,13 +291,70 @@ All four need the API keys page right ``frontend.dashboard.api_tokens.view``
   through a hidden form. When a user is deleted, their keys are revoked; a
   key whose owner is deleted is ``401`` ``errors.rest.tokenOwnerDeleted``.
 * ``GET /auth/api-tokens/rights`` — what the create form offers: the rights the
-  user can attach, with descriptions, and one preset per role (the role's rights
-  cut down to what the user can attach). Key rows in the list and create
+  user can attach, with descriptions, one preset per role (the role's rights
+  cut down to what the user can attach), ``groups``, and ``ungrouped``. Each group
+  is one feature for the form's per-feature checkbox: ``{ "key", "label",
+  "description", "note", "rights", "extras": [ { "key", "label", "rights" } ] }``
+  (``label``, ``description``, and ``note`` are i18n keys; ``note`` may be
+  ``null``). A group is left out when its own right cannot be attached, an extra
+  when its right cannot. A right may be an extra of two groups. ``ungrouped``
+  (``[ { "right", "label" } ]``) lists API rights in no group
+  (``session_overview.view``). The groups are defined in
+  ``webserver/utils/apiTokenRightGroups.js``. Key rows in the list and create
   responses include their ``rights``. The dashboard form starts with nothing
-  ticked and needs at least one right.
+  ticked and needs at least one right. Ticking an extra, or choosing a preset, also
+  selects the extra's feature when the user can attach it (a right that is an
+  extra of two groups adds neither feature from a preset). A feature whose
+  extras are selected without the feature itself shows a dash, with a note that
+  most extras only work together with their feature. Selected ``ungrouped``
+  rights get an "Other" row. The keys list marks keys with ``expiresSoon`` as
+  "Expires soon" and keys past ``expiresAt`` as "Expired".
 * ``DELETE /auth/api-tokens/:id`` — owner or admin. A non-admin revoking
   another user's key gets ``403`` ``errors.rest.cannotRevokeForeignToken``; an
   unknown id, or a key already revoked, is ``404`` ``errors.rest.tokenNotFound``.
+
+Activity log
+~~~~~~~~~~~~
+
+Every ``/rest/v1`` request made with a known key is stored in
+``api_request_log``. This includes an expired key, a key whose owner was
+deleted, and a guest's key; unknown keys are not recorded. A row holds the key
+id, user id, method, route pattern (``/rest/v1/documents/:idOrHash``, never the
+URL with ids or the query string), status, duration in ms, whether an
+Idempotency-Key replay answered it, the error key, a shortened IP (IPv4
+``a.b.c.0``, IPv6 the first 48 bits), and the time. Bodies, headers, query
+strings, and secrets are never stored. Rows are written in batches every 5
+seconds (``middleware/restRequestLog.js``), and a failing write never changes an
+answer. Like the other logs (``log``, ``ai_log``), rows are kept: there is no
+retention job, rows of deleted users and revoked keys stay, and the table has
+the usual ``deleted`` and ``deletedAt`` columns.
+
+Requests refused before the key is looked up (``403``
+``errors.rest.apiTokensDisabled``, the per-IP ``429`` after failed logins) and
+requests whose client disconnects before the answer are not logged.
+
+The log is read like the server log on the Logs page. The admin-only dashboard
+page *API Logs* (Settings group, ``ApiLogs.vue``; nav element with
+``admin: true``, no extra right) shows a statistics card above a
+``BackendTable``. ``api_request_log`` is an autoTable read with ``queryTable``:
+admins see every row, any other user only their own (``getUserFilter``), and
+nobody may write it through ``appDataUpdate`` (``rejectClientWrite``). Rows
+carry the log columns plus ``creator_name`` (the user name, never an email).
+Filter chips: ``outcome`` (``success`` below 400, ``clientError`` 4xx,
+``serverError`` 5xx), ``status``, ``method``, ``route``, ``createdAt``,
+``creator_name``, and ``apiTokenId``; free text searches method, route, error
+key, and user name. The middleware writes without a transaction, so new rows
+are not broadcast to open tables (same as ``log``).
+
+Statistics come from the socket event ``apiRequestLogStatsGet`` (admins only),
+with the table's search as ``{ query: { search, columnFilters }, timeZone }``. It
+returns ``totals`` (``all``, ``success``, ``clientError``, ``serverError``,
+``avgDurationMs``), ``previous`` (for a closed ``createdAt`` range), the time
+``series`` by outcome, ``groups`` (requests by route: the top 8 and "other"),
+and ``top`` (busiest route, most client and server errors, and the slowest
+route by average duration). It shares its code with ``logStatsGet``
+(``utils/helper/queryTableStats.js``, ``LoggerSocket.getTableStats``). There is
+no CSV export, as on the Logs page.
 
 REST documents
 --------------
@@ -419,13 +533,19 @@ dashboards once at the end.
   ``userIdClosed``, or ``parentStudyId``.
 * ``GET /rest/v1/studies/:idOrHash/export?format=json`` — the study plus
   ``study_step`` rows, JSON or ``format=yaml`` (another format is ``400``
-  ``errors.rest.unsupportedExportFormat``). Same shape as the dashboard
-  export modal, plus the three AI cost limits, so an import of the file keeps
-  them. The ``description`` in the file stays the stored JSON string, as in the
-  dashboard export. Export is a read: anyone who may see the study may export
-  it, so ``frontend.dashboard.studies.fullAccess`` exports other users' studies
-  too. The file includes ``deleted``, ``deletedAt``, and ``userIdClosed``, as the
-  dashboard export does.
+  ``errors.rest.unsupportedExportFormat``). Same file shape as the dashboard
+  export modal, but the study record holds only what an import needs:
+  ``name``, ``description``, ``workflowId``, ``tagSetId``, ``template``,
+  ``enableEmailNotifications``, ``timeLimit``, ``limitSessions``,
+  ``limitSessionsPerUser``, ``start``, ``end``, ``collab``, ``anonymize``,
+  ``resumable``, ``multipleSubmit``, and the three AI cost limits
+  (``STUDY_EXPORT_FIELDS`` in ``rest/studyTransfer.js``). Id, hash, owner and
+  creator, project, closed state, parent study, timestamps, and any column added
+  later are left out. ``study_step`` rows drop the same columns as in the
+  dashboard export. The ``description`` in the file stays the stored JSON
+  string, as in the dashboard export. Export is a read: anyone who may see the
+  study may export it, so ``frontend.dashboard.studies.fullAccess`` exports other
+  users' studies too.
 * ``POST /rest/v1/studies/import`` — that same JSON array, or
   ``{ "format": "yaml", "content": "..." }``. Creates templates the way the
   dashboard import does (``studySaveAsTemplate`` with ``onlyTemplate``).
@@ -556,7 +676,9 @@ on ownership. Starting and finishing need ``frontend.dashboard.my_sessions.view`
   a study the caller may see.
 * ``GET /rest/v1/studies/:idOrHash/sessions`` — sessions of one study. Someone
   who may see the study (owner, or ``frontend.dashboard.studies.fullAccess`` on
-  the key) gets all of them; anyone else gets only their own.
+  the key) gets all of them; a participant with a session in the study gets
+  only their own. Anyone else is ``403`` ``errors.rest.studyNoAccess``; a
+  study that does not exist is ``404``.
 * ``POST /rest/v1/studies/:idOrHash/sessions`` — start a new session in that
   study for the caller (``studySessionStart``). ``201``. A closed study is
   ``400`` ``errors.studies.studyClosed``; the study's session limits and start
@@ -604,11 +726,14 @@ is ``404``. Someone else's session is ``403`` ``errors.rest.sessionNoAccess``.
   assessment scores of that study for one assessment configuration:
   ``{ "studyStepId", "documentId", "sessions": [ { ...session, "scores": { "<criterion>": <points> } } ] }``.
   The sessions are the ones the caller may see, by the same rule as the session
-  list. Scores saved for a session win; otherwise scores saved on the step's
-  document are used. Without ``frontend.dashboard.studies.fullAccess`` on the
-  key, only score rows the caller saved are used, for sessions and for the
-  document fallback, as on the dashboard for non-admins. Same key rights as the
-  session list. The function is
+  list, so a caller with no access to the study and no session in it is ``403``
+  ``errors.rest.studyNoAccess``. Scores saved for a session win; otherwise scores saved on the step's
+  document are used. As on the dashboard's Publish Assessment page, only admins
+  read every user's scores: the key's owner must be an admin and the key must
+  hold ``frontend.dashboard.studies.fullAccess``. Everyone else, teachers and
+  mentors included, gets only the score rows they saved, for sessions and for
+  the document fallback; other users' sessions are still listed, with empty
+  ``scores``. Same key rights as the session list. The function is
   ``studyAssessmentScores`` in ``rest/assessments.js``.
 
 REST templates
@@ -621,6 +746,12 @@ study templates, which are under ``/rest/v1/study-templates``. All routes need
 
 * ``GET /rest/v1/templates`` — the caller's own templates and public ones,
   without content. ``sourceId`` is set on a linked copy of a public template.
+* ``GET /rest/v1/templates/placeholders?type=N`` — the placeholders a template
+  of type 4, 5, or 8 can use: ``key``, ``label`` and ``description`` (i18n keys)
+  with ``labelText`` and ``descriptionText`` (English), ``example``, ``type``,
+  ``required``, and ``options``. An email type is ``400``
+  ``errors.rest.emailTemplateType``; a missing or unknown type is ``400``
+  ``errors.rest.invalidTemplateType``.
 * ``GET /rest/v1/templates/export`` — the caller's own templates with each saved
   language body, in the dashboard's export shape. ``?id=N`` exports one.
 * ``POST /rest/v1/templates/import`` — what export returns
@@ -641,6 +772,9 @@ Editing own templates (not email templates):
   language as a Quill delta (``{ "ops": [...] }``); adds the language if new.
   Unsaved dashboard drafts for that language are dropped, so the editor does not
   reapply old edits on top.
+  The text must contain every required placeholder of the type (``400``
+  ``errors.templates.missingRequiredPlaceholders``); today no placeholder of
+  types 4, 5, or 8 is required.
 * ``DELETE /rest/v1/templates/:id/content/:language`` — remove a language (not
   the default one: ``400`` ``errors.rest.cannotRemoveDefaultLanguage``; a
   language the template does not have is ``errors.rest.templateLanguageNotFound``).
@@ -743,8 +877,12 @@ All routes need ``frontend.dashboard.assignments.view``. Functions are in
 
 * ``GET /rest/v1/assignments`` and ``GET /rest/v1/assignments/:id`` — own
   assignments, those shared with the caller (by user or role), or all with
-  ``frontend.dashboard.assignments.viewAll``. Each includes
-  ``shareWith: { "roles": [ids], "users": [ids] }``.
+  ``frontend.dashboard.assignments.viewAll``. ``shareWith: { "roles": [ids],
+  "users": [ids] }`` is included only on the caller's own assignments, or on all
+  of them with ``frontend.dashboard.assignments.viewAll`` (the dashboard's rule
+  for ``assignment_share``), so a user an assignment is shared with does not see
+  who else it is shared with. The same applies to the assignment returned by
+  POST, PATCH, and close.
 * ``POST /rest/v1/assignments`` — the owner is the caller. Without ``projectId``
   the assignment goes into the caller's default project (own setting, else the
   system default), as in the dashboard. Fields: ``name``
@@ -825,6 +963,13 @@ writing needs ``frontend.dashboard.workflows.view`` and works on own workflows.
   step id, not a position. A GET answer sent back unchanged would drop step
   configurations and document links; build the write body from the step list
   below, or copy the workflow.
+* ``POST /rest/v1/workflows`` — create a workflow from scratch:
+  ``{ "name", "description", "hideInFrontend", "steps" }``, steps as for
+  ``PUT …/steps`` (below). Name, description, and at least one step are
+  required. The caller owns the new workflow. Answers ``201`` with
+  ``{ "workflow" }`` in the shape of ``GET /rest/v1/workflows/:id``. Bad fields
+  are ``400`` ``errors.rest.invalidWorkflowField``, bad steps ``400``
+  ``errors.rest.invalidWorkflowSteps``.
 * ``POST /rest/v1/workflows/:id/copy`` — ``{ "name" }`` optional. Copies the
   workflow and its steps; the caller owns the copy.
 * ``POST /rest/v1/workflows/import`` — the dashboard's workflow export file (one
@@ -873,6 +1018,12 @@ REST users
   Returns ``{ "users": [ { "id", "roles" } ] }`` (each role once), plus the
   ``email`` or ``extId`` the caller asked with. Names are not returned: a script needs only the id, and an
   AI agent using a key gets no personal data it did not already send.
+
+A key needs at least one of ``backend.socket.user.getUsers.student``,
+``backend.socket.user.getUsers.mentor``, or ``backend.socket.user.getUsers.all``
+(the "Users" group of the key form). Without any of them the route is ``403``
+``errors.rest.missingTokenRight``, like every other feature route, before the
+query is checked.
 
 There is no route that lists all users. A request without ``email`` or
 ``extId`` is ``400`` ``errors.rest.userLookupRequired``. A user is returned only when the key and its owner hold
