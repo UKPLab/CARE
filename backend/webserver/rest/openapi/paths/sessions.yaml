@@ -1,0 +1,477 @@
+# Routes of routes/rest/sessions.js (logic in rest/sessions.js and rest/assessments.js). See ../README.md.
+paths:
+  /rest/v1/sessions:
+    get:
+      operationId: listSessions
+      tags: [Sessions]
+      summary: List own sessions
+      description: The caller's own study sessions, in all studies.
+      x-care-rights: [frontend.dashboard.my_sessions.view, frontend.dashboard.session_overview.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudySession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/sessions/{idOrHash}:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: getSession
+      tags: [Sessions]
+      summary: Get a session
+      description: |
+        One session: the caller's own, or any session of a study the caller may see (they created it,
+        or `frontend.dashboard.studies.fullAccess` on the key).
+      x-care-rights: [frontend.dashboard.my_sessions.view, frontend.dashboard.session_overview.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The session.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session]
+                properties:
+                  session:
+                    $ref: '#/components/schemas/StudySession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionForbidden'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteSession
+      tags: [Sessions]
+      summary: Delete a session
+      description: |
+        Soft-deletes a session of a study the caller may change (they created the study, or the key
+        has `frontend.dashboard.studies.canManageStudies`), like Delete in the dashboard's session
+        table. A participant cannot delete their own session this way.
+      x-care-rights: [frontend.dashboard.studies.view]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.sessionNoAccess` (the caller may not change the session's study, or the study
+            is deleted), or one of the shared forbidden keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/sessions/{idOrHash}/start:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    post:
+      operationId: startSession
+      tags: [Sessions]
+      summary: Start an own session
+      description: |
+        Sets the start time of an own session that was assigned but not started, and sends the study's
+        start email after commit when the study has email notifications on. The study checks of a new
+        session apply; the session limits do not, since the session is already counted. A session that
+        already started comes back unchanged. The row is locked, so two starts at once set the time once.
+        The body is not read.
+      x-care-rights: [frontend.dashboard.my_sessions.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The session.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session]
+                properties:
+                  session:
+                    $ref: '#/components/schemas/StudySession'
+        '400':
+          description: |
+            `errors.studies.studySession.alreadyFinished`, `errors.rest.studyNotEditable` (the study is
+            a template or deleted), `errors.studies.studyClosed`, `errors.studies.studyNotStarted` (the
+            study's start date is ahead), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionNotOwn'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/sessions/{idOrHash}/finish:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    post:
+      operationId: finishSession
+      tags: [Sessions]
+      summary: Finish an own session
+      description: |
+        Sets the end time of an own started session and sends the study's finish email after commit
+        when the study has email notifications on. The row is locked: of two finishes at once, the
+        second is `400` `errors.studies.studySession.alreadyFinished`. The body is not read.
+      x-care-rights: [frontend.dashboard.my_sessions.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The finished session.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session]
+                properties:
+                  session:
+                    $ref: '#/components/schemas/StudySession'
+        '400':
+          description: |
+            `errors.studies.studySession.alreadyFinished`, `errors.rest.sessionNotStarted` (finish needs
+            a start first), `errors.studies.studySession.cannotFinishClosedStudy`, or one of the shared
+            bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionNotOwn'
+        '404':
+          $ref: '#/components/responses/SessionNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/sessions/{idOrHash}/copy:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    post:
+      operationId: copySession
+      tags: [Sessions]
+      summary: Copy a session to other users
+      description: |
+        Gives each listed user a copy of the session, for a study the caller may change (they created
+        it, or the key has `frontend.dashboard.studies.canManageStudies`). Each user must be one the key
+        may list (`backend.socket.user.getUsers.<role>`, as for `GET /rest/v1/users`); otherwise nothing
+        is copied. Session limits above 0 are raised to make room; 0 and null stay no limit. Duplicate
+        ids get one copy. Counts against the smaller budget for expensive requests.
+      x-care-rights: [frontend.dashboard.studies.view]
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SessionCopyInput'
+      responses:
+        '201':
+          description: The copies, one per user.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudySession'
+        '400':
+          description: |
+            `errors.rest.sessionUserIdsRequired` (userIds missing, empty, or with an id that is not a
+            positive whole number), `errors.rest.tooManySessionUserIds` (more than 100 ids; `params.max`;
+            checked before the session is looked up), `errors.studies.studyClosed` (a copy in a closed study could not be
+            started), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.sessionNoAccess` (the caller may not change the session's study, or the study
+            is deleted), or one of the shared forbidden keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: |
+            `errors.rest.sessionNotFound`, or `errors.rest.userNotFound` with `params.id` (a user that
+            does not exist or that the key may not list).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/{idOrHash}/sessions:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: listStudySessions
+      tags: [Sessions]
+      summary: List the sessions of a study
+      description: |
+        Someone who may see the study (they created it, or `frontend.dashboard.studies.fullAccess` on
+        the key) gets all its sessions; a participant with a session in it gets only their own. Anyone
+        else is `403` `errors.rest.studyNoAccess`.
+      x-care-rights: [frontend.dashboard.my_sessions.view, frontend.dashboard.session_overview.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sessions]
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudySession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionStudyForbidden'
+        '404':
+          $ref: '#/components/responses/SessionStudyNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: startNewSession
+      tags: [Sessions]
+      summary: Start a new session in a study
+      description: |
+        Starts a new session for the caller in the study given by id or hash (as `studySessionStart`
+        does) and sends the study's start email after commit when the study has email notifications on.
+        Visibility of the study is not checked: anyone with the hash or id may start one, as with the
+        dashboard's study link. The study must not be a template, closed, or before its start date,
+        and the session limits apply. The body is not read.
+      x-care-rights: [frontend.dashboard.my_sessions.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: The new session.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session]
+                properties:
+                  session:
+                    $ref: '#/components/schemas/StudySession'
+        '400':
+          description: |
+            `errors.rest.studyNotEditable` (the study is a template), `errors.studies.studyClosed`,
+            `errors.studies.studyNotStarted` (the start date is ahead),
+            `errors.studies.sessionLimitExceeded` or `errors.studies.sessionLimitPerUserExceeded` (with
+            `params.limit`), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/SessionStudyNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/{idOrHash}/assessment:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: getStudyAssessment
+      tags: [Sessions]
+      summary: Get the assessment scores of a study
+      description: |
+        The scores of one assessment configuration for the study's sessions the caller may see (same
+        rule as the study's session list). Scores saved for a session win; otherwise the scores saved
+        on the step's document. Only an admin owner whose key holds
+        `frontend.dashboard.studies.fullAccess` reads every user's scores; everyone else gets only the
+        score rows they saved, so other users' sessions come back with empty `scores`. An unknown
+        configuration, or one no step of the study runs, gives null ids and empty scores.
+      x-care-rights: [frontend.dashboard.my_sessions.view, frontend.dashboard.session_overview.view]
+      x-care-rights-mode: any
+      parameters:
+        - name: configurationId
+          in: query
+          required: true
+          description: The assessment configuration (rubric) the scores belong to.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: The step that runs the configuration and the scores per session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudyAssessmentResult'
+        '400':
+          description: '`errors.rest.configurationIdRequired`: configurationId missing or not a positive whole number (checked before the study is loaded).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SessionStudyForbidden'
+        '404':
+          $ref: '#/components/responses/SessionStudyNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    SessionCopyInput:
+      type: object
+      required: [userIds]
+      properties:
+        userIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: The users who get a copy, numbers or strings of digits; at most 100 ids (duplicates count).
+          items:
+            oneOf:
+              - {type: integer, minimum: 1}
+              - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+      example:
+        userIds: [7, 8]
+
+    StudyAssessmentSession:
+      description: A session with its scores.
+      allOf:
+        - $ref: '#/components/schemas/StudySession'
+        - type: object
+          required: [scores]
+          properties:
+            scores:
+              type: object
+              description: Criterion name to points; empty when the caller may not read the scores or none are saved.
+              additionalProperties:
+                type: number
+              example: {Clarity: 4, Structure: 3}
+
+    StudyAssessmentResult:
+      type: object
+      description: studyAssessmentScores in rest/assessments.js.
+      required: [studyStepId, documentId, sessions]
+      properties:
+        studyStepId:
+          type: integer
+          nullable: true
+          description: The first study step that runs the configuration; null when none does.
+        documentId:
+          type: integer
+          nullable: true
+          description: That step's document, whose scores are the fallback.
+        sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudyAssessmentSession'
+
+  responses:
+    SessionNotFound:
+      description: '`errors.rest.sessionNotFound`: no session with this id or hash, or it is deleted.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    SessionForbidden:
+      description: |
+        `errors.rest.sessionNoAccess` (another user's session in a study the caller may not see), or
+        one of the shared forbidden keys.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    SessionNotOwn:
+      description: |
+        `errors.rest.sessionNoAccess` (the session belongs to another user), or one of the shared
+        forbidden keys.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    SessionStudyNotFound:
+      description: '`errors.rest.studyNotFound`: no study with this id or hash, or it is deleted.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    SessionStudyForbidden:
+      description: |
+        `errors.rest.studyNoAccess` (the caller may not see the study and has no session in it), or
+        one of the shared forbidden keys.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

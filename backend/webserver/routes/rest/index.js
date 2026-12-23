@@ -18,6 +18,7 @@ const {registerRestProjectRoutes} = require('./projects');
 const {registerRestTagRoutes} = require('./tags');
 const {registerRestWorkflowRoutes} = require('./workflows');
 const {registerRestConfigurationRoutes} = require('./configurations');
+const {registerRestDocsRoutes} = require('./docs');
 
 /**
  * A request body must be JSON, or multipart for the upload routes. Anything else (text/plain, a form)
@@ -43,6 +44,9 @@ function requireJsonBody(req, res, next) {
  * @param {Server} server main server instance
  */
 function registerRestRoutes(server) {
+    // Before all /rest/v1 middleware: GET /rest/v1/openapi.json needs no key and is neither
+    // rate-limited nor logged as an API key request. Also mounts the Swagger UI at /rest/docs.
+    registerRestDocsRoutes(server);
     // First, so every error below (auth, rights, rate limit, routes) carries the English text.
     server.app.use('/rest/v1', restErrorText);
     // Right after restErrorText, so the activity log sees every answer with its error key (401, 403, 415, 429 too).

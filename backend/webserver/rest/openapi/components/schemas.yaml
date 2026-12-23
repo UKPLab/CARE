@@ -1,0 +1,140 @@
+# Resource shapes several areas return. Each follows the *_PUBLIC_FIELDS (or *_FIELDS) list of its
+# REST function file in webserver/rest/; change both together. Area-only shapes belong in the
+# `components:` part of that area's paths file instead.
+schemas:
+  Success:
+    type: object
+    required: [success]
+    properties:
+      success:
+        type: boolean
+        enum: [true]
+
+  Document:
+    type: object
+    description: DOCUMENT_PUBLIC_FIELDS in rest/documents.js.
+    properties:
+      id: {type: integer}
+      hash: {type: string}
+      name: {type: string}
+      type:
+        type: integer
+        description: 0 PDF, 1 HTML, 2 modal, 3 configuration, 4 zip.
+      userId: {type: integer}
+      projectId: {type: integer, nullable: true}
+      public: {type: boolean}
+      submissionId: {type: integer, nullable: true}
+      originalFilename: {type: string, nullable: true}
+      createdAt: {type: string, format: date-time}
+      updatedAt: {type: string, format: date-time}
+
+  EditorDelta:
+    type: object
+    description: Editor content as a Quill delta.
+    required: [ops]
+    properties:
+      ops:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+
+  Study:
+    type: object
+    description: STUDY_PUBLIC_FIELDS in rest/studies.js, with the description as editor data plus plain text.
+    properties:
+      id: {type: integer}
+      hash: {type: string}
+      name: {type: string}
+      description:
+        allOf:
+          - $ref: '#/components/schemas/EditorDelta'
+        nullable: true
+        description: The description as editor data, or null when none is stored as editor data.
+      descriptionText:
+        type: string
+        nullable: true
+        description: The description as plain text.
+      userId: {type: integer}
+      createdByUserId: {type: integer, nullable: true}
+      projectId: {type: integer, nullable: true}
+      workflowId: {type: integer, nullable: true}
+      tagSetId: {type: integer, nullable: true}
+      template: {type: boolean}
+      parentStudyId: {type: integer, nullable: true}
+      closed:
+        type: string
+        format: date-time
+        nullable: true
+        description: When the study was closed; null while open.
+      start: {type: string, format: date-time, nullable: true}
+      end: {type: string, format: date-time, nullable: true}
+      timeLimit: {type: integer, nullable: true, description: 'Time a participant has for the study; 0 or null is no limit.'}
+      limitSessions: {type: integer, nullable: true, description: 'Sessions in total; 0 or null is no limit.'}
+      limitSessionsPerUser: {type: integer, nullable: true, description: 'Sessions per user; 0 or null is no limit.'}
+      collab: {type: boolean}
+      anonymize: {type: boolean}
+      resumable: {type: boolean}
+      multipleSubmit: {type: boolean}
+      enableEmailNotifications: {type: boolean}
+      createdAt: {type: string, format: date-time}
+      updatedAt: {type: string, format: date-time}
+
+  StudySession:
+    type: object
+    description: SESSION_FIELDS in rest/sessions.js.
+    properties:
+      id: {type: integer}
+      hash: {type: string}
+      studyId: {type: integer}
+      userId: {type: integer}
+      studyStepId: {type: integer, nullable: true, description: The step the session is on.}
+      numberSteps: {type: integer, nullable: true}
+      start: {type: string, format: date-time, nullable: true}
+      end: {type: string, format: date-time, nullable: true, description: Set when the session is finished.}
+      createdAt: {type: string, format: date-time}
+
+  WorkflowStep:
+    type: object
+    description: A step as GET /workflows returns it (listWorkflows in rest/workflows.js).
+    properties:
+      id:
+        type: integer
+        description: The step id that stepDocuments and workflowMapping refer to.
+      name: {type: string}
+      stepType:
+        type: integer
+        enum: [1, 2, 3, 4]
+        description: 1 annotator, 2 editor, 3 modal, 4 dialogue.
+      allowBackward: {type: boolean}
+      workflowStepDocument:
+        type: integer
+        nullable: true
+        description: Id of the earlier step whose document this step shows.
+
+  Workflow:
+    type: object
+    description: A workflow with its steps in order (listWorkflows in rest/workflows.js).
+    properties:
+      id: {type: integer}
+      name: {type: string}
+      description: {type: string, nullable: true}
+      userId: {type: integer, nullable: true}
+      hideInFrontend: {type: boolean}
+      parentWorkflowId:
+        type: integer
+        nullable: true
+        description: The workflow this one was copied from.
+      steps:
+        type: array
+        items:
+          $ref: '#/components/schemas/WorkflowStep'
+
+  WorkflowSummary:
+    type: object
+    description: A workflow without its steps, as copy, import, and update answer it.
+    properties:
+      id: {type: integer}
+      name: {type: string}
+      description: {type: string, nullable: true}
+      userId: {type: integer, nullable: true}

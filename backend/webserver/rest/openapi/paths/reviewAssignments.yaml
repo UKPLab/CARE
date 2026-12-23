@@ -1,0 +1,317 @@
+# Routes of routes/rest/reviewAssignments.js (createReviewAssignments in rest/reviewAssignments.js;
+# planning in rest/reviewAssignmentPlans.js, review studies in rest/reviewAssignmentStudies.js).
+# See ../README.md.
+paths:
+  /rest/v1/review-assignments:
+    post:
+      operationId: createReviewAssignments
+      tags: [Review assignments]
+      summary: Create review assignments or add reviewers
+      description: |
+        With `templateId`: creates one review study per item from a study template and gives each
+        its reviewers (`mode` decides who reviews what). With `studyId`: adds one session per
+        reviewer to an existing study, raising its session limit when needed. A key with neither
+        right below is `403` before the body is read. Then the body decides the right it needs:
+        `frontend.dashboard.studies.addSingleAssignments` for adding reviewers or for one item in
+        mode `everyReviewer`, `frontend.dashboard.studies.addBulkAssignments` for anything else
+        (`403` `errors.rest.missingTokenRight` after the body checks). The template must be the caller's own, or any with `frontend.dashboard.studies.fullAccess` on
+        the key. Adding reviewers changes the study, so with `studyId` the study must be one the caller
+        created, or the key needs `frontend.dashboard.studies.canManageStudies` (admins by default);
+        `frontend.dashboard.studies.fullAccess` is not enough. Every user named in `reviewers` or
+        `counts` must be one the key may list (`backend.socket.user.getUsers.<role>` or `.all`, as for
+        `GET /rest/v1/users`); any other id is `404` `errors.rest.reviewerNotFound`, the same answer as
+        for a user that does not exist, also in a dry run.
+        Items the caller may assign: any with `frontend.dashboard.assignments.viewAll`, otherwise
+        documents the caller can open, own submissions, and sessions of studies the caller can see.
+        One transaction: if one item fails, nothing is created. `dryRun: true` writes nothing and
+        answers `200` with the plan; the distribution is random, so a later real call can differ.
+        Counts against the smaller budget for expensive requests.
+      x-care-rights: [frontend.dashboard.studies.addSingleAssignments, frontend.dashboard.studies.addBulkAssignments]
+      x-care-rights-mode: any
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/ReviewAssignmentFromTemplate'
+                - $ref: '#/components/schemas/ReviewAssignmentAddReviewers'
+            examples:
+              single:
+                summary: One document, two reviewers (single right)
+                value:
+                  templateId: 5
+                  items: [11]
+                  reviewers: [7, 8]
+              everyReviewer:
+                summary: Every reviewer reviews every document (bulk right)
+                value:
+                  templateId: 5
+                  type: document
+                  items: [11, 12, 13]
+                  mode: everyReviewer
+                  reviewers: [7, 8]
+                  notify: false
+              byRole:
+                summary: Every student reviews two submissions, planned only
+                value:
+                  templateId: 5
+                  type: submission
+                  items: [21, 22, 23, 24]
+                  mode: byRole
+                  roles:
+                    - {role: student, items: 2}
+                  dryRun: true
+              byCount:
+                summary: Each document goes to one reviewer
+                value:
+                  templateId: 5
+                  items: [11, 12, 13]
+                  mode: byCount
+                  counts:
+                    - {userId: 7, items: 2}
+                    - {userId: 8, items: 1}
+              sessionOwner:
+                summary: Each study session goes back to its own user
+                value:
+                  templateId: 5
+                  type: study_session
+                  items: [31, 32]
+                  mode: sessionOwner
+                  workflowMapping: {'14': 9}
+              addReviewers:
+                summary: Add a reviewer to an existing study
+                value:
+                  studyId: 40
+                  reviewers: [9]
+      responses:
+        '200':
+          description: '`dryRun: true`: nothing was written; the plan the request would carry out.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewAssignmentPlan'
+        '201':
+          description: The created (or, with `studyId`, extended) studies with their new reviewer sessions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dryRun, studies]
+                properties:
+                  dryRun:
+                    type: boolean
+                    enum: [false]
+                  studies:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReviewAssignmentStudy'
+        '400':
+          description: |
+            Body checks, in this order: `errors.rest.assignmentTargetRequired` (not an object, or
+            neither `templateId` nor `studyId`), `errors.rest.invalidReviewAssignmentField`
+            (`notify` or `dryRun` not a boolean, `reviewers` not a list of ids, a bad `studyId`),
+            `errors.rest.assignmentTargetConflict` (both `templateId` and `studyId`),
+            `errors.rest.invalidTemplateId`, `errors.rest.invalidAssignmentType`,
+            `errors.rest.invalidAssignmentMode` (unknown mode, or `sessionOwner` without type
+            `study_session`), `errors.rest.assignmentItemsRequired` (no list of item ids),
+            `errors.rest.invalidWorkflowMapping` (type `study_session` without a valid mapping, or a
+            mapped step without a document), `errors.rest.assignmentReviewersRequired` (no reviewers
+            for `studyId` or `everyReviewer`; `roles` or `counts` malformed, repeating a key, or all
+            zero). Then: `errors.rest.studyNotEditable` (the target study is a template or closed),
+            `errors.rest.notAStudyTemplate`, and distribution failures with their `params`:
+            `errors.assignment.noUsersFoundForRole`, `errors.assignment.notEnoughDocumentsForRole`,
+            `errors.assignment.notEnoughDocumentsForReviewer`,
+            `errors.assignment.unableToAssignEnoughDocuments`,
+            `errors.assignment.couldNotAssignReviewers`, `errors.assignment.firstStepNotSubmission`,
+            `errors.assignment.latestSubmissionNotFound`. Or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.missingTokenRight` (neither right, or not the single or bulk right this body
+            needs), `errors.rest.studyNoAccess` (the template is not the caller's and the key lacks
+            `frontend.dashboard.studies.fullAccess`, or the `studyId` study was not created by the caller
+            and the key lacks `frontend.dashboard.studies.canManageStudies`),
+            `errors.rest.assignmentItemNoAccess` (`params.id`), `errors.rest.roleNoAccess` (the key
+            may not list users of that role, `params.role`), or one of the shared forbidden keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: |
+            `errors.rest.studyNotFound`, `errors.rest.templateNotFound`,
+            `errors.rest.assignmentItemNotFound` (`params.id`), `errors.rest.reviewerNotFound` (`params.id`; also a user the key may not list),
+            `errors.rest.roleNotFound` (`params.role`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    ReviewAssignmentId:
+      description: An id as a positive whole number or a string of digits.
+      oneOf:
+        - {type: integer, minimum: 1}
+        - {type: string, pattern: '^[0-9]+$'}
+    ReviewAssignmentItemCount:
+      description: How many items, as a whole number or a string of digits. Entries with 0 are dropped.
+      oneOf:
+        - {type: integer, minimum: 0}
+        - {type: string, pattern: '^[0-9]+$'}
+    ReviewAssignmentFromTemplate:
+      type: object
+      description: Create review studies from a study template (readAssignmentBody in routes/rest/reviewAssignments.js). Unknown keys are ignored.
+      required: [templateId, items]
+      properties:
+        templateId:
+          $ref: '#/components/schemas/ReviewAssignmentId'
+        type:
+          type: string
+          enum: [document, submission, study_session]
+          default: document
+          description: What `items` are. One review study is created per item, owned by the item's owner, with the template's AI cost limits.
+        items:
+          type: array
+          minItems: 1
+          description: The item ids; repeated ids count once.
+          items:
+            $ref: '#/components/schemas/ReviewAssignmentId'
+        mode:
+          type: string
+          enum: [everyReviewer, byRole, byCount, sessionOwner]
+          default: everyReviewer
+          description: |
+            `everyReviewer`: every item to every user in `reviewers` (one item is the single
+            assignment). `byRole`: every user of each role in `roles` reviews that many items.
+            `byCount`: each item to one reviewer, `counts` items per reviewer. `sessionOwner` (type
+            `study_session` only): each session back to its own user. In `byRole` and `byCount`
+            nobody reviews their own item and the distribution is random.
+        reviewers:
+          type: array
+          description: Reviewer user ids. Required (non-empty) for `everyReviewer`, where each must be a user the key may list (`backend.socket.user.getUsers.<role>` or `.all`); in `byRole` it limits each role to these users; ignored otherwise.
+          items:
+            $ref: '#/components/schemas/ReviewAssignmentId'
+        roles:
+          type: array
+          minItems: 1
+          description: For `byRole`. Each role once. The key needs `backend.socket.user.getUsers.<role>` or `.all`.
+          items:
+            type: object
+            required: [role, items]
+            properties:
+              role:
+                oneOf:
+                  - {type: string, minLength: 1}
+                  - {type: integer}
+                description: Role name or id (see GET /rest/v1/roles).
+              items:
+                $ref: '#/components/schemas/ReviewAssignmentItemCount'
+        counts:
+          type: array
+          minItems: 1
+          description: For `byCount`. Each user once, and each a user the key may list (`backend.socket.user.getUsers.<role>` or `.all`).
+          items:
+            type: object
+            required: [userId, items]
+            properties:
+              userId:
+                $ref: '#/components/schemas/ReviewAssignmentId'
+              items:
+                $ref: '#/components/schemas/ReviewAssignmentItemCount'
+        workflowMapping:
+          type: object
+          minProperties: 1
+          description: |
+            For type `study_session`: a workflow step id of the template's workflow to the workflow
+            step id of the source study whose document it gets, or `"previousSubmission"`.
+          additionalProperties:
+            oneOf:
+              - $ref: '#/components/schemas/ReviewAssignmentId'
+              - {type: string, enum: [previousSubmission]}
+        notify:
+          type: boolean
+          default: false
+          description: Email each reviewer after commit. Delivery failures are logged, not answered.
+        dryRun:
+          type: boolean
+          default: false
+          description: Write nothing and answer `200` with the plan.
+    ReviewAssignmentAddReviewers:
+      type: object
+      description: Add reviewers to an existing, open, non-template study the caller created (or any with `frontend.dashboard.studies.canManageStudies`). Needs the single right.
+      required: [studyId, reviewers]
+      properties:
+        studyId:
+          $ref: '#/components/schemas/ReviewAssignmentId'
+        reviewers:
+          type: array
+          minItems: 1
+          description: User ids; repeated ids count once. Each must be a user the key may list (`backend.socket.user.getUsers.<role>` or `.all`).
+          items:
+            $ref: '#/components/schemas/ReviewAssignmentId'
+        notify:
+          type: boolean
+          default: false
+        dryRun:
+          type: boolean
+          default: false
+    ReviewAssignmentPlan:
+      type: object
+      description: The answer of a dry run.
+      required: [dryRun, plan]
+      properties:
+        dryRun:
+          type: boolean
+          enum: [true]
+        plan:
+          type: array
+          description: One entry per item (with `templateId`), or a single entry with `studyId` (when adding reviewers).
+          items:
+            type: object
+            required: [reviewerIds]
+            properties:
+              itemId: {type: integer}
+              studyId: {type: integer}
+              reviewerIds:
+                type: array
+                items: {type: integer}
+    ReviewAssignmentStudy:
+      type: object
+      description: A created or extended study (assignmentResult in rest/reviewAssignments.js).
+      properties:
+        id: {type: integer}
+        hash: {type: string}
+        name: {type: string}
+        itemId:
+          type: integer
+          nullable: true
+          description: The reviewed item; null when reviewers were added to an existing study.
+        sessions:
+          type: array
+          description: The new reviewer sessions.
+          items:
+            type: object
+            properties:
+              id: {type: integer}
+              hash: {type: string}
+              userId: {type: integer}

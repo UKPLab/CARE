@@ -1,0 +1,29 @@
+# Parameters several areas share. Reference them with $ref: '#/components/parameters/<Name>'.
+parameters:
+  Id:
+    name: id
+    in: path
+    required: true
+    description: The numeric id. Anything that is not a whole number answers 404.
+    schema:
+      type: integer
+      minimum: 1
+  IdOrHash:
+    name: idOrHash
+    in: path
+    required: true
+    description: The numeric id or the hash (the value in the dashboard's links).
+    schema:
+      type: string
+  IdempotencyKey:
+    name: Idempotency-Key
+    in: header
+    required: false
+    description: |
+      Makes a retry safe: the same key with the same API key, path, and body within 24 hours
+      answers the stored result (`Idempotent-Replayed: true`) instead of running again.
+    schema:
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: '^[\x21-\x7e]+$'

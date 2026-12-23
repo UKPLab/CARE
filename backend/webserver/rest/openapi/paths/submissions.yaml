@@ -1,0 +1,271 @@
+# Routes of routes/rest/submissions.js (logic in rest/submissions.js). Grouping and grade publishing
+# are not in REST. See ../README.md.
+paths:
+  /rest/v1/submissions:
+    get:
+      operationId: listSubmissions
+      tags: [Submissions]
+      summary: List submissions
+      description: |
+        The submissions that belong to the caller, or all with `frontend.dashboard.assignments.viewAll`
+        on the key, each with its documents.
+      x-care-rights: [frontend.dashboard.submissions.view]
+      responses:
+        '200':
+          description: The submissions.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [submissions]
+                properties:
+                  submissions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Submission'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: uploadSubmission
+      tags: [Submissions]
+      summary: Upload a submission
+      description: |
+        Creates a new submission from the uploaded files, checked against the validation schema;
+        the dashboard's single submission upload (replacing a submission is not offered). With an
+        assignment the caller must be able to see it, it must be open and not past its end, and the
+        upload becomes the next revision within its `maxRevisions`. Without one,
+        `validationConfigurationId` is needed and the upload becomes the next version of the
+        owner's latest submission in the project (the given one, else the owner's default).
+        Uploading for someone else (`userId`) needs `frontend.dashboard.assignments.uploadForOthers`.
+        At most 10 files (more are not read) and 100 MB per request; a multipart request without
+        `Content-Length` is `411`. After commit the assignment owner and the submitter get the usual
+        emails and the `submission.uploaded` trigger fires. Counts against the smaller budget for
+        expensive requests.
+      x-care-rights: [frontend.dashboard.submissions.view]
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  description: The files (`.pdf`, `.zip`, or `.delta`), each sent as a `files` part. Each becomes a document of the submission.
+                  items:
+                    type: string
+                    format: binary
+                assignmentId:
+                  type: string
+                  pattern: '^[0-9]*[1-9][0-9]*$'
+                  description: |
+                    The assignment the submission is for. Left out or empty means no assignment; `0`
+                    is refused (`errors.rest.invalidSubmissionField`), not read as no assignment.
+                userId:
+                  type: string
+                  pattern: '^[0-9]*[1-9][0-9]*$'
+                  description: Who the submission belongs to; the caller when left out.
+                validationConfigurationId:
+                  type: string
+                  pattern: '^[0-9]*[1-9][0-9]*$'
+                  description: The validation schema; required without an assignment, used with one only when the assignment has none.
+                projectId:
+                  type: string
+                  pattern: '^[0-9]*[1-9][0-9]*$'
+                  description: An own or public project; else the assignment's, else the owner's default project.
+                name: {type: string, maxLength: 255}
+                description: {type: string}
+            encoding:
+              files:
+                contentType: application/octet-stream
+      responses:
+        '201':
+          description: The new submission with its documents.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [submission]
+                properties:
+                  submission:
+                    $ref: '#/components/schemas/Submission'
+        '400':
+          description: |
+            `errors.rest.filesRequired` (no `files` part), `errors.rest.invalidSubmissionField` (an id
+            field that is not a whole number of at least 1), `errors.rest.invalidProjectId` (not an own or public
+            project), `errors.rest.assignmentClosed` (closed or past its end),
+            `errors.assignment.maxRevisionsReached` (`params.currentCount`, `params.maxRevisions`),
+            `errors.rest.validationConfigurationRequired`, `errors.rest.submissionProjectRequired`
+            (no project could be found), an `errors.validation.*` key (the files do not match the
+            validation schema), `errors.file.invalidFileType`, `errors.rest.fileContentMismatch`
+            (`params.type`; a `.delta` file must be a document delta, as on
+            `POST /rest/v1/documents/upload`), or one of the shared bad request keys (`errors.rest.invalidCharacter`
+            also for a NUL in a form field or file name).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.submissionNoAccess` (`userId` is someone else and the key lacks
+            `frontend.dashboard.assignments.uploadForOthers`), `errors.rest.assignmentNoAccess` (the
+            caller may not see the assignment), or one of the shared forbidden keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: |
+            `errors.rest.assignmentNotFound` (no assignment with this id), or
+            `errors.rest.reviewerNotFound` (no user with the given `userId`; `params.id`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '411':
+          description: '`errors.rest.contentLengthRequired`: a multipart request without `Content-Length` (chunked); its size cannot be checked first.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: '`errors.rest.fileTooLarge`: the request (by its `Content-Length`) or a file is over 100 MB.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/submissions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getSubmission
+      tags: [Submissions]
+      summary: Get a submission
+      description: |
+        One submission with its documents: the caller's own, or any with
+        `frontend.dashboard.assignments.viewAll`. Someone else's without the right is `403`.
+      x-care-rights: [frontend.dashboard.submissions.view]
+      responses:
+        '200':
+          description: The submission.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [submission]
+                properties:
+                  submission:
+                    $ref: '#/components/schemas/Submission'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SubmissionForbidden'
+        '404':
+          $ref: '#/components/responses/SubmissionNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteSubmission
+      tags: [Submissions]
+      summary: Delete a submission
+      description: |
+        Soft-deletes the caller's own submission, or any with
+        `frontend.dashboard.assignments.replaceDeleteSubmissions` (viewAll alone is not enough).
+        Refused while its assignment is closed or past its end, or a document of the submission is
+        used in a study.
+      x-care-rights: [frontend.dashboard.submissions.view]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '400':
+          description: |
+            `errors.submission.deleteAssignmentClosed` (the assignment is closed or past its end), or
+            `errors.submission.deleteDocumentsUsedInStudies` (a document of the submission is used in
+            a study).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/SubmissionForbidden'
+        '404':
+          $ref: '#/components/responses/SubmissionNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    SubmissionDocument:
+      type: object
+      description: A document of a submission (withDocuments in rest/submissions.js).
+      properties:
+        id: {type: integer}
+        hash: {type: string}
+        name: {type: string}
+        type:
+          type: integer
+          description: 0 PDF, 1 HTML, 2 modal, 4 zip.
+    Submission:
+      type: object
+      description: SUBMISSION_FIELDS in rest/submissions.js, with the submission's documents.
+      properties:
+        id: {type: integer}
+        name: {type: string, nullable: true}
+        description: {type: string, nullable: true}
+        userId: {type: integer, description: Who the submission belongs to.}
+        projectId: {type: integer, nullable: true}
+        assignmentId: {type: integer, nullable: true}
+        extId: {type: integer, nullable: true, description: Id in an external system.}
+        parentSubmissionId: {type: integer, nullable: true}
+        previousSubmissionId:
+          type: integer
+          nullable: true
+          description: The submission this one is the next revision of.
+        createdAt: {type: string, format: date-time}
+        documents:
+          type: array
+          description: In id order.
+          items:
+            $ref: '#/components/schemas/SubmissionDocument'
+  responses:
+    SubmissionNotFound:
+      description: '`errors.rest.submissionNotFound`: no submission with this id.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    SubmissionForbidden:
+      description: |
+        `errors.rest.submissionNoAccess` (someone else's submission and the key lacks the right
+        named in the description), or one of the shared forbidden keys (`errors.rest.missingTokenRight`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

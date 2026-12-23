@@ -1,0 +1,710 @@
+# Routes of routes/rest/templates.js (logic in rest/templates.js): document, study, and prompt
+# templates (template types 4, 5, 8). Email templates are never returned or changed here. Study
+# templates (studies marked as template) are a different thing, under /rest/v1/study-templates.
+paths:
+  /rest/v1/templates:
+    get:
+      operationId: listTemplates
+      tags: [Templates]
+      summary: List templates
+      description: |
+        The caller's own templates and other users' public ones, without content, in id order. Only
+        types 4, 5, and 8; email templates are never listed. `sourceId` is set on a linked copy of a
+        public template.
+      x-care-rights: [frontend.dashboard.templates.view]
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [templates]
+                properties:
+                  templates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Template'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createTemplate
+      tags: [Templates]
+      summary: Create a template
+      description: |
+        Creates a private template owned by the caller, without text; set the text per language with
+        `PUT /rest/v1/templates/{id}/content/{language}`. `type` may be a number or a string of digits.
+      x-care-rights: [frontend.dashboard.templates.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateCreateInput'
+            example:
+              name: Review prompt
+              description: Asks the model for a short review.
+              type: 8
+              defaultLanguage: en
+      responses:
+        '201':
+          description: The new template.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [template]
+                properties:
+                  template:
+                    $ref: '#/components/schemas/Template'
+        '400':
+          description: |
+            `errors.rest.invalidTemplateField` (name or description missing or blank, `type` missing or
+            not a whole number of at least 1, or `defaultLanguage` not a language code), `errors.templates.typeRequired`
+            (a type that does not exist), `errors.templates.adminOnlyEmailTemplateCreate` (an email
+            type: 1, 2, 3, 6, 7), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/templates/placeholders:
+    get:
+      operationId: listTemplatePlaceholders
+      tags: [Templates]
+      summary: List the placeholders of a template type
+      description: |
+        The placeholders a template of this type can use, in id order. Placeholders belong to the
+        type, not to one template. Labels and descriptions are i18n keys, with the English text next
+        to them. Types 4 and 5 have none today. How to write them in a template's text: see the
+        `Placeholder` schema.
+      x-care-rights: [frontend.dashboard.templates.view]
+      parameters:
+        - name: type
+          in: query
+          required: true
+          description: The template type, as digits.
+          schema:
+            type: integer
+            enum: [4, 5, 8]
+      responses:
+        '200':
+          description: The placeholders.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [placeholders]
+                properties:
+                  placeholders:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Placeholder'
+        '400':
+          description: |
+            `errors.rest.emailTemplateType` (an email type: 1, 2, 3, 6, 7), or
+            `errors.rest.invalidTemplateType` (`type` missing, not digits, or no such type).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/templates/export:
+    get:
+      operationId: exportTemplates
+      tags: [Templates]
+      summary: Export templates
+      description: |
+        The caller's own templates (copies included, other users' public ones not) with each saved
+        language text, in the dashboard's export shape. `POST /rest/v1/templates/import` takes the
+        answer as it is.
+      x-care-rights: [frontend.dashboard.templates.view]
+      parameters:
+        - name: id
+          in: query
+          required: false
+          description: |
+            Export only this template. It must be the caller's own. Left out, all the caller's
+            templates are exported; `id=0` is refused, not read as "all".
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: The export.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [templates]
+                properties:
+                  templates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TemplateExportItem'
+        '400':
+          description: '`errors.rest.invalidTemplateId`: `id` is not digits, or is 0.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: '`errors.templates.notFound`: `id` names no template of the caller (missing, deleted, an email template, or someone else''s).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/templates/import:
+    post:
+      operationId: importTemplates
+      tags: [Templates]
+      summary: Import templates
+      description: |
+        Creates templates from what export answers (`{"templates": [...]}`), an array of items, or one
+        item. Each becomes a new private template owned by the caller; `userId`, `public`, and
+        `sourceId` in the file are ignored. Each text gets the same checks as
+        `PUT .../content/{language}` (required and duplicate placeholders). All or nothing: one bad item creates none. Counts against the smaller budget
+        for expensive requests.
+      x-care-rights: [frontend.dashboard.templates.view]
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/TemplateExportItem'
+                - type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/TemplateExportItem'
+                - type: object
+                  required: [templates]
+                  properties:
+                    templates:
+                      type: array
+                      minItems: 1
+                      items:
+                        $ref: '#/components/schemas/TemplateExportItem'
+      responses:
+        '201':
+          description: The new templates, in the order of the items.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [templates]
+                properties:
+                  templates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Template'
+        '400':
+          description: |
+            `errors.rest.templateImportRequired` (an empty list, or an item that is not an object),
+            `errors.templates.missingCreateFields` (name, description, or type missing),
+            `errors.rest.invalidTemplateField` (name or description not a non-blank string, or
+            `defaultLanguage` or an entry's `language` not a language code like `en` or `de-CH`),
+            `errors.templates.typeRequired` (no such type), `errors.templates.adminOnlyEmailTemplateCreate`
+            (an email type), `errors.templates.deltaOperationsRequired` (`template_content` not a list,
+            or an entry without `content.ops`), `errors.templates.languageRequired` (an entry without a
+            language), `errors.templates.duplicateImportLanguage` (a language twice in one item),
+            `errors.templates.importDefaultLanguageMissing` (the default language has no entry),
+            `errors.templates.duplicateBracketPlaceholders` or
+            `errors.templates.duplicatePlaceholderOptions` (see `Placeholder`), or one of the shared bad
+            request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/templates/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    patch:
+      operationId: updateTemplate
+      tags: [Templates]
+      summary: Change a template
+      description: |
+        Changes name, description, or default language of an own template that is not a linked copy.
+        At least one field is required; other keys (`public`, `sourceId`, `userId`) are ignored. A
+        new default language must already have text, if the template has any text.
+      x-care-rights: [frontend.dashboard.templates.view]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: {type: string, minLength: 1, maxLength: 255}
+                description: {type: string, minLength: 1}
+                defaultLanguage:
+                  $ref: '#/components/schemas/TemplateLanguage'
+      responses:
+        '200':
+          description: The changed template.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [template]
+                properties:
+                  template:
+                    $ref: '#/components/schemas/Template'
+        '400':
+          description: |
+            `errors.rest.invalidTemplateField` (no known field, a blank name or description, a value of
+            the wrong type, or a `defaultLanguage` that is not a language code),
+            `errors.templates.copiedCannotBeEdited` (a linked copy; detach it first),
+            `errors.templates.importDefaultLanguageMissing` (the new default language has no text), or
+            one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TemplateForbidden'
+        '404':
+          $ref: '#/components/responses/TemplateNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteTemplate
+      tags: [Templates]
+      summary: Delete a template
+      description: Deletes an own template. Linked copies may be deleted too.
+      x-care-rights: [frontend.dashboard.templates.view]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TemplateForbidden'
+        '404':
+          $ref: '#/components/responses/TemplateNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/templates/{id}/content/{language}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      operationId: setTemplateContent
+      tags: [Templates]
+      summary: Set the text of one language
+      description: |
+        Replaces the whole text of one language of an own template that is not a linked copy, and
+        adds the language if it is new. Send the Quill delta as the body (`{"ops": [...]}`) or as
+        `{"content": {"ops": [...]}}`. The text must contain every required placeholder of the type
+        and no placeholder twice (see `Placeholder`). The owner's unsaved dashboard drafts for that
+        language are dropped, and the template's `updatedAt` changes, so copies show "Update
+        available".
+      x-care-rights: [frontend.dashboard.templates.view]
+      parameters:
+        - name: language
+          in: path
+          required: true
+          description: The language code, e.g. `en`, `de`, or `pt-BR`.
+          schema:
+            $ref: '#/components/schemas/TemplateLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/EditorDelta'
+                - type: object
+                  required: [content]
+                  properties:
+                    content:
+                      $ref: '#/components/schemas/EditorDelta'
+            example:
+              ops:
+                - insert: "Review this text:\n~pdfText[1]{pageRange:1-3}~\n"
+      responses:
+        '200':
+          description: The saved text.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateContent'
+        '400':
+          description: |
+            `errors.rest.invalidTemplateField` (the language is not a language code, or no `ops`
+            list), `errors.templates.copiedCannotBeEdited` (a linked copy; detach it first),
+            `errors.templates.missingRequiredPlaceholders` (`params.tokens` names the missing ones),
+            `errors.templates.duplicateBracketPlaceholders` (`params.ids`),
+            `errors.templates.duplicatePlaceholderOptions` (`params.tokens`), or one of the shared bad
+            request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TemplateForbidden'
+        '404':
+          $ref: '#/components/responses/TemplateNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: removeTemplateLanguage
+      tags: [Templates]
+      summary: Remove one language
+      description: |
+        Removes one language from an own template that is not a linked copy. The default language
+        cannot be removed. The template's `updatedAt` changes, so copies show "Update available".
+      x-care-rights: [frontend.dashboard.templates.view]
+      parameters:
+        - name: language
+          in: path
+          required: true
+          description: The language code.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Removed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '400':
+          description: |
+            `errors.rest.cannotRemoveDefaultLanguage`, or `errors.templates.copiedCannotBeEdited` (a
+            linked copy; detach it first).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TemplateForbidden'
+        '404':
+          description: |
+            `errors.templates.notFound` (no template with this id), or
+            `errors.rest.templateLanguageNotFound` (the template has no text in this language).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/templates/{id}/copy:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: copyTemplate
+      tags: [Templates]
+      summary: Copy a public template
+      description: |
+        Copies another user's public template with all its languages; the caller owns the copy,
+        named "<name> (copy)" ("<name> (copy 2)" and so on after earlier copies were deleted). The
+        copy is linked to its source (`sourceId`) and read-only until detached. No body is read.
+      x-care-rights: [frontend.dashboard.templates.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: The copy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [template]
+                properties:
+                  template:
+                    $ref: '#/components/schemas/Template'
+        '400':
+          description: |
+            `errors.templates.onlyPublicCanBeCopied` (the template is private),
+            `errors.templates.cannotCopyOwn`, `errors.templates.alreadyCopied` (the caller has a copy
+            of it already), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.templateNoAccess` (an email template), or one of the shared forbidden keys
+            (`errors.rest.missingTokenRight`, ...).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/TemplateNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/templates/{id}/detach:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: detachTemplate
+      tags: [Templates]
+      summary: Detach a copy from its source
+      description: |
+        Unlinks an own copy from its source, so it can be edited like any own template; `sourceId`
+        becomes null and the copy no longer shows "Update available". No body is read.
+      x-care-rights: [frontend.dashboard.templates.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The detached template.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [template]
+                properties:
+                  template:
+                    $ref: '#/components/schemas/Template'
+        '400':
+          description: '`errors.templates.notACopy`: the template is not a linked copy; or one of the shared bad request keys.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TemplateForbidden'
+        '404':
+          $ref: '#/components/responses/TemplateNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    TemplateType:
+      type: integer
+      enum: [4, 5, 8]
+      description: 4 document (general), 5 document (study), 8 prompt. Email types (1, 2, 3, 6, 7) are dashboard-only.
+    TemplateLanguage:
+      type: string
+      pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$'
+      description: A language code, e.g. `en`, `de`, or `pt-BR`.
+    Template:
+      type: object
+      description: REST_TEMPLATE_FIELDS in rest/templates.js. Content is set and read per language.
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        type:
+          $ref: '#/components/schemas/TemplateType'
+        defaultLanguage: {type: string, nullable: true}
+        public: {type: boolean, nullable: true}
+        userId: {type: integer}
+        sourceId:
+          type: integer
+          nullable: true
+          description: The public template this one is a linked copy of; null when it is not a copy. A copy is read-only until detached.
+    TemplateCreateInput:
+      type: object
+      required: [name, description, type]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        description: {type: string, minLength: 1}
+        type:
+          oneOf:
+            - $ref: '#/components/schemas/TemplateType'
+            - {type: string, enum: ['4', '5', '8']}
+        defaultLanguage:
+          allOf:
+            - $ref: '#/components/schemas/TemplateLanguage'
+          default: en
+    TemplateContent:
+      type: object
+      description: The saved text of one language, as `PUT .../content/{language}` answers it.
+      required: [templateId, language, content]
+      properties:
+        templateId: {type: integer}
+        language: {type: string}
+        content:
+          $ref: '#/components/schemas/EditorDelta'
+    TemplateExportContent:
+      type: object
+      description: One language of an export item.
+      required: [language, content]
+      properties:
+        language:
+          $ref: '#/components/schemas/TemplateLanguage'
+        content:
+          $ref: '#/components/schemas/EditorDelta'
+    TemplateExportItem:
+      type: object
+      description: |
+        One template as export answers it and import takes it. Import reads only these keys; `public`
+        is ignored there (new templates are private). Import also takes `type` as digits, and when
+        `defaultLanguage` is left out (or null or empty) it uses the first entry's language, or `en`
+        without entries. `name` and `description` must be non-blank strings.
+      required: [name, description, type]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        description: {type: string, minLength: 1}
+        type:
+          $ref: '#/components/schemas/TemplateType'
+        defaultLanguage:
+          $ref: '#/components/schemas/TemplateLanguage'
+        public: {type: boolean}
+        template_content:
+          type: array
+          description: The text per language; each language at most once.
+          items:
+            $ref: '#/components/schemas/TemplateExportContent'
+    PlaceholderOption:
+      type: object
+      description: An option a placeholder token may carry in `{...}`.
+      properties:
+        name:
+          type: string
+          nullable: true
+          description: The option name as written in the token, e.g. `wordRange` or `pageRange`.
+        label: {type: string, nullable: true, description: The label as an i18n key.}
+        labelText: {type: string, nullable: true, description: The label in English.}
+        valueType:
+          type: string
+          nullable: true
+          description: |
+            `positiveInteger` (e.g. `5`) or `positiveIntegerRange`: `N` means 1 to N, `A-B` means A to B
+            (1-based, inclusive). Units are words for `wordRange`, pages for `pageRange`.
+    Placeholder:
+      type: object
+      description: |
+        A placeholder a template type can use (the `placeholder` table, read-only here). In a
+        template's text, placeholders are tokens between tildes:
+
+        - `~key~`: the value of `key`. Not on prompt templates (type 8): the dashboard editor marks
+          it invalid there, and it does not count as a required placeholder.
+        - `~key[N]~`: a numbered use of `key`, N a whole number. The dashboard editor inserts the
+          next free number, starting at 1. The same key with the same N twice in one text is `400`
+          `errors.templates.duplicateBracketPlaceholders`.
+        - `~key[N]{name:value,name:value}~`: the same with options, comma-separated `name:value`
+          pairs, e.g. `~pdfText[1]{wordRange:1-500}~` or `~submissionFiles[2]{pageRange:2-4}~`. The
+          allowed names and value formats are this placeholder's `options`. An option name twice in
+          one token is `400` `errors.templates.duplicatePlaceholderOptions`.
+
+        A key is letters, digits, and `_`. Saving a text checks only that the required placeholders
+        are there (on type 8 as `~key[N]~`) and the two duplicate rules above. Unknown keys, unknown
+        options, and bad option values are saved; the dashboard editor lists them as invalid. When
+        the template is used, a token with an unknown key stays in the text as written, and unknown
+        options or bad option values have no effect.
+      properties:
+        key:
+          type: string
+          description: The key written between the tildes, e.g. `pdfText`.
+        label: {type: string, nullable: true, description: The label as an i18n key (or plain text).}
+        labelText: {type: string, nullable: true, description: The label in English.}
+        description: {type: string, nullable: true, description: The description as an i18n key (or plain text).}
+        descriptionText: {type: string, nullable: true, description: The description in English.}
+        example: {type: string, nullable: true}
+        type:
+          type: string
+          nullable: true
+          description: The kind of value, e.g. `text` or `link`.
+        required:
+          type: boolean
+          description: Every text of a template of this type must contain it. None of types 4, 5, 8 is required today.
+        options:
+          type: array
+          description: The options its tokens may carry; empty when none.
+          items:
+            $ref: '#/components/schemas/PlaceholderOption'
+  responses:
+    TemplateNotFound:
+      description: '`errors.templates.notFound`: no template with this id.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TemplateForbidden:
+      description: |
+        `errors.rest.templateNoAccess` (someone else's template, or an email template), or one of the
+        shared forbidden keys (`errors.rest.missingTokenRight`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

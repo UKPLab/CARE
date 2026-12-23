@@ -1,0 +1,444 @@
+# Routes of routes/rest/workflows.js (logic in rest/workflows.js). The reference example for the
+# other paths files; see ../README.md.
+paths:
+  /rest/v1/workflows:
+    get:
+      operationId: listWorkflows
+      tags: [Workflows]
+      summary: List workflows
+      description: Every workflow with its steps in order. Workflows are a public table in the dashboard too.
+      x-care-rights: [frontend.dashboard.workflows.view, frontend.dashboard.studies.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The workflows.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workflows]
+                properties:
+                  workflows:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Workflow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createWorkflow
+      tags: [Workflows]
+      summary: Create a workflow
+      description: |
+        Creates a workflow with its steps; the caller owns it. Name, description, and at least one
+        step are required.
+      x-care-rights: [frontend.dashboard.workflows.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, description, steps]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 255}
+                description: {type: string, minLength: 1}
+                hideInFrontend: {type: boolean, default: false}
+                steps:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/WorkflowStepInput'
+            example:
+              name: Peer review
+              description: Annotate, then write a review.
+              steps:
+                - {name: Read and annotate, stepType: 1}
+                - {name: Write the review, stepType: 2, documentFromStep: 1}
+      responses:
+        '201':
+          description: The new workflow, as GET /rest/v1/workflows/{id} answers it.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workflow]
+                properties:
+                  workflow:
+                    $ref: '#/components/schemas/Workflow'
+        '400':
+          description: |
+            `errors.rest.invalidWorkflowField` (name or description missing, or a field of the wrong
+            type), `errors.rest.invalidWorkflowSteps` (steps missing, empty, or malformed), or one of
+            the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/workflows/import:
+    post:
+      operationId: importWorkflows
+      tags: [Workflows]
+      summary: Import workflows
+      description: |
+        Creates workflows from the dashboard's workflow export file: one item, an array, or
+        `{"workflows": [...]}`. Each item needs a `name` and its steps in `workflow_step` (or
+        `steps`). `workflowStepDocument` from the file is ignored, because the export drops step ids;
+        use `documentFromStep` instead. The caller owns the new workflows. All or nothing: one bad
+        item creates none. Counts against the smaller budget for expensive requests.
+      x-care-rights: [frontend.dashboard.workflows.view]
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/WorkflowImportItem'
+                - type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/WorkflowImportItem'
+                - type: object
+                  required: [workflows]
+                  properties:
+                    workflows:
+                      type: array
+                      minItems: 1
+                      items:
+                        $ref: '#/components/schemas/WorkflowImportItem'
+      responses:
+        '201':
+          description: The new workflows, without steps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workflows]
+                properties:
+                  workflows:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkflowSummary'
+        '400':
+          description: |
+            `errors.rest.invalidWorkflowImport` (empty list, an item that is not an object, or an
+            item without a name or valid steps), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/workflows/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getWorkflow
+      tags: [Workflows]
+      summary: Get a workflow
+      description: |
+        One workflow with its steps in order. This is not the shape `PUT .../steps` and import take:
+        it has no `configuration`, and `workflowStepDocument` is a step id, not a position.
+      x-care-rights: [frontend.dashboard.workflows.view, frontend.dashboard.studies.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The workflow.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workflow]
+                properties:
+                  workflow:
+                    $ref: '#/components/schemas/Workflow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/WorkflowNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateWorkflow
+      tags: [Workflows]
+      summary: Change a workflow
+      description: Changes name, description, or hideInFrontend of an own workflow. At least one field is required.
+      x-care-rights: [frontend.dashboard.workflows.view]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: {type: string, minLength: 1, maxLength: 255}
+                description: {type: string}
+                hideInFrontend: {type: boolean}
+      responses:
+        '200':
+          description: The changed workflow, without steps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workflow]
+                properties:
+                  workflow:
+                    $ref: '#/components/schemas/WorkflowSummary'
+        '400':
+          description: |
+            `errors.rest.invalidWorkflowField` (no known field, an empty name, or a field of the
+            wrong type), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/WorkflowForbidden'
+        '404':
+          $ref: '#/components/responses/WorkflowNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteWorkflow
+      tags: [Workflows]
+      summary: Delete a workflow
+      description: Deletes an own workflow, only while no study or study template uses it.
+      x-care-rights: [frontend.dashboard.workflows.view]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '400':
+          $ref: '#/components/responses/WorkflowInUse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/WorkflowForbidden'
+        '404':
+          $ref: '#/components/responses/WorkflowNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/workflows/{id}/copy:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: copyWorkflow
+      tags: [Workflows]
+      summary: Copy a workflow
+      description: Copies a workflow with all its steps; the caller owns the copy. Any workflow can be copied.
+      x-care-rights: [frontend.dashboard.workflows.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  description: The copy's name; the source's name when left out.
+      responses:
+        '201':
+          description: The copy, without steps.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workflow]
+                properties:
+                  workflow:
+                    $ref: '#/components/schemas/WorkflowSummary'
+        '400':
+          description: '`errors.rest.invalidWorkflowField` (an empty name or one that is not text), or one of the shared bad request keys.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/WorkflowNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/workflows/{id}/steps:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    put:
+      operationId: replaceWorkflowSteps
+      tags: [Workflows]
+      summary: Replace the steps of a workflow
+      description: |
+        Replaces all steps of an own workflow, only while no study or study template uses it; copy
+        the workflow otherwise.
+      x-care-rights: [frontend.dashboard.workflows.view]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [steps]
+              properties:
+                steps:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/WorkflowStepInput'
+      responses:
+        '200':
+          description: The steps were replaced.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [workflowId]
+                properties:
+                  workflowId: {type: integer}
+        '400':
+          description: |
+            `errors.rest.invalidWorkflowSteps` (steps missing, empty, or malformed),
+            `errors.rest.workflowInUse` (a study or study template uses the workflow), or one of the
+            shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/WorkflowForbidden'
+        '404':
+          $ref: '#/components/responses/WorkflowNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    WorkflowStepInput:
+      type: object
+      description: A step as create, `PUT .../steps`, and import take it (readSteps in rest/workflows.js). Unknown keys are ignored.
+      required: [name, stepType]
+      properties:
+        name: {type: string, minLength: 1}
+        stepType:
+          oneOf:
+            - {type: integer, enum: [1, 2, 3, 4]}
+            - {type: string, enum: ['1', '2', '3', '4']}
+          description: 1 annotator, 2 editor, 3 modal, 4 dialogue.
+        allowBackward: {type: boolean, default: false}
+        configuration:
+          type: object
+          additionalProperties: true
+          default: {}
+        documentFromStep:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+          description: 1-based position of an earlier step whose document this step shows.
+    WorkflowImportItem:
+      type: object
+      description: One entry of the dashboard's workflow export file. Other keys of the file are ignored.
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1}
+        description: {type: string}
+        workflow_step:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/WorkflowStepInput'
+        steps:
+          type: array
+          minItems: 1
+          description: Read when `workflow_step` is not there.
+          items:
+            $ref: '#/components/schemas/WorkflowStepInput'
+  responses:
+    WorkflowNotFound:
+      description: '`errors.rest.workflowNotFound`: no workflow with this id.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    WorkflowForbidden:
+      description: |
+        `errors.rest.workflowNoAccess` (the workflow belongs to someone else), or one of the shared
+        forbidden keys (`errors.rest.missingTokenRight`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    WorkflowInUse:
+      description: '`errors.rest.workflowInUse`: a study or study template uses the workflow; copy it instead.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
