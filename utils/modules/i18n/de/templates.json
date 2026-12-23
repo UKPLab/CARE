@@ -38,7 +38,8 @@
         "lastName": "Nachname des Empfängers",
         "link": "Link",
         "otp": "Einmalcode",
-        "tokenExpiry": "Token-Ablauf"
+        "tokenExpiry": "Token-Ablauf",
+        "tokenName": "Name des API-Schlüssels"
       },
       "emailStudySession": {
         "username": "Benutzername des Empfängers",
@@ -84,7 +85,8 @@
         "lastName": "Nachname des E-Mail-Empfängers.",
         "link": "Aktionslink in der E-Mail (z. B. für Zurücksetzen oder Verifizierung).",
         "otp": "Einmaliger Verifizierungscode für E-Mail-basierte Zwei-Faktor-Authentifizierung.",
-        "tokenExpiry": "Ablaufzeit in Stunden oder Minuten, abhängig vom E-Mail-Kontext."
+        "tokenExpiry": "Ablaufzeit: Stunden oder Minuten bei Links und Codes, das Ablaufdatum bei Warnungen zum Ablauf von API-Schlüsseln.",
+        "tokenName": "Name des API-Schlüssels (E-Mail-Warnung zum Ablauf eines API-Schlüssels)."
       },
       "emailStudySession": {
         "username": "Submission-Owner, der diese Session-E-Mail erhält.",
@@ -130,7 +132,8 @@
         "lastName": "Der Nachname der Person, die die E-Mail erhält.",
         "link": "Die URL, die in der E-Mail enthalten ist, z. B. für Passwort-Zurücksetzung, Verifizierung oder Registrierung.",
         "otp": "Einmaliger Verifizierungscode für E-Mail-basierte Zwei-Faktor-Authentifizierung.",
-        "tokenExpiry": "Ablaufzeit in Stunden oder Minuten, abhängig vom E-Mail-Kontext."
+        "tokenExpiry": "Ablaufzeit: Stunden oder Minuten bei Links und Codes, das Ablaufdatum bei Warnungen zum Ablauf von API-Schlüsseln.",
+        "tokenName": "Name des API-Schlüssels (E-Mail-Warnung zum Ablauf eines API-Schlüssels)."
       },
       "emailStudySession": {
         "username": "Die Person, die diese E-Mail erhält. Bei Benachrichtigungen zum Start und Abschluss einer Session ist dies immer der Owner der Submission.",

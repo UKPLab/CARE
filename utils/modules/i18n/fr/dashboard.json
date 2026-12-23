@@ -628,6 +628,102 @@
             "copied": "Secret copié",
             "copyFailed": "Impossible de copier le secret",
             "rightsLoadFailed": "Impossible de charger les droits que vous pouvez attribuer"
+        },
+        "featureColumn": "Fonction (lecture et écriture)",
+        "moreOptions": "Autres options",
+        "alsoIn": "aussi : {features}",
+        "usedBy": "Utilisé par",
+        "advancedToggle": "Choisir les droits un par un (avancé)",
+        "groupsHelp": "Cocher une fonction permet à la clé de lire et de modifier vos propres éléments de celle-ci ; l'API n'a pas de droit en lecture seule distinct pour cela. Les configurations, les détails de la clé et les noms des rôles sont toujours lisibles.",
+        "partialHelp": "Un tiret signifie que certaines options d'une fonction sont choisies, mais pas la fonction elle-même. La plupart des options ne marchent qu'avec leur fonction ; cochez sa case pour l'ajouter.",
+        "groups": {
+            "documents": {
+                "name": "Documents",
+                "allows": "Lire les documents (texte, annotations, commentaires) ; créer, renommer, supprimer les vôtres.",
+                "extras": {
+                    "upload": "Téléverser des fichiers",
+                    "replace": "Remplacer le fichier d'un document",
+                    "all": "Documents de tous les utilisateurs"
+                }
+            },
+            "projects": {
+                "name": "Projets",
+                "allows": "Lire les projets et changer de projet actuel ; créer, modifier, supprimer des projets.",
+                "note": "La liste fonctionne aussi avec Documents."
+            },
+            "studies": {
+                "name": "Études",
+                "allows": "Lire et exporter les études ; créer, importer, modifier, fermer, rouvrir, supprimer les vôtres ; supprimer ou copier leurs sessions.",
+                "note": "Lit aussi les workflows et les jeux de tags.",
+                "extras": {
+                    "seeAll": "Études, sessions et scores de tous les utilisateurs",
+                    "manage": "Gérer les études des autres, fermer/ouvrir/supprimer en lot"
+                }
+            },
+            "sessions": {
+                "name": "Sessions d'étude",
+                "allows": "Lire les sessions et les scores des études visibles ; démarrer et terminer des sessions."
+            },
+            "review": {
+                "name": "Attributions de relecture",
+                "allows": "Attribuer des relecteurs dans une étude visible, un à la fois.",
+                "note": "Les relecteurs par rôle demandent aussi Trouver des utilisateurs.",
+                "extras": {
+                    "bulk": "En lot"
+                }
+            },
+            "assignments": {
+                "name": "Devoirs",
+                "allows": "Lire vos devoirs ; créer, modifier, fermer, supprimer les vôtres.",
+                "extras": {
+                    "all": "Devoirs et rendus de tous les utilisateurs",
+                    "edit": "Modifier les devoirs des autres"
+                }
+            },
+            "submissions": {
+                "name": "Rendus",
+                "allows": "Lire vos rendus ; téléverser et supprimer les vôtres.",
+                "extras": {
+                    "forOthers": "Téléverser pour d'autres utilisateurs",
+                    "replace": "Supprimer les rendus des autres"
+                }
+            },
+            "templates": {
+                "name": "Modèles",
+                "allows": "Modèles de document, d'étude et de prompt : lire, exporter ; créer, importer, modifier, copier, supprimer les vôtres.",
+                "note": "Les modèles d'e-mail ne sont jamais disponibles via l'API."
+            },
+            "workflows": {
+                "name": "Workflows",
+                "allows": "Lire les workflows ; créer, importer, copier, modifier, supprimer les vôtres."
+            },
+            "tags": {
+                "name": "Jeux de tags",
+                "allows": "Lire les jeux de tags ; créer, modifier, supprimer les vôtres."
+            },
+            "configurations": {
+                "name": "Configurations",
+                "allows": "Créer, modifier, supprimer vos grilles, schémas et plans de dialogue.",
+                "note": "La lecture fonctionne avec toute clé."
+            },
+            "users": {
+                "name": "Trouver des utilisateurs",
+                "allows": "Rechercher des étudiants par e-mail ou identifiant externe ; les choisir comme relecteurs ou leur copier des sessions.",
+                "extras": {
+                    "mentors": "Aussi les mentors",
+                    "all": "Tous les utilisateurs"
+                }
+            },
+            "ungrouped": {
+                "sessionsReadOnly": "Sessions d'étude (lecture seule)"
+            },
+            "other": {
+                "name": "Autre"
+            }
+        },
+        "expiryState": {
+            "soon": "Expire bientôt",
+            "expired": "Expiré"
         }
     },
     "home": {

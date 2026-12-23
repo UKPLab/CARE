@@ -619,7 +619,7 @@
     "expiredBearer": "Dieser API-Schlüssel ist abgelaufen.",
     "invalidTokenExpiry": "expiresAt muss ein Datum in der Zukunft sein.",
     "missingTokenRight": "Dieser API-Schlüssel hat nicht das erforderliche Recht.",
-    "rateLimitExceeded": "Zu viele Anfragen für diesen API-Schlüssel. Bitte später erneut versuchen.",
+    "rateLimitExceeded": "Zu viele Anfragen für Ihr Konto. Alle Ihre API-Schlüssel teilen sich dieses Limit. Bitte versuchen Sie es später erneut.",
     "guestCannotCreateToken": "Konten nur mit der Gastrolle können keine API-Schlüssel erstellen.",
     "guestCannotUseToken": "Konten nur mit der Gastrolle können keine API-Schlüssel verwenden.",
     "tokenOwnerDeleted": "Die Person, der dieser API-Schlüssel gehört, wurde gelöscht. Der Schlüssel funktioniert nicht mehr.",
@@ -633,7 +633,7 @@
     "tokenNameRequired": "Schlüsselname ist erforderlich.",
     "tokenNameTooLong": "Der Schlüsselname darf höchstens {max} Zeichen lang sein.",
     "tokenRightsRequired": "Mindestens ein Recht für den Schlüssel angeben.",
-    "cannotGrantMissingRight": "Ein Schlüssel darf kein Recht enthalten, das die Besitzenden nicht haben.",
+    "cannotGrantMissingRight": "Ein Schlüssel darf kein Recht enthalten, das die Besitzenden nicht haben oder das über die API nichts bewirkt.",
     "invalidTokenId": "Ungültige Schlüssel-ID.",
     "tokenNotFound": "API-Schlüssel nicht gefunden.",
     "cannotRevokeForeignToken": "Sie können den API-Schlüssel einer anderen Person nicht widerrufen.",
@@ -738,7 +738,10 @@
     "submissionProjectRequired": "Die Abgabe braucht ein Projekt: projectId angeben oder ein Assignment mit Projekt verwenden.",
     "importAnnotationsNotSupported": "Das Importieren von PDF-Annotationen ist nur beim Hochladen im Dashboard möglich, das den PDF-Text im Browser ausliest.",
     "tagSetProjectNotSupported": "Ein Tag-Set kommt wie im Dashboard immer in Ihr aktuelles Projekt, daher kann projectId nicht gesetzt werden.",
-    "invalidStudyDescription": "Die Beschreibung muss aus Editor-Daten bestehen: ein Objekt mit einer \"ops\"-Liste, deren Einträge jeweils ein \"insert\" (Text oder Objekt) haben, so wie GET sie zurückgibt. Reiner Text wird nicht akzeptiert."
+    "invalidStudyDescription": "Die Beschreibung muss aus Editor-Daten bestehen: ein Objekt mit einer \"ops\"-Liste, deren Einträge jeweils ein \"insert\" (Text oder Objekt) haben, so wie GET sie zurückgibt. Reiner Text wird nicht akzeptiert.",
+    "emailTemplateType": "E-Mail-Vorlagen sind über die API nicht verfügbar. Verwenden Sie Typ 4, 5 oder 8.",
+    "invalidTemplateType": "type muss ein Vorlagentyp sein: 4, 5 oder 8.",
+    "apiTokensNotAllowed": "Sie dürfen keine API-Schlüssel verwenden."
   },
   "problemReport": {
     "detailsExpired": "Die erfassten Details sind abgelaufen. Bitte die aktualisierten Details prüfen und erneut senden.",

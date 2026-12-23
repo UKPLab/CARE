@@ -37,6 +37,7 @@
         "templates": "Modèles",
         "workflows": "Processus",
         "api_tokens": "Clés API",
+        "api_logs": "Journaux de l'API",
         "session_overview": "Aperçu des sessions",
         "admin_tools": "Outils d'administration",
         "ai_log": "Rapports IA",

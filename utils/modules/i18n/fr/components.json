@@ -109,5 +109,41 @@
             "unexpectedError": "Une erreur inattendue s'est produite.",
             "foreignUnstartedSession": "Cette session d'étude n'a pas encore commencé et appartient à un autre utilisateur."
         }
+    },
+    "apiLogs": {
+        "title": "Journaux de l'API",
+        "columns": {
+            "time": "Heure",
+            "key": "Clé API",
+            "method": "Méthode",
+            "route": "Route",
+            "status": "Statut",
+            "duration": "Durée",
+            "error": "Erreur",
+            "ip": "IP (tronquée)",
+            "outcome": "Résultat"
+        },
+        "outcomes": {
+            "success": "Réussies",
+            "clientError": "Erreurs client (4xx)",
+            "serverError": "Erreurs serveur (5xx)"
+        },
+        "replayed": "Réponse rejouée via Idempotency-Key",
+        "durationMs": "{ms} ms",
+        "durationS": "{s} s",
+        "stats": {
+            "loadFailed": "Impossible de charger les statistiques du journal de l'API",
+            "overTime": "Requêtes dans le temps",
+            "byRoute": "Requêtes par route",
+            "otherRoutes": "Autres routes ({count})",
+            "noRoute": "(route inconnue)",
+            "empty": "Aucune requête sur cette période",
+            "totalEntries": "{count} requêtes sur cette période, {avg} ms en moyenne",
+            "chartSummary": "{requests} requêtes, {clientErrors} erreurs client et {serverErrors} erreurs serveur sur la période choisie",
+            "requests": "Requêtes",
+            "slowestRoute": "Route la plus lente",
+            "slowestRouteNote": "{count} ms en moyenne",
+            "noRequests": "Aucune requête"
+        }
     }
 }
