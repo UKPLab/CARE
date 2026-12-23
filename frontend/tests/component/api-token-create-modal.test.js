@@ -655,7 +655,7 @@ test('preset with a shared extra right alone: no feature is added, both features
 
 // ---------- Keys list (ApiTokens.vue): expiry badge ----------
 
-test('the keys list marks keys that expire soon or have expired', async () => {
+test('the keys list shows a status badge: active, expires soon, or expired', async () => {
     const day = 24 * 60 * 60 * 1000
     const tokens = [
         {id: 1, name: 'soon', rights: [], expiresAt: new Date(Date.now() + 3 * day).toISOString(), expiresSoon: true},
@@ -693,13 +693,11 @@ test('the keys list marks keys that expire soon or have expired', async () => {
     assert.equal(keys.indexOf('expiryState'), keys.indexOf('expiresAt') + 1)
     const column = page.columns.find(item => item.key === 'expiryState')
     assert.equal(column.type, 'badge')
+    assert.equal(column.name, 'Status')
     const badge = Object.fromEntries(page.data.map(row => [row.name, row.expiryState]))
-    assert.deepEqual(badge, {soon: 'soon', expired: 'expired', later: 'none', never: 'none'})
+    assert.deepEqual(badge, {soon: 'soon', expired: 'expired', later: 'active', never: 'active'})
     const {keyMapping, classMapping} = column.typeOptions
-    const text = state => (state in keyMapping ? keyMapping[state] : keyMapping.default)
-    const cls = state => (state in classMapping ? classMapping[state] : classMapping.default)
-    assert.deepEqual([text('soon'), cls('soon')], ['Expires soon', 'bg-warning'])
-    assert.deepEqual([text('expired'), cls('expired')], ['Expired', 'bg-danger'])
-    // Badge.vue shows nothing for an empty text.
-    assert.equal(text('none'), '')
+    assert.deepEqual([keyMapping.active, classMapping.active], ['Active', 'bg-success'])
+    assert.deepEqual([keyMapping.soon, classMapping.soon], ['Expires soon', 'bg-warning'])
+    assert.deepEqual([keyMapping.expired, classMapping.expired], ['Expired', 'bg-danger'])
 })

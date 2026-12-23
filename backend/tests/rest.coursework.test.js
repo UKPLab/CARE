@@ -158,6 +158,50 @@ describe('REST coursework', () => {
             expect((await call('post', '/rest/v1/assignments', {name: 'x', shareWith: {roles: ['nobody']}})).statusCode).toBe(404);
             expect((await call('post', '/rest/v1/assignments', {name: 'x', validationConfigurationId: 99999999})).statusCode).toBe(400);
         });
+
+        test('ids may be strings of digits: they are stored as numbers and owner checks still work', async () => {
+            const role = (await models['user_role'].getAll({attributes: ['id', 'name']})).find((row) => row.name === 'user');
+            const res = await call('post', '/rest/v1/assignments', {
+                name: 'REST string ids', projectId: String(project.id), validationConfigurationId: String(validation.id),
+                maxRevisions: '2', shareWith: {users: [String(student.user.id)], roles: [String(role.id)]},
+            });
+            expect(res.statusCode).toBe(201);
+            const assignment = res.body.assignment;
+            try {
+                expect(assignment).toMatchObject({projectId: project.id, validationConfigurationId: validation.id, maxRevisions: 2});
+                expect(assignment.shareWith).toEqual({roles: [role.id], users: [student.user.id]});
+                const row = await models['assignment'].getById(assignment.id);
+                expect([row.projectId, row.validationConfigurationId, row.maxRevisions]).toEqual([project.id, validation.id, 2]);
+                // The share by a string id works: the student sees it, but cannot change it.
+                const seen = await call('get', '/rest/v1/assignments', undefined, studentToken);
+                expect(seen.body.assignments.map((one) => one.id)).toContain(assignment.id);
+                expect((await call('patch', '/rest/v1/assignments/' + assignment.id, {projectId: String(project.id)}, studentToken)).statusCode).toBe(403);
+                const patched = await call('patch', '/rest/v1/assignments/' + assignment.id, {validationConfigurationId: null, projectId: '0' + project.id});
+                expect(patched.statusCode).toBe(200);
+                expect(patched.body.assignment).toMatchObject({projectId: project.id, validationConfigurationId: null});
+            } finally {
+                await call('delete', '/rest/v1/assignments/' + assignment.id);
+            }
+        });
+
+        test('ids of 0, signed, decimal, blank, or too large are refused', async () => {
+            const bad = [0, '0', -1, '-1', '', ' 5', '1.0', 1.5, true, '2147483648', 2147483648];
+            for (const value of bad) {
+                for (const body of [{projectId: value}, {validationConfigurationId: value}, {shareWith: {users: [value]}}]) {
+                    const res = await call('post', '/rest/v1/assignments', {name: 'REST bad id', ...body});
+                    expect({body, status: res.statusCode, message: res.body.message})
+                        .toEqual({body, status: 400, message: 'errors.rest.invalidAssignmentField'});
+                }
+            }
+            for (const role of [0, -1, '', true]) {
+                const res = await call('post', '/rest/v1/assignments', {name: 'REST bad role', shareWith: {roles: [role]}});
+                expect({role, status: res.statusCode}).toEqual({role, status: 400});
+            }
+            for (const maxRevisions of ['-2', '1.5', '', true]) {
+                const res = await call('post', '/rest/v1/assignments', {name: 'REST bad revisions', maxRevisions});
+                expect({maxRevisions, status: res.statusCode}).toEqual({maxRevisions, status: 400});
+            }
+        });
     });
 
     describe('submission upload', () => {
@@ -230,6 +274,23 @@ describe('REST coursework', () => {
                 .attach('files', EMPTY_ZIP, 'both-wrong.zip');
             expect(res.statusCode).toBe(404);
             expect(res.body.message).toBe('errors.rest.assignmentNotFound');
+        });
+
+        test('an assignmentId of 0 is refused, not read as "no assignment"', async () => {
+            const before = await models['submission'].count();
+            for (const field of ['assignmentId', 'userId', 'validationConfigurationId', 'projectId']) {
+                for (const value of ['0', '00', '-1', '1.5', ' 5']) {
+                    const fields = {validationConfigurationId: String(validation.id), [field]: value};
+                    let req = request(server.http).post('/rest/v1/submissions').set('Authorization', 'Bearer ' + full.secret);
+                    for (const [name, text] of Object.entries(fields)) {
+                        req = req.field(name, text);
+                    }
+                    const res = await req.attach('files', EMPTY_ZIP, 'zero.zip');
+                    expect({field, value, status: res.statusCode, message: res.body.message})
+                        .toEqual({field, value, status: 400, message: 'errors.rest.invalidSubmissionField'});
+                }
+            }
+            expect(await models['submission'].count()).toBe(before);
         });
 
         test('without an assignment or project, a second upload becomes the next version of the first', async () => {
@@ -333,6 +394,30 @@ describe('REST coursework', () => {
         test('email templates cannot be created', async () => {
             const res = await call('post', '/rest/v1/templates', {name: 'mail', description: 'd', type: 1});
             expect(res.statusCode).toBe(400);
+        });
+
+        test('type may be a string of digits; 0 and other forms are refused', async () => {
+            const created = await call('post', '/rest/v1/templates', {name: 'REST typed by string', description: 'd', type: '8'});
+            expect(created.statusCode).toBe(201);
+            try {
+                expect(created.body.template.type).toBe(8);
+                expect((await models['template'].getById(created.body.template.id)).type).toBe(8);
+            } finally {
+                await call('delete', '/rest/v1/templates/' + created.body.template.id);
+            }
+            for (const type of [0, '0', '-8', '8.0', 8.5, '', true, null, '2147483648']) {
+                const res = await call('post', '/rest/v1/templates', {name: 'REST bad type', description: 'd', type});
+                expect({type, status: res.statusCode, message: res.body.message})
+                    .toEqual({type, status: 400, message: 'errors.rest.invalidTemplateField'});
+            }
+        });
+
+        test('export with id=0 is refused, not read as "all my templates"', async () => {
+            for (const id of ['0', '00', '-1', '1.5', '']) {
+                const res = await call('get', '/rest/v1/templates/export?id=' + id);
+                expect({id, status: res.statusCode, message: res.body.message})
+                    .toEqual({id, status: 400, message: 'errors.rest.invalidTemplateId'});
+            }
         });
     });
 });

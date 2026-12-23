@@ -144,6 +144,25 @@ describe('REST setup resources', () => {
             expect((await call('post', '/rest/v1/projects', {})).statusCode).toBe(400);
             expect((await call('post', '/rest/v1/projects', {name: 5})).statusCode).toBe(400);
         });
+
+        test('the current project takes its id as a string of digits; 0 and other forms are refused', async () => {
+            const userId = full.token.userId;
+            const own = (await call('post', '/rest/v1/projects', {name: 'REST current project by string'})).body.project;
+            try {
+                const changed = await call('put', '/rest/v1/me/project', {projectId: String(own.id)});
+                expect(changed.statusCode).toBe(200);
+                expect(changed.body.project.id).toBe(own.id);
+                expect((await call('get', '/rest/v1/me/project')).body.project.id).toBe(own.id);
+                for (const projectId of [0, '0', -1, '-1', '', ' 5', '1.0', 1.5, true, [own.id], '2147483648', 2147483648]) {
+                    const refused = await call('put', '/rest/v1/me/project', {projectId});
+                    expect({projectId, status: refused.statusCode, message: refused.body.message})
+                        .toEqual({projectId, status: 400, message: 'errors.rest.invalidProjectField'});
+                }
+            } finally {
+                await models['user_setting'].destroy({where: {userId, key: 'projects.default'}, force: true});
+                await call('delete', '/rest/v1/projects/' + own.id);
+            }
+        });
     });
 
     describe('tag sets', () => {
@@ -188,6 +207,52 @@ describe('REST setup resources', () => {
                 const res = await call('patch', '/rest/v1/tag-sets/' + tagSet.id, {tags: [{id: 99999999, name: 'a', colorCode: 'info'}]});
                 expect(res.statusCode).toBe(400);
                 expect(res.body.message).toBe('errors.rest.tagNotInSet');
+            } finally {
+                await call('delete', '/rest/v1/tag-sets/' + tagSet.id);
+            }
+        });
+
+        test('colorCode takes exactly the colours the tag model allows', async () => {
+            const allowed = models['tag'].getAttributes().colorCode.validate.isIn[0];
+            expect(allowed).toEqual(['info', 'warning', 'success', 'danger']);
+            // dark and secondary are annotator colours the tag model refuses; they used to give 500.
+            for (const colorCode of ['dark', 'secondary', 'primary', '', null, 1]) {
+                const res = await call('post', '/rest/v1/tag-sets', {name: 'REST bad colour', tags: [{name: 'a', colorCode}]});
+                expect({colorCode, status: res.statusCode, message: res.body.message})
+                    .toEqual({colorCode, status: 400, message: 'errors.rest.invalidTagSetField'});
+            }
+            const created = await call('post', '/rest/v1/tag-sets', {
+                name: 'REST every colour', tags: allowed.map((colorCode) => ({name: colorCode, colorCode})),
+            });
+            try {
+                expect(created.statusCode).toBe(201);
+                expect(created.body.tagSet.tags.map((tag) => tag.colorCode)).toEqual(allowed);
+                const tagSet = created.body.tagSet;
+                const refused = await call('patch', '/rest/v1/tag-sets/' + tagSet.id, {tags: [{name: 'b', colorCode: 'dark'}]});
+                expect(refused.statusCode).toBe(400);
+                expect(refused.body.message).toBe('errors.rest.invalidTagSetField');
+            } finally {
+                await call('delete', '/rest/v1/tag-sets/' + created.body.tagSet.id);
+            }
+        });
+
+        test('a tag id may be a string of digits; 0 and other forms are refused', async () => {
+            const tagSet = (await call('post', '/rest/v1/tag-sets', {
+                name: 'REST tag id strings', tags: [{name: 'keep', colorCode: 'info'}, {name: 'drop', colorCode: 'danger'}],
+            })).body.tagSet;
+            try {
+                const keep = tagSet.tags[0];
+                const updated = await call('patch', '/rest/v1/tag-sets/' + tagSet.id, {
+                    tags: [{id: String(keep.id), name: 'kept', colorCode: 'success'}],
+                });
+                expect(updated.statusCode).toBe(200);
+                // The same tag was changed (not a new one added), so the id was read as the number.
+                expect(updated.body.tagSet.tags).toEqual([expect.objectContaining({id: keep.id, name: 'kept', colorCode: 'success'})]);
+                for (const id of [0, '0', -1, '-1', '', '1.0', 1.5, true, '2147483648']) {
+                    const res = await call('patch', '/rest/v1/tag-sets/' + tagSet.id, {tags: [{id, name: 'x', colorCode: 'info'}]});
+                    expect({id, status: res.statusCode, message: res.body.message})
+                        .toEqual({id, status: 400, message: 'errors.rest.invalidTagSetField'});
+                }
             } finally {
                 await call('delete', '/rest/v1/tag-sets/' + tagSet.id);
             }
@@ -444,6 +509,27 @@ describe('REST setup resources', () => {
                 const res = await call('post', '/rest/v1/configurations', {name: 'bad', ...body});
                 expect(res.statusCode).toBe(400);
                 expect(res.body.message).toBe('errors.rest.invalidConfigurationContent');
+            }
+        });
+
+        test('type may be a name, a number, or a string of digits', async () => {
+            const created = [];
+            try {
+                for (const type of ['0', 0, 'assessment']) {
+                    const res = await call('post', '/rest/v1/configurations', {name: 'REST typed rubric', type, content: rubric});
+                    expect({type, status: res.statusCode}).toEqual({type, status: 201});
+                    created.push(res.body.configuration.id);
+                    expect(res.body.configuration.type).toBe(0);
+                }
+                for (const type of ['3', 3, '-1', '', ' 0', '0.0', 0.5, true, null, 'Assessment']) {
+                    const res = await call('post', '/rest/v1/configurations', {name: 'REST bad type', type, content: rubric});
+                    expect({type, status: res.statusCode, message: res.body.message})
+                        .toEqual({type, status: 400, message: 'errors.rest.invalidConfigurationField'});
+                }
+            } finally {
+                for (const id of created) {
+                    await call('delete', '/rest/v1/configurations/' + id);
+                }
             }
         });
 

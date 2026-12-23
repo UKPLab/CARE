@@ -412,7 +412,8 @@ describe('REST assignments', () => {
             const scoped = await request(server.http)
                 .post('/auth/api-tokens')
                 .set('Cookie', cookie)
-                .send({name: 'single only', rights: [ADD_SINGLE]});
+                // The user list right only so the reviewers may be named (see rest.reviewAccess).
+                .send({name: 'single only', rights: [ADD_SINGLE, 'backend.socket.user.getUsers.all']});
             expect(scoped.statusCode).toBe(201);
             try {
                 const single = await post(

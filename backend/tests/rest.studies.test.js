@@ -1375,6 +1375,42 @@ describe('REST studies', () => {
             }
         });
 
+        test('step ids and document ids may be strings of digits; 0 and other forms are refused', async () => {
+            const own = await importOne({
+                name: 'REST string step ids', workflowId: String(stepped.id),
+                stepDocuments: [{id: String(step.id), documentId: null, configuration: {}}],
+            });
+            expect(own.statusCode).toBe(201);
+            const studyId = own.body.studies[0].id;
+            try {
+                const rows = await server.db.models['study_step'].getAllByKey('studyId', studyId);
+                expect(rows.map((row) => row.workflowStepId)).toEqual([step.id]);
+                // A string document id is read and looked up, not refused for its type.
+                const missing = await importOne({
+                    name: 'REST string document id', workflowId: stepped.id,
+                    stepDocuments: [{id: String(step.id), documentId: '99999999'}],
+                });
+                expect(missing.statusCode).toBe(400);
+                expect(missing.body.message).toBe('errors.rest.stepDocumentNotFound');
+                for (const bad of [0, '0', -1, '-1', '', '1.0', 1.5, true, '2147483648']) {
+                    for (const entry of [{id: bad}, {id: step.id, documentId: bad}]) {
+                        const res = await importOne({name: 'REST bad step ids', workflowId: stepped.id, stepDocuments: [entry]});
+                        expect({entry, status: res.statusCode, message: res.body.message})
+                            .toEqual({entry, status: 400, message: 'errors.rest.invalidStudyField'});
+                    }
+                }
+                // AI cost limits are amounts, not ids: they stay JSON numbers.
+                const limit = await patch(studyId, {aiCostLimitTotal: '5'});
+                expect(limit.statusCode).toBe(400);
+                expect(limit.body.message).toBe('errors.rest.invalidStudyField');
+                const bulk = await request(server.http).post('/rest/v1/studies/close').set(auth()).send({ids: [String(studyId), '0']});
+                expect(bulk.statusCode).toBe(400);
+                expect(bulk.body.message).toBe('errors.rest.invalidStudyIds');
+            } finally {
+                await server.db.models['study'].deleteById(studyId);
+            }
+        });
+
         test('a step of another workflow is refused instead of silently dropped', async () => {
             const res = await importOne({
                 name: 'REST foreign step', workflowId: workflow.id,
