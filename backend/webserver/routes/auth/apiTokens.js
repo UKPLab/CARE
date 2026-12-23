@@ -14,6 +14,8 @@ const {
     listAttachableRights,
     listTokenRightChoices,
     userHasRight,
+    loadExpiryWarningDays,
+    tokenExpiresSoon,
 } = require('../../utils/apiTokenAuth');
 
 // Active tokens one user may hold at a time.
@@ -28,9 +30,10 @@ const API_TOKENS_VIEW = 'frontend.dashboard.api_tokens.view';
  *
  * @param {Object} token the api_token row
  * @param {string[]} rights the rights stored on the token
- * @returns {Object} {rights, id, userId, name, prefix, lastUsedAt, expiresAt, createdAt}
+ * @param {number[]} warningDays the expiry warning thresholds (loadExpiryWarningDays)
+ * @returns {Object} {rights, id, userId, name, prefix, lastUsedAt, expiresAt, expiresSoon, createdAt}
  */
-function publicTokenRow(token, rights) {
+function publicTokenRow(token, rights, warningDays) {
     return {
         rights,
         id: token.id,
@@ -39,6 +42,8 @@ function publicTokenRow(token, rights) {
         prefix: token.prefix,
         lastUsedAt: token.lastUsedAt,
         expiresAt: token.expiresAt ?? null,
+        // Expires within the largest expiry warning threshold, for a badge in the list.
+        expiresSoon: tokenExpiresSoon(token, warningDays),
         createdAt: token.createdAt,
     };
 }
@@ -80,6 +85,15 @@ function registerApiTokenRoutes(server, helpers) {
         return true;
     }
 
+    /**
+     * The expiry warning thresholds, for the expiresSoon flag of the token rows.
+     *
+     * @returns {Promise<number[]>}
+     */
+    async function warningDays() {
+        return loadExpiryWarningDays(models, true);
+    }
+
     server.app.get('/auth/api-tokens', shared.ensureAuthenticated, async (req, res) => {
         try {
             if (!(await requireEnabled(req, res))) {
@@ -105,8 +119,9 @@ function registerApiTokenRoutes(server, helpers) {
             for (const row of rightRows) {
                 (rightsByToken[row.apiTokenId] ||= []).push(row.userRightName);
             }
+            const days = await warningDays();
             return res.status(200).json({
-                tokens: tokens.map((token) => publicTokenRow(token, (rightsByToken[token.id] || []).sort())),
+                tokens: tokens.map((token) => publicTokenRow(token, (rightsByToken[token.id] || []).sort(), days)),
             });
         } catch (err) {
             server.logger.error('List api tokens failed: ' + err);
@@ -210,7 +225,7 @@ function registerApiTokenRoutes(server, helpers) {
 
             await t.commit();
             return res.status(201).json({
-                token: publicTokenRow(token, [...rights].sort()),
+                token: publicTokenRow(token, [...rights].sort(), await warningDays()),
                 secret,
             });
         } catch (err) {

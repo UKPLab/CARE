@@ -1,0 +1,13 @@
+CARE - Your API key "{{tokenName}}" expires soon
+
+Hello {{userName}},
+
+Your CARE API key "{{tokenName}}" ({{tokenPrefix}}...) expires on {{tokenExpiry}} ({{daysLeft}}).
+
+After that date, scripts that use this key can no longer reach CARE. To keep them working, create a new key and put it into your scripts before the old one expires:
+{{link}}
+
+If you no longer need this key, you can ignore this email.
+
+Thanks,
+The CARE Team

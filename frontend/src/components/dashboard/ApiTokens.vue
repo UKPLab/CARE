@@ -70,6 +70,20 @@ export default {
         {key: "createdAt", name: this.$t("dashboard.apiTokens.columns.createdAt"), type: "datetime"},
         {key: "lastUsedAt", name: this.$t("dashboard.apiTokens.columns.lastUsedAt"), type: "datetime"},
         {key: "expiresAt", name: this.$t("dashboard.apiTokens.columns.expiresAt")},
+        // A badge for keys that expire soon (expiresSoon from the API) or have expired; none otherwise.
+        {
+          key: "expiryState",
+          name: "",
+          type: "badge",
+          typeOptions: {
+            keyMapping: {
+              soon: this.$t("dashboard.apiTokens.expiryState.soon"),
+              expired: this.$t("dashboard.apiTokens.expiryState.expired"),
+              default: "",
+            },
+            classMapping: {soon: "bg-warning", expired: "bg-danger", default: ""},
+          },
+        },
       ];
       if (this.isAdmin) {
         cols.splice(1, 0, {key: "userId", name: this.$t("dashboard.apiTokens.columns.userId")});
@@ -117,6 +131,7 @@ export default {
         this.tokens = (response.data.tokens || []).map((token) => ({
           ...token,
           rightsCount: (token.rights || []).length,
+          expiryState: this.expiryState(token),
           // Formatted here, not with type "datetime", because a key without expiry shows "Never"
           expiresAt: token.expiresAt
             ? formatLocalizedDateTime(token.expiresAt)
@@ -131,6 +146,16 @@ export default {
       } finally {
         this.loading = false;
       }
+    },
+    /**
+     * @param {Object} token a token of the list as the API sends it
+     * @returns {string} "expired", "soon" (expiresSoon from the API) or "none"
+     */
+    expiryState(token) {
+      if (token.expiresAt && new Date(token.expiresAt) <= new Date()) {
+        return "expired";
+      }
+      return token.expiresSoon ? "soon" : "none";
     },
     onAction(data) {
       if (data.action !== "revoke") {
