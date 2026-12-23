@@ -16,6 +16,7 @@ const Socket = require(path.resolve(__dirname, "./Socket.js"));
 const Service = require(path.resolve(__dirname, "./Service.js"));
 const RPC = require(path.resolve(__dirname,"./RPC.js"));
 const statsScheduler = require('../db/stats');
+const apiTokenExpiry = require('./utils/apiTokenExpiry');
 const nodemailer = require('nodemailer');
 const { setupDevAdmin } = require('./utils/devAdmin');
 const { initializeAuth } = require("./auth");
@@ -547,6 +548,8 @@ module.exports = class Server {
         } catch (e) {
             this.logger.warn('Failed to start DB stats scheduler: ' + e.message);
         }
+        // Daily API key expiry warning mails (not under NODE_ENV=test)
+        apiTokenExpiry.start(this);
         // Recover any recordings interrupted by the previous server shutdown
         recoverInterruptedRecordings(this).catch((e) => {
             this.logger.warn("recoverInterruptedRecordings failed: " + e);
@@ -570,6 +573,9 @@ module.exports = class Server {
         if (this._statsScheduler) {
             this._statsScheduler.stop(this.logger);
         }
+        apiTokenExpiry.stop();
+        // Write the REST activity rows still buffered before the database closes.
+        await this.restRequestLog?.stop().catch((err) => this.logger.error('REST activity log flush failed: ' + err));
         // SIGINT/SIGTERM await stop() and then exit, so the pool must finish closing first.
         await this.db.sequelize.close();
     }

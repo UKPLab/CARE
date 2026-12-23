@@ -297,7 +297,7 @@ module.exports = class MetaModel extends Model {
 
         } catch (err) {
             console.log("DB MetaModel Class " + this.constructor.name + " add error in creation: " + err.message);
-            throw new Error(err.message);
+            throw new Error(err.message, {cause: err});
         }
     }
 
@@ -315,7 +315,7 @@ module.exports = class MetaModel extends Model {
             });
         } catch (err) {
             console.log("DB MetaModel Class " + this.constructor.name + " upsert error: " + err.message);
-            throw new Error(err.message);
+            throw new Error(err.message, {cause: err});
         }
     }
 
@@ -387,7 +387,7 @@ module.exports = class MetaModel extends Model {
             return await this.getById(id, additionalOptions, true);
         } catch (err) {
             console.log("DB MetaModel Class " + this.constructor.name + " update error in creation: " + err.message);
-            throw new Error(err.message);
+            throw new Error(err.message, {cause: err});
         }
 
     }

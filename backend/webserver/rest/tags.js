@@ -9,8 +9,7 @@
 
 const TranslatableError = require('../../utils/TranslatableError');
 const {Op} = require('sequelize');
-const {TAG_COLORS} = require('tag-colors');
-const {findActive} = require('../utils/restHelpers');
+const {findActive, readId} = require('../utils/restHelpers');
 const {defaultProjectFor} = require('./projects');
 
 const TAG_FIELDS = ['name', 'description', 'colorCode'];
@@ -37,25 +36,39 @@ async function loadOwnTagSet(models, userId, id, transaction) {
 }
 
 /**
- * Check one tag from a request body. colorCode is one of the annotator colours (TAG_COLORS keys).
+ * The colour codes a tag may have: the list the tag model's colorCode validation allows (the
+ * dashboard offers the same four). Read from the model, so REST cannot drift from it.
+ *
+ * @param {Object} models the database models
+ * @returns {string[]} the allowed colour codes
+ */
+function tagColorCodes(models) {
+    return models['tag'].getAttributes().colorCode.validate.isIn[0];
+}
+
+/**
+ * Check one tag from a request body. colorCode is one of colorCodes (see tagColorCodes); id, when
+ * given, is a number or a string of digits and comes back as a number.
  *
  * @param {*} raw the tag from the body
+ * @param {string[]} colorCodes the allowed colour codes
  * @returns {Object|null} the tag fields, or null when the shape is wrong
  */
-function readTag(raw) {
+function readTag(raw, colorCodes) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
         return null;
     }
-    if (typeof raw.name !== 'string' || !raw.name.trim() || !Object.prototype.hasOwnProperty.call(TAG_COLORS, raw.colorCode)) {
+    if (typeof raw.name !== 'string' || !raw.name.trim() || !colorCodes.includes(raw.colorCode)) {
         return null;
     }
     if (raw.description !== undefined && typeof raw.description !== 'string') {
         return null;
     }
-    if (raw.id !== undefined && !Number.isInteger(raw.id)) {
+    const id = raw.id === undefined ? undefined : readId(raw.id);
+    if (id === null) {
         return null;
     }
-    return {id: raw.id, name: raw.name.trim(), colorCode: raw.colorCode, description: raw.description ?? ''};
+    return {id, name: raw.name.trim(), colorCode: raw.colorCode, description: raw.description ?? ''};
 }
 
 /**
@@ -234,5 +247,6 @@ module.exports = {
     getVisibleTagSet,
     listTagSets,
     readTag,
+    tagColorCodes,
     updateTagSet,
 };

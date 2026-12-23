@@ -191,7 +191,7 @@ async function updateConfiguration({userId, id, fields}, options) {
 
 /**
  * Soft-delete an own configuration that nothing uses: no assignment or submission validates
- * against it and no study step assesses with it.
+ * against it, and no study step assesses with it or runs it as its dialogue plan.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -209,8 +209,13 @@ async function deleteConfiguration({userId, id}, options) {
     const transaction = options.transaction;
     const usedByAssignments = await countActive(models["assignment"], {validationConfigurationId: row.id}, {transaction});
     const usedBySubmissions = await countActive(models["submission"], {validationConfigurationId: row.id}, {transaction});
+    // A Dialogue step keeps its plan at settings.dialoguePlanConfigurationId (see aiAssistant/dialogue.js).
+    const dialoguePlanSql = `"study_step"."configuration"#>>'{settings,dialoguePlanConfigurationId}'`;
     const usedBySteps = await countActive(models["study_step"], {
-        [Op.and]: [sqlWhere(literal(models["study_step"].assessmentConfigurationSql("study_step")), String(row.id))],
+        [Op.or]: [
+            sqlWhere(literal(models["study_step"].assessmentConfigurationSql("study_step")), String(row.id)),
+            sqlWhere(literal(dialoguePlanSql), String(row.id)),
+        ],
     }, {transaction});
     if (usedByAssignments + usedBySubmissions + usedBySteps > 0) {
         throw new TranslatableError("errors.rest.configurationInUse");

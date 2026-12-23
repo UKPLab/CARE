@@ -1,6 +1,6 @@
 <template>
   <Card
-    :title="$t('components.logs.stats.title')"
+    :title="$t(spec.labels.title)"
     collapsable
   >
     <template #headerElements>
@@ -132,7 +132,7 @@
         </p>
         <div class="row g-4">
           <div class="col-12 col-xl-7">
-            <h3 class="log-stats-heading">{{ $t('components.logs.stats.overTime') }}</h3>
+            <h3 class="log-stats-heading">{{ $t(spec.labels.overTime) }}</h3>
             <LineChart
               :series="lineSeries"
               :labels="bucketLabels"
@@ -145,14 +145,14 @@
             />
           </div>
           <div class="col-12 col-xl-5">
-            <h3 class="log-stats-heading">{{ $t('components.logs.stats.byService') }}</h3>
+            <h3 class="log-stats-heading">{{ $t(spec.labels.byGroup) }}</h3>
             <BarList
               :series="barSeries"
-              :rows="serviceRows"
+              :rows="groupRows"
               selectable
               :hint="$t('components.logs.stats.filterHint')"
-              :empty-text="$t('components.logs.stats.empty')"
-              @select="onServiceSelect"
+              :empty-text="$t(spec.labels.empty)"
+              @select="onGroupSelect"
             />
           </div>
         </div>
@@ -170,21 +170,23 @@ import DatetimePicker from "@/basic/form/DatetimePicker.vue";
 import LineChart from "@/basic/chart/LineChart.vue";
 import BarList from "@/basic/chart/BarList.vue";
 import { resolveApiMessage } from "@/assets/utils";
+import { logStatsSpec } from "./statsSpecs.js";
 
 const PRESET_KEYS = ["24h", "7d", "30d", "365d"];
 const RANGE_KEYS = [...PRESET_KEYS, "all", "custom"];
-const ERROR_COLOR = "var(--chart-error)";
-const WARN_COLOR = "var(--chart-warn)";
-const ERROR_OR_WARN = {operator: "%", value: ["error", "warn"]};
 
 /**
- * Statistics of the log table, for exactly the rows its search matches (free text + chips):
- * error and warning counts, the change against the previous period of the same length, the
- * trend over time and errors by service. Aggregated on the server (logStatsGet, Log.getStats).
+ * Statistics of a log table, for exactly the rows its search matches (free text + chips): counts
+ * with the change against the previous period of the same length, the trend over time and the
+ * counts by group. Aggregated on the server over the table's scope. What is counted, charted and
+ * which chips a click adds comes from `spec` (statsSpecs.js): the Logs page (default; errors and
+ * warnings by service, logStatsGet) and the API logs page (requests by outcome and route,
+ * apiRequestLogStatsGet).
  *
- * The table search is the only state; Log.vue owns it. The period buttons ask Log.vue to set or
- * remove the time chip (`range`, `custom-range`), and clicking a count, a service or a chart point
- * asks it to add chips (`filter`). Any change of the search reloads the statistics.
+ * The table search is the only state; the page owns it (statsTablePage.js). The period buttons
+ * ask the page to set or remove the time chip (`range`, `custom-range`), and clicking a count, a
+ * group or a chart point asks it to add chips (`filter`). Any change of the search reloads the
+ * statistics.
  *
  * @author Andrii Nikitin
  */
@@ -192,7 +194,7 @@ export default {
   name: "LogStats",
   components: {Card, BasicButton, LoadIcon, Loading, DatetimePicker, LineChart, BarList},
   props: {
-    /** Search of the log table: `{search, columnFilters}`. */
+    /** Search of the table: `{search, columnFilters}`. */
     query: {
       type: Object,
       required: true,
@@ -201,6 +203,12 @@ export default {
     range: {
       type: String,
       required: true,
+    },
+    /** What to count and show, see statsSpecs.js. */
+    spec: {
+      type: Object,
+      required: false,
+      default: () => logStatsSpec,
     },
   },
   emits: ["filter", "range", "custom-range", "refresh"],
@@ -228,26 +236,9 @@ export default {
         && new Date(this.customFrom).getTime() < new Date(this.customTo).getTime();
     },
     tiles() {
-      const {totals, top} = this.stats;
       return [
-        {
-          key: "error",
-          label: this.$t('components.logs.stats.errors'),
-          color: ERROR_COLOR,
-          value: this.formatNumber(totals.error),
-          ...this.deltaNote("error"),
-          filter: {level: {operator: "=", value: "error"}},
-        },
-        {
-          key: "warn",
-          label: this.$t('components.logs.stats.warnings'),
-          color: WARN_COLOR,
-          value: this.formatNumber(totals.warn),
-          ...this.deltaNote("warn"),
-          filter: {level: {operator: "=", value: "warn"}},
-        },
-        this.leaderTile("error", top?.error),
-        this.leaderTile("warn", top?.warn),
+        ...this.spec.countTiles.map((tile) => this.countTile(tile)),
+        ...this.spec.leaderTiles.map((tile) => this.leaderTile(tile)),
       ];
     },
     dateOptions() {
@@ -271,12 +262,7 @@ export default {
       });
     },
     totalEntriesText() {
-      const {totals} = this.stats;
-      return this.$t('components.logs.stats.totalEntries', {
-        count: this.formatNumber(totals.all),
-        info: this.formatNumber(totals.info),
-        debug: this.formatNumber(totals.debug),
-      });
+      return this.$t(this.spec.labels.totalEntries, this.spec.totalParams(this.stats.totals, this.formatNumber));
     },
     bucketDates() {
       return this.stats.series.map((point) => this.parseLocal(point.t));
@@ -312,44 +298,29 @@ export default {
       });
     },
     lineSeries() {
-      return [
-        {
-          key: "error",
-          label: this.$t('components.logs.stats.errors'),
-          color: ERROR_COLOR,
-          values: this.stats.series.map((point) => point.error),
-        },
-        {
-          key: "warn",
-          label: this.$t('components.logs.stats.warnings'),
-          color: WARN_COLOR,
-          // Dashed as a second cue next to colour.
-          dashed: true,
-          values: this.stats.series.map((point) => point.warn),
-        },
-      ];
+      return this.spec.series.map((entry) => ({
+        key: entry.key,
+        label: this.$t(entry.label),
+        color: entry.color,
+        ...(entry.dashed ? {dashed: true} : {}),
+        values: this.stats.series.map((point) => point[entry.key]),
+      }));
     },
     lineSummary() {
-      return this.$t('components.logs.stats.chartSummary', {
-        errors: this.formatNumber(this.stats.totals.error),
-        warnings: this.formatNumber(this.stats.totals.warn),
-      });
+      return this.$t(this.spec.labels.chartSummary, this.spec.summaryParams(this.stats.totals, this.formatNumber));
     },
     barSeries() {
-      return [
-        {key: "error", label: this.$t('components.logs.stats.errors'), color: ERROR_COLOR},
-        {key: "warn", label: this.$t('components.logs.stats.warnings'), color: WARN_COLOR},
-      ];
+      return this.spec.series.map((entry) => ({key: entry.key, label: this.$t(entry.label), color: entry.color}));
     },
-    serviceRows() {
-      return this.stats.services.map((row) => ({
-        key: row.other ? "__other" : (row.service ?? "__none"),
+    groupRows() {
+      return this.stats.groups.map((row) => ({
+        key: row.other ? "__other" : (row.group ?? "__none"),
         label: row.other
-          ? this.$t('components.logs.stats.otherServices', {count: row.other})
-          : this.serviceName(row.service),
-        values: {error: row.error, warn: row.warn},
+          ? this.$t(this.spec.labels.otherGroups, {count: row.other})
+          : this.groupName(row.group),
+        values: Object.fromEntries(this.spec.series.map((entry) => [entry.key, row[entry.key]])),
         other: !!row.other,
-        service: row.service,
+        group: row.group,
       }));
     },
   },
@@ -368,14 +339,14 @@ export default {
       this.loading = true;
       this.loadError = "";
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      this.$socket.emit("logStatsGet", {query: this.query, timeZone}, (res) => {
+      this.$socket.emit(this.spec.event, {query: this.query, timeZone}, (res) => {
         // A newer search was asked for meanwhile; drop this answer.
         if (requestId !== this.requestId) return;
         this.loading = false;
         if (!res?.success) {
-          this.loadError = resolveApiMessage(res) || this.$t('components.logs.stats.loadFailed');
+          this.loadError = resolveApiMessage(res) || this.$t(this.spec.labels.loadFailed);
           this.eventBus.emit("toast", {
-            title: this.$t('components.logs.stats.loadFailed'),
+            title: this.$t(this.spec.labels.loadFailed),
             message: resolveApiMessage(res),
             variant: "danger",
           });
@@ -403,79 +374,82 @@ export default {
         to: new Date(this.customTo).toISOString(),
       });
     },
-    serviceChips(service, level = null) {
-      return {
-        // `null` in a list matches rows without a service.
-        service: service === null ? {operator: "=", value: [null]} : {operator: "=", value: service},
-        level: level ? {operator: "=", value: level} : ERROR_OR_WARN,
-      };
-    },
-    /** Point of the time chart: its errors and warnings, the time chip narrowed to that point. */
+    /** Point of the time chart: the time chip narrowed to that point (plus the spec's chips). */
     onPointSelect(index) {
       const point = this.stats.series[index];
       if (!point) return;
       this.$emit("filter", {
-        level: ERROR_OR_WARN,
-        timestamp: {operator: "..", value: [point.start, point.end]},
+        ...this.spec.pointChips,
+        [this.spec.timeKey]: {operator: "..", value: [point.start, point.end]},
       });
     },
-    onServiceSelect(row) {
+    onGroupSelect(row) {
       if (row.other) {
-        // "Other services" = none of the listed ones: `!=` with the list (`null` = no service).
-        const listed = this.stats.services.filter((entry) => !entry.other).map((entry) => entry.service);
-        this.$emit("filter", {service: {operator: "!=", value: listed}, level: ERROR_OR_WARN});
+        // The "other" row = none of the listed groups (`null` = no value).
+        const listed = this.stats.groups.filter((entry) => !entry.other).map((entry) => entry.group);
+        this.$emit("filter", this.spec.otherGroupChips(listed));
         return;
       }
-      this.$emit("filter", this.serviceChips(row.service));
+      this.$emit("filter", this.spec.groupChips(row.group));
     },
-    serviceName(service) {
-      return service || this.$t('components.logs.stats.noService');
+    groupName(group) {
+      return group || this.$t(this.spec.labels.noGroup);
+    },
+    /**
+     * Tile of one total with its change against the previous period; a click adds its chips.
+     * @param {Object} tile entry of spec.countTiles
+     */
+    countTile(tile) {
+      return {
+        key: tile.key,
+        label: this.$t(tile.label),
+        color: tile.color || null,
+        value: this.formatNumber(this.stats.totals[tile.key]),
+        ...this.deltaNote(tile.key),
+        filter: tile.chips || null,
+      };
     },
     /**
      * Change against the previous period of the same length; nothing without a closed period
      * ("all time", or a time chip open at one end).
-     * @param {"error"|"warn"} level
+     * @param {string} key key of totals / previous
      * @returns {{note: string, noteIcon: string|null}}
      */
-    deltaNote(level) {
+    deltaNote(key) {
       if (!this.stats.previous) return {note: "", noteIcon: null};
-      const current = this.stats.totals[level];
-      const previous = this.stats.previous[level];
+      const current = this.stats.totals[key];
+      const previous = this.stats.previous[key];
       const preset = PRESET_KEYS.includes(this.range);
       const period = preset ? this.$t(`components.logs.stats.periods.${this.range}`) : "";
-      const key = (name) => `components.logs.stats.${name}${preset ? "" : "Any"}`;
+      const textKey = (name) => `components.logs.stats.${name}${preset ? "" : "Any"}`;
       if (current === previous) {
-        return {note: this.$t(key("deltaSame"), {period}), noteIcon: "dash"};
+        return {note: this.$t(textKey("deltaSame"), {period}), noteIcon: "dash"};
       }
       if (previous === 0) {
-        return {note: this.$t(key("deltaNew"), {period}), noteIcon: "arrow-up-right"};
+        return {note: this.$t(textKey("deltaNew"), {period}), noteIcon: "arrow-up-right"};
       }
       const percent = Math.round(((current - previous) / previous) * 100);
       const change = `${percent > 0 ? "+" : ""}${percent.toLocaleString(this.locale)}%`;
       return {
-        note: this.$t(key("delta"), {change, period}),
+        note: this.$t(textKey("delta"), {change, period}),
         noteIcon: percent > 0 ? "arrow-up-right" : "arrow-down-right",
       };
     },
     /**
-     * Tile of the service with the most errors or warnings; a click narrows the table to it.
-     * @param {"error"|"warn"} level
-     * @param {{service: string|null, count: number}|null} leader from the server (all services)
+     * Tile of the group leading one count (e.g. the service with the most errors); a click
+     * narrows the table to it.
+     * @param {Object} tile entry of spec.leaderTiles; the leader is `stats.top[tile.key]`
      */
-    leaderTile(level, leader) {
-      const isError = level === "error";
-      const name = leader ? this.serviceName(leader.service) : "";
+    leaderTile(tile) {
+      const leader = this.stats.top?.[tile.key] || null;
+      const name = leader ? this.groupName(leader.group) : "";
       return {
-        key: `top-${level}`,
-        label: this.$t(isError ? 'components.logs.stats.topService' : 'components.logs.stats.topWarnService'),
-        value: leader ? name : this.$t(isError ? 'components.logs.stats.noErrors' : 'components.logs.stats.noWarnings'),
+        key: `top-${tile.key}`,
+        label: this.$t(tile.label),
+        value: leader ? name : this.$t(tile.none),
         valueTitle: leader ? name : null,
-        note: leader
-          ? this.$t(isError ? 'components.logs.stats.topServiceNote' : 'components.logs.stats.topWarnServiceNote', {
-            count: this.formatNumber(leader.count),
-          })
-          : "",
-        filter: leader ? this.serviceChips(leader.service, level) : null,
+        note: leader ? this.$t(tile.note, {count: this.formatNumber(leader.count)}) : "",
+        filter: leader ? tile.chips(leader.group) : null,
       };
     },
     /** `YYYY-MM-DDTHH:MM` in the viewer's zone (server buckets) as a local Date. */

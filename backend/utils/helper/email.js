@@ -51,7 +51,8 @@ async function getEmailFallbackContent(key, variables = {}) {
  * @param {string} [context.studyName] - Study name (studyClosed)
  * @param {string} [context.userName] - User name (registration, passwordReset, verification)
  * @param {string} [context.otp] - One-time password code (2FA email)
- * @param {number} [context.tokenExpiry] - Token expiry hours
+ * @param {number} [context.tokenExpiry] - Token expiry hours (API key expiry warning: the expiry time)
+ * @param {string} [context.tokenName] - API key name (API key expiry warning)
  * @param {Object} [context.options] - Extra resolver options (e.g. transaction)
  * @param {string} [context.eventType] - Upload event for ~eventType~ (submission upload; uploaded/reuploaded)
  * @param {string} [context.eventLabel] - Title-style label for submission upload fallback

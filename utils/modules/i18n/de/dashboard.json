@@ -615,7 +615,105 @@
       "copied": "Geheimnis kopiert",
       "copyFailed": "Geheimnis konnte nicht kopiert werden",
       "rightsLoadFailed": "Die anhängbaren Rechte konnten nicht geladen werden"
-    }
+    },
+    "featureColumn": "Funktion (lesen & schreiben)",
+    "moreOptions": "Weitere Optionen",
+    "alsoIn": "auch: {features}",
+    "usedBy": "Verwendet von",
+    "advancedToggle": "Einzelne Rechte wählen (erweitert)",
+    "groupsHelp": "Wenn Sie eine Funktion ankreuzen, kann der Schlüssel Ihre eigenen Einträge darin lesen und ändern; die API hat dafür kein eigenes Nur-Lese-Recht. Konfigurationen, die Angaben zum Schlüssel und Rollennamen sind immer lesbar.",
+    "partialHelp": "Ein Strich bedeutet, dass einige Optionen einer Funktion ausgewählt sind, die Funktion selbst aber nicht. Die meisten Optionen wirken nur zusammen mit ihrer Funktion; kreuzen Sie deren Kästchen an, um sie hinzuzufügen.",
+    "groups": {
+      "documents": {
+        "name": "Dokumente",
+        "allows": "Dokumente lesen (Text, Annotationen, Kommentare); eigene erstellen, umbenennen, löschen.",
+        "extras": {
+          "upload": "Dateien hochladen",
+          "replace": "Datei eines Dokuments ersetzen",
+          "all": "Dokumente aller Nutzer"
+        }
+      },
+      "projects": {
+        "name": "Projekte",
+        "allows": "Projekte lesen und das aktuelle Projekt wechseln; Projekte erstellen, bearbeiten, löschen.",
+        "note": "Die Liste geht auch mit Dokumente."
+      },
+      "studies": {
+        "name": "Studien",
+        "allows": "Studien lesen und exportieren; eigene erstellen, importieren, bearbeiten, schließen, wieder öffnen, löschen; ihre Sitzungen löschen oder kopieren.",
+        "note": "Liest auch Workflows und Tag-Sets.",
+        "extras": {
+          "seeAll": "Studien, Sitzungen und Bewertungen aller Nutzer",
+          "manage": "Studien anderer verwalten, mehrere schließen/öffnen/löschen"
+        }
+      },
+      "sessions": {
+        "name": "Studiensitzungen",
+        "allows": "Sitzungen und Bewertungen sichtbarer Studien lesen; Sitzungen starten und beenden."
+      },
+      "review": {
+        "name": "Review-Zuweisungen",
+        "allows": "In einer sichtbaren Studie Reviewer zuweisen, einzeln.",
+        "note": "Reviewer nach Rolle brauchen auch Nutzer finden.",
+        "extras": {
+          "bulk": "Mehrere auf einmal"
+        }
+      },
+      "assignments": {
+        "name": "Aufgaben",
+        "allows": "Eigene Aufgaben lesen; eigene erstellen, bearbeiten, schließen, löschen.",
+        "extras": {
+          "all": "Aufgaben und Abgaben aller Nutzer",
+          "edit": "Aufgaben anderer bearbeiten"
+        }
+      },
+      "submissions": {
+        "name": "Abgaben",
+        "allows": "Eigene Abgaben lesen; eigene hochladen und löschen.",
+        "extras": {
+          "forOthers": "Für andere Nutzer hochladen",
+          "replace": "Abgaben anderer löschen"
+        }
+      },
+      "templates": {
+        "name": "Vorlagen",
+        "allows": "Dokument-, Studien- und Prompt-Vorlagen: lesen, exportieren; eigene erstellen, importieren, bearbeiten, kopieren, löschen.",
+        "note": "E-Mail-Vorlagen sind über die API nie verfügbar."
+      },
+      "workflows": {
+        "name": "Workflows",
+        "allows": "Workflows lesen; eigene erstellen, importieren, kopieren, bearbeiten, löschen."
+      },
+      "tags": {
+        "name": "Tag-Sets",
+        "allows": "Tag-Sets lesen; eigene erstellen, bearbeiten, löschen."
+      },
+      "configurations": {
+        "name": "Konfigurationen",
+        "allows": "Eigene Bewertungsraster, Schemata und Dialogpläne erstellen, bearbeiten, löschen.",
+        "note": "Lesen geht mit jedem Schlüssel."
+      },
+      "users": {
+        "name": "Nutzer finden",
+        "allows": "Studierende per E-Mail oder externer ID suchen; sie als Reviewer wählen oder Sitzungen zu ihnen kopieren.",
+        "extras": {
+          "mentors": "Auch Mentoren",
+          "all": "Alle Nutzer"
+        }
+      },
+      "ungrouped": {
+        "sessionsReadOnly": "Studiensitzungen (nur lesen)"
+      },
+      "other": {
+        "name": "Sonstiges"
+      }
+    },
+    "expiryState": {
+      "soon": "Läuft bald ab",
+      "expired": "Abgelaufen"
+    },
+    "docsLink": "API-Dokumentation",
+    "docsLinkTooltip": "Öffnet die Dokumentation der REST-API in einem neuen Tab. Klicken Sie dort auf Authorize und geben Sie einen Ihrer API-Schlüssel ein, um Anfragen auszuprobieren."
   },
   "sessionOverview": {
     "title": "Übersicht der Studiensitzungen",

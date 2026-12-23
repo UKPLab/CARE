@@ -1,0 +1,108 @@
+# Routes of routes/rest/lookups.js (describeToken in utils/apiTokenAuth.js, listRoles in
+# rest/users.js). See ../README.md.
+paths:
+  /rest/v1/me:
+    get:
+      operationId: getMe
+      tags: [Lookups]
+      summary: Describe the API key
+      description: |
+        The API key the request was sent with, its owner, and the rights the key can use: the
+        rights on the key that the owner still holds. Any valid key may call it.
+      x-care-rights: []
+      responses:
+        '200':
+          description: The key, its owner, and its usable rights.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/roles:
+    get:
+      operationId: listRoles
+      tags: [Lookups]
+      summary: List roles
+      description: |
+        Role ids and names, ordered by id, for review assignments in mode `byRole` and for shares.
+        Role names are public in the dashboard too; any valid key may call it.
+      x-care-rights: []
+      responses:
+        '200':
+          description: The roles.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [roles]
+                properties:
+                  roles:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Role'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    Role:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: integer}
+        name: {type: string, example: student}
+    MeToken:
+      type: object
+      description: The API key the request was sent with. The secret itself is never returned.
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        prefix:
+          type: string
+          description: The start of the key, as the API keys page shows it.
+        createdAt: {type: string, format: date-time}
+        lastUsedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Written at most once a minute per key; this answer shows the value from before this request.
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: null when the key does not expire.
+    MeUser:
+      type: object
+      description: The key's owner.
+      properties:
+        id: {type: integer}
+        userName: {type: string}
+        firstName: {type: string, nullable: true}
+        lastName: {type: string, nullable: true}
+        roles:
+          type: array
+          items: {type: string}
+          description: The owner's role names.
+    Me:
+      type: object
+      required: [token, user, rights]
+      properties:
+        token:
+          $ref: '#/components/schemas/MeToken'
+        user:
+          $ref: '#/components/schemas/MeUser'
+        rights:
+          type: array
+          items: {type: string}
+          description: Sorted right names the key can use (on the key and still held by the owner; every right on the key for an admin owner).
+          example: [frontend.dashboard.documents.view, frontend.dashboard.studies.view]

@@ -109,5 +109,41 @@
         "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten.",
         "foreignUnstartedSession": "Diese Studiensitzung wurde noch nicht gestartet und gehört einem anderen Benutzer."
         }
+    },
+    "apiLogs": {
+        "title": "API-Protokolle",
+        "columns": {
+            "time": "Zeit",
+            "key": "API-Schlüssel",
+            "method": "Methode",
+            "route": "Route",
+            "status": "Status",
+            "duration": "Dauer",
+            "error": "Fehler",
+            "ip": "IP (gekürzt)",
+            "outcome": "Ergebnis"
+        },
+        "outcomes": {
+            "success": "Erfolgreich",
+            "clientError": "Client-Fehler (4xx)",
+            "serverError": "Server-Fehler (5xx)"
+        },
+        "replayed": "Aus einer Idempotency-Key-Wiederholung beantwortet",
+        "durationMs": "{ms} ms",
+        "durationS": "{s} s",
+        "stats": {
+            "loadFailed": "API-Protokollstatistik konnte nicht geladen werden",
+            "overTime": "Anfragen im Zeitverlauf",
+            "byRoute": "Anfragen nach Route",
+            "otherRoutes": "Andere Routen ({count})",
+            "noRoute": "(unbekannte Route)",
+            "empty": "Keine Anfragen in diesem Zeitraum",
+            "totalEntries": "{count} Anfragen in diesem Zeitraum, durchschnittlich {avg} ms",
+            "chartSummary": "{requests} Anfragen, {clientErrors} Client-Fehler und {serverErrors} Server-Fehler im gewählten Zeitraum",
+            "requests": "Anfragen",
+            "slowestRoute": "Langsamste Route",
+            "slowestRouteNote": "durchschnittlich {count} ms",
+            "noRequests": "Keine Anfragen"
+        }
     }
 }

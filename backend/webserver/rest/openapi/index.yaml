@@ -1,0 +1,59 @@
+# Entry file of the CARE REST API description. Bundled with components/*.yaml and paths/*.yaml by
+# index.js; see README.md for the conventions. Served at /rest/v1/openapi.json and /rest/docs.
+openapi: 3.0.3
+info:
+  title: CARE REST API
+  version: "1"
+  description: |
+    Scripts talk to CARE over HTTP with a personal API key. Create a key on the dashboard's
+    **API keys** page and send it as `Authorization: Bearer <key>`. A key can do only what its
+    rights allow, and never more than its owner may do.
+
+    **Errors** are JSON: `message` is the i18n key (stable, use it in code), `error` the English
+    sentence, and `params` the placeholder values when the key has any.
+
+    **Rate limits.** Every request counts against a per-user budget per minute, across all keys of
+    the user; uploads, bulk writes, imports, and copies also count against a smaller one. Answers
+    carry `RateLimit` and `RateLimit-Policy` headers; a `429` carries `Retry-After` (seconds).
+
+    **Idempotent retries.** A `POST` may carry an `Idempotency-Key` header (1-255 printable ASCII
+    characters). Repeating the request with the same API key, path, and body within 24 hours answers
+    the stored result again with `Idempotent-Replayed: true` instead of running it twice; the same
+    key on another request is `422`.
+
+    **Bodies** are JSON (`Content-Type: application/json`), or `multipart/form-data` on upload
+    routes. Ids in paths and bodies may be numbers or strings of digits.
+servers:
+  - url: /
+    description: This CARE server
+security:
+  - bearerAuth: []
+tags:
+  - name: Documents
+    description: PDF and HTML documents, their files, content, annotations, and comments.
+  - name: Studies
+    description: Studies and study templates, bulk close/open/delete, export and import.
+  - name: Sessions
+    description: Study sessions and assessment results.
+  - name: Submissions
+    description: Submissions (documents handed in for an assignment).
+  - name: Review assignments
+    description: Bulk creation of review studies.
+  - name: Assignments
+    description: Assignments, which collect submissions.
+  - name: Templates
+    description: Document, study, and prompt templates and their content per language.
+  - name: Workflows
+    description: Workflows and their steps.
+  - name: Tag sets
+    description: Tag sets and their tags.
+  - name: Projects
+    description: Projects and the caller's current project.
+  - name: Configurations
+    description: Assessment rubrics, validation schemas, and dialogue plans.
+  - name: Users
+    description: User lookup by email or external id.
+  - name: Lookups
+    description: The key itself and the role list.
+  - name: Documentation
+    description: This API description.

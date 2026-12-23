@@ -139,8 +139,12 @@ async function readDocumentContent({document}, options) {
     return {delta: {ops: delta.ops}, text};
 }
 
+// Template type "Document - General": the only type the dashboard offers when creating a document
+// (CreateModal.vue). Email, study-document, and prompt templates are not document content.
+const DOCUMENT_TEMPLATE_TYPE = 4;
+
 /**
- * Own or public templates only.
+ * Own or public document templates only (type DOCUMENT_TEMPLATE_TYPE).
  *
  * @param {Object} models the database models
  * @param {number} userId the token owner's user id
@@ -149,14 +153,15 @@ async function readDocumentContent({document}, options) {
  */
 async function userCanUseTemplate(models, userId, templateId) {
     const template = await models['template'].getById(templateId);
-    if (!template || template.deleted) {
+    if (!template || template.deleted || template.type !== DOCUMENT_TEMPLATE_TYPE) {
         return false;
     }
     return template.public === true || template.userId === userId;
 }
 
 /**
- * Mirrors DocumentSocket.createDocument (documentCreate). Differs: project and template must be own or public.
+ * Mirrors DocumentSocket.createDocument (documentCreate). Differs: project and template must be own or public,
+ * and the template must be a document template.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id

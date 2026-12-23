@@ -117,7 +117,7 @@ function resolveReplacementForToken(baseKey, index, replacements) {
  * Build replacement map from context data. When context.templateType is set,
  * queries the placeholder table to determine which placeholders are allowed for that type.
  *
- * @param {Object} context - Context object (userId, creatorId, studyId, studySessionId, studySessionHash, baseUrl, link, assignmentType, assignmentName, studyName, otp, tokenExpiry, templateType)
+ * @param {Object} context - Context object (userId, creatorId, studyId, studySessionId, studySessionHash, baseUrl, link, assignmentType, assignmentName, studyName, otp, tokenExpiry, tokenName, templateType)
  * @param {Object} models - Database models
  * @param {Object} options - Options (e.g. transaction)
  * @returns {Promise<Object>} Replacement map with placeholder keys and values
@@ -189,6 +189,11 @@ async function buildReplacementMap(context, models, options = {}) {
 
     if (allow("tokenExpiry") && context.tokenExpiry !== undefined && context.tokenExpiry !== null) {
         replacements["~tokenExpiry~"] = String(context.tokenExpiry);
+    }
+
+    // API key name (API key expiry warning email)
+    if (allow("tokenName") && context.tokenName != null) {
+        replacements["~tokenName~"] = String(context.tokenName);
     }
 
     // Submission upload notification (template type 7)

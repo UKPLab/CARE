@@ -249,7 +249,8 @@ module.exports = class Socket {
      * Broadcast a committed transaction's changes when no live socket is involved (REST writes,
      * see utils/restBroadcast.js). Runs broadcastTransactionChanges on a bare instance, so each
      * browser still gets only the rows its user may see. Keep this working if the broadcast path
-     * starts to need this.socket: today it only reads this.socket?.id.
+     * starts to need this.socket: today it only reads this.socket?.id. Rows sent from here carry no
+     * creator_name (that lookup needs a socket); the dashboard shows it after the next full load.
      *
      * @param {Server} server main server instance
      * @param {number} userId the user who made the change
@@ -288,6 +289,8 @@ module.exports = class Socket {
             userId,
             userInfo,
         });
+        // creator_name needs getSocket("UserSocket"), which needs a socket: send the rows without it.
+        broadcaster.updateCreatorName = async (data) => data;
         try {
             await broadcaster.broadcastTransactionChanges(transaction);
         } finally {

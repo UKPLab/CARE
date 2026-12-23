@@ -184,6 +184,34 @@ export function formatLocalizedDateTime(value, options = {}) {
 }
 
 /**
+ * Escape text for safe insertion as HTML text nodes / innerHTML fragments, e.g. a user-chosen name
+ * inside a message that is rendered with v-html. Objects are JSON-stringified, null/undefined become "".
+ *
+ * @param {*} value the value to escape
+ * @returns {string} the escaped text
+ */
+export function escapeHtml(value) {
+  if (value === undefined || value === null) {
+    return "";
+  }
+  let raw;
+  if (typeof value === "object") {
+    try {
+      raw = JSON.stringify(value);
+    } catch (_error) {
+      raw = "";
+    }
+  } else {
+    raw = String(value);
+  }
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
  * Returns a copy of the object, for which only the provided attributes by keys are included (whitelisting).
  * src: https://stackoverflow.com/questions/17781472/how-to-get-a-subset-of-a-javascript-objects-properties
  *

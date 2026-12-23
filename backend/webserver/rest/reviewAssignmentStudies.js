@@ -156,7 +156,8 @@ async function itemStepDocuments(models, userId, type, item, workflowSteps, work
 
 /**
  * Create one review study for one item from the template. Same result as AssignmentSocket.createAssignment.
- * Mirrors AssignmentSocket.createAssignment. Differs: template loaded by id instead of sent by the client.
+ * Mirrors AssignmentSocket.createAssignment. Differs: template loaded by id instead of sent by the client,
+ * and the template's study-level AI cost limits are copied (the dashboard drops them).
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -167,10 +168,11 @@ async function itemStepDocuments(models, userId, type, item, workflowSteps, work
  * @param {Object} data.item the item to review
  * @param {Array<Object>} data.documents the step documents from itemStepDocuments
  * @param {number} data.reviewerCount how many sessions the study allows
+ * @param {Object} [data.aiLimits] the template's AI cost limits (see studyAiLimits), copied to the new study
  * @param {Object} options the REST options (models, transaction)
  * @returns {Promise<Object>} the new study
  */
-async function createAssignmentStudy({userId, template, templateSteps, workflowSteps, type, item, documents, reviewerCount}, options) {
+async function createAssignmentStudy({userId, template, templateSteps, workflowSteps, type, item, documents, reviewerCount, aiLimits = {}}, options) {
     const models = options.models;
     const workflowStepById = Object.fromEntries(workflowSteps.map((step) => [step.id, step]));
     const stepDocuments = [];
@@ -221,7 +223,10 @@ async function createAssignmentStudy({userId, template, templateSteps, workflowS
     };
     return models['study'].add(newStudy, {
         transaction: options.transaction,
-        context: newStudy,
+        // The limits go in the context only: they are ai_budget rows (study.createBudgets), not study
+        // columns. ai_budget stamps its owner only when currentUserId is set, and the owner of a review
+        // study's budgets is the study's user (the item owner), so that is the id passed here.
+        context: {...newStudy, ...aiLimits, currentUserId: item.userId},
         doNotDuplicate: type === 'study_session',
     });
 }

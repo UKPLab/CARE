@@ -1,0 +1,364 @@
+# Routes of routes/rest/assignments.js (logic in rest/assignments.js): the `assignment` table,
+# which collects submissions. Review assignments are in reviewAssignments.yaml. See ../README.md.
+paths:
+  /rest/v1/assignments:
+    get:
+      operationId: listAssignments
+      tags: [Assignments]
+      summary: List assignments
+      description: |
+        Own assignments, those shared with the caller (by user or role), or all with
+        `frontend.dashboard.assignments.viewAll` on the key, ordered by id. `shareWith` is included
+        only on the caller's own assignments, or on all with viewAll.
+      x-care-rights: [frontend.dashboard.assignments.view]
+      responses:
+        '200':
+          description: The assignments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assignments]
+                properties:
+                  assignments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Assignment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createAssignment
+      tags: [Assignments]
+      summary: Create an assignment
+      description: |
+        Creates an assignment owned by the caller. Without `projectId` it goes into the caller's
+        default project (own setting, else the system default), as in the dashboard. The project
+        must be the caller's own or public; `validationConfigurationId` must name a validation
+        configuration. `shareWith` sets who else sees it.
+      x-care-rights: [frontend.dashboard.assignments.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AssignmentInput'
+                - type: object
+                  required: [name]
+            example:
+              name: Essay 1
+              maxRevisions: 2
+              validationConfigurationId: 3
+              shareWith: {roles: [student], users: []}
+      responses:
+        '201':
+          description: The new assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assignment]
+                properties:
+                  assignment:
+                    $ref: '#/components/schemas/Assignment'
+        '400':
+          $ref: '#/components/responses/AssignmentBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: |
+            `errors.rest.roleNotFound` (a role in `shareWith.roles` does not exist; `params.role`), or
+            `errors.rest.reviewerNotFound` (a user in `shareWith.users` does not exist; `params.id`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/assignments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getAssignment
+      tags: [Assignments]
+      summary: Get an assignment
+      description: |
+        One assignment the caller may see: own, shared with them by user or role, or any with
+        `frontend.dashboard.assignments.viewAll`. An existing one they may not see is `403`.
+        `shareWith` only for the owner or with viewAll.
+      x-care-rights: [frontend.dashboard.assignments.view]
+      responses:
+        '200':
+          description: The assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assignment]
+                properties:
+                  assignment:
+                    $ref: '#/components/schemas/Assignment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AssignmentForbidden'
+        '404':
+          $ref: '#/components/responses/AssignmentNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateAssignment
+      tags: [Assignments]
+      summary: Change an assignment
+      description: |
+        Changes fields of an own assignment, or of any with `frontend.dashboard.assignments.edit` on
+        the key. A given `shareWith` replaces the whole share list (`{}` clears it). At least one
+        field or `shareWith` is required. The body is checked before the assignment is looked up.
+      x-care-rights: [frontend.dashboard.assignments.view]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/AssignmentInput'
+                - type: object
+                  minProperties: 1
+      responses:
+        '200':
+          description: The changed assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assignment]
+                properties:
+                  assignment:
+                    $ref: '#/components/schemas/Assignment'
+        '400':
+          $ref: '#/components/responses/AssignmentBadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AssignmentForbidden'
+        '404':
+          description: |
+            `errors.rest.assignmentNotFound` (no assignment with this id), `errors.rest.roleNotFound`
+            (a role in `shareWith.roles` does not exist; `params.role`), or
+            `errors.rest.reviewerNotFound` (a user in `shareWith.users` does not exist; `params.id`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteAssignment
+      tags: [Assignments]
+      summary: Delete an assignment
+      description: |
+        Soft-deletes an own assignment, or any with `frontend.dashboard.assignments.edit`, only while
+        it has no submissions; close it otherwise.
+      x-care-rights: [frontend.dashboard.assignments.view]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '400':
+          description: '`errors.rest.assignmentHasSubmissions`: the assignment has submissions; close it instead.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AssignmentForbidden'
+        '404':
+          $ref: '#/components/responses/AssignmentNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/assignments/{id}/close:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      operationId: closeAssignment
+      tags: [Assignments]
+      summary: Close an assignment
+      description: |
+        Closes an own assignment, or any with `frontend.dashboard.assignments.edit`: no more uploads.
+        Reads no body.
+      x-care-rights: [frontend.dashboard.assignments.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The closed assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [assignment]
+                properties:
+                  assignment:
+                    $ref: '#/components/schemas/Assignment'
+        '400':
+          description: '`errors.rest.assignmentAlreadyClosed`, or one of the shared bad request keys.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AssignmentForbidden'
+        '404':
+          $ref: '#/components/responses/AssignmentNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    AssignmentShareWith:
+      type: object
+      description: Who else sees an assignment, besides its owner.
+      properties:
+        roles:
+          type: array
+          description: |
+            Role ids (from `GET /rest/v1/roles`). In the input an id may be a number or a string of
+            digits, and any other non-empty string is a role name; answers carry ids.
+          items:
+            oneOf:
+              - {type: integer, minimum: 1}
+              - {type: string, minLength: 1}
+        users:
+          type: array
+          description: User ids. In the input numbers or strings of digits; answers carry numbers.
+          items:
+            oneOf:
+              - {type: integer, minimum: 1}
+              - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+    Assignment:
+      type: object
+      description: ASSIGNMENT_PUBLIC_FIELDS in rest/assignments.js, plus shareWith when the caller may read it.
+      properties:
+        id: {type: integer}
+        userId: {type: integer, description: The owner.}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        projectId: {type: integer, nullable: true}
+        start: {type: string, format: date-time, nullable: true}
+        end:
+          type: string
+          format: date-time
+          nullable: true
+          description: After this time no more uploads are accepted.
+        maxRevisions:
+          type: integer
+          nullable: true
+          description: How many revisions after the first upload; -1 is unlimited.
+        validationConfigurationId: {type: integer, nullable: true}
+        allowReUpload: {type: boolean, nullable: true}
+        notifyOnSubmissionUpload: {type: boolean, nullable: true}
+        submissionWarning: {type: string, nullable: true}
+        closed:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the assignment was closed; null while open.
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        shareWith:
+          allOf:
+            - $ref: '#/components/schemas/AssignmentShareWith'
+          description: Only for the owner, or with `frontend.dashboard.assignments.viewAll` on the key.
+    AssignmentInput:
+      type: object
+      description: |
+        The fields create and change read (FIELDS in routes/rest/assignments.js). Unknown keys are
+        ignored. Ids may be numbers or strings of digits (at least 1); answers carry numbers.
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255, description: Trimmed; must not be blank.}
+        description: {type: string, nullable: true}
+        projectId:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+          nullable: true
+          description: An own or public project. On create, left out means the caller's default project.
+        start: {type: string, format: date-time, nullable: true}
+        end: {type: string, format: date-time, nullable: true}
+        maxRevisions:
+          oneOf:
+            - {type: integer, minimum: -1}
+            - {type: string, pattern: '^-?[0-9]+$'}
+          description: -1 is unlimited. A number or a string of digits.
+        validationConfigurationId:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+          nullable: true
+          description: A validation configuration (configuration type 1).
+        allowReUpload: {type: boolean}
+        notifyOnSubmissionUpload: {type: boolean}
+        submissionWarning: {type: string, nullable: true}
+        shareWith:
+          allOf:
+            - $ref: '#/components/schemas/AssignmentShareWith'
+          description: Replaces the whole share list. Both lists are optional.
+  responses:
+    AssignmentNotFound:
+      description: '`errors.rest.assignmentNotFound`: no assignment with this id.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    AssignmentForbidden:
+      description: |
+        `errors.rest.assignmentNoAccess` (the caller may not see the assignment, or, for a change,
+        it is not theirs and the key lacks `frontend.dashboard.assignments.edit`), or one of the
+        shared forbidden keys (`errors.rest.missingTokenRight`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    AssignmentBadRequest:
+      description: |
+        `errors.rest.invalidAssignmentField` (name missing on create, no known field on change, a
+        field of the wrong type, or a malformed `shareWith`), `errors.rest.invalidProjectId` (not an
+        own or public project), `errors.rest.invalidValidationConfiguration` (no validation
+        configuration with this id), or one of the shared bad request keys.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

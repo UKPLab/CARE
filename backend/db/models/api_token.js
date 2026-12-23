@@ -55,6 +55,11 @@ module.exports = (sequelize, DataTypes) => {
             type: DataTypes.DATE,
             allowNull: true,
         },
+        // Smallest expiry warning threshold (days) a warning mail went out for; null when none yet.
+        expiryWarnedDays: {
+            type: DataTypes.INTEGER,
+            allowNull: true,
+        },
         deleted: DataTypes.BOOLEAN,
         createdAt: DataTypes.DATE,
         updatedAt: DataTypes.DATE,

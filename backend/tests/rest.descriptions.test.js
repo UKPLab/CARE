@@ -195,6 +195,21 @@ describe('REST study descriptions in editor format', () => {
             expect(await storedDescription(study.id)).toBe(JSON.stringify(HELLO));
         });
 
+        test('PATCH with null clears the description', async () => {
+            const study = await createStudy('REST patch null description');
+            const res = await call('patch', '/rest/v1/studies/' + study.id).send({description: null});
+            expect(res.statusCode).toBe(200);
+            expect(res.body.study.description).toBeNull();
+            expect(res.body.study.descriptionText).toBeNull();
+            expect(await storedDescription(study.id)).toBeNull();
+        });
+
+        test('POST with a null description creates the study without one', async () => {
+            const study = await createStudy('REST create null description', null);
+            expect(study.description).toBeNull();
+            expect(await storedDescription(study.id)).toBeNull();
+        });
+
         test('PATCH of another field keeps the description', async () => {
             const study = await createStudy('REST patch name only');
             const res = await call('patch', '/rest/v1/studies/' + study.id).send({name: 'REST patch name only renamed'});

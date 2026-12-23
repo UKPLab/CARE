@@ -2,12 +2,12 @@
 
 const fs = require('fs');
 const TranslatableError = require('../../../utils/TranslatableError');
-const {requireTokenRight, tokenCan} = require('../../middleware/bearerAuth');
-const {sendKnownError, readInteger} = require('../../utils/restHelpers');
+const {requireTokenRight, requireAllTokenRights, tokenCan} = require('../../middleware/bearerAuth');
+const {sendKnownError, readInteger, readId} = require('../../utils/restHelpers');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, uploadFiles} = require('./routeHelpers');
 const {docTypes} = require('../../../db/models/document.js');
-const {replaceDocumentFile, storedFilePath} = require('../../rest/documentReplace');
+const {DOCUMENTS_REPLACE_FILE, replaceDocumentFile, storedFilePath} = require('../../rest/documentReplace');
 const {addDocument, removeWrittenFiles} = require('../../rest/documentUpload');
 const {createDocument, listDocuments, updateDocumentFields, userHasDocumentAccess, ownsDocument, publicDocument, readDocumentContent, loadDocumentByIdOrHash} = require('../../rest/documents');
 const {listDocumentAnnotations, listDocumentComments} = require('../../rest/notes');
@@ -82,7 +82,8 @@ function present(value) {
 function registerRestDocumentRoutes(server) {
     const models = server.db.models;
     const needDocuments = requireTokenRight(server, DOCUMENTS_VIEW);
-    const needUpload = requireTokenRight(server, DOCUMENTS_UPLOAD);
+    // Both rights in one middleware: the body's NUL check runs right after it (see bearerAuth).
+    const needUpload = requireAllTokenRights(server, [DOCUMENTS_VIEW, DOCUMENTS_UPLOAD]);
     const read = (req, res, label, work) => runRead(server, req, res, {label, errors: DOCUMENT_ERRORS}, work);
 
     server.app.get('/rest/v1/documents', needDocuments, (req, res) => read(req, res, 'list documents', async (options) => {
@@ -90,7 +91,7 @@ function registerRestDocumentRoutes(server) {
         return {documents: (documents || []).map(publicDocument)};
     }));
 
-    server.app.post('/rest/v1/documents/upload', needDocuments, needUpload, heavyRateLimit(server), uploadFiles(1), (req, res) => {
+    server.app.post('/rest/v1/documents/upload', needUpload, heavyRateLimit(server), uploadFiles(1), (req, res) => {
         // Files written before a failure are removed again after rollback.
         const writtenFiles = [];
         return runWrite(server, req, res, {
@@ -120,7 +121,7 @@ function registerRestDocumentRoutes(server) {
             }
             let projectId;
             if (present(req.body?.projectId)) {
-                projectId = readInteger(req.body.projectId);
+                projectId = readId(req.body.projectId);
                 if (projectId === null || !(await userCanUseProject(models, req.apiUserId, projectId))) {
                     throw new TranslatableError('errors.rest.invalidProjectId');
                 }
@@ -154,14 +155,15 @@ function registerRestDocumentRoutes(server) {
         }
         let projectId;
         if (req.body?.projectId !== undefined && req.body.projectId !== null) {
-            projectId = readInteger(req.body.projectId);
+            projectId = readId(req.body.projectId);
             if (projectId === null) {
                 throw new TranslatableError('errors.rest.invalidProjectId');
             }
         }
+        // Like projectId: null means no template; any other value sent must be a template id.
         let templateId;
-        if (req.body?.templateId) {
-            templateId = readInteger(req.body.templateId);
+        if (req.body?.templateId !== undefined && req.body.templateId !== null) {
+            templateId = readId(req.body.templateId);
             if (templateId === null) {
                 throw new TranslatableError('errors.rest.invalidTemplateId');
             }
@@ -194,7 +196,9 @@ function registerRestDocumentRoutes(server) {
         }
     });
 
-    server.app.put('/rest/v1/documents/:idOrHash/file', needDocuments, heavyRateLimit(server), uploadFiles(1), (req, res) => {
+    // The replace right is checked before the upload is read, so a key without it does not send the file first.
+    const needReplace = requireAllTokenRights(server, [DOCUMENTS_VIEW, DOCUMENTS_REPLACE_FILE]);
+    server.app.put('/rest/v1/documents/:idOrHash/file', needReplace, heavyRateLimit(server), uploadFiles(1), (req, res) => {
         // Files written before a failure are removed again after rollback, never after commit.
         const writtenFiles = [];
         return runWrite(server, req, res, {

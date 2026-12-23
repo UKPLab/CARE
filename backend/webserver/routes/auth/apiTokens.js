@@ -2,6 +2,7 @@
 
 const {Op} = require('sequelize');
 const {readInteger} = require('../../utils/restHelpers');
+const {restErrorText, restBodyErrors} = require('../../middleware/restErrorText');
 
 const {
     generateSecret,
@@ -13,10 +14,14 @@ const {
     listAttachableRights,
     listTokenRightChoices,
     userHasRight,
+    loadExpiryWarningDays,
+    tokenExpiresSoon,
 } = require('../../utils/apiTokenAuth');
 
 // Active tokens one user may hold at a time.
 const MAX_TOKENS_PER_USER = 25;
+// Longest key name: the name column is a VARCHAR(255).
+const MAX_TOKEN_NAME_LENGTH = 255;
 // The right of the API tokens page; every route below needs it.
 const API_TOKENS_VIEW = 'frontend.dashboard.api_tokens.view';
 
@@ -25,9 +30,10 @@ const API_TOKENS_VIEW = 'frontend.dashboard.api_tokens.view';
  *
  * @param {Object} token the api_token row
  * @param {string[]} rights the rights stored on the token
- * @returns {Object} {rights, id, userId, name, prefix, lastUsedAt, expiresAt, createdAt}
+ * @param {number[]} warningDays the expiry warning thresholds (loadExpiryWarningDays)
+ * @returns {Object} {rights, id, userId, name, prefix, lastUsedAt, expiresAt, expiresSoon, createdAt}
  */
-function publicTokenRow(token, rights) {
+function publicTokenRow(token, rights, warningDays) {
     return {
         rights,
         id: token.id,
@@ -36,6 +42,8 @@ function publicTokenRow(token, rights) {
         prefix: token.prefix,
         lastUsedAt: token.lastUsedAt,
         expiresAt: token.expiresAt ?? null,
+        // Expires within the largest expiry warning threshold, for a badge in the list.
+        expiresSoon: tokenExpiresSoon(token, warningDays),
         createdAt: token.createdAt,
     };
 }
@@ -49,6 +57,9 @@ function publicTokenRow(token, rights) {
 function registerApiTokenRoutes(server, helpers) {
     const {shared} = helpers;
     const models = server.db.models;
+
+    // Same error shape as /rest/v1: the key in message, the English sentence in error.
+    server.app.use('/auth/api-tokens', restErrorText);
 
     /**
      * Tokens on, and the user holds the API tokens page right: the same rule as the dashboard page,
@@ -72,6 +83,15 @@ function registerApiTokenRoutes(server, helpers) {
             return false;
         }
         return true;
+    }
+
+    /**
+     * The expiry warning thresholds, for the expiresSoon flag of the token rows.
+     *
+     * @returns {Promise<number[]>}
+     */
+    async function warningDays() {
+        return loadExpiryWarningDays(models, true);
     }
 
     server.app.get('/auth/api-tokens', shared.ensureAuthenticated, async (req, res) => {
@@ -99,8 +119,9 @@ function registerApiTokenRoutes(server, helpers) {
             for (const row of rightRows) {
                 (rightsByToken[row.apiTokenId] ||= []).push(row.userRightName);
             }
+            const days = await warningDays();
             return res.status(200).json({
-                tokens: tokens.map((token) => publicTokenRow(token, (rightsByToken[token.id] || []).sort())),
+                tokens: tokens.map((token) => publicTokenRow(token, (rightsByToken[token.id] || []).sort(), days)),
             });
         } catch (err) {
             server.logger.error('List api tokens failed: ' + err);
@@ -142,6 +163,10 @@ function registerApiTokenRoutes(server, helpers) {
             if (!name) {
                 await t.rollback();
                 return res.status(400).json({message: 'errors.rest.tokenNameRequired'});
+            }
+            if (name.length > MAX_TOKEN_NAME_LENGTH) {
+                await t.rollback();
+                return res.status(400).json({message: 'errors.rest.tokenNameTooLong', params: {max: MAX_TOKEN_NAME_LENGTH}});
             }
 
             // Optional ISO date in the future. Leaving it out means no expiry.
@@ -198,9 +223,12 @@ function registerApiTokenRoutes(server, helpers) {
                 }, {transaction: t});
             }
 
+            // Read before the commit: once the key is stored, nothing that can throw may stand
+            // between the commit and the answer, or the one-time secret would be lost.
+            const expiryWarningDays = await warningDays();
             await t.commit();
             return res.status(201).json({
-                token: publicTokenRow(token, [...rights].sort()),
+                token: publicTokenRow(token, [...rights].sort(), expiryWarningDays),
                 secret,
             });
         } catch (err) {
@@ -238,6 +266,9 @@ function registerApiTokenRoutes(server, helpers) {
             return res.status(500).json({message: 'errors.server.unknownError'});
         }
     });
+
+    // Broken or oversized JSON from the global body parser: JSON, not the HTML error page.
+    server.app.use('/auth/api-tokens', restBodyErrors);
 }
 
 module.exports = {registerApiTokenRoutes};

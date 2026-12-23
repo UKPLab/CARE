@@ -35,16 +35,57 @@ function isDbInteger(value) {
 }
 
 /**
- * A whole number from a request: a JSON number, or a string of digits (form fields and query values
- * are strings). Anything else is null, so true, "", "1.5", and numbers too large for the database are
- * refused instead of read as 1, 0, or a server error.
+ * Whether a value is a non-blank string: what a required name or description of a REST request must be.
+ * Shared by readFields (is.text in routes/rest/routeHelpers.js) and the REST functions that check
+ * fields themselves, such as the template import.
+ *
+ * @param {*} value the value
+ * @returns {boolean}
+ */
+function isText(value) {
+    return typeof value === 'string' && value.trim() !== '';
+}
+
+/**
+ * A whole number from a request: a JSON number, or a string of digits with an optional minus sign
+ * (form fields and query values are strings). Anything else is null, so true, "", "1.5", " 5", and
+ * numbers too large for the database are refused instead of read as 1, 0, 5, or a server error.
  *
  * @param {*} value the value from the request
  * @returns {number|null} the number, or null
  */
 function readInteger(value) {
-    const number = typeof value === 'string' && /^-?\d+$/.test(value.trim()) ? Number(value) : value;
+    // No trim: rest_api.rst promises that " 5" is a bad request, as readDigits does.
+    const number = typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value;
     return isDbInteger(number) ? number : null;
+}
+
+/**
+ * A whole number of 0 or more from a request: a JSON number, or a string of digits only. Leading
+ * zeros are read as usual ("007" is 7). Anything else is null: "", signs, spaces, "1.0", floats,
+ * booleans, arrays, and numbers too large for a database INTEGER column. Used for type codes, where
+ * 0 is a real value; ids use readId.
+ *
+ * @param {*} value the value from the path, query, form field, or JSON body
+ * @returns {number|null} the number, or null
+ */
+function readDigits(value) {
+    const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+    return isDbInteger(number) && number >= 0 ? number : null;
+}
+
+/**
+ * An id from a request (path, query, form field, or JSON body): a whole number of at least 1, given
+ * as a JSON number or a string of digits, read as readDigits reads it. 0 is never an id, so an id
+ * sent as 0 is refused instead of read as "no id". The result is always a number, so handlers can
+ * compare it with === and pass it to queries.
+ *
+ * @param {*} value the value from the request
+ * @returns {number|null} the id, or null when it is not one
+ */
+function readId(value) {
+    const id = readDigits(value);
+    return id !== null && id >= 1 ? id : null;
 }
 
 /**
@@ -194,7 +235,36 @@ function countActive(model, where, options = {}) {
     return model.count({...options, where: notDeleted(where)});
 }
 
+/**
+ * Whether a request body holds a NUL character (U+0000) in any string or object key, at any depth.
+ * PostgreSQL text cannot store it, and Sequelize writes it as the two characters "\0" instead of
+ * failing, so REST refuses it before any handler runs. Walks with its own stack, so a deeply nested
+ * body cannot overflow the call stack.
+ *
+ * @param {*} value the parsed body, or a list of values to check
+ * @returns {boolean}
+ */
+function containsNulCharacter(value) {
+    const pending = [value];
+    while (pending.length > 0) {
+        const item = pending.pop();
+        if (typeof item === 'string') {
+            if (item.includes('\u0000')) {
+                return true;
+            }
+        } else if (item !== null && typeof item === 'object') {
+            for (const [key, child] of Object.entries(item)) {
+                if (key.includes('\u0000')) {
+                    return true;
+                }
+                pending.push(child);
+            }
+        }
+    }
+    return false;
+}
+
 module.exports = {
-    canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, restErrorKey, sendKnownError, isDbInteger, readInteger,
-    notDeleted, findActive, findOneActive, countActive,
+    canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, restErrorKey, sendKnownError, isText, readInteger,
+    readDigits, readId, notDeleted, findActive, findOneActive, countActive, containsNulCharacter,
 };

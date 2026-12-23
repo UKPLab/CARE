@@ -41,8 +41,8 @@ function registerRestProjectRoutes(server) {
         async (options) => ({project: await getCurrentProject({userId: req.apiUserId}, options)})));
 
     server.app.put('/rest/v1/me/project', needRead, (req, res) => {
-        const projectId = req.body?.projectId;
-        if (!is.id(projectId)) {
+        const projectId = readId(req.body?.projectId);
+        if (projectId === null) {
             return res.status(400).json({message: 'errors.rest.invalidProjectField'});
         }
         return runWrite(server, req, res, spec('set current project'), async (options) =>

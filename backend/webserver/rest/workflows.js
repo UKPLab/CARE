@@ -8,7 +8,7 @@
  */
 
 const TranslatableError = require('../../utils/TranslatableError');
-const {countActive} = require('../utils/restHelpers');
+const {countActive, readInteger} = require('../utils/restHelpers');
 
 const STEP_TYPES = [1, 2, 3, 4];
 
@@ -50,7 +50,7 @@ async function workflowInUse(models, workflowId, transaction) {
 /**
  * Check a step list from a request. Each step: {name, stepType 1-4, allowBackward, configuration,
  * documentFromStep}. documentFromStep is the 1-based position of an earlier step whose document this
- * step shows. Unknown keys are ignored.
+ * step shows. stepType and documentFromStep may be digit strings. Unknown keys are ignored.
  *
  * @param {*} raw the steps from the body
  * @returns {Array<Object>|null} the checked steps, or null when the shape is wrong
@@ -65,16 +65,18 @@ function readSteps(raw) {
             return null;
         }
         const configuration = step.configuration ?? {};
-        const from = step.documentFromStep ?? null;
-        if (typeof step.name !== 'string' || !step.name.trim() || !STEP_TYPES.includes(step.stepType)
+        const stepType = readInteger(step.stepType);
+        const hasFrom = step.documentFromStep !== undefined && step.documentFromStep !== null;
+        const from = hasFrom ? readInteger(step.documentFromStep) : null;
+        if (typeof step.name !== 'string' || !step.name.trim() || !STEP_TYPES.includes(stepType)
             || (step.allowBackward !== undefined && typeof step.allowBackward !== 'boolean')
             || typeof configuration !== 'object' || Array.isArray(configuration)
-            || (from !== null && (!Number.isInteger(from) || from < 1 || from > index))) {
+            || (hasFrom && (from === null || from < 1 || from > index))) {
             return null;
         }
         steps.push({
             name: step.name.trim(),
-            stepType: step.stepType,
+            stepType,
             allowBackward: step.allowBackward === true,
             configuration,
             documentFromStep: from,
@@ -139,6 +141,33 @@ async function copyWorkflow({userId, sourceId, name}, options) {
         parentWorkflowId: source.id,
         hideInFrontend: false,
     }, {transaction: options.transaction});
+}
+
+/**
+ * Create a workflow with its steps; the caller owns it. Mirrors WorkflowCreateModal (appDataUpdate on
+ * workflow: name and description required, hideInFrontend optional, userId the caller) followed by
+ * adding the steps in WorkflowEditModal. Differs: the steps come in the same request, and at least
+ * one is required.
+ *
+ * @param {Object} data
+ * @param {number} data.userId the token owner's user id
+ * @param {string} data.name the workflow name
+ * @param {string} data.description the description
+ * @param {boolean} [data.hideInFrontend] hide the workflow in the dashboard lists
+ * @param {Array<Object>} data.steps the steps from readSteps
+ * @param {Object} options the REST options (models, transaction)
+ * @returns {Promise<Object>} the new workflow with its steps, as getWorkflow returns it
+ */
+async function createWorkflow({userId, name, description, hideInFrontend, steps}, options) {
+    const models = options.models;
+    const workflow = await models['workflow'].add({
+        name,
+        description,
+        userId,
+        hideInFrontend: hideInFrontend === true,
+    }, {transaction: options.transaction});
+    await writeSteps(models, workflow.id, steps, options.transaction);
+    return getWorkflow({id: workflow.id}, options);
 }
 
 /**
@@ -248,7 +277,7 @@ async function deleteWorkflow({userId, id}, options) {
  *
  * @param {Object} data
  * @param {number} data.id the workflow id
- * @param {Object} options the REST options (models)
+ * @param {Object} options the REST options (models, and the transaction inside a write)
  * @returns {Promise<Object|null>} the workflow, or null when it does not exist
  */
 async function getWorkflow({id}, options) {
@@ -283,20 +312,25 @@ function sortWorkflowSteps(steps) {
  * All workflows (or the one with `id`) with their steps in order. Workflows are a public table in
  * the dashboard too. A step's id is what stepDocuments and workflowMapping refer to.
  *
- * @param {Object} options the REST options (models)
+ * @param {Object} options the REST options (models, and the transaction inside a write)
  * @param {Object} [filter]
  * @param {number} [filter.id] only this workflow
  * @returns {Promise<Array<Object>>} the workflows
  */
 async function listWorkflows(options, {id} = {}) {
     const models = options.models;
-    const query = {attributes: ['id', 'name', 'description', 'userId', 'hideInFrontend', 'parentWorkflowId'], order: [['id', 'ASC']]};
+    const transaction = options.transaction;
+    const query = {
+        attributes: ['id', 'name', 'description', 'userId', 'hideInFrontend', 'parentWorkflowId'],
+        order: [['id', 'ASC']],
+        transaction,
+    };
     const workflows = id !== undefined
         ? await models['workflow'].getAllByKey('id', id, query)
         : await models['workflow'].getAll(query);
     // All steps in one query, then grouped per workflow.
     const steps = workflows.length === 0 ? []
-        : await models['workflow_step'].getAllByKeyValues('workflowId', workflows.map((workflow) => workflow.id));
+        : await models['workflow_step'].getAllByKeyValues('workflowId', workflows.map((workflow) => workflow.id), {transaction});
     const stepsByWorkflow = new Map(workflows.map((workflow) => [workflow.id, []]));
     for (const step of steps || []) {
         stepsByWorkflow.get(step.workflowId)?.push(step);
@@ -315,6 +349,7 @@ async function listWorkflows(options, {id} = {}) {
 
 module.exports = {
     copyWorkflow,
+    createWorkflow,
     deleteWorkflow,
     getWorkflow,
     importWorkflows,

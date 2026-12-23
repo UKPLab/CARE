@@ -26,15 +26,33 @@ function uploadedFiles(req) {
 }
 
 /**
+ * A value with the keys of every object sorted, so {"a":1,"b":2} and {"b":2,"a":1} give the same JSON.
+ * Array order is kept: it can matter to the request.
+ *
+ * @param {*} value the parsed body or part of it
+ * @returns {*} the same value with sorted object keys
+ */
+function sortedKeys(value) {
+    if (Array.isArray(value)) {
+        return value.map(sortedKeys);
+    }
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.keys(value).sort().map((key) => [key, sortedKeys(value[key])]));
+    }
+    return value;
+}
+
+/**
  * Fingerprint of a request: the token, the body, and any uploaded files. Another token of the same
- * user reusing a key gets 422, never this token's stored answer.
+ * user reusing a key gets 422, never this token's stored answer. The order of keys in the body does
+ * not count: a client that rebuilds the same body on retry is not refused.
  *
  * @param {Object} req express request
  * @returns {string} the sha256 hex hash
  */
 function requestHash(req) {
     return crypto.createHash('sha256')
-        .update(JSON.stringify({token: req.apiToken?.id ?? null, body: req.body || {}, files: uploadedFiles(req)}))
+        .update(JSON.stringify({token: req.apiToken?.id ?? null, body: sortedKeys(req.body || {}), files: uploadedFiles(req)}))
         .digest('hex');
 }
 
@@ -115,8 +133,21 @@ async function answerFromKey(server, req, res) {
  * @returns {Promise<number|null>} the row id, or null when another request holds the key
  */
 async function reserveKeyInTransaction(server, req, transaction) {
+    const row = await createKeyRow(server, req, transaction);
+    return row ? row.id : null;
+}
+
+/**
+ * Create the key's row, unless another request holds the key.
+ *
+ * @param {Server} server main server instance
+ * @param {Object} req express request
+ * @param {Object} [transaction] the write's transaction
+ * @returns {Promise<Object|null>} the new api_idempotency_key row, or null when the key is taken
+ */
+async function createKeyRow(server, req, transaction) {
     try {
-        const row = await server.db.models['api_idempotency_key'].create({
+        return await server.db.models['api_idempotency_key'].create({
             userId: req.apiUserId,
             idempotencyKey: req.idempotencyKey,
             method: req.method,
@@ -124,7 +155,6 @@ async function reserveKeyInTransaction(server, req, transaction) {
             requestHash: requestHash(req),
             deleted: false,
         }, {transaction});
-        return row.id;
     } catch (err) {
         if (err.name === 'SequelizeUniqueConstraintError') {
             return null;
@@ -158,9 +188,12 @@ async function storeAnswerInTransaction(server, rowId, statusCode, body, transac
  * For the bulk study routes (several transactions): reserve the key with a lease. A key of a dead
  * request (still running after LEASE_MS) is taken over; only one retry can win that race.
  *
+ * A lease is the row's updatedAt at the moment it was taken: a takeover writes a new updatedAt, so a
+ * slow request whose lease was taken over no longer matches and cannot touch the row (finishLease).
+ *
  * @param {Server} server main server instance
  * @param {Object} req express request
- * @returns {Promise<Object>} {rowId} for a reservation, or {row, state} to answer from
+ * @returns {Promise<Object>} {lease: {rowId, leasedAt}} for a reservation, or {row, state} to answer from
  */
 async function reserveKeyWithLease(server, req) {
     const model = server.db.models['api_idempotency_key'];
@@ -170,38 +203,43 @@ async function reserveKeyWithLease(server, req) {
         if (state !== 'running') {
             return {row: existing, state};
         }
-        const [taken] = await model.update({statusCode: null}, {
+        const [taken, rows] = await model.update({statusCode: null}, {
             where: {id: existing.id, statusCode: null, updatedAt: {[Op.lt]: new Date(Date.now() - LEASE_MS)}},
+            returning: true,
         });
-        return taken === 1 ? {rowId: existing.id} : {row: existing, state};
+        return taken === 1 ? {lease: {rowId: existing.id, leasedAt: rows[0].updatedAt}} : {row: existing, state};
     }
-    const rowId = await reserveKeyInTransaction(server, req, undefined);
-    if (rowId !== null) {
-        return {rowId};
+    const created = await createKeyRow(server, req, undefined);
+    if (created !== null) {
+        return {lease: {rowId: created.id, leasedAt: created.updatedAt}};
     }
     const row = await findKey(server, req);
     return {row, state: rowState(row, req)};
 }
 
 /**
- * End a lease: store a successful answer, or remove the key after a failure so a retry runs.
+ * End a lease: store a successful answer, or remove the key after a failure so a retry runs. Only
+ * while the lease is still this request's: after a takeover the row belongs to the retry, and this
+ * request leaves it alone instead of erasing or overwriting the retry's answer.
  *
  * @param {Server} server main server instance
- * @param {number} rowId the api_idempotency_key row id
+ * @param {Object} lease {rowId, leasedAt} from reserveKeyWithLease
  * @param {number|null} statusCode a 2xx code, or null after a failure
  * @param {Object} [body] the answer's body
  * @returns {Promise<void>}
  */
-async function finishLease(server, rowId, statusCode, body) {
+async function finishLease(server, lease, statusCode, body) {
     const model = server.db.models['api_idempotency_key'];
+    const where = {id: lease.rowId, statusCode: null, updatedAt: lease.leasedAt};
     if (statusCode === null) {
-        await model.destroy({where: {id: rowId}});
+        await model.destroy({where});
         return;
     }
-    const [updated] = await model.update({statusCode, responseBody: body}, {where: {id: rowId}});
+    const [updated] = await model.update({statusCode, responseBody: body}, {where});
     if (updated !== 1) {
-        // Leave nothing to replay; the lease runs out and a retry repeats the (safe) bulk action.
-        server.logger.error('Idempotency key row ' + rowId + ' disappeared before the answer was stored');
+        // Leave the row to whoever holds it now; with no holder, the lease runs out and a retry
+        // repeats the (safe) bulk action.
+        server.logger.error('Idempotency key row ' + lease.rowId + ' was taken over or removed before the answer was stored');
     }
 }
 

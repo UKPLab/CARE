@@ -11,20 +11,32 @@ const {Op} = require('sequelize');
 const {assessmentResultKeys} = require('../sockets/publish_assessment');
 const {pickScoresFromGradeRows} = require('assessment-score');
 const {positiveInt} = require('../../utils/helper/positiveInt.js');
-const {findActive} = require('../utils/restHelpers');
+const {canOf, findActive} = require('../utils/restHelpers');
+
+// With an admin owner, the token must also hold this right to read every user's scores, so a narrowed
+// admin key stays narrow (like the statistics routes: right plus admin owner).
+const SCORES_SEE_ALL = 'frontend.dashboard.studies.fullAccess';
 
 /**
  * Assessment scores of one study. The caller passes the sessions they may see; this only adds the scores.
- * Mirrors PublishAssessmentSocket.sendAssessmentData (publishAssessmentData). Differs: one study per call, sessions passed in.
+ * Score rows go through the same read rule as the dashboard's document_data ACL
+ * (Socket.getReadFilter): an admin reads every row, everyone else (teachers and mentors too) only
+ * the rows they saved. This applies to the session rows and to the document rows used as fallback,
+ * so a session of another user comes back with empty scores unless the caller's own document-level
+ * row is the fallback, as on the Publish Assessment page.
+ * Mirrors PublishAssessmentSocket.sendAssessmentData (publishAssessmentData) and resolveSessionScores.
+ * Differs: one study per call, sessions passed in; an admin's token must also hold studies.fullAccess.
  *
  * @param {Object} data
+ * @param {number} data.userId the token owner's user id
+ * @param {boolean} data.ownerIsAdmin whether the token owner has the admin role (req.apiAccess.roleNames)
  * @param {Object} data.study the study row
  * @param {Array<Object>} data.sessions sessions of that study the caller may see
  * @param {number} data.configurationId the assessment configuration the scores belong to
- * @param {Object} options the REST options (models)
+ * @param {Object} options the REST options (models, can)
  * @returns {Promise<Object>} {studyStepId, documentId, sessions}, each session with its scores
  */
-async function studyAssessmentScores({study, sessions, configurationId}, options) {
+async function studyAssessmentScores({userId, ownerIsAdmin, study, sessions, configurationId}, options) {
     const models = options.models;
     const studySteps = await models["study_step"].getAllByKey("studyId", study.id) || [];
     const pairs = studySteps.map((step) => ({workflowId: study.workflowId, stepNumber: step.stepNumber}));
@@ -42,7 +54,12 @@ async function studyAssessmentScores({study, sessions, configurationId}, options
     }
 
     const keys = assessmentResultKeys(step);
-    const readRows = (where) => findActive(models["document_data"], {...where, key: {[Op.in]: keys}}, {
+    const ownRowsOnly = !(ownerIsAdmin === true && await canOf(options)(SCORES_SEE_ALL));
+    const readRows = (where) => findActive(models["document_data"], {
+        ...where,
+        key: {[Op.in]: keys},
+        ...(ownRowsOnly ? {userId} : {}),
+    }, {
         attributes: ["id", "documentId", "studySessionId", "studyStepId", "key", "value"],
         order: [["id", "ASC"]],
     });

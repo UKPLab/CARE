@@ -233,6 +233,44 @@ describe('REST studies', () => {
             await server.db.models['study'].deleteById(study.id);
         });
 
+        test('limits below 0 and ids below 1 are 400, a limit of 0 (no limit) is kept', async () => {
+            const study = await createStudy('REST limit bounds');
+            try {
+                const cases = [
+                    {timeLimit: -1},
+                    {limitSessions: -1},
+                    {limitSessionsPerUser: -1},
+                    {limitSessionsPerUser: '-2'},
+                    {workflowId: 0},
+                    {workflowId: -1},
+                    {tagSetId: 0},
+                    {tagSetId: -1},
+                ];
+                for (const body of cases) {
+                    const res = await request(server.http)
+                        .patch('/rest/v1/studies/' + study.id)
+                        .set(auth())
+                        .send(body);
+                    expect({body, status: res.statusCode, message: res.body.message})
+                        .toEqual({body, status: 400, message: 'errors.rest.invalidStudyField'});
+                }
+                const name = 'REST negative limit ' + Date.now();
+                const created = await bearerPost({templateId: template.id, name, limitSessions: -1});
+                expect(created.statusCode).toBe(400);
+                expect(created.body.message).toBe('errors.rest.invalidStudyField');
+                expect(await server.db.models['study'].count({where: {name}})).toBe(0);
+
+                const zero = await request(server.http)
+                    .patch('/rest/v1/studies/' + study.id)
+                    .set(auth())
+                    .send({timeLimit: 0, limitSessions: 0, limitSessionsPerUser: 0});
+                expect(zero.statusCode).toBe(200);
+                expect(zero.body.study).toMatchObject({timeLimit: 0, limitSessions: 0, limitSessionsPerUser: 0});
+            } finally {
+                await server.db.models['study'].deleteById(study.id);
+            }
+        });
+
         test('PATCH a closed study is 400', async () => {
             const study = await createStudy('REST closed patch');
             await request(server.http)
@@ -361,6 +399,43 @@ describe('REST studies', () => {
             expect(res.body.studies[0].id).toBe(study.id);
             await server.db.models['study'].deleteById(study.id);
         });
+        test('a bulk route with one id answers like a bulk with many: 200 with the failed list', async () => {
+            const missing = 99999999;
+            const counts = {close: 'closedCount', open: 'openedCount', delete: 'deletedCount'};
+            for (const [action, count] of Object.entries(counts)) {
+                const res = await request(server.http)
+                    .post('/rest/v1/studies/' + action)
+                    .set(auth())
+                    .send({ids: [missing]});
+                expect({action, status: res.statusCode, count: res.body[count]}).toEqual({action, status: 200, count: 0});
+                expect(res.body.failed).toEqual([{id: missing, message: 'errors.rest.studyNotFound', error: expect.any(String)}]);
+                if (action !== 'delete') {
+                    expect(res.body.studies).toEqual([]);
+                }
+            }
+
+            const study = await createStudy('REST bulk one already closed');
+            try {
+                await request(server.http).post('/rest/v1/studies/' + study.id + '/close').set(auth()).send({});
+                const again = await request(server.http)
+                    .post('/rest/v1/studies/close')
+                    .set(auth())
+                    .send({ids: [study.id]});
+                expect(again.statusCode).toBe(200);
+                expect(again.body.closedCount).toBe(0);
+                expect(again.body.failed).toEqual([{id: study.id, message: 'errors.rest.studyAlreadyClosed', error: expect.any(String)}]);
+
+                // The item routes still answer the error itself.
+                const item = await request(server.http).post('/rest/v1/studies/' + study.id + '/close').set(auth()).send({});
+                expect(item.statusCode).toBe(400);
+                expect(item.body.message).toBe('errors.rest.studyAlreadyClosed');
+                const itemMissing = await request(server.http).post('/rest/v1/studies/' + missing + '/close').set(auth()).send({});
+                expect(itemMissing.statusCode).toBe(404);
+                expect(itemMissing.body.message).toBe('errors.rest.studyNotFound');
+            } finally {
+                await server.db.models['study'].deleteById(study.id);
+            }
+        });
     });
 
     describe('template, export, import', () => {
@@ -376,6 +451,43 @@ describe('REST studies', () => {
             expect(saved.body.study.name).toBe(study.name);
             await server.db.models['study'].deleteById(saved.body.study.id);
             await server.db.models['study'].deleteById(study.id);
+        });
+
+        test('a template saved from a closed study version is open and has no parent study', async () => {
+            const parent = await createStudy('REST template parent');
+            const study = await createStudy('REST template from closed');
+            const models = server.db.models;
+            let templateId;
+            try {
+                // As versioning leaves an old version: closed, with a parent study.
+                await models['study'].update({parentStudyId: parent.id}, {where: {id: study.id}, hooks: false});
+                const closed = await request(server.http).post('/rest/v1/studies/' + study.id + '/close').set(auth()).send({});
+                expect(closed.statusCode).toBe(200);
+
+                const saved = await request(server.http)
+                    .post('/rest/v1/studies/' + study.id + '/template')
+                    .set(auth())
+                    .send({});
+                expect(saved.statusCode).toBe(201);
+                templateId = saved.body.study.id;
+                expect(saved.body.study.template).toBe(true);
+                expect(saved.body.study.closed).toBeNull();
+                expect(saved.body.study.parentStudyId).toBeNull();
+                const row = await models['study'].findOne({where: {id: templateId}, raw: true});
+                expect(row).toMatchObject({closed: null, userIdClosed: null, parentStudyId: null});
+
+                // The study itself is unchanged.
+                const source = await models['study'].findOne({where: {id: study.id}, raw: true});
+                expect(source.closed).not.toBeNull();
+                expect(source.userIdClosed).toBe(ownerId);
+                expect(source.parentStudyId).toBe(parent.id);
+            } finally {
+                if (templateId) {
+                    await models['study'].deleteById(templateId);
+                }
+                await models['study'].deleteById(study.id);
+                await models['study'].deleteById(parent.id);
+            }
         });
 
         test('GET export json and yaml, then POST import creates a template', async () => {
@@ -514,6 +626,54 @@ describe('REST studies', () => {
             }
         });
 
+        test('export carries only allow-listed study fields, and the file imports back to the same settings', async () => {
+            const models = server.db.models;
+            const study = await createStudy('REST export allow-list', {
+                timeLimit: 30, limitSessions: 5, limitSessionsPerUser: 2, collab: false, resumable: true,
+                multipleSubmit: true, anonymize: true, enableEmailNotifications: false,
+                start: '2030-01-01T00:00:00.000Z', end: '2030-02-01T00:00:00.000Z', aiCostLimitTotal: 3,
+            });
+            let importedId;
+            try {
+                // Columns an export must not carry, set on the row so a leak would show.
+                await models['study'].update({userIdClosed: ownerId, closed: new Date()}, {where: {id: study.id}, hooks: false});
+                const exported = await request(server.http).get('/rest/v1/studies/' + study.id + '/export?format=json').set(auth());
+                expect(exported.statusCode).toBe(200);
+                const record = exported.body[0];
+                expect(Object.keys(record).sort()).toEqual([
+                    'aiCostLimitPerSession', 'aiCostLimitPerUser', 'aiCostLimitTotal', 'anonymize', 'collab',
+                    'description', 'enableEmailNotifications', 'end', 'limitSessions', 'limitSessionsPerUser',
+                    'multipleSubmit', 'name', 'resumable', 'start', 'study_step', 'tagSetId', 'template', 'timeLimit',
+                    'workflowId',
+                ]);
+                for (const key of ['id', 'hash', 'userId', 'createdByUserId', 'userIdClosed', 'projectId', 'closed',
+                    'parentStudyId', 'deleted', 'deletedAt', 'createdAt', 'updatedAt']) {
+                    expect(record).not.toHaveProperty(key);
+                }
+
+                const imported = await request(server.http).post('/rest/v1/studies/import').set(auth()).send(exported.body);
+                expect(imported.statusCode).toBe(201);
+                const copy = imported.body.studies[0];
+                importedId = copy.id;
+                expect(copy).toMatchObject({
+                    name: 'REST export allow-list', workflowId: study.workflowId, template: true, userId: ownerId,
+                    timeLimit: 30, limitSessions: 5, limitSessionsPerUser: 2, collab: false, resumable: true,
+                    multipleSubmit: true, anonymize: true, enableEmailNotifications: false,
+                    start: '2030-01-01T00:00:00.000Z', end: '2030-02-01T00:00:00.000Z', aiCostLimitTotal: 3,
+                    closed: null, parentStudyId: null,
+                });
+                expect(copy.description).toEqual(study.description);
+                const stepsOf = async (studyId) => (await models['study_step'].findAll({where: {studyId, deleted: false}, raw: true}))
+                    .map((row) => [row.workflowStepId, row.documentId]).sort();
+                expect(await stepsOf(importedId)).toEqual(await stepsOf(study.id));
+            } finally {
+                if (importedId) {
+                    await models['study'].deleteById(importedId);
+                }
+                await models['study'].deleteById(study.id);
+            }
+        });
+
         test('POST import rejects a badly typed study field', async () => {
             const res = await request(server.http)
                 .post('/rest/v1/studies/import')
@@ -550,7 +710,7 @@ describe('REST studies', () => {
                 .set('Cookie', cookie)
                 .send({
                     name: 'studies denied',
-                    rights: ['frontend.dashboard.api_tokens.view'],
+                    rights: ['frontend.dashboard.submissions.view'],
                 });
             expect(scoped.statusCode).toBe(201);
             try {
@@ -566,7 +726,7 @@ describe('REST studies', () => {
             }
         });
 
-        test('view-only token can list but cannot create', async () => {
+        test('a token with only studies.view lists, creates its own study, and cannot use the bulk routes', async () => {
             const scoped = await request(server.http)
                 .post('/auth/api-tokens')
                 .set('Cookie', cookie)
@@ -580,12 +740,22 @@ describe('REST studies', () => {
                     .get('/rest/v1/studies')
                     .set('Authorization', 'Bearer ' + scoped.body.secret);
                 expect(listed.statusCode).toBe(200);
-                const denied = await request(server.http)
+                // As in the dashboard, creating and changing own studies needs only the Studies page.
+                const created = await request(server.http)
                     .post('/rest/v1/studies')
                     .set('Authorization', 'Bearer ' + scoped.body.secret)
-                    .send({templateId: template.id, name: 'should fail'});
-                expect(denied.statusCode).toBe(403);
-                expect(denied.body.message).toBe('errors.rest.missingTokenRight');
+                    .send({templateId: template.id, name: 'own study, view key'});
+                expect(created.statusCode).toBe(201);
+                const removed = await request(server.http)
+                    .delete('/rest/v1/studies/' + created.body.study.id)
+                    .set('Authorization', 'Bearer ' + scoped.body.secret);
+                expect(removed.statusCode).toBe(200);
+                const bulk = await request(server.http)
+                    .post('/rest/v1/studies/close')
+                    .set('Authorization', 'Bearer ' + scoped.body.secret)
+                    .send({ids: [created.body.study.id]});
+                expect(bulk.statusCode).toBe(403);
+                expect(bulk.body.message).toBe('errors.rest.missingTokenRight');
             } finally {
                 await request(server.http)
                     .delete('/auth/api-tokens/' + scoped.body.token.id)
@@ -684,13 +854,13 @@ describe('REST studies', () => {
             }
         });
 
-        test('non-admin cannot create', async () => {
+        test('non-admin cannot create from another user\'s private template', async () => {
             const res = await request(server.http)
                 .post('/rest/v1/studies')
                 .set(researcherAuth())
                 .send({templateId: template.id, name: 'researcher create'});
             expect(res.statusCode).toBe(403);
-            expect(res.body.message).toBe('errors.rest.missingTokenRight');
+            expect(res.body.message).toBe('errors.rest.studyNoAccess');
         });
     });
 
@@ -710,7 +880,7 @@ describe('REST studies', () => {
             const created = await request(server.http)
                 .post('/auth/api-tokens')
                 .set('Cookie', cookie)
-                .send({name: 'admin narrow studies', rights: [STUDIES_VIEW, 'frontend.dashboard.studies.canManageStudies']});
+                .send({name: 'admin narrow studies', rights: [STUDIES_VIEW]});
             expect(created.statusCode).toBe(201);
             narrow = created.body;
         });
@@ -721,7 +891,7 @@ describe('REST studies', () => {
             await server.db.models['user'].deleteById(other.id);
         });
 
-        test('without studies.fullAccess on the token another user study is hidden and cannot be changed', async () => {
+        test('without studies.fullAccess and canManageStudies on the token another user study is hidden and cannot be changed', async () => {
             const bearer = {'Authorization': 'Bearer ' + narrow.secret};
             const listed = await request(server.http).get('/rest/v1/studies').set(bearer);
             expect(listed.statusCode).toBe(200);
@@ -946,25 +1116,34 @@ describe('REST studies', () => {
     describe('second review: who may change a study', () => {
         let other;
         let narrow;
+        let manager;
 
         beforeAll(async () => {
             other = (await addResearcherUser(server.db.models)).user;
-            // No studies.fullAccess: only the creator rule decides.
+            // No studies.fullAccess or canManageStudies: only the creator rule decides.
             const created = await request(server.http)
                 .post('/auth/api-tokens')
                 .set('Cookie', cookie)
-                .send({name: 'creator rule studies', rights: [STUDIES_VIEW, 'frontend.dashboard.studies.canManageStudies']});
+                .send({name: 'creator rule studies', rights: [STUDIES_VIEW]});
             expect(created.statusCode).toBe(201);
             narrow = created.body;
+            // canManageStudies: the bulk routes, and other users' studies (admins by default).
+            const managing = await request(server.http)
+                .post('/auth/api-tokens')
+                .set('Cookie', cookie)
+                .send({name: 'manage studies', rights: [STUDIES_VIEW, 'frontend.dashboard.studies.canManageStudies']});
+            expect(managing.statusCode).toBe(201);
+            manager = managing.body;
         });
 
         afterAll(async () => {
             await request(server.http).delete('/auth/api-tokens/' + narrow.token.id).set('Cookie', cookie);
+            await request(server.http).delete('/auth/api-tokens/' + manager.token.id).set('Cookie', cookie);
             await server.db.models['user'].deleteById(other.id);
         });
 
-        function narrowCall(method, path, body) {
-            const req = request(server.http)[method](path).set('Authorization', 'Bearer ' + narrow.secret);
+        function narrowCall(method, path, body, token = narrow) {
+            const req = request(server.http)[method](path).set('Authorization', 'Bearer ' + token.secret);
             return body === undefined ? req : req.send(body);
         }
 
@@ -994,35 +1173,38 @@ describe('REST studies', () => {
             }
         });
 
-        test('bulk close, open, and delete list each study that failed, with its error', async () => {
+        test('bulk close, open, and delete need canManageStudies and list each study that failed, with its error', async () => {
             const mine = await addStudy('REST bulk mine', ownerId, null);
             const theirs = await addStudy('REST bulk theirs', other.id, null);
             const ids = [mine.id, theirs.id, 99999999];
             const expectFailed = (failed) => {
                 expect(failed).toEqual([
-                    {id: theirs.id, message: 'errors.rest.studyNoAccess', error: expect.any(String)},
                     {id: 99999999, message: 'errors.rest.studyNotFound', error: expect.any(String)},
                 ]);
             };
             try {
-                const closed = await narrowCall('post', '/rest/v1/studies/close', {ids});
+                const refused = await narrowCall('post', '/rest/v1/studies/close', {ids});
+                expect(refused.statusCode).toBe(403);
+                expect(refused.body.message).toBe('errors.rest.missingTokenRight');
+
+                // canManageStudies reaches other users' studies too, like an admin in the dashboard.
+                const closed = await narrowCall('post', '/rest/v1/studies/close', {ids}, manager);
                 expect(closed.statusCode).toBe(200);
-                expect(closed.body.closedCount).toBe(1);
-                expect(closed.body.studies.map((study) => study.id)).toEqual([mine.id]);
+                expect(closed.body.closedCount).toBe(2);
+                expect(closed.body.studies.map((study) => study.id)).toEqual([mine.id, theirs.id]);
                 expectFailed(closed.body.failed);
 
-                const opened = await narrowCall('post', '/rest/v1/studies/open', {ids});
-                expect(opened.body.openedCount).toBe(1);
+                const opened = await narrowCall('post', '/rest/v1/studies/open', {ids}, manager);
+                expect(opened.body.openedCount).toBe(2);
                 expectFailed(opened.body.failed);
 
-                const deleted = await narrowCall('post', '/rest/v1/studies/delete', {ids});
-                expect(deleted.body.deletedCount).toBe(1);
+                const deleted = await narrowCall('post', '/rest/v1/studies/delete', {ids}, manager);
+                expect(deleted.body.deletedCount).toBe(2);
                 expectFailed(deleted.body.failed);
-                expect((await server.db.models['study'].getById(theirs.id)).deleted).toBe(false);
 
                 // Nothing failed: the list is there, and empty.
                 const fine = await addStudy('REST bulk fine', ownerId, null);
-                const allGood = await narrowCall('post', '/rest/v1/studies/close', {ids: [fine.id]});
+                const allGood = await narrowCall('post', '/rest/v1/studies/close', {ids: [fine.id]}, manager);
                 expect(allGood.body.failed).toEqual([]);
                 await server.db.models['study'].deleteById(fine.id);
             } finally {
@@ -1133,6 +1315,185 @@ describe('REST studies', () => {
         });
     });
 
+    describe('third review: what a study points at', () => {
+        let stepped;
+        let step;
+        let other;
+        const configs = {};
+
+        beforeAll(async () => {
+            const models = server.db.models;
+            other = (await addResearcherUser(models)).user;
+            stepped = await models['workflow'].add({name: 'REST stepped workflow', description: 'one step', userId: ownerId});
+            step = await models['workflow_step'].add({
+                name: 'only step', workflowId: stepped.id, stepType: 1, workflowStepPrevious: null,
+                allowBackward: false, configuration: {},
+            });
+            const add = (name, type, userId, hideInFrontend) =>
+                models['configuration'].add({name, type, userId, hideInFrontend, content: {}});
+            configs.hiddenPlan = await add('REST hidden plan', 2, other.id, true);
+            configs.ownHiddenPlan = await add('REST own hidden plan', 2, ownerId, true);
+            configs.visibleAssessment = await add('REST visible assessment', 0, other.id, false);
+        });
+
+        afterAll(async () => {
+            const models = server.db.models;
+            for (const config of Object.values(configs)) {
+                await models['configuration'].deleteById(config.id);
+            }
+            await models['workflow_step'].deleteById(step.id);
+            await models['workflow'].deleteById(stepped.id);
+            await models['user'].deleteById(other.id);
+        });
+
+        const patch = (id, body) => request(server.http).patch('/rest/v1/studies/' + id).set(auth()).send(body);
+        const importOne = (item) => request(server.http).post('/rest/v1/studies/import').set(auth()).send([item]);
+        const withSettings = (settings) => [{id: step.id, documentId: null, configuration: {settings}}];
+
+        test('a workflow that does not exist is 400 on create, import, and PATCH, not a server error', async () => {
+            const created = await bearerPost({templateId: template.id, name: 'REST missing workflow', workflowId: 99999999});
+            expect(created.statusCode).toBe(400);
+            expect(created.body.message).toBe('errors.rest.workflowNotFound');
+            const imported = await importOne({name: 'REST missing workflow', workflowId: 99999999});
+            expect(imported.statusCode).toBe(400);
+            expect(imported.body.message).toBe('errors.rest.workflowNotFound');
+            const study = await createStudy('REST patch workflow');
+            try {
+                const patched = await patch(study.id, {workflowId: 99999999});
+                expect(patched.statusCode).toBe(400);
+                expect(patched.body.message).toBe('errors.rest.workflowNotFound');
+            } finally {
+                await server.db.models['study'].deleteById(study.id);
+            }
+        });
+
+        test('templateId 0 or -1 is 400 invalidTemplateId, like the document routes', async () => {
+            for (const templateId of [0, -1, '0']) {
+                const res = await bearerPost({templateId, name: 'REST zero template'});
+                expect({templateId, status: res.statusCode, message: res.body.message})
+                    .toEqual({templateId, status: 400, message: 'errors.rest.invalidTemplateId'});
+            }
+        });
+
+        test('step ids and document ids may be strings of digits; 0 and other forms are refused', async () => {
+            const own = await importOne({
+                name: 'REST string step ids', workflowId: String(stepped.id),
+                stepDocuments: [{id: String(step.id), documentId: null, configuration: {}}],
+            });
+            expect(own.statusCode).toBe(201);
+            const studyId = own.body.studies[0].id;
+            try {
+                const rows = await server.db.models['study_step'].getAllByKey('studyId', studyId);
+                expect(rows.map((row) => row.workflowStepId)).toEqual([step.id]);
+                // A string document id is read and looked up, not refused for its type.
+                const missing = await importOne({
+                    name: 'REST string document id', workflowId: stepped.id,
+                    stepDocuments: [{id: String(step.id), documentId: '99999999'}],
+                });
+                expect(missing.statusCode).toBe(400);
+                expect(missing.body.message).toBe('errors.rest.stepDocumentNotFound');
+                for (const bad of [0, '0', -1, '-1', '', '1.0', 1.5, true, '2147483648']) {
+                    for (const entry of [{id: bad}, {id: step.id, documentId: bad}]) {
+                        const res = await importOne({name: 'REST bad step ids', workflowId: stepped.id, stepDocuments: [entry]});
+                        expect({entry, status: res.statusCode, message: res.body.message})
+                            .toEqual({entry, status: 400, message: 'errors.rest.invalidStudyField'});
+                    }
+                }
+                // AI cost limits are amounts, not ids: they stay JSON numbers.
+                const limit = await patch(studyId, {aiCostLimitTotal: '5'});
+                expect(limit.statusCode).toBe(400);
+                expect(limit.body.message).toBe('errors.rest.invalidStudyField');
+                const bulk = await request(server.http).post('/rest/v1/studies/close').set(auth()).send({ids: [String(studyId), '0']});
+                expect(bulk.statusCode).toBe(400);
+                expect(bulk.body.message).toBe('errors.rest.invalidStudyIds');
+            } finally {
+                await server.db.models['study'].deleteById(studyId);
+            }
+        });
+
+        test('a step of another workflow is refused instead of silently dropped', async () => {
+            const res = await importOne({
+                name: 'REST foreign step', workflowId: workflow.id,
+                stepDocuments: [{id: step.id, documentId: null, configuration: {}}],
+            });
+            expect(res.statusCode).toBe(400);
+            expect(res.body.message).toBe('errors.rest.stepNotInWorkflow');
+            const own = await importOne({
+                name: 'REST own step', workflowId: stepped.id,
+                stepDocuments: [{id: step.id, documentId: null, configuration: {}}],
+            });
+            expect(own.statusCode).toBe(201);
+            await server.db.models['study'].deleteById(own.body.studies[0].id);
+        });
+
+        test('a step may not name a hidden configuration of another user, or one that does not exist', async () => {
+            const cases = [
+                [{dialoguePlanConfigurationId: configs.hiddenPlan.id}, 403, 'errors.rest.stepConfigurationNoAccess'],
+                [{dialoguePlanConfigurationId: String(configs.hiddenPlan.id)}, 403, 'errors.rest.stepConfigurationNoAccess'],
+                [{dialoguePlanConfigurationId: 99999999}, 400, 'errors.rest.stepConfigurationNotFound'],
+                [{configurationId: 'abc'}, 400, 'errors.rest.stepConfigurationNotFound'],
+                [{dialoguePlanConfigurationId: configs.visibleAssessment.id}, 400, 'errors.rest.stepConfigurationWrongType'],
+            ];
+            for (const [settings, status, message] of cases) {
+                const res = await importOne({name: 'REST config ref', workflowId: stepped.id, stepDocuments: withSettings(settings)});
+                expect({settings, status: res.statusCode, message: res.body.message}).toEqual({settings, status, message});
+            }
+            // The owner of the hidden plan can still delete it: nothing points at it.
+            const usable = await server.db.models['configuration'].getById(configs.hiddenPlan.id);
+            expect(usable.deleted).toBeFalsy();
+
+            for (const settings of [
+                {dialoguePlanConfigurationId: configs.ownHiddenPlan.id},
+                {configurationId: configs.visibleAssessment.id},
+            ]) {
+                const res = await importOne({name: 'REST config ok', workflowId: stepped.id, stepDocuments: withSettings(settings)});
+                expect({settings, status: res.statusCode}).toEqual({settings, status: 201});
+                await server.db.models['study'].deleteById(res.body.studies[0].id);
+            }
+        });
+
+        test('a name over 255 characters is 400, not a server error', async () => {
+            const study = await createStudy('REST long name');
+            try {
+                const long = await patch(study.id, {name: 'x'.repeat(256)});
+                expect(long.statusCode).toBe(400);
+                expect(long.body.message).toBe('errors.rest.valueTooLong');
+                expect((await patch(study.id, {name: 'y'.repeat(255)})).statusCode).toBe(200);
+            } finally {
+                await server.db.models['study'].deleteById(study.id);
+            }
+        });
+
+        test('export carries the AI cost limits, so an import keeps them', async () => {
+            const study = await createStudy('REST export limits', {aiCostLimitTotal: 2.5, aiCostLimitPerUser: 1});
+            try {
+                const exported = await request(server.http).get('/rest/v1/studies/' + study.id + '/export?format=json').set(auth());
+                expect(exported.body[0]).toMatchObject({aiCostLimitTotal: 2.5, aiCostLimitPerUser: 1, aiCostLimitPerSession: null});
+                const imported = await request(server.http).post('/rest/v1/studies/import').set(auth()).send(exported.body);
+                expect(imported.statusCode).toBe(201);
+                expect(imported.body.studies[0]).toMatchObject({aiCostLimitTotal: 2.5, aiCostLimitPerUser: 1});
+                await server.db.models['study'].deleteById(imported.body.studies[0].id);
+            } finally {
+                await server.db.models['study'].deleteById(study.id);
+            }
+        });
+
+        test('a study whose AI budget belongs to another user can be deleted by whoever may delete the study', async () => {
+            const models = server.db.models;
+            // Like a review study: created by the admin, owned by the student, the budget is the student's.
+            const review = await models['study'].add({
+                name: 'REST review with budget', workflowId: workflow.id, userId: other.id, createdByUserId: ownerId,
+                template: false, enableEmailNotifications: false,
+            }, {context: {stepDocuments: []}});
+            const budget = await models['ai_budget'].create({
+                studyId: review.id, userId: other.id, limitType: models['ai_budget'].limitTypes.TOTAL, costLimit: 10, deleted: false,
+            });
+            const removed = await request(server.http).delete('/rest/v1/studies/' + review.id).set(auth());
+            expect(removed.statusCode).toBe(200);
+            expect((await models['ai_budget'].findByPk(budget.id)).deleted).toBe(true);
+        });
+    });
+
     describe('number checks', () => {
         const TOO_BIG = 99999999999;
 
@@ -1148,7 +1509,7 @@ describe('REST studies', () => {
             const study = await createStudy('REST number fields');
             const patch = (body) => request(server.http).patch('/rest/v1/studies/' + study.id).set(auth()).send(body);
             try {
-                for (const limitSessions of [true, '', TOO_BIG]) {
+                for (const limitSessions of [true, '', TOO_BIG, ' 3', '3 ']) {
                     const res = await patch({limitSessions});
                     expect(res.statusCode).toBe(400);
                     expect(res.body.message).toBe('errors.rest.invalidStudyField');

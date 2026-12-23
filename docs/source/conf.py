@@ -29,6 +29,7 @@ extensions = [
     'sphinx.ext.extlinks', # Support for external links.
     'sphinx.ext.autosectionlabel', # Support for autolabeling sections.,
     'sphinx_js', # Parse and document js scripts using JSDoc. 
+    'sphinxcontrib.openapi', # Render the REST API description (_static/openapi.json).
 ]
 autosummary_generate = True  # Turn on sphinx.rpcs.autosummary
 js_source_path = ['../../backend/webserver/sockets']

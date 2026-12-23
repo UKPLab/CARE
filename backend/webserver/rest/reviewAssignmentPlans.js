@@ -124,9 +124,11 @@ async function loadRoleGroups(models, roles, reviewerIds, transaction, can) {
 }
 
 /**
- * Every user of each role reviews `needed` items. Nobody reviews their own item, and items are
- * filled evenly. Same rules as assignmentCreateBulk in role mode.
+ * Every user of each role reviews `needed` items. Nobody reviews their own item, nobody gets the
+ * same item twice (also not when they are in two selected roles: they then review `needed` items
+ * for each role, all different), and items are filled evenly.
  * Mirrors the role mode of AssignmentSocket.createAssignmentBulk. Rewritten: same rules, different code.
+ * Differs: the dashboard can give a user in two roles the same item twice.
  *
  * @param {Array<Object>} items the items to review
  * @param {Array<Object>} groups the role groups from loadRoleGroups
@@ -137,6 +139,9 @@ function planByRole(items, groups) {
     const itemById = Object.fromEntries(items.map((item) => [item.id, item]));
     const counter = Object.fromEntries(items.map((item) => [item.id, 0]));
     const reviewersByItem = {};
+    // Items each user got from the role groups planned before, so a later group skips them.
+    const earlier = {};
+    const hadBefore = (item, user) => (earlier[user.id] || []).includes(item.id);
 
     for (const {roleName, needed, users} of groups) {
         const queue = _.shuffle(users);
@@ -147,7 +152,7 @@ function planByRole(items, groups) {
             throw new TranslatableError('errors.assignment.notEnoughDocumentsForRole', {roleName});
         }
         for (const user of queue) {
-            if (items.filter((item) => item.userId !== user.id).length < needed) {
+            if (items.filter((item) => item.userId !== user.id && !hadBefore(item, user)).length < needed) {
                 // The reviewer is named by id, not by name: REST answers carry no personal names.
                 throw new TranslatableError('errors.assignment.notEnoughDocumentsForReviewer', {
                     reviewerName: `user ${user.id}`,
@@ -156,7 +161,8 @@ function planByRole(items, groups) {
         }
 
         const assigned = {};
-        const fits = (item, user) => item.userId !== user.id && !assigned[user.id].includes(item.id);
+        const fits = (item, user) => item.userId !== user.id
+            && !assigned[user.id].includes(item.id) && !hadBefore(item, user);
         for (const user of queue) {
             assigned[user.id] = [];
             while (assigned[user.id].length < needed) {
@@ -190,18 +196,27 @@ function planByRole(items, groups) {
                     swapped = true;
                     break;
                 }
-                if (!swapped) {
+                if (swapped) {
+                    continue;
+                }
+                // No swap either, e.g. after an earlier role group the only least-reviewed item is
+                // the user's own or one they already have. Take the least-reviewed item that fits.
+                const fallback = _.minBy(items.filter((item) => fits(item, user)), (item) => counter[item.id]);
+                if (!fallback) {
                     throw new TranslatableError('errors.assignment.unableToAssignEnoughDocuments', {
                         reviewerName: `user ${user.id}`,
                         roleName,
                     });
                 }
+                assigned[user.id].push(fallback.id);
+                counter[fallback.id]++;
             }
         }
         for (const [reviewerId, itemIds] of Object.entries(assigned)) {
             for (const itemId of itemIds) {
                 (reviewersByItem[itemId] ||= []).push(Number(reviewerId));
             }
+            (earlier[reviewerId] ||= []).push(...itemIds);
         }
     }
     return Object.entries(reviewersByItem).map(([itemId, reviewerIds]) => ({item: itemById[itemId], reviewerIds}));

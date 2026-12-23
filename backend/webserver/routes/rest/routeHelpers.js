@@ -9,7 +9,7 @@
 const fileUpload = require('express-fileupload');
 const {startRestTransaction} = require('../../utils/restBroadcast');
 const {tokenCan} = require('../../middleware/bearerAuth');
-const {sendKnownError, errorKey, isDbInteger, readInteger} = require('../../utils/restHelpers');
+const {sendKnownError, errorKey, readId, readInteger, containsNulCharacter, isText} = require('../../utils/restHelpers');
 const {
     answerFromKey, answerFromRow, reserveKeyInTransaction, storeAnswerInTransaction, reserveKeyWithLease, finishLease,
 } = require('../../middleware/restIdempotency');
@@ -25,7 +25,8 @@ const MAX_UPLOAD_FIELD_BYTES = 100 * 1024;
  * anything is read; a multipart request without Content-Length (chunked) is refused too, because
  * its size cannot be checked first. Busboy then caps each file, the number of files, and the number
  * and size of form fields. File names are read as UTF-8, so names like "Übersicht.pdf" are stored
- * as sent.
+ * as sent. A form field or file name with a NUL character is answered 400, as for JSON bodies
+ * (bearerAuth checks those right after the route's right; form fields exist only from here on).
  *
  * @param {number} maxFiles how many files one request may carry
  * @returns {Array<Function>} middleware to put in the route definition
@@ -52,6 +53,13 @@ function uploadFiles(maxFiles) {
             limitHandler: (req, res) => tooLarge(res),
             defParamCharset: 'utf8',
         }),
+        (req, res, next) => {
+            const fileNames = Object.values(req.files || {}).flat().map((file) => file.name);
+            if (containsNulCharacter([req.body, fileNames])) {
+                return res.status(400).json({message: 'errors.rest.invalidCharacter'});
+            }
+            return next();
+        },
     ];
 }
 
@@ -76,18 +84,17 @@ function restOptions(server, req, transaction, extra = {}) {
     };
 }
 
-/**
- * A path id: "12" is an id; anything else, or a number too large for an id column, is not.
- *
- * @param {*} raw the path parameter
- * @returns {number|null} the id, or null when it is not one
- */
-function readId(raw) {
-    return /^\d+$/.test(String(raw)) ? readInteger(String(raw)) : null;
-}
+// Database errors a request value causes, answered 400 instead of 500: a text longer than its
+// column (names are at most 255 characters), and a NUL or other character PostgreSQL cannot store.
+const BAD_VALUE_CODES = {
+    '22001': 'errors.rest.valueTooLong',
+    '22021': 'errors.rest.invalidCharacter',
+    '22P05': 'errors.rest.invalidCharacter',
+};
 
 /**
- * Answer an error the way every REST route does: a known key with its status, otherwise 500.
+ * Answer an error the way every REST route does: a known key with its status, a value the database
+ * cannot store with 400, otherwise 500.
  *
  * @param {Server} server main server instance
  * @param {Object} res express response
@@ -98,6 +105,12 @@ function readId(raw) {
 function answerError(server, res, spec, err) {
     if (sendKnownError(res, err, spec.errors)) {
         return undefined;
+    }
+    // MetaModel rethrows database errors with the original as `cause`.
+    const dbError = err?.original ? err : err?.cause;
+    const badValue = BAD_VALUE_CODES[dbError?.original?.code ?? dbError?.parent?.code];
+    if (badValue) {
+        return res.status(400).json({message: badValue});
     }
     server.logger.error(`REST ${spec.label} failed: ` + err);
     return res.status(500).json({message: 'errors.server.unknownError'});
@@ -196,29 +209,29 @@ async function runWrite(server, req, res, spec, work) {
  * @returns {Promise<Object|undefined>} the response
  */
 async function runRead(server, req, res, spec, work) {
-    let leaseRowId = null;
+    let lease = null;
     if (req.idempotencyKey) {
-        const lease = await reserveKeyWithLease(server, req);
-        if (lease.rowId === undefined) {
-            return answerFromRow(res, lease.row, lease.state);
+        const reserved = await reserveKeyWithLease(server, req);
+        if (reserved.lease === undefined) {
+            return answerFromRow(res, reserved.row, reserved.state);
         }
-        leaseRowId = lease.rowId;
+        lease = reserved.lease;
     }
     try {
         const body = await work(restOptions(server, req));
         if (body === null) {
-            if (leaseRowId !== null) {
-                await finishLease(server, leaseRowId, null);
+            if (lease !== null) {
+                await finishLease(server, lease, null);
             }
             return res.status(404).json({message: spec.notFound});
         }
-        if (leaseRowId !== null) {
-            await finishLease(server, leaseRowId, 200, body);
+        if (lease !== null) {
+            await finishLease(server, lease, 200, body);
         }
         return res.status(200).json(body);
     } catch (err) {
-        if (leaseRowId !== null) {
-            await finishLease(server, leaseRowId, null).catch((cleanupError) =>
+        if (lease !== null) {
+            await finishLease(server, lease, null).catch((cleanupError) =>
                 server.logger.error('Idempotency lease cleanup failed: ' + cleanupError));
         }
         return answerError(server, res, spec, err);
@@ -229,7 +242,8 @@ async function runRead(server, req, res, spec, work) {
  * Copy the allowed keys from a body after checking each value's type.
  *
  * @param {Object} body request body
- * @param {Object} rules key to its check function (see `is`)
+ * @param {Object} rules key to its check function (see `is`); a check with a `read` function stores
+ *   what that function returns instead of the raw value
  * @returns {Object} {fields}, or {error: true} when a value fails its check
  */
 function readFields(body, rules) {
@@ -244,19 +258,38 @@ function readFields(body, rules) {
         if (!check(body[key])) {
             return {error: true};
         }
-        fields[key] = typeof body[key] === 'string' ? body[key].trim() : body[key];
+        // A check with a read function also normalizes the value (ids sent as "12" become 12).
+        fields[key] = check.read ? check.read(body[key])
+            : typeof body[key] === 'string' ? body[key].trim() : body[key];
     }
     return {fields};
 }
 
-/** Type checks for readFields: each takes a value and returns whether it fits. */
+/**
+ * A check whose value readFields stores normalized: `read` turns the accepted value into the one to use.
+ *
+ * @param {Function} check takes a value, returns whether it fits
+ * @param {Function} read takes an accepted value, returns the value to store
+ * @returns {Function} the check, with `read` attached
+ */
+const withRead = (check, read) => Object.assign(check, {read});
+
+/**
+ * Type checks for readFields: each takes a value and returns whether it fits. id and idOrNull take
+ * a JSON number or a string of digits (see readId) and hand the handler a number.
+ */
 const is = {
-    text: (value) => typeof value === 'string' && value.trim() !== '',
+    text: isText,
     textOrEmpty: (value) => typeof value === 'string',
     textOrNull: (value) => value === null || typeof value === 'string',
     bool: (value) => typeof value === 'boolean',
-    id: (value) => isDbInteger(value) && value > 0,
-    idOrNull: (value) => value === null || (isDbInteger(value) && value > 0),
+    id: withRead((value) => readId(value) !== null, readId),
+    idOrNull: withRead((value) => value === null || readId(value) !== null, (value) => (value === null ? null : readId(value))),
+    /** A whole number of at least min, as a number or a string of digits (readInteger); stored as a number. */
+    integerFrom: (min) => withRead((value) => {
+        const number = readInteger(value);
+        return number !== null && number >= min;
+    }, readInteger),
     dateOrNull: (value) => value === null || (typeof value === 'string' && !Number.isNaN(new Date(value).getTime())),
     object: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
 };

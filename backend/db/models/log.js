@@ -1,54 +1,20 @@
 'use strict';
 const MetaModel = require("../MetaModel.js");
-const {literal, Op, QueryTypes} = require("sequelize");
+const {literal, Op} = require("sequelize");
 const TranslatableError = require("../../utils/TranslatableError");
 const {includesCondition} = require("../../utils/helper/queryTableSearch.js");
-const {parseInstant} = require("../../utils/helper/queryTableColumnFilters.js");
+const {statsTimeline, rankGroups, groupLeader, userNameSql} = require("../../utils/helper/queryTableStats.js");
 
 const LEVELS = ["error", "warn", "info", "debug"];
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-
-/**
- * Chart point size for a statistics window: hours up to a week (and a bit), days up to three
- * months, weeks up to three years, months beyond.
- * @param {number} spanMs
- * @returns {"hour"|"day"|"week"|"month"}
- */
-function statsBucket(spanMs) {
-    if (spanMs <= 8 * DAY_MS) return "hour";
-    if (spanMs <= 92 * DAY_MS) return "day";
-    if (spanMs <= 3 * 365 * DAY_MS) return "week";
-    return "month";
-}
 
 /** Services listed one by one; the rest are summed into one "other" row. */
 const STATS_TOP_SERVICES = 8;
 
 /**
- * IANA time zone for grouping by local hour and day, or UTC when the name is unknown.
- * @param {*} timeZone
- * @returns {string}
- */
-function statsTimeZone(timeZone) {
-    if (typeof timeZone !== "string" || timeZone.length > 64) {
-        return "UTC";
-    }
-    try {
-        new Intl.DateTimeFormat("en", {timeZone});
-        return timeZone;
-    } catch (_err) {
-        return "UTC";
-    }
-}
-
-/**
  * User column of the Logs dashboard, as `creator_name` (UserSocket.updateCreatorName):
  * the user name, "System" when there is no (live) user.
  */
-const CREATOR_NAME_SQL = 'COALESCE((SELECT "creator"."userName" FROM "user" AS "creator"'
-    + ' WHERE "creator"."id" = "log"."userId" AND "creator"."deleted" = false), \'System\')';
+const CREATOR_NAME_SQL = userNameSql("log", "'System'");
 
 module.exports = (sequelize, DataTypes) => {
     /**
@@ -92,10 +58,10 @@ module.exports = (sequelize, DataTypes) => {
          * @param {Date|null} [params.to] end of the window (exclusive); null = now
          * @param {string} [params.timeZone] IANA zone of the viewer, for hour and day buckets
          * @param {Date} [now]
-         * @returns {Promise<Object>}
+         * @returns {Promise<Object>} {bucket, timeZone, from, to, series (statsTimeline), totals per
+         *   level and `all`, previous, groups (services: {group, error, warn}, rankGroups), top}
          */
         static async getStats({where, previousWhere = null, from = null, to = null, timeZone} = {}, now = new Date()) {
-            const tz = statsTimeZone(timeZone);
             // Rows are written all the time; never answer from a model cache.
             const model = typeof Log.noCache === "function" ? Log.noCache() : Log;
             const levelCounts = async (scope) => {
@@ -111,48 +77,18 @@ module.exports = (sequelize, DataTypes) => {
                 ]));
             };
             const charted = {[Op.and]: [where, {level: {[Op.in]: ["error", "warn"]}}]};
-            const countSql = (level) => literal(`COUNT(*) FILTER (WHERE "log"."level" = '${level}')::int`);
+            const counts = {error: `"log"."level" = 'error'`, warn: `"log"."level" = 'warn'`};
+            const countSql = (key) => literal(`COUNT(*) FILTER (WHERE ${counts[key]})::int`);
 
-            // Window of the chart: the time chip, else every matching row up to now.
-            const end = to || now;
-            let start = from;
-            if (!start) {
-                const first = await model.min("timestamp", {where});
-                start = first ? new Date(first) : end;
-            }
-            const bucket = statsBucket(end.getTime() - start.getTime());
-            const bucketSql = `date_trunc(${sequelize.escape(bucket)}, "log"."timestamp" AT TIME ZONE ${sequelize.escape(tz)})`;
-
-            const [totals, previous, buckets, bucketRows, serviceRows] = await Promise.all([
+            const [totals, previous, timeline, serviceRows] = await Promise.all([
                 levelCounts(where),
                 previousWhere ? levelCounts(previousWhere) : null,
-                start < end
-                    ? sequelize.query(`
-                        SELECT to_char("b", 'YYYY-MM-DD"T"HH24:MI') AS "t", ("b" AT TIME ZONE :tz) AS "start"
-                        FROM generate_series(
-                            date_trunc(:bucket, CAST(:start AS timestamptz) AT TIME ZONE :tz),
-                            date_trunc(:bucket, CAST(:end AS timestamptz) AT TIME ZONE :tz),
-                            CAST(:step AS interval)
-                        ) AS "b"
-                        ORDER BY "b"`, {
-                        replacements: {start, end, tz, bucket, step: `1 ${bucket}`},
-                        type: QueryTypes.SELECT,
-                    })
-                    : [],
+                // Window of the chart: the time chip, else every matching row up to now.
+                statsTimeline({model, where, chartWhere: charted, timeColumn: "timestamp", counts, from, to, timeZone, now}),
                 model.findAll({
                     where: charted,
                     attributes: [
-                        [literal(`to_char(${bucketSql}, 'YYYY-MM-DD"T"HH24:MI')`), "t"],
-                        [countSql("error"), "error"],
-                        [countSql("warn"), "warn"],
-                    ],
-                    group: [literal(bucketSql)],
-                    raw: true,
-                }),
-                model.findAll({
-                    where: charted,
-                    attributes: [
-                        [literal('NULLIF("log"."service", \'\')'), "service"],
+                        [literal('NULLIF("log"."service", \'\')'), "group"],
                         [countSql("error"), "error"],
                         [countSql("warn"), "warn"],
                     ],
@@ -161,82 +97,25 @@ module.exports = (sequelize, DataTypes) => {
                 }),
             ]);
 
-            const byBucket = new Map(bucketRows.map((row) => [row.t, row]));
-            const series = buckets.map((row, index) => {
-                // Instants the point covers inside the window, for its `Time between` chip.
-                const pointStart = Math.max(new Date(row.start).getTime(), start.getTime());
-                const next = buckets[index + 1];
-                const pointEnd = next ? Math.min(new Date(next.start).getTime(), end.getTime()) : end.getTime();
-                const counts = byBucket.get(row.t);
-                return {
-                    t: row.t,
-                    error: Number(counts?.error) || 0,
-                    warn: Number(counts?.warn) || 0,
-                    start: new Date(pointStart).toISOString(),
-                    end: new Date(pointEnd).toISOString(),
-                };
-            });
-
-            const sortedServices = serviceRows
-                .map((row) => ({service: row.service, error: Number(row.error) || 0, warn: Number(row.warn) || 0}))
-                .sort((left, right) => right.error - left.error || right.warn - left.warn);
-            const services = sortedServices.slice(0, STATS_TOP_SERVICES);
-            // Leaders over every service, not only the listed ones: the service with the most
-            // warnings can sit in "other" when the list is ordered by errors.
-            const leader = (level) => sortedServices.reduce(
-                (best, row) => (row[level] > (best?.count || 0) ? {service: row.service, count: row[level]} : best),
-                null
-            );
-            const rest = sortedServices.slice(STATS_TOP_SERVICES);
-            if (rest.length > 0) {
-                services.push({
-                    service: null,
-                    other: rest.length,
-                    error: rest.reduce((sum, row) => sum + row.error, 0),
-                    warn: rest.reduce((sum, row) => sum + row.warn, 0),
-                });
-            }
+            const services = serviceRows.map((row) => ({
+                group: row.group,
+                error: Number(row.error) || 0,
+                warn: Number(row.warn) || 0,
+            }));
 
             return {
-                bucket,
-                timeZone: tz,
-                from: start.toISOString(),
-                to: end.toISOString(),
+                ...timeline,
                 totals: {...totals, all: LEVELS.reduce((sum, level) => sum + totals[level], 0)},
                 previous: previous ? {error: previous.error, warn: previous.warn} : null,
-                series,
-                services,
-                top: {error: leader("error"), warn: leader("warn")},
+                groups: rankGroups(services, {
+                    keys: ["error", "warn"],
+                    compare: (left, right) => right.error - left.error || right.warn - left.warn,
+                    limit: STATS_TOP_SERVICES,
+                }),
+                // Leaders over every service, not only the listed ones: the service with the most
+                // warnings can sit in "other" when the list is ordered by errors.
+                top: {error: groupLeader(services, "error"), warn: groupLeader(services, "warn")},
             };
-        }
-
-        /**
-         * Window of a `timestamp` search chip: `..` [from, to) is a closed period (it has a
-         * previous period of the same length), `>=` / `>` and `<` / `<=` are open at one end.
-         * @param {Object|undefined} filter `{operator, value}` of the chip
-         * @returns {{from: Date|null, to: Date|null, closed: boolean}}
-         */
-        static statsWindow(filter) {
-            const open = {from: null, to: null, closed: false};
-            if (!filter || typeof filter !== "object") {
-                return open;
-            }
-            const {operator, value} = filter;
-            if (operator === "..") {
-                const [from, to] = Array.isArray(value) ? value.map(parseInstant) : [];
-                return from && to && from < to ? {from, to, closed: true} : open;
-            }
-            const instant = Array.isArray(value) ? null : parseInstant(value);
-            if (!instant) {
-                return open;
-            }
-            if (operator === ">=" || operator === ">") {
-                return {...open, from: instant};
-            }
-            if (operator === "<" || operator === "<=") {
-                return {...open, to: instant};
-            }
-            return open;
         }
 
         /**

@@ -20,7 +20,8 @@
     "set-admin-password": "node scripts/setAdminPassword.js",
     "anonymize": "node scripts/anonymize.js",
     "perf": "node scripts/perf/cli.js",
-    "backend-i18n-check": "node scripts/check-i18n-keys.mjs"
+    "backend-i18n-check": "node scripts/check-i18n-keys.mjs",
+    "openapi:bundle": "node scripts/openapi-bundle.js"
   },
   "dependencies": {
     "@faker-js/faker": "^10.6.0",
@@ -66,6 +67,7 @@
     "socket.io-client": "^4.8.4",
     "string-replace-middleware": "^1.1.0",
     "supertest": "^7.3.2",
+    "swagger-ui-express": "^5.0.1",
     "tag-colors": "file:../utils/modules/tag-colors",
     "uuid": "^14.0.3",
     "winston": "^3.19.0",

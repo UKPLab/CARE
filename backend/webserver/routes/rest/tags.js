@@ -2,7 +2,7 @@
 
 const {requireTokenRight, requireAnyTokenRight} = require('../../middleware/bearerAuth');
 const {runWrite, runRead, readId, readFields, is} = require('./routeHelpers');
-const {listTagSets, getVisibleTagSet, createTagSet, updateTagSet, deleteTagSet, readTag} = require('../../rest/tags');
+const {listTagSets, getVisibleTagSet, createTagSet, updateTagSet, deleteTagSet, readTag, tagColorCodes} = require('../../rest/tags');
 
 const TAGS_VIEW = 'frontend.dashboard.tags.view';
 const STUDIES_VIEW = 'frontend.dashboard.studies.view';
@@ -15,16 +15,17 @@ const ERRORS = {
  * Read the tag list of a tag set from the body.
  *
  * @param {*} raw the tags value from the body
+ * @param {string[]} colorCodes the allowed colour codes (tagColorCodes)
  * @returns {Object} {tags} (undefined when not given), or {error: true} when the shape is wrong
  */
-function readTags(raw) {
+function readTags(raw, colorCodes) {
     if (raw === undefined) {
         return {tags: undefined};
     }
     if (!Array.isArray(raw)) {
         return {error: true};
     }
-    const tags = raw.map(readTag);
+    const tags = raw.map((tag) => readTag(tag, colorCodes));
     return tags.some((tag) => tag === null) ? {error: true} : {tags};
 }
 
@@ -55,7 +56,7 @@ function registerRestTagRoutes(server) {
             return res.status(400).json({message: 'errors.rest.tagSetProjectNotSupported'});
         }
         const parsed = readFields(req.body, {name: is.text, description: is.textOrEmpty});
-        const tags = readTags(req.body?.tags);
+        const tags = readTags(req.body?.tags, tagColorCodes(models));
         if (parsed.error || tags.error || !parsed.fields.name) {
             return res.status(400).json({message: 'errors.rest.invalidTagSetField'});
         }
@@ -66,7 +67,7 @@ function registerRestTagRoutes(server) {
     server.app.patch('/rest/v1/tag-sets/:id', needWrite, (req, res) => {
         const id = readId(req.params.id);
         const parsed = readFields(req.body, {name: is.text, description: is.textOrEmpty, public: (value) => value === true});
-        const tags = readTags(req.body?.tags);
+        const tags = readTags(req.body?.tags, tagColorCodes(models));
         if (parsed.error || tags.error || (Object.keys(parsed.fields).length === 0 && !tags.tags)) {
             return res.status(400).json({message: 'errors.rest.invalidTagSetField'});
         }

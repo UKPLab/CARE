@@ -109,5 +109,41 @@
         "unexpectedError": "An unexpected error occurred.",
         "foreignUnstartedSession": "This study session has not been started yet and belongs to another user."
         }
+    },
+    "apiLogs": {
+        "title": "API logs",
+        "columns": {
+            "time": "Time",
+            "key": "API key",
+            "method": "Method",
+            "route": "Route",
+            "status": "Status",
+            "duration": "Duration",
+            "error": "Error",
+            "ip": "IP (shortened)",
+            "outcome": "Outcome"
+        },
+        "outcomes": {
+            "success": "Successful",
+            "clientError": "Client errors (4xx)",
+            "serverError": "Server errors (5xx)"
+        },
+        "replayed": "Answered from an Idempotency-Key replay",
+        "durationMs": "{ms} ms",
+        "durationS": "{s} s",
+        "stats": {
+            "loadFailed": "Could not load API log statistics",
+            "overTime": "Requests over time",
+            "byRoute": "Requests by route",
+            "otherRoutes": "Other routes ({count})",
+            "noRoute": "(unknown route)",
+            "empty": "No requests in this period",
+            "totalEntries": "{count} requests in this period, average {avg} ms",
+            "chartSummary": "{requests} requests, {clientErrors} client errors and {serverErrors} server errors in the selected range",
+            "requests": "Requests",
+            "slowestRoute": "Slowest route",
+            "slowestRouteNote": "{count} ms on average",
+            "noRequests": "No requests"
+        }
     }
 }

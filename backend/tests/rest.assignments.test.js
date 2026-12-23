@@ -227,6 +227,69 @@ describe('REST assignments', () => {
             ]));
         });
 
+        test('mode byRole never gives a user in two roles the same item twice', async () => {
+            const role = await models['user_role'].create({name: 'rest second role ' + Date.now(), deleted: false});
+            const matches = [];
+            const adminDoc = await models['document'].add({name: 'admin essay', type: 1, userId: adminId});
+            try {
+                for (const user of [alice, bob]) {
+                    matches.push(await models['user_role_matching'].create({userId: user.id, userRoleId: role.id, deleted: false}));
+                }
+                const body = (items) => ({
+                    templateId: template.id,
+                    items,
+                    mode: 'byRole',
+                    roles: [{role: 'user', items: 1}, {role: role.name, items: 1}],
+                    reviewers: [alice.id, bob.id],
+                    dryRun: true,
+                });
+                // Users and items are shuffled, so try several draws.
+                for (let run = 0; run < 10; run++) {
+                    const res = await post(body([aliceDoc.id, bobDoc.id, adminDoc.id]));
+                    expect(res.statusCode).toBe(200);
+                    for (const user of [alice, bob]) {
+                        const reviewed = res.body.plan.flatMap((entry) =>
+                            entry.reviewerIds.filter((id) => id === user.id).map(() => entry.itemId));
+                        // One item per role, two different items, none of them their own.
+                        expect(reviewed).toHaveLength(2);
+                        expect(new Set(reviewed).size).toBe(2);
+                    }
+                    expect(res.body.plan).not.toContainEqual(expect.objectContaining({itemId: aliceDoc.id, reviewerIds: expect.arrayContaining([alice.id])}));
+                    expect(res.body.plan).not.toContainEqual(expect.objectContaining({itemId: bobDoc.id, reviewerIds: expect.arrayContaining([bob.id])}));
+                }
+                // With two items each user has only one that is not their own, but two roles to fill.
+                const tooFew = await post(body([aliceDoc.id, bobDoc.id]));
+                expect(tooFew.statusCode).toBe(400);
+                expect(tooFew.body.message).toBe('errors.assignment.notEnoughDocumentsForReviewer');
+            } finally {
+                for (const match of matches) {
+                    await models['user_role_matching'].destroy({where: {id: match.id}, force: true});
+                }
+                await models['user_role'].destroy({where: {id: role.id}, force: true});
+                await models['document'].deleteById(adminDoc.id);
+            }
+        });
+
+        test('a review study keeps the template\'s AI cost limits', async () => {
+            const caps = [];
+            for (const [limitType, costLimit] of [[0, 4], [1, 0.5], [2, 1.25]]) {
+                caps.push(await models['ai_budget'].create({studyId: template.id, limitType, costLimit, deleted: false},
+                    {context: {currentUserId: adminId}}));
+            }
+            try {
+                const res = await post({templateId: template.id, items: [aliceDoc.id], reviewers: [bob.id]});
+                expect(res.statusCode).toBe(201);
+                const studyId = res.body.studies[0].id;
+                const rows = await models['ai_budget'].findAll({
+                    where: {studyId, studyStepId: null, aiHookId: null, deleted: false}, raw: true,
+                });
+                expect(rows.map((row) => [row.limitType, Number(row.costLimit)]).sort())
+                    .toEqual([[0, 4], [1, 0.5], [2, 1.25]]);
+            } finally {
+                await models['ai_budget'].destroy({where: {id: caps.map((cap) => cap.id)}, force: true});
+            }
+        });
+
         test('mode byRole with an unknown role is 404', async () => {
             const res = await post({templateId: template.id, items: [aliceDoc.id], mode: 'byRole', roles: [{role: 'nobody', items: 1}]});
             expect(res.statusCode).toBe(404);
@@ -294,6 +357,18 @@ describe('REST assignments', () => {
             }
         });
 
+        test('ids may be sent as strings of digits, as for every other id', async () => {
+            const res = await post({
+                templateId: String(template.id), items: [String(aliceDoc.id)], reviewers: [String(bob.id)], dryRun: true,
+            });
+            expect(res.statusCode).toBe(200);
+            expect(res.body.plan).toEqual([{itemId: aliceDoc.id, reviewerIds: [bob.id]}]);
+            for (const items of [[0], [-1], ['1.5'], ['abc']]) {
+                const bad = await post({templateId: template.id, items, reviewers: [bob.id], dryRun: true});
+                expect({items, status: bad.statusCode}).toEqual({items, status: 400});
+            }
+        });
+
         test('unknown template, item, reviewer, and study are 404', async () => {
             const cases = [
                 [{templateId: 99999999, items: [aliceDoc.id], reviewers: [bob.id]}, 'errors.rest.templateNotFound'],
@@ -317,11 +392,28 @@ describe('REST assignments', () => {
     });
 
     describe('token rights', () => {
+        test('a token with neither assignment right is refused before its body is read', async () => {
+            const scoped = await request(server.http)
+                .post('/auth/api-tokens')
+                .set('Cookie', cookie)
+                .send({name: 'no assignment rights', rights: ['frontend.dashboard.studies.view']});
+            try {
+                for (const body of [{}, {templateId: 'nope'}, {templateId: template.id, items: [aliceDoc.id], reviewers: [bob.id]}]) {
+                    const res = await post(body, scoped.body.secret);
+                    expect({body, status: res.statusCode, message: res.body.message})
+                        .toEqual({body, status: 403, message: 'errors.rest.missingTokenRight'});
+                }
+            } finally {
+                await request(server.http).delete('/auth/api-tokens/' + scoped.body.token.id).set('Cookie', cookie);
+            }
+        });
+
         test('a token with only the single-assignment right cannot create in bulk', async () => {
             const scoped = await request(server.http)
                 .post('/auth/api-tokens')
                 .set('Cookie', cookie)
-                .send({name: 'single only', rights: [ADD_SINGLE]});
+                // The user list right only so the reviewers may be named (see rest.reviewAccess).
+                .send({name: 'single only', rights: [ADD_SINGLE, 'backend.socket.user.getUsers.all']});
             expect(scoped.statusCode).toBe(201);
             try {
                 const single = await post(

@@ -11,7 +11,7 @@
       @action="onAction"
     >
       <template #headerActions>
-        <HeaderActions>
+        <HeaderActions :actions="headerActions">
           <BasicButton
             class="btn-primary btn-sm"
             :text="$t('common.create')"
@@ -40,7 +40,7 @@ import ApiTokenCreateModal from "./apiTokens/ApiTokenCreateModal.vue";
 import {dashboardRowAction} from "@/basic/dashboard/actions.js";
 import axios from "axios";
 import getServerURL from "@/assets/serverUrl";
-import {formatLocalizedDateTime, resolveApiMessage} from "@/assets/utils";
+import {escapeHtml, formatLocalizedDateTime, resolveApiMessage} from "@/assets/utils";
 
 /**
  * Personal API tokens. List/create/revoke use cookie HTTP, not sockets.
@@ -62,6 +62,21 @@ export default {
     isAdmin() {
       return this.$store.getters["auth/isAdmin"];
     },
+    /** The Swagger UI page (/rest/docs), only while the docs setting is on (the page answers 404 otherwise). */
+    docsEnabled() {
+      const value = this.$store.getters["settings/getValue"]("system.auth.apiTokens.docsEnabled");
+      return value === true || value === "true";
+    },
+    headerActions() {
+      if (!this.docsEnabled) return [];
+      return [{
+        key: "apiDocs",
+        text: this.$t("dashboard.apiTokens.docsLink"),
+        title: this.$t("dashboard.apiTokens.docsLinkTooltip"),
+        icon: "book",
+        onClick: () => window.open(getServerURL() + "/rest/docs/", "_blank", "noopener"),
+      }];
+    },
     columns() {
       const cols = [
         {key: "name", name: this.$t("dashboard.apiTokens.columns.name")},
@@ -70,6 +85,20 @@ export default {
         {key: "createdAt", name: this.$t("dashboard.apiTokens.columns.createdAt"), type: "datetime"},
         {key: "lastUsedAt", name: this.$t("dashboard.apiTokens.columns.lastUsedAt"), type: "datetime"},
         {key: "expiresAt", name: this.$t("dashboard.apiTokens.columns.expiresAt")},
+        // Status badge, as in the Assignments table: active, expires soon (expiresSoon from the API), or expired.
+        {
+          key: "expiryState",
+          name: this.$t("common.status"),
+          type: "badge",
+          typeOptions: {
+            keyMapping: {
+              active: this.$t("common.active"),
+              soon: this.$t("dashboard.apiTokens.expiryState.soon"),
+              expired: this.$t("dashboard.apiTokens.expiryState.expired"),
+            },
+            classMapping: {active: "bg-success", soon: "bg-warning", expired: "bg-danger"},
+          },
+        },
       ];
       if (this.isAdmin) {
         cols.splice(1, 0, {key: "userId", name: this.$t("dashboard.apiTokens.columns.userId")});
@@ -117,6 +146,7 @@ export default {
         this.tokens = (response.data.tokens || []).map((token) => ({
           ...token,
           rightsCount: (token.rights || []).length,
+          expiryState: this.expiryState(token),
           // Formatted here, not with type "datetime", because a key without expiry shows "Never"
           expiresAt: token.expiresAt
             ? formatLocalizedDateTime(token.expiresAt)
@@ -132,6 +162,16 @@ export default {
         this.loading = false;
       }
     },
+    /**
+     * @param {Object} token a token of the list as the API sends it
+     * @returns {string} "expired", "soon" (expiresSoon from the API) or "active"
+     */
+    expiryState(token) {
+      if (token.expiresAt && new Date(token.expiresAt) <= new Date()) {
+        return "expired";
+      }
+      return token.expiresSoon ? "soon" : "active";
+    },
     onAction(data) {
       if (data.action !== "revoke") {
         return;
@@ -139,7 +179,8 @@ export default {
       const row = data.params;
       this.$refs.revokeConfirm.open(
         this.$t("dashboard.apiTokens.revoke"),
-        this.$t("dashboard.apiTokens.revokeConfirm", {name: row.name}),
+        // ConfirmModal shows the message as HTML, so the name is escaped to stay plain text.
+        this.$t("dashboard.apiTokens.revokeConfirm", {name: escapeHtml(row.name)}),
         null,
         async (ok) => {
           if (!ok) {

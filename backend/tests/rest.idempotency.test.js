@@ -69,6 +69,17 @@ describe('REST Idempotency-Key', () => {
         expect(await countNamed('REST key body two')).toBe(0);
     });
 
+    test('the order of keys in the body does not matter for a retry', async () => {
+        const key = 'order-' + Date.now();
+        const first = await create({name: 'REST key order', templateId: null}, key);
+        expect(first.statusCode).toBe(201);
+        createdDocs.push(first.body.document.id);
+        const reordered = await create({templateId: null, name: 'REST key order'}, key);
+        expect(reordered.statusCode).toBe(201);
+        expect(reordered.headers['idempotent-replayed']).toBe('true');
+        expect(await countNamed('REST key order')).toBe(1);
+    });
+
     test('without a key every call creates', async () => {
         const one = await create({name: 'REST no key doc'});
         const two = await create({name: 'REST no key doc'});
@@ -80,9 +91,59 @@ describe('REST Idempotency-Key', () => {
         const key = 'fix-' + Date.now();
         const bad = await create({name: ''}, key);
         expect(bad.statusCode).toBe(400);
-        const fixed = await create({name: ''}, key);
-        expect(fixed.statusCode).toBe(400);
+        const fixed = await create({name: 'REST fixed after 400'}, key);
+        expect(fixed.statusCode).toBe(201);
         expect(fixed.headers['idempotent-replayed']).toBeUndefined();
+        createdDocs.push(fixed.body.document.id);
+        expect(await countNamed('REST fixed after 400')).toBe(1);
+    });
+
+    test('a slow bulk request whose lease was taken over leaves the new lease alone', async () => {
+        const {reserveKeyWithLease, finishLease, LEASE_MS} = require('../webserver/middleware/restIdempotency');
+        const key = 'lease-owner-' + Date.now();
+        const req = {
+            apiUserId: token.token.userId, apiToken: {id: token.token.id}, idempotencyKey: key,
+            method: 'POST', baseUrl: '', path: '/rest/v1/studies/close', body: {ids: [1]},
+        };
+        const first = await reserveKeyWithLease(server, req);
+        expect(first.lease).toBeDefined();
+        try {
+            // The first request is still running after the lease ran out. A whole millisecond value,
+            // as Sequelize writes it, so the first lease still matches the row until the takeover.
+            const expiredAt = new Date(Date.now() - LEASE_MS - 60 * 1000);
+            await server.db.sequelize.query('UPDATE "api_idempotency_key" SET "updatedAt" = :at WHERE id = :id',
+                {replacements: {at: expiredAt, id: first.lease.rowId}});
+            const slow = {rowId: first.lease.rowId, leasedAt: expiredAt};
+            const retry = await reserveKeyWithLease(server, req);
+            expect(retry.lease).toBeDefined();
+            expect(retry.lease.rowId).toBe(slow.rowId);
+
+            // The slow request fails, then succeeds: neither erases nor overwrites the retry's row.
+            await finishLease(server, slow, null);
+            expect(await models['api_idempotency_key'].count({where: {id: slow.rowId}})).toBe(1);
+            await finishLease(server, slow, 200, {from: 'slow'});
+            expect((await models['api_idempotency_key'].findByPk(slow.rowId, {raw: true})).statusCode).toBeNull();
+
+            // The retry still owns its lease and stores its answer.
+            await finishLease(server, retry.lease, 200, {from: 'retry'});
+            const stored = await models['api_idempotency_key'].findByPk(slow.rowId, {raw: true});
+            expect(stored.statusCode).toBe(200);
+            expect(stored.responseBody).toEqual({from: 'retry'});
+        } finally {
+            await models['api_idempotency_key'].destroy({where: {id: first.lease.rowId}});
+        }
+    });
+
+    test('a lease that is still held is ended by its own request: a failure removes the key', async () => {
+        const {reserveKeyWithLease, finishLease} = require('../webserver/middleware/restIdempotency');
+        const req = {
+            apiUserId: token.token.userId, apiToken: {id: token.token.id}, idempotencyKey: 'lease-fail-' + Date.now(),
+            method: 'POST', baseUrl: '', path: '/rest/v1/studies/close', body: {ids: [1]},
+        };
+        const reserved = await reserveKeyWithLease(server, req);
+        expect(reserved.lease).toBeDefined();
+        await finishLease(server, reserved.lease, null);
+        expect(await models['api_idempotency_key'].count({where: {id: reserved.lease.rowId}})).toBe(0);
     });
 
     test('two requests with the same key at the same moment create one document', async () => {

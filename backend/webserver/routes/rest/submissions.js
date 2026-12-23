@@ -10,7 +10,7 @@ const {listSubmissions, getSubmission, deleteSubmission, uploadSubmission} = req
 const MAX_SUBMISSION_FILES = 10;
 
 /**
- * Read a whole number from a multipart field.
+ * Read an id from a multipart field (a string of digits, at least 1; "0" is refused, not read as no id).
  *
  * @param {*} raw the field value
  * @returns {number|null|undefined} the number, null when it is not a whole number, or undefined when the field is absent

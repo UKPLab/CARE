@@ -10,8 +10,8 @@
 const TranslatableError = require("../../utils/TranslatableError");
 const {canOf} = require('../utils/restHelpers');
 const {getEmailContent} = require('../../utils/helper/email');
-const {userCanViewStudy, ownsStudyRecord, userCanManageStudy} = require('./studies');
-const {loadUsersByIds} = require('./users');
+const {userCanViewStudy, userCanManageStudy} = require('./studies');
+const {requireListableUsers} = require('./users');
 
 const SESSION_FIELDS = ['id', 'hash', 'studyId', 'userId', 'studyStepId', 'numberSteps', 'start', 'end', 'createdAt'];
 
@@ -27,13 +27,15 @@ function publicSession(session) {
 
 /**
  * Sessions of one study, or the caller's own sessions when no study is given.
- * Someone who may see the study gets all its sessions. Anyone else gets only their own.
+ * Someone who may see the study (userCanViewStudy) gets all its sessions. A participant with at least
+ * one session in the study gets only their own. Anyone else is refused, like GET /studies/:idOrHash.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
  * @param {Object} [data.study] the study row
  * @param {Object} options the REST options (models, can)
  * @returns {Promise<Array<Object>>} the sessions
+ * @throws {TranslatableError} errors.rest.studyNoAccess when the caller may not see the study and has no session in it
  */
 async function listStudySessions({userId, study}, options) {
     const models = options.models;
@@ -41,8 +43,14 @@ async function listStudySessions({userId, study}, options) {
         return (await models['study_session'].getAllByKey('userId', userId)).map(publicSession);
     }
     const sessions = await models['study_session'].getAllByKey('studyId', study.id);
-    const seeAll = await userCanViewStudy(canOf(options), userId, study);
-    return sessions.filter((session) => seeAll || session.userId === userId).map(publicSession);
+    if (await userCanViewStudy(canOf(options), userId, study)) {
+        return sessions.map(publicSession);
+    }
+    const own = sessions.filter((session) => session.userId === userId);
+    if (own.length === 0) {
+        throw new TranslatableError('errors.rest.studyNoAccess');
+    }
+    return own.map(publicSession);
 }
 
 /**
@@ -81,7 +89,7 @@ async function getStudySession({userId, session}, options) {
  */
 async function deleteStudySession({userId, session}, options) {
     const study = await options.models['study'].getById(session.studyId, {transaction: options.transaction});
-    if (!(study && ownsStudyRecord(userId, study)) && !(await canOf(options)('frontend.dashboard.studies.fullAccess'))) {
+    if (!(await userCanManageStudy(canOf(options), userId, study))) {
         throw new TranslatableError('errors.rest.sessionNoAccess');
     }
     await options.models['study_session'].deleteById(session.id, {transaction: options.transaction});
@@ -89,17 +97,19 @@ async function deleteStudySession({userId, session}, options) {
 }
 
 /**
- * Load one of the caller's own sessions.
+ * Load one of the caller's own sessions and lock its row until the transaction ends. A second start
+ * or finish of the same session waits here, then sees the first one's start or end time, so the
+ * time is set once and only one email goes out.
  *
  * @param {Object} models the database models
  * @param {number} userId the token owner's user id
  * @param {number} sessionId the study session id
- * @param {Object} [transaction] the Sequelize transaction
+ * @param {Object} transaction the Sequelize transaction
  * @returns {Promise<Object>} the session
  * @throws {TranslatableError} errors.rest.sessionNotFound or errors.rest.sessionNoAccess
  */
 async function loadOwnSession(models, userId, sessionId, transaction) {
-    const session = await models['study_session'].getById(sessionId, {transaction});
+    const session = await models['study_session'].getById(sessionId, {transaction, lock: transaction.LOCK.UPDATE});
     if (!session) {
         throw new TranslatableError('errors.rest.sessionNotFound');
     }
@@ -184,8 +194,9 @@ function assertStudyCanStartSessions(study) {
  * Same result as studySessionStart.
  * Mirrors StudySessionSocket.startStudySession (studySessionStart). Differs: own sessions only; an
  * existing session gets the same study checks as a new one, a finished one is refused, and one that
- * already started comes back unchanged (its start time is kept). The session limits are not checked
- * for an existing session, since it is already counted.
+ * already started comes back unchanged (its start time is kept), also when two starts arrive at once
+ * (the row is locked). The session limits are not checked for an existing session, since it is
+ * already counted.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -220,14 +231,15 @@ async function startStudySession({userId, study, sessionId}, options) {
 
 /**
  * Finish one of the caller's sessions. Same result as studySessionFinish.
- * Mirrors StudySessionSocket.finishStudySession (studySessionFinish). Differs: own sessions only.
+ * Mirrors StudySessionSocket.finishStudySession (studySessionFinish). Differs: own sessions only, and a
+ * session that has not started cannot be finished.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
  * @param {number} data.sessionId the study session id
  * @param {Object} options the REST options (models, transaction, logger)
  * @returns {Promise<Object>} the finished session
- * @throws {TranslatableError} when the session is already finished or its study is closed
+ * @throws {TranslatableError} when the session has not started, is already finished, or its study is closed
  */
 async function finishStudySession({userId, sessionId}, options) {
     const models = options.models;
@@ -235,6 +247,10 @@ async function finishStudySession({userId, sessionId}, options) {
     const session = await loadOwnSession(models, userId, sessionId, transaction);
     if (session.end) {
         throw new TranslatableError('errors.studies.studySession.alreadyFinished');
+    }
+    // The dashboard shows Finish only after Start; a script has no button.
+    if (session.start == null) {
+        throw new TranslatableError('errors.rest.sessionNotStarted');
     }
     const study = await models['study'].getById(session.studyId, {transaction});
     if (study && study.closed) {
@@ -245,10 +261,16 @@ async function finishStudySession({userId, sessionId}, options) {
     return publicSession(updated);
 }
 
+// At most this many user ids per copy request, the same cap as the bulk study ids (MAX_BULK_STUDY_IDS):
+// each id is a session row and raises the study's session limit, all in one transaction.
+const MAX_SESSION_COPY_USERS = 100;
+
 /**
  * Give copies of a session to other users. Only someone who may manage the study can do this.
- * Raises the study's session limits the same way studySessionCopy does.
- * Mirrors StudySessionSocket.copyStudySession (studySessionCopy). Differs: manage right from the token, target users checked.
+ * Raises the study's session limits the same way studySessionCopy does, but only limits above 0.
+ * Mirrors StudySessionSocket.copyStudySession (studySessionCopy). Differs: manage right from the token, target users
+ * must be users the caller may list, a closed study is refused, a limit of 0 (no limit) is kept instead of turned
+ * into a fixed limit, and at most MAX_SESSION_COPY_USERS user ids (duplicates counted) are accepted per call.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -256,9 +278,13 @@ async function finishStudySession({userId, sessionId}, options) {
  * @param {number[]} data.userIds the users who get a copy
  * @param {Object} options the REST options (models, transaction, can)
  * @returns {Promise<Array<Object>>} the copies
- * @throws {TranslatableError} errors.rest.sessionNotFound, errors.rest.sessionNoAccess, or errors.rest.reviewerNotFound
+ * @throws {TranslatableError} errors.rest.tooManySessionUserIds, errors.rest.sessionNotFound, errors.rest.sessionNoAccess,
+ *   errors.studies.studyClosed, or errors.rest.userNotFound
  */
 async function copyStudySession({userId, sessionId, userIds}, options) {
+    if (userIds.length > MAX_SESSION_COPY_USERS) {
+        throw new TranslatableError('errors.rest.tooManySessionUserIds', {max: MAX_SESSION_COPY_USERS});
+    }
     const models = options.models;
     const transaction = options.transaction;
     const source = await models['study_session'].getById(sessionId, {transaction});
@@ -269,13 +295,21 @@ async function copyStudySession({userId, sessionId, userIds}, options) {
     if (!(await userCanManageStudy(canOf(options), userId, study))) {
         throw new TranslatableError('errors.rest.sessionNoAccess');
     }
+    // A closed study's sessions cannot be started, so a copy there would be a session nobody can use.
+    if (study.closed) {
+        throw new TranslatableError('errors.studies.studyClosed');
+    }
     const targets = [...new Set(userIds)];
-    await loadUsersByIds(models, targets, transaction);
+    // Only users the caller may list, like the user table the dashboard's copy dialog picks from;
+    // an id the caller may not list is answered like one that does not exist.
+    await requireListableUsers(models, targets,
+        (roleName) => canOf(options)(`backend.socket.user.getUsers.${roleName}`), transaction, 'errors.rest.userNotFound');
+    // Only a set limit is raised: 0 and null mean no limit and stay so.
     const limits = {};
-    if (study.limitSessionsPerUser !== null) {
+    if (study.limitSessionsPerUser > 0) {
         limits.limitSessionsPerUser = study.limitSessionsPerUser + 1;
     }
-    if (study.limitSessions !== null) {
+    if (study.limitSessions > 0) {
         limits.limitSessions = study.limitSessions + targets.length;
     }
     if (Object.keys(limits).length > 0) {
@@ -289,6 +323,7 @@ async function copyStudySession({userId, sessionId, userIds}, options) {
 }
 
 module.exports = {
+    MAX_SESSION_COPY_USERS,
     copyStudySession,
     deleteStudySession,
     finishStudySession,

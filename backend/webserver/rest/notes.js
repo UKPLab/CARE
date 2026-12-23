@@ -7,7 +7,7 @@
  * ("Mirrors …"). Called by the routes in routes/rest/.
  */
 
-
+const {ownsStudyRecord} = require('./studies');
 
 const NOTES_SEE_ALL = 'frontend.dashboard.studies.fullAccess';
 const ANNOTATION_FIELDS = [
@@ -16,10 +16,32 @@ const ANNOTATION_FIELDS = [
 ];
 
 /**
+ * Whether the caller may read other users' notes made in sessions of a study.
+ * Mirrors the study rule of AnnotationSocket.getNoteVisibility: a collaborative study for its
+ * participants, a closed study for its participants and its owner. Differs: the owner is who created
+ * the study (ownsStudyRecord) or the study's user. For a review study the study's user is the
+ * reviewed student, so they see the reviewers' notes only once the study is closed, as on the dashboard.
+ *
+ * @param {number} userId the token owner's user id
+ * @param {Object} study the study row
+ * @param {boolean} isParticipant whether the caller has a session in the study
+ * @returns {boolean}
+ */
+function canReadStudyNotes(userId, study, isParticipant) {
+    if (study.collab && isParticipant) {
+        return true;
+    }
+    return study.closed != null && (isParticipant || ownsStudyRecord(userId, study) || study.userId === userId);
+}
+
+/**
  * Which annotations or comments of a document one caller may read:
- * everything with studies.fullAccess on the token, otherwise their own notes and the notes made
- * in sessions of studies they own. Drafts are never returned. On an anonymous note that is not
- * the caller's own, the author is removed.
+ * everything with studies.fullAccess on the token. Otherwise their own notes, and other users' notes
+ * made in a session of a study whose notes they may read (canReadStudyNotes): while a study is open,
+ * only participants of a collaborative study see each other's notes; once it is closed, its
+ * participants and owner do. Other users' notes without a study session are not returned (the
+ * dashboard shows them). Drafts are never returned. On an anonymous note that is not the caller's
+ * own, the author is removed.
  *
  * @param {Object} models the database models
  * @param {number} userId the token owner's user id
@@ -31,23 +53,31 @@ const ANNOTATION_FIELDS = [
 async function visibleNotes(models, userId, rows, fields, can) {
     const seeAll = await can(NOTES_SEE_ALL);
     const isOwn = (row) => Number(row.userId) === Number(userId);
-    const ownedSessionIds = new Set();
+    const visibleSessionIds = new Set();
     if (!seeAll) {
-        const sessionIds = [...new Set(rows.map((row) => row.studySessionId).filter((id) => id != null))];
+        const sessionIds = [...new Set(rows
+            .filter((row) => !isOwn(row))
+            .map((row) => row.studySessionId)
+            .filter((id) => id != null))];
         const sessions = sessionIds.length === 0 ? [] : await models['study_session'].getAllByKeyValues('id', sessionIds);
         const studyIds = [...new Set(sessions.map((session) => session.studyId))];
         const studies = studyIds.length === 0 ? [] : await models['study'].getAllByKeyValues('id', studyIds);
-        const ownedStudyIds = new Set(studies
-            .filter((study) => study.userId === userId || study.createdByUserId === userId)
+        // A participant has any session in the study, not only one with notes on this document.
+        const studySessions = studyIds.length === 0 ? [] : await models['study_session'].getAllByKeyValues('studyId', studyIds);
+        const participantStudyIds = new Set(studySessions
+            .filter((session) => Number(session.userId) === Number(userId))
+            .map((session) => session.studyId));
+        const readableStudyIds = new Set(studies
+            .filter((study) => canReadStudyNotes(userId, study, participantStudyIds.has(study.id)))
             .map((study) => study.id));
         for (const session of sessions) {
-            if (ownedStudyIds.has(session.studyId)) {
-                ownedSessionIds.add(session.id);
+            if (readableStudyIds.has(session.studyId)) {
+                visibleSessionIds.add(session.id);
             }
         }
     }
     return rows
-        .filter((row) => seeAll || isOwn(row) || ownedSessionIds.has(row.studySessionId))
+        .filter((row) => seeAll || isOwn(row) || visibleSessionIds.has(row.studySessionId))
         .map((row) => {
             const note = Object.fromEntries(fields.map((key) => [key, row[key] ?? null]));
             if (row.anonymous && !isOwn(row)) {

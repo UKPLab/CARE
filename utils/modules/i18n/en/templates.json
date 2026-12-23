@@ -38,7 +38,8 @@
         "lastName": "Recipient last name",
         "link": "Link",
         "otp": "One-time code",
-        "tokenExpiry": "Token expiry"
+        "tokenExpiry": "Token expiry",
+        "tokenName": "API key name"
       },
       "emailStudySession": {
         "username": "Recipient username",
@@ -84,7 +85,8 @@
         "lastName": "Last name of the email recipient.",
         "link": "Action link in the email (e.g. reset or verification URL).",
         "otp": "One-time verification code for email-based two-factor authentication.",
-        "tokenExpiry": "Expiry time in hours or minutes, depending on the email context."
+        "tokenExpiry": "Expiry time: hours or minutes for links and codes, the expiry date in API key expiry warnings.",
+        "tokenName": "Name of the API key (API key expiry warning email)."
       },
       "emailStudySession": {
         "username": "Submission owner receiving this session email.",
@@ -130,7 +132,8 @@
         "lastName": "The last name of the person receiving the email.",
         "link": "The URL included in the email (e.g. password reset, verification, or registration).",
         "otp": "One-time verification code for email-based two-factor authentication.",
-        "tokenExpiry": "Expiry time in hours or minutes, depending on the email context."
+        "tokenExpiry": "Expiry time: hours or minutes for links and codes, the expiry date in API key expiry warnings.",
+        "tokenName": "Name of the API key (API key expiry warning email)."
       },
       "emailStudySession": {
         "username": "The person receiving this email. For session start and session finish notifications this is always the submission owner.",

@@ -615,7 +615,105 @@
             "copied": "Secret copied",
             "copyFailed": "Could not copy secret",
             "rightsLoadFailed": "Could not load the rights you can attach"
-        }
+        },
+        "featureColumn": "Feature (read & write)",
+        "moreOptions": "More options",
+        "alsoIn": "also: {features}",
+        "usedBy": "Used by",
+        "advancedToggle": "Choose individual rights (advanced)",
+        "groupsHelp": "Ticking a feature lets the key read and change your own items of it; the API has no separate read-only right for these. Configurations, your key's details and role names can always be read.",
+        "partialHelp": "A dash means some options of a feature are picked, but not the feature itself. Most options only work together with their feature; tick its box to add it.",
+        "groups": {
+            "documents": {
+                "name": "Documents",
+                "allows": "Read documents (text, annotations, comments); create, rename, delete your own.",
+                "extras": {
+                    "upload": "Upload files",
+                    "replace": "Replace a document's file",
+                    "all": "Everyone's documents"
+                }
+            },
+            "projects": {
+                "name": "Projects",
+                "allows": "Read and switch the current project; create, edit, delete projects.",
+                "note": "Listing also works with Documents."
+            },
+            "studies": {
+                "name": "Studies",
+                "allows": "Read and export studies; create, import, edit, close, reopen, delete your own; delete or copy their sessions.",
+                "note": "Also reads workflows and tag sets.",
+                "extras": {
+                    "seeAll": "Everyone's studies, sessions and scores",
+                    "manage": "Manage others' studies, bulk close/open/delete"
+                }
+            },
+            "sessions": {
+                "name": "Study sessions",
+                "allows": "Read sessions and scores of studies you can see; start and finish sessions."
+            },
+            "review": {
+                "name": "Review assignments",
+                "allows": "Assign reviewers in a study you can see, one at a time.",
+                "note": "Reviewers by role also need Find users.",
+                "extras": {
+                    "bulk": "In bulk"
+                }
+            },
+            "assignments": {
+                "name": "Assignments",
+                "allows": "Read your assignments; create, edit, close, delete your own.",
+                "extras": {
+                    "all": "Everyone's assignments and submissions",
+                    "edit": "Edit others' assignments"
+                }
+            },
+            "submissions": {
+                "name": "Submissions",
+                "allows": "Read your submissions; upload and delete your own.",
+                "extras": {
+                    "forOthers": "Upload for other users",
+                    "replace": "Delete others' submissions"
+                }
+            },
+            "templates": {
+                "name": "Templates",
+                "allows": "Document, study and prompt templates: read, export; create, import, edit, copy, delete your own.",
+                "note": "Email templates are never available over the API."
+            },
+            "workflows": {
+                "name": "Workflows",
+                "allows": "Read workflows; create, import, copy, edit, delete your own."
+            },
+            "tags": {
+                "name": "Tag sets",
+                "allows": "Read tag sets; create, edit, delete your own."
+            },
+            "configurations": {
+                "name": "Configurations",
+                "allows": "Create, edit, delete your own rubrics, schemas, dialogue plans.",
+                "note": "Reading works with any key."
+            },
+            "users": {
+                "name": "Find users",
+                "allows": "Look up students by email or external id; pick them as reviewers or copy sessions to them.",
+                "extras": {
+                    "mentors": "Mentors too",
+                    "all": "All users"
+                }
+            },
+            "ungrouped": {
+                "sessionsReadOnly": "Study sessions (read only)"
+            },
+            "other": {
+                "name": "Other"
+            }
+        },
+        "expiryState": {
+            "soon": "Expires soon",
+            "expired": "Expired"
+        },
+        "docsLink": "API documentation",
+        "docsLinkTooltip": "Open the REST API documentation in a new tab. Use Authorize there with one of your API keys to try requests."
     },
     "sessionOverview": {
         "title": "Study Sessions Overview",

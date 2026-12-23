@@ -9,10 +9,15 @@
 
 const TranslatableError = require("../../utils/TranslatableError");
 const yaml = require('js-yaml');
-const {assertCanManageStudy, assertUsableTagSet, checkedStepDocuments, pickStudyFields, stepDocumentsFromStudy, studyAiLimits, userCanViewStudy} = require('./studies');
-const {canOf} = require('../utils/restHelpers');
+const {AI_LIMIT_FIELDS, STUDY_FIELDS, assertCanManageStudy, assertStudyReferences, assertUsableTagSet, checkedStepDocuments, pickStudyFields, stepDocumentsFromStudy, studyAiLimits, userCanViewStudy} = require('./studies');
+const {canOf, pickFields} = require('../utils/restHelpers');
 
-// ExportFormatModal strips these from child rows. The parent row only drops id.
+// The study columns an export carries: what an import needs to recreate the study (the fields
+// POST /rest/v1/studies and the import accept, plus the template flag and the AI cost limits).
+// An allow-list, so owner, project, hash, closed state, parent, timestamps, and any new column stay out.
+const STUDY_EXPORT_FIELDS = [...STUDY_FIELDS, 'template', ...AI_LIMIT_FIELDS];
+
+// ExportFormatModal strips these from child rows.
 const EXPORT_CHILD_STRIP = [
     'draft',
     'anonymous',
@@ -25,7 +30,8 @@ const EXPORT_CHILD_STRIP = [
 ];
 
 /**
- * Mirrors StudySocket.saveStudyAsTemplate (studySaveAsTemplate). Differs: owner or fullAccess from the token.
+ * Mirrors StudySocket.saveStudyAsTemplate (studySaveAsTemplate). Differs: owner or fullAccess from the token;
+ * a template saved from a study does not keep its closed, userIdClosed, or parentStudyId.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -64,10 +70,14 @@ async function saveStudyAsTemplate({userId, id, onlyTemplate, templateData, aiLi
     await assertCanManageStudy(options, userId, currentStudy, 'errors.studies.noPermissionSaveAsTemplate');
 
     const stepDocuments = await stepDocumentsFromStudy(models, currentStudy.id);
+    // The template starts fresh: not closed, and not a version of the study it was saved from.
     const newStudyData = {
         ...currentStudy,
         id: undefined,
         hash: undefined,
+        closed: undefined,
+        userIdClosed: undefined,
+        parentStudyId: undefined,
         template: true,
     };
     // The template keeps the study's AI cost limits, like the dashboard's "save as template".
@@ -91,9 +101,9 @@ function stripExportChild(row) {
 }
 
 /**
- * The export records: each study without its id, with its study_step rows.
+ * The export records: each study's STUDY_EXPORT_FIELDS, with its study_step rows.
  *
- * @param {Array<Object>} studies the study rows
+ * @param {Array<Object>} studies the study rows, with their AI cost limits added
  * @param {Object} stepsByStudyId study id to its study_step rows
  * @returns {Array<Object>} the records
  */
@@ -102,10 +112,7 @@ function buildStudyExportRecords(studies, stepsByStudyId) {
         const children = (stepsByStudyId[study.id] || [])
             .filter((step) => !step.deleted)
             .map((step) => stripExportChild(step));
-        const withChildren = {...study, study_step: children};
-        return Object.fromEntries(
-            Object.entries(withChildren).filter(([key]) => key !== 'id')
-        );
+        return {...pickFields(study, STUDY_EXPORT_FIELDS), study_step: children};
     });
 }
 
@@ -147,6 +154,9 @@ function parseStudyImport(content, format) {
 /**
  * Mirrors the dashboard export modal for study and study_step. Same file shape: the description
  * stays the stored JSON string of editor data, which POST /rest/v1/studies/import accepts.
+ * Differs: the study record holds only STUDY_EXPORT_FIELDS (no id, hash, owner, project, closed
+ * state, or timestamps), and the AI cost limits (aiCostLimitTotal, aiCostLimitPerSession,
+ * aiCostLimitPerUser) are added, so an import of the file keeps them.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -166,7 +176,9 @@ async function exportStudy({userId, studyId, format}, options) {
         throw new TranslatableError('errors.studies.notAllowedToSeeStudy');
     }
     const steps = await models['study_step'].getAllByKey('studyId', study.id) || [];
-    const records = buildStudyExportRecords([study], {[study.id]: steps});
+    // The AI cost limits live in ai_budget, not on the study row: added so an import of this file keeps them.
+    const limits = (await studyAiLimits(models, [study.id])).get(study.id);
+    const records = buildStudyExportRecords([{...study, ...limits}], {[study.id]: steps});
     const extension = format === 'yaml' ? 'yaml' : 'json';
     return {
         format: extension,
@@ -175,30 +187,58 @@ async function exportStudy({userId, studyId, format}, options) {
     };
 }
 
+// study.name is a VARCHAR(255): longer names are refused up front, as the database refuses them on POST /rest/v1/studies.
+const MAX_STUDY_NAME_LENGTH = 255;
+
 /**
- * Mirrors the dashboard import modal (studySaveAsTemplate with onlyTemplate). Differs: study field allow-list.
+ * Check the name of every import entry before anything is written: present and at most
+ * MAX_STUDY_NAME_LENGTH characters, as POST /rest/v1/studies requires for the study it creates.
+ * The entries come from readImportStudies (routes/rest/studyInput.js), which already refused a name
+ * that is not a string or is blank and trimmed the rest; a missing name and the length are left to here.
+ *
+ * @param {Array<Object>} items the import entries
+ * @returns {void}
+ * @throws {TranslatableError} errors.rest.studyNameRequired or errors.rest.valueTooLong
+ */
+function assertImportNames(items) {
+    for (const item of items) {
+        if (item.name === undefined) {
+            throw new TranslatableError('errors.rest.studyNameRequired');
+        }
+        if (item.name.length > MAX_STUDY_NAME_LENGTH) {
+            throw new TranslatableError('errors.rest.valueTooLong');
+        }
+    }
+}
+
+/**
+ * Mirrors the dashboard import modal (studySaveAsTemplate with onlyTemplate). Differs: study field allow-list;
+ * every entry needs a name (the dashboard modal creates a template without one), checked for all entries before
+ * any is written. The route runs the import in one transaction, so one bad entry creates nothing.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
- * @param {Array<Object>} data.items the checked import entries
+ * @param {Array<Object>} data.items the entries as readImportStudies checked them
  * @param {Object} options the REST options (models, transaction, can)
  * @returns {Promise<Array<Object>>} the new templates
- * @throws {TranslatableError} errors.rest.importContentRequired, errors.rest.tagSetNotFound, or errors.rest.tagSetNoAccess
+ * @throws {TranslatableError} errors.rest.importContentRequired, errors.rest.studyNameRequired,
+ *   errors.rest.valueTooLong, errors.rest.tagSetNotFound, or errors.rest.tagSetNoAccess
  */
 async function importStudies({userId, items}, options) {
+    // readImportStudies turns every entry into an object, but an empty list ([] as the body) reaches here.
     if (!Array.isArray(items) || items.length === 0) {
         throw new TranslatableError('errors.rest.importContentRequired');
     }
+    assertImportNames(items);
     const created = [];
     for (const item of items) {
-        if (!item || typeof item !== 'object' || Array.isArray(item)) {
-            throw new TranslatableError('errors.rest.importContentRequired');
-        }
         // Allow-list: an imported file must not set owner, closed state, parent, or other columns.
         await assertUsableTagSet(options.models, userId, pickStudyFields(item).tagSetId, options.transaction);
         const stepDocuments = Array.isArray(item.stepDocuments)
             ? await checkedStepDocuments(options.models, userId, item.stepDocuments, canOf(options))
             : [];
+        await assertStudyReferences(options.models, userId, {workflowId: pickStudyFields(item).workflowId, stepDocuments},
+            options.transaction);
         const template = await saveStudyAsTemplate({
             userId,
             onlyTemplate: true,

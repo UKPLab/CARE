@@ -2,20 +2,20 @@
 
 const TranslatableError = require('../../../utils/TranslatableError');
 const {requireTokenRight, requireAnyTokenRight} = require('../../middleware/bearerAuth');
-const {loadByIdOrHash, isDbInteger} = require('../../utils/restHelpers');
+const {loadByIdOrHash} = require('../../utils/restHelpers');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, readId} = require('./routeHelpers');
 const {studyAssessmentScores} = require('../../rest/assessments');
-const {listStudySessions, getStudySession, startStudySession, finishStudySession, copyStudySession, deleteStudySession} = require('../../rest/sessions');
+const {listStudySessions, getStudySession, startStudySession, finishStudySession, copyStudySession, deleteStudySession, MAX_SESSION_COPY_USERS} = require('../../rest/sessions');
 const {loadStudyByIdOrHash} = require('../../rest/studies');
 
 // "My sessions" is the participant's own view. "Session overview" is the manager's view of a study.
 
 const SESSIONS_VIEW = 'frontend.dashboard.my_sessions.view';
 const SESSIONS_OVERVIEW = 'frontend.dashboard.session_overview.view';
-const STUDIES_MANAGE = 'frontend.dashboard.studies.canManageStudies';
+const STUDIES_VIEW = 'frontend.dashboard.studies.view';
 
-const NOT_FOUND = new Set(['errors.rest.sessionNotFound', 'errors.rest.studyNotFound', 'errors.rest.reviewerNotFound',
+const NOT_FOUND = new Set(['errors.rest.sessionNotFound', 'errors.rest.studyNotFound', 'errors.rest.userNotFound',
     'errors.studies.studyNotFound']);
 const FORBIDDEN = new Set(['errors.rest.sessionNoAccess', 'errors.rest.studyNoAccess']);
 
@@ -32,7 +32,8 @@ function registerRestSessionRoutes(server) {
     // act on the caller's own sessions, so they need the participant right.
     const needRead = requireAnyTokenRight(server, [SESSIONS_VIEW, SESSIONS_OVERVIEW]);
     const needView = requireTokenRight(server, SESSIONS_VIEW);
-    const needManage = requireTokenRight(server, STUDIES_MANAGE);
+    // Own studies need only the Studies page right; other users' ones canManageStudies (userCanManageStudy).
+    const needStudies = requireTokenRight(server, STUDIES_VIEW);
 
     const read = (req, res, label, work) => runRead(server, req, res, {label, errors: SESSION_ERRORS}, work);
     const write = (req, res, status, label, work) => runWrite(server, req, res, {status, label, errors: SESSION_ERRORS}, work);
@@ -87,15 +88,17 @@ function registerRestSessionRoutes(server) {
         return {sessions: await listStudySessions({userId: req.apiUserId, study}, options)};
     }));
 
-    // Scores for the sessions the caller may see. Same visibility as the session list above.
+    // The sessions the caller may see, as in the session list above. Their scores: every user's for an
+    // admin owner, otherwise only the caller's own rows (as on the dashboard's Publish Assessment page).
     server.app.get('/rest/v1/studies/:idOrHash/assessment', needRead, (req, res) => read(req, res, 'study assessment', async (options) => {
         const configurationId = readId(req.query.configurationId);
-        if (configurationId === null || configurationId < 1) {
+        if (configurationId === null) {
             throw new TranslatableError('errors.rest.configurationIdRequired');
         }
         const study = await studyOrThrow(req.params.idOrHash);
         const sessions = await listStudySessions({userId: req.apiUserId, study}, options);
-        return studyAssessmentScores({study, sessions, configurationId}, options);
+        const ownerIsAdmin = Boolean(req.apiAccess?.roleNames?.includes('admin'));
+        return studyAssessmentScores({userId: req.apiUserId, ownerIsAdmin, study, sessions, configurationId}, options);
     }));
 
     server.app.post('/rest/v1/studies/:idOrHash/sessions', needView, (req, res) =>
@@ -116,17 +119,22 @@ function registerRestSessionRoutes(server) {
             return {session: await finishStudySession({userId: req.apiUserId, sessionId: session.id}, options)};
         }));
 
-    server.app.delete('/rest/v1/sessions/:idOrHash', needManage, (req, res) =>
+    server.app.delete('/rest/v1/sessions/:idOrHash', needStudies, (req, res) =>
         write(req, res, 200, 'delete session', async (options) => {
             const session = await sessionOrThrow(req.params.idOrHash);
             await deleteStudySession({userId: req.apiUserId, session}, options);
             return {success: true};
         }));
 
-    server.app.post('/rest/v1/sessions/:idOrHash/copy', needManage, heavyRateLimit(server), (req, res) => {
-        const userIds = req.body?.userIds;
-        if (!Array.isArray(userIds) || userIds.length === 0 || userIds.some((id) => !isDbInteger(id))) {
+    server.app.post('/rest/v1/sessions/:idOrHash/copy', needStudies, heavyRateLimit(server), (req, res) => {
+        // Ids as numbers or strings of digits, like every other id in the API.
+        const userIds = Array.isArray(req.body?.userIds) ? req.body.userIds.map(readId) : [];
+        if (userIds.length === 0 || userIds.includes(null)) {
             return res.status(400).json({message: 'errors.rest.sessionUserIdsRequired'});
+        }
+        // Checked before the session is looked up, like the other body checks (copyStudySession checks it again).
+        if (userIds.length > MAX_SESSION_COPY_USERS) {
+            return res.status(400).json({message: 'errors.rest.tooManySessionUserIds', params: {max: MAX_SESSION_COPY_USERS}});
         }
         return write(req, res, 201, 'copy session', async (options) => {
             const session = await sessionOrThrow(req.params.idOrHash);
