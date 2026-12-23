@@ -8,6 +8,8 @@ const FLUSH_AT_ROWS = 500;
 // Rows held while the database is slow or down. Further rows are dropped and counted.
 const MAX_BUFFERED_ROWS = 5000;
 const MAX_INT = 2147483647;
+// Stored when the client closed the connection before the answer was sent (as nginx logs it).
+const CLIENT_CLOSED_STATUS = 499;
 
 /**
  * An IPv6 address as its eight groups (handles "::" and a trailing IPv4 part).
@@ -138,9 +140,10 @@ function safeErrorKey(key) {
 }
 
 /**
- * Activity log for /rest/v1. Records each answered request whose Bearer token was found
- * (bearerAuth sets req.apiTokenAttempt, also for an expired key, a deleted owner, or a guest key).
- * Unknown tokens are not recorded. Stored per request: token, user, method, route pattern, status,
+ * Activity log for /rest/v1. Records each request whose Bearer token was found (bearerAuth sets
+ * req.apiTokenAttempt, also for an expired key, a deleted owner, or a guest key), once: when the
+ * answer is sent, or when the client closes the connection first. Such an aborted request is stored
+ * with status 499, as its handler may still have written data. Unknown tokens are not recorded. Stored per request: token, user, method, route pattern, status,
  * duration, Idempotency replay flag, error key, truncated IP, time. Never the URL, query string,
  * headers, or bodies. Rows are buffered and written in batches; the request never waits, and a
  * failing log never changes an answer. Mount right after restErrorText, so the 401, 403, 415,
@@ -226,13 +229,15 @@ function createRestRequestLog(server) {
     let routes = null;
 
     /**
-     * Build and queue the row of one answered request. Never throws.
+     * Build and queue the row of one request. Never throws.
      *
      * @param {Object} req express request
      * @param {Object} res express response
      * @param {bigint} startedAt process.hrtime.bigint() when the request arrived
+     * @param {boolean} answered true when the whole answer was sent ('finish'), false when the
+     *   connection closed before that (the client went away)
      */
-    function record(req, res, startedAt) {
+    function record(req, res, startedAt, answered) {
         try {
             if (req.apiTokenAttempt === undefined || req.apiTokenAttempt === null) {
                 return;
@@ -241,15 +246,16 @@ function createRestRequestLog(server) {
             if (!routes) {
                 routes = restRoutesOf(server.app);
             }
+            const status = answered ? res.statusCode : CLIENT_CLOSED_STATUS;
             const row = {
                 apiTokenId: req.apiTokenAttempt,
                 userId: req.apiTokenAttemptUserId ?? null,
                 method: String(req.method).slice(0, 7),
                 route: routePattern(req, routes),
-                status: res.statusCode,
+                status,
                 durationMs: Math.min(Math.max(elapsed, 0), MAX_INT),
                 replayed: String(res.getHeader('Idempotent-Replayed')) === 'true',
-                errorKey: res.statusCode >= 400 ? safeErrorKey(res.locals && res.locals.restErrorKey) : null,
+                errorKey: answered && status >= 400 ? safeErrorKey(res.locals && res.locals.restErrorKey) : null,
                 ip: truncateIp(req.ip),
                 createdAt: new Date(),
             };
@@ -262,7 +268,17 @@ function createRestRequestLog(server) {
     return function restRequestLog(req, res, next) {
         try {
             const startedAt = process.hrtime.bigint();
-            res.on('finish', () => record(req, res, startedAt));
+            // 'close' also follows a normal 'finish', so only the first of the two records. When the
+            // client aborts, only 'close' comes, and the handler may still write after that.
+            let recorded = false;
+            const once = (answered) => {
+                if (!recorded) {
+                    recorded = true;
+                    record(req, res, startedAt, answered);
+                }
+            };
+            res.on('finish', () => once(true));
+            res.on('close', () => once(res.writableFinished));
         } catch (err) {
             server.logger.error('REST activity log: could not watch a request: ' + err);
         }
@@ -276,6 +292,7 @@ module.exports = {
     routePattern,
     restRoutesOf,
     safeErrorKey,
+    CLIENT_CLOSED_STATUS,
     FLUSH_EVERY_MS,
     FLUSH_AT_ROWS,
     MAX_BUFFERED_ROWS,

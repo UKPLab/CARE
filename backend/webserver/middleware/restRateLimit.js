@@ -41,9 +41,12 @@ function createLimiter(server, setting, fallback, overrides = {}) {
 }
 
 /**
- * Per-IP budget for requests whose token is missing, wrong, expired, or revoked. Mounted before
- * Bearer auth, so floods of bad tokens are cut off before they cost database lookups. Only 401
- * answers count, so working scripts never use it up. Behind a reverse proxy, TRUST_PROXY must be set
+ * Per-IP budget for requests that Bearer auth refuses: a missing, wrong, expired, or revoked token
+ * (401), a known key that may not be used (403: owner is guest-only or lost the API keys right),
+ * and its other refusals (403 while API keys are off, 500). Mounted before Bearer auth, so floods
+ * of such keys are cut off before they cost database lookups. Requests that Bearer auth lets
+ * through (req.apiAccess set) never count, whatever the route answers then (403 missing right,
+ * 404, 400), so working scripts never use it up. Behind a reverse proxy, TRUST_PROXY must be set
  * so req.ip is the client's address and not the proxy's.
  *
  * @param {Server} server main server instance
@@ -53,7 +56,9 @@ function createFailedAuthRateLimit(server) {
     return createLimiter(server, FAILED_AUTH_SETTING, FAILED_AUTH_DEFAULT, {
         keyGenerator: (req) => 'api_ip:' + ipKeyGenerator(req.ip),
         skipSuccessfulRequests: true,
-        requestWasSuccessful: (req, res) => res.statusCode !== 401,
+        // Checked when the answer is sent: bearerAuth sets req.apiAccess only for a key it accepts.
+        // A refused key (401, or 403 after the lookup) would otherwise cost lookups without limit.
+        requestWasSuccessful: (req) => Boolean(req.apiAccess),
     });
 }
 

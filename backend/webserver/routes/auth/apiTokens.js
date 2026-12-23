@@ -223,9 +223,12 @@ function registerApiTokenRoutes(server, helpers) {
                 }, {transaction: t});
             }
 
+            // Read before the commit: once the key is stored, nothing that can throw may stand
+            // between the commit and the answer, or the one-time secret would be lost.
+            const expiryWarningDays = await warningDays();
             await t.commit();
             return res.status(201).json({
-                token: publicTokenRow(token, [...rights].sort(), await warningDays()),
+                token: publicTokenRow(token, [...rights].sort(), expiryWarningDays),
                 secret,
             });
         } catch (err) {
