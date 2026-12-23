@@ -4,6 +4,7 @@ const {createBearerAuthMiddleware} = require('../../middleware/bearerAuth');
 const {createRestRateLimit, createFailedAuthRateLimit} = require('../../middleware/restRateLimit');
 const {restErrorText, restBodyErrors} = require('../../middleware/restErrorText');
 const {createRestIdempotency} = require('../../middleware/restIdempotency');
+const {createRestRequestLog} = require('../../middleware/restRequestLog');
 const {registerRestDocumentRoutes} = require('./documents');
 const {registerRestStudyRoutes} = require('./studies');
 const {registerRestReviewAssignmentRoutes} = require('./reviewAssignments');
@@ -44,6 +45,8 @@ function requireJsonBody(req, res, next) {
 function registerRestRoutes(server) {
     // First, so every error below (auth, rights, rate limit, routes) carries the English text.
     server.app.use('/rest/v1', restErrorText);
+    // Right after restErrorText, so the activity log sees every answer with its error key (401, 403, 415, 429 too).
+    server.app.use('/rest/v1', createRestRequestLog(server));
     // Before auth, per IP: requests with a bad token are limited before they reach the database.
     server.app.use('/rest/v1', createFailedAuthRateLimit(server));
     server.app.use('/rest/v1', createBearerAuthMiddleware(server));

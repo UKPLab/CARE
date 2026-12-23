@@ -31,9 +31,14 @@ function restErrorBody(key, params) {
 function restErrorText(req, res, next) {
     const json = res.json.bind(res);
     res.json = (body) => {
-        if (body && typeof body === 'object' && !Array.isArray(body)
-            && typeof body.message === 'string' && body.error === undefined
-            && (body.message.startsWith('errors.') || hasKey(body.message))) {
+        const isError = body && typeof body === 'object' && !Array.isArray(body)
+            && typeof body.message === 'string'
+            && (body.message.startsWith('errors.') || hasKey(body.message));
+        if (isError) {
+            // The activity log (restRequestLog) stores this key with the request.
+            res.locals.restErrorKey = body.message;
+        }
+        if (isError && body.error === undefined) {
             return json({...body, ...restErrorBody(body.message, body.params)});
         }
         return json(body);

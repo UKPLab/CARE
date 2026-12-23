@@ -53,6 +53,7 @@ const SOCKET_ONLY = {
     annotationEmbed: 'writes annotations into the PDF for a download from the annotator',
     annotationGet: 'annotator: one annotation by id; REST lists a document\'s annotations',
     annotationUpdate: 'annotator editing',
+    apiRequestLogStatsGet: 'admin API log view',
     appData: 'dashboard table data; REST has list and get routes per resource',
     appDataByHash: 'dashboard table data; REST has get routes per resource',
     appInit: 'dashboard start-up data',
