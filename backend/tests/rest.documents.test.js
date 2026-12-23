@@ -530,6 +530,32 @@ describe('REST documents', () => {
             await server.db.models['document'].deleteById(allowed.body.document.id);
         });
 
+        test('a NUL character in a form field is 400 and creates nothing; a key without the upload right gets 403 first', async () => {
+            const count = () => server.db.models['document'].count({where: {userId: ownerId}});
+            const before = await count();
+            const res = await request(server.http)
+                .post('/rest/v1/documents/upload')
+                .set(auth())
+                .field('importAnnotations', 'fal\u0000se')
+                .attach('file', writeTempZip('care-rest-nul-field.zip'), 'nulfield.zip');
+            expect(res.statusCode).toBe(400);
+            expect(res.body.message).toBe('errors.rest.invalidCharacter');
+            expect(await count()).toBe(before);
+
+            const viewOnly = (await request(server.http).post('/auth/api-tokens').set('Cookie', cookie)
+                .send({name: 'docs view only', rights: [DOCUMENTS_VIEW]})).body;
+            try {
+                const denied = await request(server.http)
+                    .post('/rest/v1/documents/upload')
+                    .set('Authorization', 'Bearer ' + viewOnly.secret)
+                    .send({name: 'a\u0000b'});
+                expect(denied.statusCode).toBe(403);
+                expect(denied.body.message).toBe('errors.rest.missingTokenRight');
+            } finally {
+                await request(server.http).delete('/auth/api-tokens/' + viewOnly.token.id).set('Cookie', cookie);
+            }
+        });
+
         test('a .json upload is refused instead of creating nothing', async () => {
             const res = await request(server.http)
                 .post('/rest/v1/documents/upload')
@@ -641,7 +667,7 @@ describe('REST documents', () => {
                 .set('Cookie', cookie)
                 .send({
                     name: 'docs denied',
-                    rights: ['frontend.dashboard.api_tokens.view'],
+                    rights: ['frontend.dashboard.submissions.view'],
                 });
             expect(scoped.statusCode).toBe(201);
             try {

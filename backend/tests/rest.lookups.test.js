@@ -178,7 +178,7 @@ describe('REST lookups', () => {
         const created = await request(server.http)
             .post('/auth/api-tokens')
             .set('Cookie', cookie)
-            .send({name: 'lookup none', rights: ['frontend.dashboard.api_tokens.view']});
+            .send({name: 'lookup none', rights: ['frontend.dashboard.submissions.view']});
         try {
             for (const path of ['/rest/v1/projects', '/rest/v1/workflows', '/rest/v1/tag-sets', '/rest/v1/study-templates']) {
                 const res = await get(path, created.body);

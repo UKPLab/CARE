@@ -103,6 +103,47 @@ describe('REST coursework', () => {
             expect((await call('delete', '/rest/v1/assignments/' + assignment.id)).statusCode).toBe(200);
         });
 
+        test('shareWith only for the owner or with assignments.viewAll; a share recipient does not see it', async () => {
+            const peer = await addResearcherUser(models);
+            const created = [];
+            try {
+                expect(studentToken.token.rights).not.toContain('frontend.dashboard.assignments.viewAll');
+                const shared = (await call('post', '/rest/v1/assignments', {
+                    name: 'REST shared twice', shareWith: {users: [student.user.id, peer.user.id]},
+                })).body.assignment;
+                created.push([shared.id, full]);
+                expect([...shared.shareWith.users].sort((a, b) => a - b))
+                    .toEqual([student.user.id, peer.user.id].sort((a, b) => a - b));
+
+                // The recipient sees the assignment, but not who else it is shared with.
+                const listed = (await call('get', '/rest/v1/assignments', undefined, studentToken)).body.assignments
+                    .find((row) => row.id === shared.id);
+                expect(listed).toBeDefined();
+                expect(listed).not.toHaveProperty('shareWith');
+                const one = await call('get', '/rest/v1/assignments/' + shared.id, undefined, studentToken);
+                expect(one.statusCode).toBe(200);
+                expect(one.body.assignment).not.toHaveProperty('shareWith');
+
+                // The student's own assignment: they see its list, and so does a viewAll key of another user.
+                const own = await call('post', '/rest/v1/assignments', {
+                    name: 'REST student own', shareWith: {users: [peer.user.id]},
+                }, studentToken);
+                expect(own.statusCode).toBe(201);
+                created.push([own.body.assignment.id, studentToken]);
+                expect(own.body.assignment.shareWith.users).toEqual([peer.user.id]);
+                const ownListed = (await call('get', '/rest/v1/assignments', undefined, studentToken)).body.assignments
+                    .find((row) => row.id === own.body.assignment.id);
+                expect(ownListed.shareWith.users).toEqual([peer.user.id]);
+                const byViewAll = await call('get', '/rest/v1/assignments/' + own.body.assignment.id);
+                expect(byViewAll.body.assignment.shareWith.users).toEqual([peer.user.id]);
+            } finally {
+                for (const [id, token] of created) {
+                    await call('delete', '/rest/v1/assignments/' + id, undefined, token);
+                }
+                await models['user'].deleteById(peer.user.id);
+            }
+        });
+
         test('without projectId an assignment goes into the default project', async () => {
             const systemDefault = parseInt(await models['setting'].get('projects.default'), 10);
             const res = await call('post', '/rest/v1/assignments', {name: 'REST default project assignment'});

@@ -109,18 +109,67 @@ describe('REST users lookup', () => {
         expect(res.body.users).toEqual([]);
     });
 
-    test('a token without a user-list right gets no users', async () => {
+    /**
+     * Run fn with a key that carries only the given rights, then delete the key.
+     *
+     * @param {string[]} rights the key's rights
+     * @param {Function} fn gets the key secret
+     * @returns {Promise<void>}
+     */
+    async function withScopedKey(rights, fn) {
         const scoped = await request(server.http)
             .post('/auth/api-tokens')
             .set('Cookie', cookie)
-            .send({name: 'no user rights', rights: ['frontend.dashboard.api_tokens.view']});
+            .send({name: 'scoped user lookup ' + rights.join(' '), rights});
         expect(scoped.statusCode).toBe(201);
         try {
-            const res = await lookup({email: alice.email}, scoped.body.secret);
-            expect(res.statusCode).toBe(200);
-            expect(res.body.users).toEqual([]);
+            await fn(scoped.body.secret);
         } finally {
             await request(server.http).delete('/auth/api-tokens/' + scoped.body.token.id).set('Cookie', cookie);
         }
+    }
+
+    test('a token without any user-lookup right is 403 for an email or extId lookup', async () => {
+        await withScopedKey(['frontend.dashboard.submissions.view'], async (bearer) => {
+            for (const query of [{email: alice.email}, {extId: '12345'}]) {
+                const res = await lookup(query, bearer);
+                expect(res.statusCode).toBe(403);
+                expect(res.body.message).toBe('errors.rest.missingTokenRight');
+            }
+        });
+    });
+
+    test('the right check comes before the 400 checks', async () => {
+        await withScopedKey(['frontend.dashboard.submissions.view'], async (bearer) => {
+            for (const query of [{}, {extId: 'abc'}]) {
+                const res = await lookup(query, bearer);
+                expect(res.statusCode).toBe(403);
+                expect(res.body.message).toBe('errors.rest.missingTokenRight');
+            }
+        });
+    });
+
+    test('a token with only getUsers.student finds students and still leaves other users out', async () => {
+        const student = await models['user_role'].findOne({where: {name: 'student'}, raw: true});
+        await withScopedKey(['backend.socket.user.getUsers.student'], async (bearer) => {
+            // alice has only the "user" role: not listable with getUsers.student, so left out without an error.
+            const hidden = await lookup({email: alice.email}, bearer);
+            expect(hidden.statusCode).toBe(200);
+            expect(hidden.body.users).toEqual([]);
+
+            const extra = await models['user_role_matching'].create({userId: alice.id, userRoleId: student.id});
+            try {
+                const res = await lookup({email: alice.email}, bearer);
+                expect(res.statusCode).toBe(200);
+                expect(res.body.users.map((user) => user.id)).toEqual([alice.id]);
+                expect(res.body.users[0].roles).toContain('student');
+
+                const bad = await lookup({extId: 'abc'}, bearer);
+                expect(bad.statusCode).toBe(400);
+                expect(bad.body.message).toBe('errors.rest.invalidUserLookup');
+            } finally {
+                await models['user_role_matching'].destroy({where: {id: extra.id}});
+            }
+        });
     });
 });

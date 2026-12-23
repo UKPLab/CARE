@@ -2,6 +2,7 @@ const request = require('supertest');
 const Server = require('../webserver/Server.js');
 const {addResearcherUser, enableRestForTests, allTokenRights} = require('./utils.js');
 const {listAttachableRights} = require('../webserver/utils/apiTokenAuth');
+const {NO_API_EFFECT_RIGHTS, GROUP_DEFINITIONS} = require('../webserver/utils/apiTokenRightGroups');
 const {GENERAL_SETTING, HEAVY_SETTING, FAILED_AUTH_SETTING} = require('../webserver/middleware/restRateLimit');
 
 const PORT = 3120;
@@ -97,6 +98,97 @@ describe('REST API tokens', () => {
             expect(res.body.roles.some((role) => role.name === 'admin')).toBe(false);
             for (const role of res.body.roles) {
                 expect(role.rights.every((name) => names.includes(name))).toBe(true);
+            }
+        });
+
+        test('GET rights groups every API right by feature and leaves out rights with no API effect', async () => {
+            const {cookie} = await adminSession();
+            const res = await request(server.http).get('/auth/api-tokens/rights').set('Cookie', cookie);
+            expect(res.statusCode).toBe(200);
+            const names = res.body.rights.map((right) => right.name);
+            const defined = (await server.db.models['user_right'].findAll({attributes: ['name', 'deleted'], raw: true}))
+                .filter((row) => row.deleted !== true).map((row) => row.name);
+            // Admin: every defined right but the ones no REST route checks.
+            expect(names.sort()).toEqual(defined.filter((name) => !NO_API_EFFECT_RIGHTS.includes(name)).sort());
+            for (const excluded of NO_API_EFFECT_RIGHTS) {
+                expect(names).not.toContain(excluded);
+                for (const role of res.body.roles) {
+                    expect(role.rights).not.toContain(excluded);
+                }
+            }
+
+            const {groups, ungrouped} = res.body;
+            expect(groups.map((group) => group.key)).toEqual(GROUP_DEFINITIONS.map((group) => group.key));
+            expect(groups.some((group) => group.key === 'statistics')).toBe(false);
+            const mains = groups.flatMap((group) => group.rights);
+            const extras = groups.flatMap((group) => group.extras.flatMap((extra) => extra.rights));
+            const others = ungrouped.map((entry) => entry.right);
+            // A feature's own right belongs to that feature only.
+            expect(new Set(mains).size).toBe(mains.length);
+            expect(mains.filter((name) => extras.includes(name) || others.includes(name))).toEqual([]);
+            // Every right on offer has a place in the grouped view or the ungrouped list, and nothing else is there.
+            const placed = new Set([...mains, ...extras, ...others]);
+            expect(names.filter((name) => !placed.has(name))).toEqual([]);
+            expect([...placed].filter((name) => !names.includes(name))).toEqual([]);
+
+            const documents = groups.find((group) => group.key === 'documents');
+            expect(documents).toEqual({
+                key: 'documents',
+                label: 'dashboard.apiTokens.groups.documents.name',
+                description: 'dashboard.apiTokens.groups.documents.allows',
+                note: null,
+                rights: ['frontend.dashboard.documents.view'],
+                extras: [
+                    {key: 'upload', label: 'dashboard.apiTokens.groups.documents.extras.upload', rights: ['frontend.dashboard.documents.upload']},
+                    {key: 'replace', label: 'dashboard.apiTokens.groups.documents.extras.replace', rights: ['frontend.dashboard.assignments.replaceDeleteSubmissions']},
+                    {key: 'all', label: 'dashboard.apiTokens.groups.documents.extras.all', rights: ['frontend.dashboard.assignments.viewAll']},
+                ],
+            });
+            expect(groups.find((group) => group.key === 'studies').note).toBe('dashboard.apiTokens.groups.studies.note');
+            expect(ungrouped).toEqual([{right: 'frontend.dashboard.session_overview.view', label: 'dashboard.apiTokens.groups.ungrouped.sessionsReadOnly'}]);
+        });
+
+        test('every right a REST route checks is in a group, and no right with no API effect is checked', async () => {
+            const fs = require('fs');
+            const path = require('path');
+            const dirs = ['../webserver/routes/rest', '../webserver/rest'].map((dir) => path.join(__dirname, dir));
+            const source = dirs.flatMap((dir) => fs.readdirSync(dir)
+                .filter((file) => file.endsWith('.js') && file !== 'socketEvents.js')
+                .map((file) => fs.readFileSync(path.join(dir, file), 'utf8'))).join('\n');
+            const checked = new Set(source.match(/'(frontend|backend)\.[A-Za-z_.]+'/g).map((quoted) => quoted.slice(1, -1)));
+            for (const excluded of NO_API_EFFECT_RIGHTS) {
+                expect({excluded, checked: checked.has(excluded)}).toEqual({excluded, checked: false});
+            }
+            const {groups, ungrouped} = (await request(server.http).get('/auth/api-tokens/rights')
+                .set('Cookie', (await adminSession()).cookie)).body;
+            const placed = new Set([...groups.flatMap((group) => [...group.rights, ...group.extras.flatMap((extra) => extra.rights)]),
+                ...ungrouped.map((entry) => entry.right)]);
+            expect([...checked].filter((name) => !placed.has(name))).toEqual([]);
+        });
+
+        test('create refuses a right with no API effect even when the owner holds it, but a key that has one keeps working', async () => {
+            const {cookie} = await adminSession();
+            for (const right of ['frontend.dashboard.api_tokens.view', 'study.template.edit', 'frontend.dashboard.ai_log.view']) {
+                const refused = await request(server.http)
+                    .post('/auth/api-tokens')
+                    .set('Cookie', cookie)
+                    .send({name: 'no effect', rights: ['frontend.dashboard.documents.view', right]});
+                expect(refused.statusCode).toBe(403);
+                expect(refused.body.message).toBe('errors.rest.cannotGrantMissingRight');
+            }
+            const created = await mint(cookie, {name: 'old key', rights: ['frontend.dashboard.documents.view']});
+            await server.db.models['api_token_right'].add({
+                apiTokenId: created.token.id,
+                userRightName: 'frontend.dashboard.api_tokens.view',
+                deleted: false,
+            });
+            try {
+                const me = await bearerGet('/rest/v1/me', created.secret);
+                expect(me.statusCode).toBe(200);
+                expect(me.body.rights).toContain('frontend.dashboard.api_tokens.view');
+                expect((await bearerGet('/rest/v1/documents', created.secret)).statusCode).toBe(200);
+            } finally {
+                await revoke(cookie, created.token.id);
             }
         });
 
@@ -428,10 +520,28 @@ describe('REST API tokens', () => {
             expect(after.body.message).toBe('errors.rest.invalidBearer');
         });
 
+        test('GET rights shows a non-admin only the groups and extras they may attach', async () => {
+            const res = await request(server.http).get('/auth/api-tokens/rights').set('Cookie', researcherCookie);
+            expect(res.statusCode).toBe(200);
+            const names = res.body.rights.map((right) => right.name);
+            expect(names).not.toContain(STUDIES_MANAGE);
+            for (const definition of GROUP_DEFINITIONS) {
+                const group = res.body.groups.find((item) => item.key === definition.key);
+                expect({key: definition.key, shown: Boolean(group)})
+                    .toEqual({key: definition.key, shown: definition.rights.every((name) => names.includes(name))});
+                if (group) {
+                    expect(group.extras.map((extra) => extra.key)).toEqual(definition.extras
+                        .filter((extra) => extra.rights.every((name) => names.includes(name))).map((extra) => extra.key));
+                }
+            }
+            const studies = res.body.groups.find((group) => group.key === 'studies');
+            expect(!studies || !studies.extras.some((extra) => extra.rights.includes(STUDIES_MANAGE))).toBe(true);
+        });
+
         test('a stored right the owner does not have is refused', async () => {
             const ownerRights = await listAttachableRights(server.db.models, researcherUserId);
             expect(ownerRights).not.toContain(STUDIES_MANAGE);
-            const created = await mint(researcherCookie, {name: 'stale right', rights: ['frontend.dashboard.api_tokens.view']});
+            const created = await mint(researcherCookie, {name: 'stale right', rights: ['frontend.dashboard.submissions.view']});
             await server.db.models['api_token_right'].add({
                 apiTokenId: created.token.id,
                 userRightName: STUDIES_MANAGE,
@@ -529,8 +639,32 @@ describe('REST API tokens', () => {
             await matching.deleteUserRoles(researcher.user.id, roleIds);
             const after = await bearerGet('/rest/v1/documents', created.secret);
             expect(after.statusCode).toBe(403);
-            expect(after.body.message).toBe('errors.rest.missingTokenRight');
+            // The role also held the API keys right, so the key as a whole is refused.
+            expect(after.body.message).toBe('errors.rest.apiTokensNotAllowed');
             await server.db.models['user'].deleteById(researcher.user.id);
+        });
+
+        test('a token stops working for one right when the owner loses only that right', async () => {
+            const models = server.db.models;
+            const researcher = await freshResearcher();
+            // The owner keeps the API keys right through a second role while the first one goes.
+            const role = await models['user_role'].create({name: 'rest-keys-only-' + Date.now(), deleted: false});
+            await models['role_right_matching'].create({userRoleId: role.id, userRightName: 'frontend.dashboard.api_tokens.view', deleted: false});
+            const matching = models['user_role_matching'];
+            try {
+                const created = await mint(researcher.cookie, {name: 'right removed', rights: [DOCUMENTS_VIEW]});
+                await matching.deleteUserRoles(researcher.user.id, await matching.getUserRolesById(researcher.user.id));
+                await matching.create({userId: researcher.user.id, userRoleId: role.id, deleted: false});
+                expect((await bearerGet('/rest/v1/me', created.secret)).statusCode).toBe(200);
+                const after = await bearerGet('/rest/v1/documents', created.secret);
+                expect(after.statusCode).toBe(403);
+                expect(after.body.message).toBe('errors.rest.missingTokenRight');
+            } finally {
+                await models['user'].deleteById(researcher.user.id);
+                await matching.deleteUserRoles(researcher.user.id, [role.id]);
+                await models['role_right_matching'].destroy({where: {userRoleId: role.id}, force: true});
+                await models['user_role'].destroy({where: {id: role.id}, force: true});
+            }
         });
 
         test('a user without the API tokens right cannot list, see rights, create, or revoke tokens', async () => {

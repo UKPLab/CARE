@@ -626,6 +626,54 @@ describe('REST studies', () => {
             }
         });
 
+        test('export carries only allow-listed study fields, and the file imports back to the same settings', async () => {
+            const models = server.db.models;
+            const study = await createStudy('REST export allow-list', {
+                timeLimit: 30, limitSessions: 5, limitSessionsPerUser: 2, collab: false, resumable: true,
+                multipleSubmit: true, anonymize: true, enableEmailNotifications: false,
+                start: '2030-01-01T00:00:00.000Z', end: '2030-02-01T00:00:00.000Z', aiCostLimitTotal: 3,
+            });
+            let importedId;
+            try {
+                // Columns an export must not carry, set on the row so a leak would show.
+                await models['study'].update({userIdClosed: ownerId, closed: new Date()}, {where: {id: study.id}, hooks: false});
+                const exported = await request(server.http).get('/rest/v1/studies/' + study.id + '/export?format=json').set(auth());
+                expect(exported.statusCode).toBe(200);
+                const record = exported.body[0];
+                expect(Object.keys(record).sort()).toEqual([
+                    'aiCostLimitPerSession', 'aiCostLimitPerUser', 'aiCostLimitTotal', 'anonymize', 'collab',
+                    'description', 'enableEmailNotifications', 'end', 'limitSessions', 'limitSessionsPerUser',
+                    'multipleSubmit', 'name', 'resumable', 'start', 'study_step', 'tagSetId', 'template', 'timeLimit',
+                    'workflowId',
+                ]);
+                for (const key of ['id', 'hash', 'userId', 'createdByUserId', 'userIdClosed', 'projectId', 'closed',
+                    'parentStudyId', 'deleted', 'deletedAt', 'createdAt', 'updatedAt']) {
+                    expect(record).not.toHaveProperty(key);
+                }
+
+                const imported = await request(server.http).post('/rest/v1/studies/import').set(auth()).send(exported.body);
+                expect(imported.statusCode).toBe(201);
+                const copy = imported.body.studies[0];
+                importedId = copy.id;
+                expect(copy).toMatchObject({
+                    name: 'REST export allow-list', workflowId: study.workflowId, template: true, userId: ownerId,
+                    timeLimit: 30, limitSessions: 5, limitSessionsPerUser: 2, collab: false, resumable: true,
+                    multipleSubmit: true, anonymize: true, enableEmailNotifications: false,
+                    start: '2030-01-01T00:00:00.000Z', end: '2030-02-01T00:00:00.000Z', aiCostLimitTotal: 3,
+                    closed: null, parentStudyId: null,
+                });
+                expect(copy.description).toEqual(study.description);
+                const stepsOf = async (studyId) => (await models['study_step'].findAll({where: {studyId, deleted: false}, raw: true}))
+                    .map((row) => [row.workflowStepId, row.documentId]).sort();
+                expect(await stepsOf(importedId)).toEqual(await stepsOf(study.id));
+            } finally {
+                if (importedId) {
+                    await models['study'].deleteById(importedId);
+                }
+                await models['study'].deleteById(study.id);
+            }
+        });
+
         test('POST import rejects a badly typed study field', async () => {
             const res = await request(server.http)
                 .post('/rest/v1/studies/import')
@@ -662,7 +710,7 @@ describe('REST studies', () => {
                 .set('Cookie', cookie)
                 .send({
                     name: 'studies denied',
-                    rights: ['frontend.dashboard.api_tokens.view'],
+                    rights: ['frontend.dashboard.submissions.view'],
                 });
             expect(scoped.statusCode).toBe(201);
             try {

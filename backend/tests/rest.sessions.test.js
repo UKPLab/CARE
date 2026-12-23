@@ -288,7 +288,7 @@ describe('REST study sessions', () => {
             template: false,
             enableEmailNotifications: false,
         }, {context: {stepDocuments: [{id: step.id, documentId: doc.id, configuration: {configurationId: 4243}}]}});
-        // The study owner without studies.fullAccess: like a non-admin on the dashboard, only own rows.
+        // An admin's key without studies.fullAccess is narrowed: only the owner's own rows.
         const overview = (await request(server.http).post('/auth/api-tokens').set('Cookie', cookie)
             .send({name: 'assessment overview', rights: ['frontend.dashboard.session_overview.view']})).body;
         const rows = [];
@@ -329,6 +329,157 @@ describe('REST study sessions', () => {
             await models['study'].deleteById(graded.id);
             await models['document'].deleteById(doc.id);
             await request(server.http).delete('/auth/api-tokens/' + overview.token.id).set('Cookie', cookie);
+        }
+    });
+
+    test('assessment: only an admin reads every user\'s scores; a teacher with studies.fullAccess gets own rows', async () => {
+        const doc = await models['document'].add({name: 'REST assessment teacher document', type: 1, userId: adminId});
+        const graded = await models['study'].add({
+            name: 'REST assessment teacher',
+            workflowId: workflow.id,
+            userId: adminId,
+            template: false,
+            enableEmailNotifications: false,
+        }, {context: {stepDocuments: [{id: step.id, documentId: doc.id, configuration: {configurationId: 4244}}]}});
+        const teacher = await addResearcherUser(models);
+        const teacherRole = await models['user_role'].findOne({where: {name: 'teacher'}, raw: true});
+        const match = await models['user_role_matching'].create({userId: teacher.user.id, userRoleId: teacherRole.id, deleted: false});
+        const teacherCookie = (await request(server.http).post('/auth/login')
+            .send({username: teacher.user.email, password: teacher.password})).headers['set-cookie'];
+        const teacherToken = (await request(server.http).post('/auth/api-tokens').set('Cookie', teacherCookie)
+            .send({name: 'assessment teacher', rights: await allTokenRights(server, teacherCookie)})).body;
+        const rows = [];
+        try {
+            expect(teacherToken.token.rights).toContain('frontend.dashboard.studies.fullAccess');
+            const studyStep = (await models['study_step'].getAllByKey('studyId', graded.id))[0];
+            const studentSession = await models['study_session'].add({studyId: graded.id, userId: other.id});
+            const teacherSession = await models['study_session'].add({studyId: graded.id, userId: teacher.user.id});
+            const unscored = await models['study_session'].add({studyId: graded.id, userId: other.id});
+            rows.push(await models['document_data'].add({
+                userId: other.id, studySessionId: studentSession.id, studyStepId: studyStep.id,
+                key: 'assessment_result', value: [{name: 'clarity', score: 2}],
+            }));
+            rows.push(await models['document_data'].add({
+                userId: teacher.user.id, studySessionId: teacherSession.id, studyStepId: studyStep.id,
+                key: 'assessment_result', value: [{name: 'clarity', score: 5}],
+            }));
+            // Another user's document-level row: the fallback, but only for readers of every row.
+            rows.push(await models['document_data'].add({
+                userId: other.id, documentId: doc.id, studySessionId: null, studyStepId: null,
+                key: 'assessment_result', value: [{name: 'clarity', score: 3}],
+            }));
+            const read = async (token) => {
+                const res = await call('get', `/rest/v1/studies/${graded.id}/assessment?configurationId=4244`, undefined, token);
+                expect(res.statusCode).toBe(200);
+                return res.body.sessions;
+            };
+            const scoresOf = (sessions) => Object.fromEntries(sessions.map((session) => [session.id, session.scores]));
+
+            expect(scoresOf(await read(full))).toEqual({
+                [studentSession.id]: {clarity: 2}, [teacherSession.id]: {clarity: 5}, [unscored.id]: {clarity: 3},
+            });
+            // The teacher still sees every session of the study, but only their own scores.
+            const teacherView = await read(teacherToken);
+            expect(teacherView.map((session) => session.id).sort((a, b) => a - b))
+                .toEqual([studentSession.id, teacherSession.id, unscored.id].sort((a, b) => a - b));
+            expect(scoresOf(teacherView)).toEqual({
+                [studentSession.id]: {}, [teacherSession.id]: {clarity: 5}, [unscored.id]: {},
+            });
+            // No other field carries a score: a session is its public fields plus scores.
+            for (const session of teacherView) {
+                expect(Object.keys(session).sort()).toEqual(['createdAt', 'end', 'hash', 'id', 'numberSteps', 'scores',
+                    'start', 'studyId', 'studyStepId', 'userId']);
+            }
+        } finally {
+            for (const row of rows) {
+                await models['document_data'].deleteById(row.id).catch(() => {});
+            }
+            for (const session of await models['study_session'].getAllByKey('studyId', graded.id)) {
+                await models['study_session'].deleteById(session.id);
+            }
+            await models['study'].deleteById(graded.id);
+            await models['document'].deleteById(doc.id);
+            await request(server.http).delete('/auth/api-tokens/' + teacherToken.token?.id).set('Cookie', teacherCookie);
+            await models['user_role_matching'].destroy({where: {id: match.id}, force: true});
+            await models['user'].deleteById(teacher.user.id);
+        }
+    });
+
+    test('study sessions and assessment: a stranger is 403, a participant sees only their own, the owner all', async () => {
+        const graded = await models['study'].add({
+            name: 'REST assessment access',
+            workflowId: workflow.id,
+            userId: adminId,
+            template: false,
+            enableEmailNotifications: false,
+        }, {context: {stepDocuments: [{id: step.id, documentId: null, configuration: {configurationId: 4245}}]}});
+        const login = async (user) => (await request(server.http).post('/auth/login')
+            .send({username: user.user.email, password: user.password})).headers['set-cookie'];
+        const student = await addResearcherUser(models);
+        const stranger = await addResearcherUser(models);
+        const studentCookie = await login(student);
+        const strangerCookie = await login(stranger);
+        const studentToken = (await request(server.http).post('/auth/api-tokens').set('Cookie', studentCookie)
+            .send({name: 'assessment student', rights: await allTokenRights(server, studentCookie)})).body;
+        const strangerToken = (await request(server.http).post('/auth/api-tokens').set('Cookie', strangerCookie)
+            .send({name: 'assessment stranger', rights: await allTokenRights(server, strangerCookie)})).body;
+        const rows = [];
+        try {
+            expect(strangerToken.token.rights).not.toContain('frontend.dashboard.studies.fullAccess');
+            const studyStep = (await models['study_step'].getAllByKey('studyId', graded.id))[0];
+            const own = await models['study_session'].add({studyId: graded.id, userId: student.user.id});
+            const theirs = await models['study_session'].add({studyId: graded.id, userId: other.id});
+            rows.push(await models['document_data'].add({
+                userId: student.user.id, studySessionId: own.id, studyStepId: studyStep.id,
+                key: 'assessment_result', value: [{name: 'clarity', score: 4}],
+            }));
+            rows.push(await models['document_data'].add({
+                userId: other.id, studySessionId: theirs.id, studyStepId: studyStep.id,
+                key: 'assessment_result', value: [{name: 'clarity', score: 2}],
+            }));
+            const sessionsPath = `/rest/v1/studies/${graded.id}/sessions`;
+            const assessmentPath = `/rest/v1/studies/${graded.id}/assessment?configurationId=4245`;
+
+            // No relation to the study: refused like GET /studies/:idOrHash, by id and by hash.
+            for (const path of [sessionsPath, assessmentPath, `/rest/v1/studies/${graded.hash}/sessions`]) {
+                const res = await call('get', path, undefined, strangerToken);
+                expect({path, status: res.statusCode, message: res.body.message})
+                    .toEqual({path, status: 403, message: 'errors.rest.studyNoAccess'});
+            }
+            for (const path of ['/rest/v1/studies/99999999/sessions', '/rest/v1/studies/99999999/assessment?configurationId=4245']) {
+                const res = await call('get', path, undefined, strangerToken);
+                expect({path, status: res.statusCode}).toEqual({path, status: 404});
+            }
+
+            // A participant: their own session and their own scores only.
+            const studentSessions = await call('get', sessionsPath, undefined, studentToken);
+            expect(studentSessions.statusCode).toBe(200);
+            expect(studentSessions.body.sessions.map((row) => row.id)).toEqual([own.id]);
+            const studentScores = await call('get', assessmentPath, undefined, studentToken);
+            expect(studentScores.statusCode).toBe(200);
+            expect(studentScores.body.sessions.map((row) => [row.id, row.scores])).toEqual([[own.id, {clarity: 4}]]);
+
+            // The admin owner with studies.fullAccess: every session and every score, unchanged.
+            const ownerScores = await call('get', assessmentPath);
+            expect(ownerScores.statusCode).toBe(200);
+            expect(Object.fromEntries(ownerScores.body.sessions.map((row) => [row.id, row.scores])))
+                .toEqual({[own.id]: {clarity: 4}, [theirs.id]: {clarity: 2}});
+
+            // Once the participant's session is deleted they have no relation left to the study.
+            await models['study_session'].deleteById(own.id);
+            expect((await call('get', sessionsPath, undefined, studentToken)).statusCode).toBe(403);
+        } finally {
+            for (const row of rows) {
+                await models['document_data'].deleteById(row.id).catch(() => {});
+            }
+            for (const session of await models['study_session'].getAllByKey('studyId', graded.id)) {
+                await models['study_session'].deleteById(session.id);
+            }
+            await models['study'].deleteById(graded.id);
+            await request(server.http).delete('/auth/api-tokens/' + studentToken.token?.id).set('Cookie', studentCookie);
+            await request(server.http).delete('/auth/api-tokens/' + strangerToken.token?.id).set('Cookie', strangerCookie);
+            await models['user'].deleteById(student.user.id);
+            await models['user'].deleteById(stranger.user.id);
         }
     });
 
@@ -509,7 +660,7 @@ describe('REST study sessions', () => {
     test('a token without the sessions right is 403, and copy needs the manage right', async () => {
         const mint = async (rights) => (await request(server.http)
             .post('/auth/api-tokens').set('Cookie', cookie).send({name: 'sessions scoped', rights})).body;
-        const none = await mint(['frontend.dashboard.api_tokens.view']);
+        const none = await mint(['frontend.dashboard.submissions.view']);
         const viewOnly = await mint(['frontend.dashboard.my_sessions.view']);
         try {
             const denied = await call('get', '/rest/v1/sessions', undefined, none);

@@ -228,12 +228,67 @@ describe('REST templates', () => {
         expect(long.body.message).toBe('errors.rest.valueTooLong');
     });
 
+    test('GET /templates/placeholders lists the placeholders of a non-email type', async () => {
+        const res = await call('get', '/rest/v1/templates/placeholders?type=8');
+        expect(res.statusCode).toBe(200);
+        const rows = await models['placeholder'].getAllByKey('type', 8);
+        expect(res.body.placeholders.map((row) => row.key)).toEqual(rows.sort((a, b) => a.id - b.id).map((row) => row.placeholderKey));
+        const pdfText = res.body.placeholders.find((row) => row.key === 'pdfText');
+        expect(pdfText).toMatchObject({
+            label: 'templates.placeholders.labels.prompt.pdfText',
+            labelText: 'PDF text',
+            type: 'text',
+            required: false,
+        });
+        expect(typeof pdfText.descriptionText).toBe('string');
+        expect(pdfText.options.map((option) => option.name)).toEqual(['wordRange', 'pageRange']);
+        expect(Object.keys(pdfText).sort()).toEqual(['description', 'descriptionText', 'example', 'key', 'label', 'labelText', 'options', 'required', 'type']);
+
+        for (const type of ['4', '5']) {
+            const other = await call('get', '/rest/v1/templates/placeholders?type=' + type);
+            expect(other.statusCode).toBe(200);
+            expect(Array.isArray(other.body.placeholders)).toBe(true);
+        }
+    });
+
+    test('GET /templates/placeholders refuses email types, unknown types, and a missing type with 400', async () => {
+        for (const type of [1, 2, 3, 6, 7]) {
+            const res = await call('get', '/rest/v1/templates/placeholders?type=' + type);
+            expect({type, status: res.statusCode, message: res.body.message}).toEqual({type, status: 400, message: 'errors.rest.emailTemplateType'});
+        }
+        for (const query of ['', '?type=', '?type=abc', '?type=1.5', '?type=-8', '?type=99', '?type=0', '?type=99999999999']) {
+            const res = await call('get', '/rest/v1/templates/placeholders' + query);
+            expect({query, status: res.statusCode, message: res.body.message}).toEqual({query, status: 400, message: 'errors.rest.invalidTemplateType'});
+        }
+    });
+
+    test('saving content runs the required-placeholder check of the dashboard', async () => {
+        const imported = await call('post', '/rest/v1/templates/import', promptTemplate({name: 'REST required placeholder'}));
+        const id = imported.body.templates[0].id;
+        createdIds.push(id);
+        // No prompt placeholder is required today: mark one required for this test only.
+        const row = (await models['placeholder'].getAllByKey('type', 8)).find((placeholder) => placeholder.placeholderKey === 'pdfText');
+        await models['placeholder'].update({required: true}, {where: {id: row.id}});
+        try {
+            const missing = await call('put', '/rest/v1/templates/' + id + '/content/en', {ops: [{insert: 'No placeholder.\n'}]});
+            expect(missing.statusCode).toBe(400);
+            expect(missing.body.message).toBe('errors.templates.missingRequiredPlaceholders');
+            expect(missing.body.params).toEqual({tokens: '~pdfText~'});
+            const listed = await call('get', '/rest/v1/templates/placeholders?type=8');
+            expect(listed.body.placeholders.find((placeholder) => placeholder.key === 'pdfText').required).toBe(true);
+            const present = await call('put', '/rest/v1/templates/' + id + '/content/en', {ops: [{insert: 'Read ~pdfText[1]~ first.\n'}]});
+            expect(present.statusCode).toBe(200);
+        } finally {
+            await models['placeholder'].update({required: row.required}, {where: {id: row.id}});
+        }
+    });
+
     test('a token without templates.view is 403', async () => {
         const scoped = (await request(server.http)
             .post('/auth/api-tokens').set('Cookie', cookie)
-            .send({name: 'no templates', rights: ['frontend.dashboard.api_tokens.view']})).body;
+            .send({name: 'no templates', rights: ['frontend.dashboard.submissions.view']})).body;
         try {
-            for (const [method, path] of [['get', '/rest/v1/templates'], ['get', '/rest/v1/templates/export'], ['post', '/rest/v1/templates/import']]) {
+            for (const [method, path] of [['get', '/rest/v1/templates'], ['get', '/rest/v1/templates/export'], ['post', '/rest/v1/templates/import'], ['get', '/rest/v1/templates/placeholders?type=8'], ['get', '/rest/v1/templates/placeholders']]) {
                 const res = await call(method, path, method === 'post' ? promptTemplate() : undefined, scoped);
                 expect({path, status: res.statusCode}).toEqual({path, status: 403});
             }
