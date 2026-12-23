@@ -11,7 +11,7 @@
       @action="onAction"
     >
       <template #headerActions>
-        <HeaderActions>
+        <HeaderActions :actions="headerActions">
           <BasicButton
             class="btn-primary btn-sm"
             :text="$t('common.create')"
@@ -62,6 +62,21 @@ export default {
     isAdmin() {
       return this.$store.getters["auth/isAdmin"];
     },
+    /** The Swagger UI page (/rest/docs), only while the docs setting is on (the page answers 404 otherwise). */
+    docsEnabled() {
+      const value = this.$store.getters["settings/getValue"]("system.auth.apiTokens.docsEnabled");
+      return value === true || value === "true";
+    },
+    headerActions() {
+      if (!this.docsEnabled) return [];
+      return [{
+        key: "apiDocs",
+        text: this.$t("dashboard.apiTokens.docsLink"),
+        title: this.$t("dashboard.apiTokens.docsLinkTooltip"),
+        icon: "book",
+        onClick: () => window.open(getServerURL() + "/rest/docs/", "_blank", "noopener"),
+      }];
+    },
     columns() {
       const cols = [
         {key: "name", name: this.$t("dashboard.apiTokens.columns.name")},
@@ -70,18 +85,18 @@ export default {
         {key: "createdAt", name: this.$t("dashboard.apiTokens.columns.createdAt"), type: "datetime"},
         {key: "lastUsedAt", name: this.$t("dashboard.apiTokens.columns.lastUsedAt"), type: "datetime"},
         {key: "expiresAt", name: this.$t("dashboard.apiTokens.columns.expiresAt")},
-        // A badge for keys that expire soon (expiresSoon from the API) or have expired; none otherwise.
+        // Status badge, as in the Assignments table: active, expires soon (expiresSoon from the API), or expired.
         {
           key: "expiryState",
-          name: "",
+          name: this.$t("common.status"),
           type: "badge",
           typeOptions: {
             keyMapping: {
+              active: this.$t("common.active"),
               soon: this.$t("dashboard.apiTokens.expiryState.soon"),
               expired: this.$t("dashboard.apiTokens.expiryState.expired"),
-              default: "",
             },
-            classMapping: {soon: "bg-warning", expired: "bg-danger", default: ""},
+            classMapping: {active: "bg-success", soon: "bg-warning", expired: "bg-danger"},
           },
         },
       ];
@@ -149,13 +164,13 @@ export default {
     },
     /**
      * @param {Object} token a token of the list as the API sends it
-     * @returns {string} "expired", "soon" (expiresSoon from the API) or "none"
+     * @returns {string} "expired", "soon" (expiresSoon from the API) or "active"
      */
     expiryState(token) {
       if (token.expiresAt && new Date(token.expiresAt) <= new Date()) {
         return "expired";
       }
-      return token.expiresSoon ? "soon" : "none";
+      return token.expiresSoon ? "soon" : "active";
     },
     onAction(data) {
       if (data.action !== "revoke") {
