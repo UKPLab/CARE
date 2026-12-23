@@ -133,11 +133,13 @@ function bundleOpenApiSpec() {
 }
 
 let cached = null;
+let cachedJson = null;
 
 /**
  * The bundled document, read once per process (the files do not change while CARE runs).
  *
  * @returns {Object} the OpenAPI document
+ * @throws {Error} when the document cannot be built (see bundleOpenApiSpec); tried again on the next call
  */
 function getOpenApiSpec() {
     if (!cached) {
@@ -146,4 +148,18 @@ function getOpenApiSpec() {
     return cached;
 }
 
-module.exports = {bundleOpenApiSpec, getOpenApiSpec, readOpenApiParts};
+/**
+ * The bundled document as JSON text, serialised once per process, so GET /rest/v1/openapi.json
+ * (open without a key) does not stringify the whole document on every request.
+ *
+ * @returns {string} the OpenAPI document as compact JSON
+ * @throws {Error} when the document cannot be built (see bundleOpenApiSpec); tried again on the next call
+ */
+function getOpenApiJson() {
+    if (cachedJson === null) {
+        cachedJson = JSON.stringify(getOpenApiSpec());
+    }
+    return cachedJson;
+}
+
+module.exports = {bundleOpenApiSpec, getOpenApiSpec, getOpenApiJson, readOpenApiParts};

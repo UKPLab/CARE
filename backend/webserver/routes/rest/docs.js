@@ -1,7 +1,7 @@
 'use strict';
 
 const swaggerUi = require('swagger-ui-express');
-const {getOpenApiSpec} = require('../../rest/openapi');
+const {getOpenApiJson} = require('../../rest/openapi');
 const {isApiTokensEnabled} = require('../../utils/apiTokenAuth');
 const {restErrorBody} = require('../../middleware/restErrorText');
 
@@ -50,14 +50,23 @@ function requireDocsEnabled(server) {
  * Bearer key and is neither rate-limited nor written to the API key activity log. /rest/docs is
  * outside /rest/v1 and never passes that middleware.
  *
+ * The document is built and serialised here, at startup, so its YAML files are read once and no
+ * request waits for them. A document that cannot be built is logged and answered 500 per request.
+ *
  * @param {Server} server main server instance
  */
 function registerRestDocsRoutes(server) {
     const gate = requireDocsEnabled(server);
 
+    try {
+        getOpenApiJson();
+    } catch (err) {
+        server.logger.error('REST OpenAPI document could not be built: ' + err);
+    }
+
     server.app.get('/rest/v1/openapi.json', gate, (req, res) => {
         try {
-            return res.status(200).json(getOpenApiSpec());
+            return res.status(200).type('application/json').send(getOpenApiJson());
         } catch (err) {
             server.logger.error('REST OpenAPI document could not be built: ' + err);
             return res.status(500).json(restErrorBody('errors.server.unknownError'));
