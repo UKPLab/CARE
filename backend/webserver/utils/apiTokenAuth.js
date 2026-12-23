@@ -1,10 +1,15 @@
 'use strict';
 
 const crypto = require('crypto');
+const {NO_API_EFFECT_RIGHTS, tokenRightGroupsFor} = require('./apiTokenRightGroups');
 
 const PREFIX = 'care_';
 const TOKEN_BYTES = 32;
 const DISPLAY_PREFIX_HEX_LEN = 8;
+// The right that lets a user use API keys at all: the API keys page, the cookie token routes, and
+// every Bearer request (the owner must hold it right now; admins always do). Given to a role in
+// Users › Rights Management. Never attachable to a key (NO_API_EFFECT_RIGHTS).
+const API_TOKENS_VIEW_RIGHT = 'frontend.dashboard.api_tokens.view';
 
 /**
  * Random CARE API secret. Prefix is for leak scanners; bytes are not derived from user data (P23).
@@ -44,6 +49,64 @@ function displayPrefixFromSecret(secret) {
  */
 function isApiTokensEnabled(value) {
     return String(value) === 'true';
+}
+
+// Days in milliseconds, for the expiry warnings.
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The two expiry warning settings (days before expiry; 0 turns that warning off).
+const EXPIRY_WARNING_SETTINGS = [
+    'system.auth.apiTokens.expiryWarningFirstDays',
+    'system.auth.apiTokens.expiryWarningSecondDays',
+];
+// Larger thresholds (100 years) count as off, so the date arithmetic stays in range.
+const MAX_EXPIRY_WARNING_DAYS = 36500;
+
+/**
+ * The expiry warning thresholds from the two expiry warning settings: whole days above zero,
+ * without repeats, smallest first, so the order the admin entered them in does not matter. A value
+ * that is 0, empty, missing, negative, or not a whole number turns that warning off (sending no
+ * mail is safer than guessing a value the admin did not set).
+ *
+ * @param {Array<string|number|null>} values the setting values, e.g. ["7", "1"]
+ * @returns {number[]} the thresholds in days, e.g. [1, 7]; empty when both are off
+ */
+function parseExpiryWarningDays(values) {
+    const days = values
+        .map((value) => String(value ?? '').trim())
+        .filter((value) => /^\d+$/.test(value))
+        .map(Number)
+        .filter((day) => day > 0 && day <= MAX_EXPIRY_WARNING_DAYS);
+    return [...new Set(days)].sort((a, b) => a - b);
+}
+
+/**
+ * Read the expiry warning thresholds (see parseExpiryWarningDays).
+ *
+ * @param {Object} models the database models
+ * @param {boolean} [cached] read through the short-lived settings copy (for request handlers)
+ * @returns {Promise<number[]>} the thresholds in days, smallest first
+ */
+async function loadExpiryWarningDays(models, cached = false) {
+    const read = (key) => (cached ? models['setting'].getCached(key) : models['setting'].get(key));
+    return parseExpiryWarningDays(await Promise.all(EXPIRY_WARNING_SETTINGS.map(read)));
+}
+
+/**
+ * Whether a key expires within the largest enabled warning threshold (and has not expired yet).
+ * For the expiresSoon flag of the token list; always false when both warnings are off.
+ *
+ * @param {Object} token the api_token row
+ * @param {number[]} thresholds from parseExpiryWarningDays
+ * @param {Date} [now] the current time
+ * @returns {boolean}
+ */
+function tokenExpiresSoon(token, thresholds, now = new Date()) {
+    if (!token.expiresAt || thresholds.length === 0) {
+        return false;
+    }
+    const left = new Date(token.expiresAt).getTime() - now.getTime();
+    return left > 0 && left <= thresholds[thresholds.length - 1] * DAY_MS;
 }
 
 /**
@@ -106,22 +169,26 @@ async function userHasRight(models, userId, right) {
 }
 
 /**
- * Rights the owner may attach to a token. Admin is treated as every defined user_right.
+ * Rights the owner may attach to a token. Admin is treated as every defined user_right. Rights no
+ * REST route checks (NO_API_EFFECT_RIGHTS) are never attachable, so the form does not offer them and
+ * create refuses them.
  *
  * @param {Object} models the database models
  * @param {number} userId the token owner's user id
  * @returns {Promise<string[]>} the right names
  */
 async function listAttachableRights(models, userId) {
+    let names;
     if (await ownerIsAdmin(models, userId)) {
         const rows = await models['user_right'].findAll({
             attributes: ['name', 'deleted'],
             raw: true,
         });
-        return rows.filter((row) => row.deleted !== true).map((row) => row.name);
+        names = rows.filter((row) => row.deleted !== true).map((row) => row.name);
+    } else {
+        names = flattenOwnerRights(await models['user'].getUserRights(userId));
     }
-    const byRole = await models['user'].getUserRights(userId);
-    return flattenOwnerRights(byRole);
+    return names.filter((name) => !NO_API_EFFECT_RIGHTS.includes(name));
 }
 
 /**
@@ -129,10 +196,12 @@ async function listAttachableRights(models, userId) {
  * preset per role. A preset is the role's rights cut down to what the owner may attach, so
  * choosing it can never widen a token. Admins see every role, other users their own roles.
  * The admin role has no rights of its own (it bypasses checks), so it is not a preset.
+ * `groups` and `ungrouped` (apiTokenRightGroups.tokenRightGroupsFor) are the form's per-feature
+ * checkboxes over the same rights, also cut down to what the owner may attach.
  *
  * @param {Object} models the database models
  * @param {number} userId the token owner's user id
- * @returns {Promise<Object>} {rights: [{name, description}], roles: [{id, name, rights}]}
+ * @returns {Promise<Object>} {rights: [{name, description}], roles: [{id, name, rights}], groups, ungrouped}
  */
 async function listTokenRightChoices(models, userId) {
     const attachable = new Set(await listAttachableRights(models, userId));
@@ -164,7 +233,7 @@ async function listTokenRightChoices(models, userId) {
             rights: [...new Set(matches.map((row) => row.userRightName))].filter((name) => attachable.has(name)),
         });
     }
-    return {rights, roles};
+    return {rights, roles, ...tokenRightGroupsFor(attachable)};
 }
 
 /**
@@ -198,13 +267,14 @@ async function describeToken(models, token, access) {
 
 /**
  * Everything a REST request needs to know about its token, loaded once: whether the owner still
- * exists, whether they are guest-only, and which of the token's rights the owner still holds (all
- * of them for an admin owner). Same rule as hasOnlyGuestRole for guests, and the right check every
+ * exists, whether they are guest-only, whether they may use API keys at all (they hold
+ * API_TOKENS_VIEW_RIGHT through a role, or are an admin), and which of the token's rights the owner
+ * still holds (all of them for an admin owner). Same rule as hasOnlyGuestRole for guests, and the right check every
  * route uses, in five reads (three of them in parallel).
  *
  * @param {Object} models the database models
  * @param {Object} token the api_token row
- * @returns {Promise<Object|null>} {guestOnly, rights (a Set of right names), roleNames}, or null when the owner is gone or deleted
+ * @returns {Promise<Object|null>} {guestOnly, mayUseApiKeys, rights (a Set of right names), roleNames, roles ([{id, name}])}, or null when the owner is gone or deleted
  */
 async function loadTokenAccess(models, token) {
     // Independent reads in parallel: the owner row, their roles, and the rights stored on the token.
@@ -227,20 +297,27 @@ async function loadTokenAccess(models, token) {
     ]);
     const guestOnly = roleIds.length === 1 && roles.some((role) => role.id === roleIds[0] && role.name === 'guest');
     const isAdmin = roles.some((role) => role.name === 'admin');
+    const heldNames = new Set(held.map((row) => row.userRightName));
     let rights = stored.map((row) => row.userRightName);
     if (!isAdmin) {
-        const heldNames = new Set(held.map((row) => row.userRightName));
         rights = rights.filter((name) => heldNames.has(name));
     }
-    return {guestOnly, rights: new Set(rights), roleNames: roles.map((role) => role.name)};
+    // Read from the database on every request (role rights and role matchings are not cached), so
+    // taking the right from a role, or a role from the user, stops the key on its next request.
+    const mayUseApiKeys = isAdmin || heldNames.has(API_TOKENS_VIEW_RIGHT);
+    return {guestOnly, mayUseApiKeys, rights: new Set(rights), roleNames: roles.map((role) => role.name), roles};
 }
 
 module.exports = {
     PREFIX,
+    API_TOKENS_VIEW_RIGHT,
     generateSecret,
     hashSecret,
     displayPrefixFromSecret,
     isApiTokensEnabled,
+    parseExpiryWarningDays,
+    loadExpiryWarningDays,
+    tokenExpiresSoon,
     hasOnlyGuestRole,
     flattenOwnerRights,
     ownerIsAdmin,
