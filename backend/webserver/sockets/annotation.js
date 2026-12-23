@@ -269,22 +269,26 @@ class AnnotationSocket extends Socket {
         }
     }
 
-    /** 
-     * Updates the annotations in the database. If the provided annotation is a new annotation, it will be created in the database otherwise the existing entry is overriden.
-     * 
+    /**
+     * Updates the annotations in the database. If the provided annotation is a new annotation, it will be created
+     * together with its main comment in the same transaction; otherwise only the tag and the deleted flag of the
+     * existing entry can change. A tag change keeps the draft state; saving or deleting the annotation ends the draft.
+     * Also called by CommentSocket#updateComment, in its transaction, when the main comment of an annotation is saved or deleted.
+     * The annotation is sent to everyone on the document only after the transaction commits, so a rolled back change is never shown.
+     *
      * @socketEvent annotationUpdate
      * @param {Object} data the input data from the frontend
      * @param {Object} options containing transactions
      * @param options.transaction the DB transaction
      * @param {number} data.annotationId the id of the annotation to update
-     * @param {number} data.documentId the id of the document to update
-     * @param {number} data.studySessionId the id of the study session
-     * @param {number} data.studyStepId the id of the study step
+     * @param {number} data.documentId the id of the document (new annotations only)
+     * @param {number} data.studySessionId the id of the study session (new annotations only)
+     * @param {number} data.studyStepId the id of the study step (new annotations only)
      * @param {number} data.tagId the id of the tag
-     * @param {string} data.selectors the selectors of the annotation
-     * @param {boolean} data.deleted indicates if the data is deleted
-     * @param {boolean} data.anonymous indicates if the data is anonymous
-     * @returns {Promise<void>} A promise that resolves (with no value) once the annotation has been saved and related events have been emitted.
+     * @param {string} data.selectors the selectors of the annotation (new annotations only)
+     * @param {boolean} data.deleted indicates if the data is deleted (existing annotations only)
+     * @param {boolean} data.anonymous indicates if the data is anonymous (new annotations only)
+     * @returns {Promise<void>} A promise that resolves (with no value) once the annotation has been saved; the refresh is sent after commit.
      * @throws {Error} Throws an error if a user attempts to modify an annotation they do not have access to.
      */
     async updateAnnotation(data, options) {
@@ -295,9 +299,16 @@ class AnnotationSocket extends Socket {
                 throw Error("errors.permission.noAnnotationChangePermission");
             }
 
-            data.draft = false;
-            const newAnno = await this.models['annotation'].updateById(data.annotationId, data, {transaction: options.transaction});
-            this.emitDoc(newAnno.documentId, "annotationRefresh", newAnno); //fixme msg sent twice due to collab, revise
+            // Only these fields may change, so a client cannot move the annotation to another document, owner or session
+            const changes = pickObjectAttributeSubset(data, ['tagId', 'deleted']);
+            // A tag change alone keeps a draft a draft, so it stays in step with its unsaved main comment
+            if (!('tagId' in changes)) {
+                changes.draft = false;
+            }
+            const newAnno = await this.models['annotation'].updateById(data.annotationId, changes, {transaction: options.transaction});
+            options.transaction.afterCommit(async () => {
+                await this.emitDoc(newAnno.documentId, "annotationRefresh", newAnno);
+            });
         } else { //create new
             const newAnnotation = {
                 documentId: data.documentId,
@@ -320,7 +331,9 @@ class AnnotationSocket extends Socket {
             anonymous: annotation.anonymous !== undefined ? data.anonymous : false,
         }, options);
 
-            this.emitDoc(annotation.documentId, "annotationRefresh", annotation); //fixme msg sent twice due to collab, revise
+            options.transaction.afterCommit(async () => {
+                await this.emitDoc(annotation.documentId, "annotationRefresh", annotation);
+            });
         }
     }
 

@@ -1,30 +1,45 @@
 <template>
-            <select
-                v-model.number="scoreProxy"
-                class="form-select form-select-sm score-dropdown"
-                :title="$t('assessment.criteria.changeScore')"
-            >
-              <option
-                  v-for="point in pointsDescending"
-                  :key="point"
-                  :value="point"
-              >
-                {{ point }} P
-              </option>
-            </select>
+  <select
+      v-model.number="scoreProxy"
+      class="form-select form-select-sm criterion-score"
+      :title="$t('assessment.criteria.changeScore')"
+  >
+    <option
+        v-for="point in pointsDescending"
+        :key="point"
+        :value="point"
+    >
+      {{ point }} P
+    </option>
+  </select>
 </template>
 
 <script>
+/**
+ * Score of a criterion: a list of its points. v-model is the state of the criterion; a new score marks it unsaved.
+ *
+ * @author Akash Gundapuneni, Dennis Zyska
+ */
 export default {
-  name: 'AssessmentScoreInput',
-  props: {criterion: {type: Object, required: true}, modelValue: {type: Object, required: true}},
-  emits: ['update:modelValue'],
+  name: "AssessmentScoreInput",
+  props: {
+    criterion: {type: Object, required: true},
+    modelValue: {type: Object, required: true},
+  },
+  emits: ["update:modelValue"],
   computed: {
-    state: {get() { return this.modelValue || {}; }, set(value) { this.$emit('update:modelValue', value); }},
-hasScoringList() {
+    state: {
+      get() {
+        return this.modelValue || {};
+      },
+      set(value) {
+        this.$emit("update:modelValue", value);
+      },
+    },
+    hasScoringList() {
       return Array.isArray(this.criterion.scoring) && this.criterion.scoring.length > 0;
     },
-availablePoints() {
+    availablePoints() {
       // Use scoring list if present
       if (this.hasScoringList) {
         return this.criterion.scoring.map((opt) =>
@@ -47,10 +62,11 @@ availablePoints() {
       for (let i = min; i <= max; i++) values.push(i);
       return values;
     },
-pointsDescending() {
+    // Highest first, so the native ArrowUp moves to a higher score
+    pointsDescending() {
       return [...this.availablePoints].sort((a, b) => b - a);
     },
-scoreProxy: {
+    scoreProxy: {
       get() {
         const s = this.state.currentScore;
         if (typeof s === "number") return s;
@@ -79,19 +95,9 @@ scoreProxy: {
 </script>
 
 <style scoped>
-.score-dropdown {
-  min-width: 80px;
-  font-size: 0.875rem;
-  border: 1px solid var(--bs-border-color, #ced4da);
-  border-radius: 4px;
-  padding: 4px 8px;
-  background-color: var(--bs-body-bg, white);
-  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
-}
-
-.score-dropdown:focus {
-  border-color: var(--care-primary);
-  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--care-primary) 25%, transparent);
-  outline: 0;
+.criterion-score {
+  white-space: nowrap;
+  width: auto;
+  min-width: 4.5rem;
 }
 </style>

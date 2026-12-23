@@ -2,12 +2,9 @@
     "projects": {
         "title": "Projects",
         "assignProjectsToUsers": "Assign Projects to users",
-        "selectProjectToAssign": "Select project to assign:",
         "OneProjectSelected": "1 project selected",
         "ZeroProjectsSelected": "0 projects selected",
-        "selectUsersToAssignProjectsTo": "Select users to assign projects to:",
         "usersSelected": "{count} user(s) selected",
-        "confirmAssignment": "Confirm assignment:",
         "summary": "Summary:",
         "aboutToAssign": "You are about to assign {projectCount} project to {userCount} user(s).",
         "noteLabel": "Note:",
@@ -368,7 +365,6 @@
         "userUpdatedMessage": "Successfully updated user!",
         "bulkImportUsers": "Bulk Import Users",
         "dragAndDropCSV": "Drag and drop CSV file here",
-        "orClickToUpload": "or click to upload",
         "csvTemplateHint": "Please check the format or {0} here.",
         "downloadTemplate": "download the template",
         "bulkImportConfirm": "Are you sure you want to bulk create {newCount} users {br} and overwrite {dupCount} users?",
@@ -401,7 +397,6 @@
         "userHasNoAssignedRights": "This user has no assigned rights",
         "userRole": "User Role",
         "userRight": "User Right",
-        "okay": "okay",
         "adminHasFullRights": "admin has full rights",
         "roleNoAssociatedRights": "this role does not have associated rights yet",
         "csvErrorHint": "Your CSV file contains the following errors. Please fix them and reupload the file.",
@@ -576,6 +571,150 @@
             }
         }
     },
+    "apiTokens": {
+        "title": "API keys",
+        "createTooltip": "Create API key",
+        "createTitle": "Create API key",
+        "nameLabel": "Name",
+        "secretLabel": "Secret",
+        "rightsLabel": "Rights",
+        "rightsHelp": "The key can do only what you tick here, and never more than your own account. Start with the smallest set the script needs.",
+        "presetLabel": "Start from",
+        "presetNone": "Nothing selected",
+        "presetAll": "All my rights",
+        "presetRole": "Role: {role}",
+        "rightsSelected": "{count} of {total} rights selected",
+        "rightName": "Right",
+        "rightDescription": "What it allows",
+        "rightsRequired": "Select at least one right.",
+        "expiryLabel": "Expires",
+        "expiryNever": "Never",
+        "expiryDays": "In {days} days",
+        "expiryHelp": "After this date the key stops working and a new one must be created.",
+        "secretOnceWarning": "Copy this secret now. CARE will not show it again.",
+        "showSecret": "Show secret",
+        "hideSecret": "Hide secret",
+        "copySecret": "Copy secret",
+        "closeWithoutCopyTitle": "Closing",
+        "closeWithoutCopyMessage": "Once you close this dialog, CARE cannot show the secret again. Without it, the key cannot be used. Make sure you have copied it. Close anyway?",
+        "revoke": "Revoke",
+        "revokeConfirm": "Revoke key \"{name}\"? Scripts using it will stop working.",
+        "columns": {
+            "name": "Name",
+            "prefix": "Prefix",
+            "createdAt": "Created",
+            "lastUsedAt": "Last used",
+            "userId": "User id",
+            "rights": "Rights",
+            "expiresAt": "Expires"
+        },
+        "toasts": {
+            "loadFailed": "Could not load keys",
+            "createFailed": "Could not create key",
+            "revokeFailed": "Could not revoke key",
+            "copied": "Secret copied",
+            "copyFailed": "Could not copy secret",
+            "rightsLoadFailed": "Could not load the rights you can attach"
+        },
+        "featureColumn": "Feature (read & write)",
+        "moreOptions": "More options",
+        "alsoIn": "also: {features}",
+        "usedBy": "Used by",
+        "advancedToggle": "Choose individual rights (advanced)",
+        "groupsHelp": "Ticking a feature lets the key read and change your own items of it; the API has no separate read-only right for these. Configurations, your key's details and role names can always be read.",
+        "partialHelp": "A dash means some options of a feature are picked, but not the feature itself. Most options only work together with their feature; tick its box to add it.",
+        "groups": {
+            "documents": {
+                "name": "Documents",
+                "allows": "Read documents (text, annotations, comments); create, rename, delete your own.",
+                "extras": {
+                    "upload": "Upload files",
+                    "replace": "Replace a document's file",
+                    "all": "Everyone's documents"
+                }
+            },
+            "projects": {
+                "name": "Projects",
+                "allows": "Read and switch the current project; create, edit, delete projects.",
+                "note": "Listing also works with Documents."
+            },
+            "studies": {
+                "name": "Studies",
+                "allows": "Read and export studies; create, import, edit, close, reopen, delete your own; delete or copy their sessions.",
+                "note": "Also reads workflows and tag sets.",
+                "extras": {
+                    "seeAll": "Everyone's studies, sessions and scores",
+                    "manage": "Manage others' studies, bulk close/open/delete"
+                }
+            },
+            "sessions": {
+                "name": "Study sessions",
+                "allows": "Read sessions and scores of studies you can see; start and finish sessions."
+            },
+            "review": {
+                "name": "Review assignments",
+                "allows": "Assign reviewers in a study you can see, one at a time.",
+                "note": "Reviewers by role also need Find users.",
+                "extras": {
+                    "bulk": "In bulk"
+                }
+            },
+            "assignments": {
+                "name": "Assignments",
+                "allows": "Read your assignments; create, edit, close, delete your own.",
+                "extras": {
+                    "all": "Everyone's assignments and submissions",
+                    "edit": "Edit others' assignments"
+                }
+            },
+            "submissions": {
+                "name": "Submissions",
+                "allows": "Read your submissions; upload and delete your own.",
+                "extras": {
+                    "forOthers": "Upload for other users",
+                    "replace": "Delete others' submissions"
+                }
+            },
+            "templates": {
+                "name": "Templates",
+                "allows": "Document, study and prompt templates: read, export; create, import, edit, copy, delete your own.",
+                "note": "Email templates are never available over the API."
+            },
+            "workflows": {
+                "name": "Workflows",
+                "allows": "Read workflows; create, import, copy, edit, delete your own."
+            },
+            "tags": {
+                "name": "Tag sets",
+                "allows": "Read tag sets; create, edit, delete your own."
+            },
+            "configurations": {
+                "name": "Configurations",
+                "allows": "Create, edit, delete your own rubrics, schemas, dialogue plans.",
+                "note": "Reading works with any key."
+            },
+            "users": {
+                "name": "Find users",
+                "allows": "Look up students by email or external id; pick them as reviewers or copy sessions to them.",
+                "extras": {
+                    "mentors": "Mentors too",
+                    "all": "All users"
+                }
+            },
+            "ungrouped": {
+                "sessionsReadOnly": "Study sessions (read only)"
+            },
+            "other": {
+                "name": "Other"
+            }
+        },
+        "expiryState": {
+            "soon": "Expires soon",
+            "expired": "Expired"
+        },
+        "docsLink": "API documentation",
+        "docsLinkTooltip": "Open the REST API documentation in a new tab. Use Authorize there with one of your API keys to try requests."
+    },
     "sessionOverview": {
         "title": "Study Sessions Overview",
         "showOnlyOpenStudies": "Show only open studies",
@@ -588,5 +727,73 @@
             "numberOfSteps": "Number of Steps"
         }
     },
-    "ai": {}
+    "ai": {},
+    "home": {
+        "openStudies": "Open studies",
+        "addedThisWeek": "{count} added this week",
+        "closingSoon": "{count} close within 7 days",
+        "oldestStarted": "Oldest started {when} ago",
+        "continue": "Continue where you left off",
+        "yourSessions": "Your sessions",
+        "started": "Started {when} ago",
+        "noOpenSessions": "No open sessions",
+        "submissionsOpen": "{count} open for submission",
+        "submissionsClosed": "{count} closed",
+        "nothingToResume": "Nothing to resume yet",
+        "openSessionsCount": "{count} open sessions",
+        "startSomething": "Start something new",
+        "startDocumentsDetail": "Upload a document or create a new one",
+        "startStudiesDetail": "Join a study open to you",
+        "links": {
+            "title": "CARE links",
+            "docs": "Documentation",
+            "website": "Website"
+        },
+        "viewAll": "View all",
+        "activitySummary": "In the last {weeks} weeks: {parts}",
+        "activityCount": "{count} {description}",
+        "activityWeek": "Week of {range}",
+        "activityNow": "Now",
+        "activityDocuments": "documents added",
+        "activitySessions": "sessions started",
+        "activitySessionsFinished": "sessions finished",
+        "activityStudies": "studies created",
+        "activityStudiesClosed": "studies closed",
+        "activitySubmissions": "assignments created",
+        "activitySubmitted": "submissions uploaded",
+        "dueIn": "Due in {when}",
+        "overdue": "Ended {when} ago",
+        "noDeadline": "No deadline",
+        "deadlineStudy": "Study closes {date}",
+        "deadlineTimeLimit": "Time limit ends {date}",
+        "stepOf": "On step {current} of {total}",
+        "upcomingDeadlines": "Upcoming deadlines",
+        "closesIn": "Closes in {when}",
+        "endsOn": "Ends {date}",
+        "noUpcomingDeadlines": "No study closes soon",
+        "withoutDeadline": "{count} open studies have no end date",
+        "kindSession": "Study session",
+        "kindPdf": "PDF document",
+        "kindText": "Text document",
+        "kindConfig": "Configuration",
+        "edited": "Edited {when} ago",
+        "lastSevenDays": "Last 7 days",
+        "weekEvents": "Activity: {count}",
+        "dayEvents": "{date}: {count} (documents added, sessions started or finished)",
+        "guest": {
+            "badge": "Guest access",
+            "title": "Welcome to CARE",
+            "intro": "Look around, try annotating the example document, or take part in a study you were invited to.",
+            "register": "To keep your documents and progress under your own name, create an account.",
+            "askAdmin": "For a personal account, contact your administrator.",
+            "example": "Example",
+            "createAccount": "Create account",
+            "startHere": "Start here",
+            "showcaseDetail": "Example document to try annotating",
+            "documentsDetail": "Upload and open documents",
+            "studiesDetail": "Studies you have been invited to",
+            "studyDetail": "Open to start or continue",
+            "noStudies": "No open studies right now"
+        }
+    }
 }

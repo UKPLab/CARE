@@ -119,7 +119,10 @@
       "noDueDate": "no due date",
       "unlimited": "Unlimited",
       "remainingLeft": "{count} submission(s) left",
-      "overdueBy": "Overdue by {time}"
+      "overdueBy": "Overdue by {time}",
+      "submitted": "Submitted",
+      "uploadRevision": "Upload Revision",
+      "uploadForOthersHint": "You can upload for other users"
     },
     "modal": {
       "submitText": "Save Assignment",
@@ -239,7 +242,6 @@
     },
     "upload": {
       "help": "Upload a metadata file in `.json` or `.csv` format. CARE will extract the available fields so you can define the target and mappings in the next steps.",
-      "loadedFile": "Loaded file:",
       "parsedSummary": "Parsed {rows} rows with {fields} fields.",
       "errors": {
         "unsupportedFormat": "Unsupported file format. Please upload .json or .csv.",

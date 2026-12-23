@@ -24,21 +24,20 @@
           @drag-end="onResizeEnd"
       />
       <div id="sidepane" ref="sidepane">
-        <div id="spacer"></div>
         <SidebarHeader
-            v-if="sidebarConfigs"
             :tabs="shownTabs"
             :active-slot="resolvedActiveSlot"
             :general-buttons="sidebarConfigs.buttons"
             @select="changeView"
             @action="handleButtonAction"
         />
+        <!-- Panes stay mounted; SidebarContent marks the slot and logs time on screen -->
         <SidebarContent
             :slot-names="availableSlots"
             :active-slot="resolvedActiveSlot"
             :viewed="isShown && isSidebarVisible"
         >
-          <template v-for="slotName in availableSlots" #[slotName]>
+          <template v-for="slotName in availableSlots" :key="slotName" #[slotName]>
             <slot :name="slotName"/>
           </template>
         </SidebarContent>
@@ -337,4 +336,75 @@ export default {
 };
 </script>
 
-<style scoped src="./sidebar/sidebar.css"></style>
+<style scoped>
+/* Also styles the root elements of SidebarContent, SidebarResizeHandle and SidebarPeekZone, so those have
+   no styles of their own. */
+.sidebar-wrapper {
+  position: relative;
+  background-color: var(--bs-tertiary-bg);
+  border-left: 1px solid var(--bs-border-color);
+  flex-shrink: 0;
+}
+
+.sidebar-wrapper.sidebar-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#sidebarContainer {
+  padding: 0;
+}
+
+#sidebarContainer::-webkit-scrollbar {
+  display: none;
+}
+
+.sidebar {
+  flex: 1;
+  height: 100%;
+  width: 100%;
+  position: relative;
+  overflow-y: hidden;
+}
+
+.sidebar-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 4.5rem;
+  scroll-padding-bottom: 1.5rem;
+  box-sizing: border-box;
+  /* Containing block for full-height sidebar panels. */
+  position: relative;
+}
+
+#sidepane {
+  background-color: var(--bs-body-bg);
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ----- Resize handle and the strip that peeks a hidden sidebar ----- */
+.hot-zone {
+  width: 5px;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  cursor: col-resize;
+  z-index: 2;
+}
+
+#hoverHotZone {
+  position: fixed;
+  height: 100%;
+  width: 6px;
+  top: 0;
+  right: 0;
+  z-index: 999;
+  display: none;
+}
+</style>

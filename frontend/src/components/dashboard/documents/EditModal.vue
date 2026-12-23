@@ -7,6 +7,7 @@
     :text-cancel="$t('common.abort')"
     table="document"
     :read-only-fields="readOnlyFields"
+    :fields-override="fields"
     @submit="update"
   >
     <template #success>
@@ -36,17 +37,24 @@ export default {
     }
   },
   computed: {
-    document() {
-      return this.$store.getters["table/document/get"](this.id);
-    },
     readOnlyFields() {
       return this.$store.getters["table/document/getFields"].filter(f => f.key !== "name").map(f => f.key);
-    }
+    },
+    /** Read-only "published" switch: say where publishing is done, otherwise it looks broken. */
+    fields() {
+      return this.$store.getters["table/document/getFields"].map((f) =>
+        f.key === "public" ? {...f, help: "documents.fields.public.editHelp"} : f
+      );
+    },
   },
   methods: {
-    open(id) {
+    /**
+     * @param {number} id document id
+     * @param {Object} row document row from the table; documents are not in Vuex
+     */
+    open(id, row) {
       this.id = id;
-      this.$refs.coord.open(id, this.document);
+      this.$refs.coord.open(id, {}, false, {}, row);
     },
     update(doc) {
       this.$socket.emit("appDataUpdate", {table: "document", data: {...doc, id: this.id}}, (result) => {

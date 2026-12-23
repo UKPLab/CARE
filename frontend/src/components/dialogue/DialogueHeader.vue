@@ -17,7 +17,7 @@
           </div>
         </div>
       </div>
-      <span v-if="complete" class="badge text-bg-success">{{ $t('ai.dialogue.complete') }}</span>
+      <span v-if="complete" class="badge bg-success">{{ $t('ai.dialogue.complete') }}</span>
     </div>
   </div>
 </template>

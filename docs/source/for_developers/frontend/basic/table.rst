@@ -1,9 +1,15 @@
 Table
 =====
 
-The basic table component allows you to render corporate design tables using a dictionary-based configuration.  
-Two dictionaries are required: the ``columns`` description and the ``options`` for the table.  
-After these are defined, any data can be passed and the table will render accordingly.  
+The basic table component allows you to render corporate design tables using a dictionary-based configuration.
+Two dictionaries are required: the ``columns`` description and the ``options`` for the table.
+After these are defined, any data can be passed and the table will render accordingly.
+
+.. seealso::
+
+    ``BasicTable`` works on rows that are already in the browser (usually a Vuex table loaded with
+    ``subscribeTable``). For lists paged and searched on the server, with filter chips, see
+    :doc:`backend_table`.
 
 **Columns**
 
@@ -148,6 +154,11 @@ The dictionary contains the following keys:
 - ``borderless`` – borderless table  
 - ``small`` – compact rows  
 - ``pagination`` – enable pagination (``false`` or number)  
+- ``emptyAction`` – button shown in the empty state  
+- ``rowActions`` – how many row buttons stay inline before the rest move into a "…" menu (``maxInline``, ``inline``, ``menuOnly``); the menu is the :ref:`PopupMenu <basic-popupmenu>` base component  
+- ``cardMode`` – render rows as cards instead of a table  
+
+Slots: ``#cards`` replaces the table body with cards, ``#empty`` replaces the empty state.
 
 -----
 

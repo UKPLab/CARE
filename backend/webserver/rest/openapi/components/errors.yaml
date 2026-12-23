@@ -1,0 +1,121 @@
+# The error body and the error answers every route shares. An operation whose answer has its own
+# error keys writes that response inline (description listing the keys, schema $ref Error), because
+# OpenAPI 3.0 ignores a description next to a $ref.
+schemas:
+  Error:
+    type: object
+    description: |
+      Every error answer of /rest/v1 (see middleware/restErrorText.js).
+    required: [message]
+    properties:
+      message:
+        type: string
+        description: The i18n key, e.g. `errors.rest.missingTokenRight`. Stable; use it in code.
+        example: errors.rest.missingTokenRight
+      error:
+        type: string
+        description: The English sentence for the key, for people reading the answer.
+        example: This API key does not have the required right.
+      params:
+        type: object
+        additionalProperties: true
+        description: Placeholder values, when the key has any.
+
+headers:
+  RateLimit:
+    description: Remaining requests and seconds left in the current minute (IETF RateLimit draft-8), e.g. `"<policy>"; r=119; t=42`.
+    schema:
+      type: string
+  RateLimitPolicy:
+    description: The budget per window (IETF RateLimit draft-8), e.g. `"<policy>"; q=120; w=60`.
+    schema:
+      type: string
+  RetryAfter:
+    description: Seconds until the budget refills.
+    schema:
+      type: integer
+  IdempotentReplayed:
+    description: '`true` when the answer is the stored one of an earlier request with the same Idempotency-Key.'
+    schema:
+      type: string
+      enum: ['true']
+
+responses:
+  BadRequest:
+    description: |
+      The request is malformed. Keys any route may answer:
+      `errors.rest.invalidJson` (broken JSON), `errors.rest.invalidCharacter` (a NUL or other
+      character the database cannot store), `errors.rest.valueTooLong` (a text longer than its
+      column), `errors.rest.invalidIdempotencyKey` (POST only).
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+  Unauthorized:
+    description: |
+      No usable API key: `errors.rest.missingBearer` (no `Authorization: Bearer` header),
+      `errors.rest.invalidBearer` (unknown or revoked key), `errors.rest.expiredBearer`,
+      `errors.rest.tokenOwnerDeleted`.
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+  Forbidden:
+    description: |
+      The key may not do this: `errors.rest.missingTokenRight` (a right under `x-care-rights` is
+      missing on the key or its owner), `errors.rest.apiTokensDisabled` (API keys are switched off),
+      `errors.rest.apiTokensNotAllowed` (the owner lost the API keys right),
+      `errors.rest.guestCannotUseToken`.
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+  NotFound:
+    description: Not found, or not visible to the key's owner. Unknown paths answer `errors.rest.routeNotFound`.
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+  Conflict:
+    description: '`errors.rest.idempotencyKeyInProgress`: a request with the same Idempotency-Key is still running.'
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+  Unprocessable:
+    description: '`errors.rest.idempotencyKeyReused`: the Idempotency-Key was used before for another request (method, path, body, or key).'
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+  PayloadTooLarge:
+    description: '`errors.rest.bodyTooLarge` (JSON body), or `errors.rest.fileTooLarge` (upload over 100 MB).'
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+  UnsupportedMediaType:
+    description: '`errors.rest.jsonRequired`: a body that is neither JSON nor (on upload routes) multipart.'
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+  TooManyRequests:
+    description: '`errors.rest.rateLimitExceeded`: the per-minute budget is used up. Wait `Retry-After` seconds.'
+    headers:
+      Retry-After:
+        $ref: '#/components/headers/RetryAfter'
+      RateLimit:
+        $ref: '#/components/headers/RateLimit'
+      RateLimit-Policy:
+        $ref: '#/components/headers/RateLimitPolicy'
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'
+  ServerError:
+    description: '`errors.server.unknownError`: an unexpected failure; nothing was saved unless the answer says otherwise.'
+    content:
+      application/json:
+        schema:
+          $ref: '#/components/schemas/Error'

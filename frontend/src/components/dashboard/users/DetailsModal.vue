@@ -110,6 +110,8 @@ export default {
           key: "roles",
           label: this.$t("dashboard.study.roles"),
           type: "checkbox",
+          // Toggle pills that wrap: easy to read and click with many roles
+          class: "form-check-pill",
           required: true,
           readOnly: false,
           options: this.systemRoles.map((role) => ({

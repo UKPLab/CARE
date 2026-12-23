@@ -1,6 +1,7 @@
 <template>
   <DashboardListPage
     :title="$t('sidebar.nav.assignments')"
+    :empty-action="emptyAction"
     :columns="tableColumns"
     :data="assignmentTable"
     :buttons="tableButtons"
@@ -8,7 +9,7 @@
     @action="action"
   >
     <template #headerActions>
-      <div class="btn-group gap-2">
+      <div class="dashboard-header-actions">
         <BasicButton
           class="btn-primary btn-sm"
           :text="$t('assignments.dashboard.buttons.addAssignment')"
@@ -36,7 +37,7 @@ import AssignmentConfirmDialog from "@/components/dashboard/assignments/Assignme
 import DashboardListPage from "@/basic/dashboard/ListPage.vue";
 import { withSearch } from "@/basic/dashboard/constants.js";
 import { DASHBOARD_BADGES, dashboardRowAction, dashboardRowButton } from "@/basic/dashboard/actions.js";
-import { resolveApiMessage } from "@/assets/utils";
+import { isListedAssignment, resolveApiMessage } from "@/assets/utils";
 import { isAssignmentPastDeadline } from "@/assets/assignmentDeadline.js";
 
 export default {
@@ -57,6 +58,14 @@ export default {
     };
   },
   computed: {
+    /** Same as the header create button; offered while the table is empty. */
+    emptyAction() {
+      return {
+        label: this.$t('assignments.dashboard.buttons.addAssignment'),
+        icon: "plus-lg",
+        handler: () => this.addAssignment(),
+      };
+    },
     tableColumns() {
       const yesNo = { true: this.$t("common.yes"), false: this.$t("common.no") };
       return [
@@ -150,7 +159,7 @@ export default {
       }
 
       return this.$store.getters["table/assignment/getFiltered"](
-        (assignment) => assignment.userId === this.userId || !assignment.disable
+        (assignment) => isListedAssignment(assignment, this.userId)
       ) || [];
     },
     assignmentTable() {
@@ -162,8 +171,16 @@ export default {
         acc[user.id] = user.userName || `${user.firstName} ${user.lastName}`.trim() || this.$t("assignments.dashboard.fallback.userLabel", { id: user.id });
         return acc;
       }, {});
+      // Group the shares once: a getFiltered per assignment scanned the whole share table for
+      // every row (assignments x shares).
+      const sharesByAssignment = new Map();
+      for (const share of this.$store.getters["table/assignment_share/getAll"] || []) {
+        const list = sharesByAssignment.get(share.assignmentId);
+        if (list) list.push(share);
+        else sharesByAssignment.set(share.assignmentId, [share]);
+      }
       return this.assignments.map((assignment) => {
-        const entries = this.$store.getters["table/assignment_share/getFiltered"]((e) => e.assignmentId === assignment.id) || [];
+        const entries = sharesByAssignment.get(assignment.id) || [];
         const assignedRoles = entries
           .map((e) => (e.roleId ? rolesById[e.roleId] : null) || (e.userId ? usersById[e.userId] : null))
           .filter(Boolean)

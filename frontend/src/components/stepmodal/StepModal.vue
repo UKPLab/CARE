@@ -95,7 +95,8 @@ import {downloadObjectsAs} from "@/assets/utils";
 export default {
   name: "StepModal",
   components: { BasicButton, BasicModal, TextPlaceholder, Chart, Comparison},
-  subscribeTable: ["document", "document_data", "study_step", "configuration"],
+  // Steps come with the study (Study.vue); the session's document data is subscribed by session (watch below).
+  subscribeTable: ["configuration"],
   inject: {
     studySessionId: {
       type: Number,
@@ -211,6 +212,14 @@ export default {
     },
   },
   watch: {
+    studySessionId: {
+      handler(studySessionId) {
+        if (studySessionId) {
+          this.$subscribeAppData({table: "document_data", filter: [{key: "studySessionId", value: studySessionId}]});
+        }
+      },
+      immediate: true,
+    },
     specificDocumentData: {
       handler() {
         this.$emit("update:data", this.specificDocumentData);
@@ -284,7 +293,7 @@ export default {
 .feedback-container {
   max-height: 400px;
   overflow-y: auto;
-  background: var(--bs-tertiary-bg, #f8f9fa);
+  background: var(--bs-tertiary-bg);
   border-radius: 0.5rem;
 }
 
@@ -302,11 +311,11 @@ export default {
 }
 
 .text-secondary {
-  color: var(--bs-secondary-color, #6c757d) !important;
+  color: var(--bs-secondary-color) !important;
 }
 
 .text-muted {
-  color: var(--bs-secondary-color, #6c757d) !important;
+  color: var(--bs-secondary-color) !important;
 }
 
 .fw-bold {

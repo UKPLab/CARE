@@ -30,6 +30,12 @@
     :title="value.title"
     @action="(data) => $emit('action', data)"
   />
+  <!-- Live content the row data cannot hold (e.g. presence): typeOptions.component with props(row) -->
+  <component
+    :is="column.typeOptions.component"
+    v-else-if="column.type === 'component' && column.typeOptions?.component"
+    v-bind="column.typeOptions.props ? column.typeOptions.props(row) : { row }"
+  />
   <span v-else-if="column.type === 'datetime'">
     {{ formatLocalizedDateTime(value) }}
   </span>
@@ -76,7 +82,9 @@ import { formatLocalizedDateTime } from "@/assets/utils";
 
 /**
  * One body cell of BasicTable / BackendTable, rendered by `column.type`
- * (icon, badge, button, toggle, datetime, icon-selector, plain text).
+ * (icon, badge, button, toggle, component, datetime, icon-selector, plain text).
+ * `component`: `typeOptions.component` is rendered with `typeOptions.props(row)` (default `{row}`);
+ * reactive data read in `props` updates the cell without refetching the rows.
  *
  * @author Andrii Nikitin
  */

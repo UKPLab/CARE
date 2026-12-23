@@ -1,0 +1,275 @@
+# Routes of routes/rest/configurations.js (logic in rest/configurations.js): assessment rubrics,
+# validation schemas, and dialogue plans.
+paths:
+  /rest/v1/configurations:
+    get:
+      operationId: listConfigurations
+      tags: [Configurations]
+      summary: List configurations
+      description: |
+        Every configuration that is not hidden, plus the caller's own hidden ones, in id order, with
+        their content. Any valid API key may read them; configurations are a public table in the
+        dashboard too.
+      x-care-rights: []
+      responses:
+        '200':
+          description: The configurations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [configurations]
+                properties:
+                  configurations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Configuration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createConfiguration
+      tags: [Configurations]
+      summary: Create a configuration
+      description: |
+        Creates a configuration owned by the caller. The content is checked for its type (see
+        `ConfigurationContent`). The manage right is granted to admins only, as creating
+        configurations is admin-only in the dashboard.
+      x-care-rights: [frontend.dashboard.configurations.manage]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, type, content]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 255}
+                description: {type: string, default: ''}
+                type:
+                  $ref: '#/components/schemas/ConfigurationTypeInput'
+                content:
+                  $ref: '#/components/schemas/ConfigurationContent'
+                hideInFrontend:
+                  type: boolean
+                  default: false
+                  description: Hide it from other users.
+            example:
+              name: Essay rubric
+              type: assessment
+              content:
+                rubrics:
+                  - name: Structure
+                    criteria:
+                      - {name: Clear thesis, minPoints: 0, maxPoints: 2}
+      responses:
+        '201':
+          description: The new configuration.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [configuration]
+                properties:
+                  configuration:
+                    $ref: '#/components/schemas/Configuration'
+        '400':
+          description: |
+            `errors.rest.invalidConfigurationField` (name missing or blank, content not an object, an
+            unknown type, or a field of the wrong type), `errors.rest.invalidConfigurationContent` (the
+            content does not fit the type), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/configurations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getConfiguration
+      tags: [Configurations]
+      summary: Get a configuration
+      description: One configuration with its content, if it is not hidden or is the caller's own. Any valid API key may read it.
+      x-care-rights: []
+      responses:
+        '200':
+          description: The configuration.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [configuration]
+                properties:
+                  configuration:
+                    $ref: '#/components/schemas/Configuration'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.configurationNoAccess` (another user's hidden configuration), or one of the
+            shared forbidden keys (`errors.rest.apiTokensDisabled`, ...).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/ConfigurationNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateConfiguration
+      tags: [Configurations]
+      summary: Change a configuration
+      description: |
+        Changes name, description, content, or hideInFrontend of an own configuration. At least one
+        field is required. The type cannot change; new content is checked against the stored type.
+      x-care-rights: [frontend.dashboard.configurations.manage]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: {type: string, minLength: 1, maxLength: 255}
+                description: {type: string}
+                content:
+                  $ref: '#/components/schemas/ConfigurationContent'
+                hideInFrontend: {type: boolean}
+      responses:
+        '200':
+          description: The changed configuration.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [configuration]
+                properties:
+                  configuration:
+                    $ref: '#/components/schemas/Configuration'
+        '400':
+          description: |
+            `errors.rest.invalidConfigurationField` (no known field, a blank name, or a field of the
+            wrong type), `errors.rest.invalidConfigurationContent` (the content does not fit the
+            type), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ConfigurationForbidden'
+        '404':
+          $ref: '#/components/responses/ConfigurationNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteConfiguration
+      tags: [Configurations]
+      summary: Delete a configuration
+      description: |
+        Deletes an own configuration, only while nothing uses it: no assignment or submission
+        validates against it, and no study step assesses with it or runs it as its dialogue plan.
+      x-care-rights: [frontend.dashboard.configurations.manage]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '400':
+          description: '`errors.rest.configurationInUse`: an assignment, submission, or study step uses it.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ConfigurationForbidden'
+        '404':
+          $ref: '#/components/responses/ConfigurationNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    ConfigurationTypeInput:
+      description: |
+        The type by name, or its number (a number or a string of digits): `assessment` (0),
+        `validation` (1), `dialoguePlan` (2).
+      oneOf:
+        - {type: string, enum: [assessment, validation, dialoguePlan, '0', '1', '2']}
+        - {type: integer, enum: [0, 1, 2]}
+    ConfigurationContent:
+      type: object
+      additionalProperties: true
+      description: |
+        Checked by type. An assessment needs a non-empty `rubrics` list, each rubric with a `name` and
+        a non-empty `criteria` list, each criterion with a `name` and numbers `minPoints` not above
+        `maxPoints`. A validation needs a `rules` object. A dialogue plan may be any object. Other
+        keys are kept as they are, so files exported from the dashboard stay valid.
+    Configuration:
+      type: object
+      description: CONFIGURATION_PUBLIC_FIELDS in rest/configurations.js.
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        type:
+          type: integer
+          enum: [0, 1, 2]
+          description: 0 assessment, 1 validation, 2 dialogue plan.
+        userId: {type: integer, nullable: true}
+        hideInFrontend:
+          type: boolean
+          nullable: true
+          description: Hidden from other users.
+        content:
+          type: object
+          additionalProperties: true
+          nullable: true
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+  responses:
+    ConfigurationNotFound:
+      description: '`errors.rest.configurationNotFound`: no configuration with this id.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ConfigurationForbidden:
+      description: |
+        `errors.rest.configurationNoAccess` (another user's configuration), or one of the shared
+        forbidden keys (`errors.rest.missingTokenRight`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

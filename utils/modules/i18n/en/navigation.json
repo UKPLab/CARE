@@ -7,7 +7,6 @@
         "toggleSidebar": "Toggle sidebar",
         "hideSidebar": "Hide sidebar",
         "showSidebar": "Show sidebar",
-        "moreActions": "More actions",
         "sidebarSection": "Sidebar section",
         "currentStepTab": "{title} (current step)"
     },
@@ -16,6 +15,8 @@
         "projectTitle": "Project: {name}",
         "signedInAs": "Signed in as {username}",
         "lightMode": "Light mode",
-        "darkMode": "Dark mode"
+        "darkMode": "Dark mode",
+        "openMenu": "Open menu",
+        "closeMenu": "Close menu"
     }
 }

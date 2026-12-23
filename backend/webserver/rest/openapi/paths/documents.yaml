@@ -1,0 +1,633 @@
+# Routes of routes/rest/documents.js (logic in rest/documents.js, rest/documentUpload.js,
+# rest/documentReplace.js, rest/notes.js). See ../README.md.
+paths:
+  /rest/v1/documents:
+    get:
+      operationId: listDocuments
+      tags: [Documents]
+      summary: List documents
+      description: |
+        The caller's own documents, or every document with `frontend.dashboard.assignments.viewAll`
+        on the key.
+      x-care-rights: [frontend.dashboard.documents.view]
+      responses:
+        '200':
+          description: The documents.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documents]
+                properties:
+                  documents:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createDocument
+      tags: [Documents]
+      summary: Create a blank document
+      description: |
+        Creates an empty HTML (type 1, the default) or modal (type 2) document owned by the caller,
+        optionally filled from a document template. PDF and ZIP documents come from
+        `POST /rest/v1/documents/upload` instead. The project must be the caller's own or public;
+        the template a document template (template type 4) that is the caller's own or public.
+      x-care-rights: [frontend.dashboard.documents.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  description: Trimmed; must not be blank.
+                type:
+                  oneOf:
+                    - {type: integer, enum: [1, 2]}
+                    - {type: string, enum: ['1', '2']}
+                  default: 1
+                  description: 1 HTML, 2 modal.
+                projectId:
+                  oneOf:
+                    - {type: integer, minimum: 1}
+                    - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+                  nullable: true
+                  description: An own or public project; null or left out for none.
+                templateId:
+                  oneOf:
+                    - {type: integer, minimum: 1}
+                    - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+                  nullable: true
+                  description: A document template to fill the document from; null or left out for none.
+            example:
+              name: Essay draft
+              type: 1
+      responses:
+        '201':
+          description: The new document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document]
+                properties:
+                  document:
+                    $ref: '#/components/schemas/Document'
+        '400':
+          description: |
+            `errors.rest.documentNameRequired` (name missing, blank, or not text),
+            `errors.rest.unsupportedDocumentType` (type other than 1 or 2),
+            `errors.rest.invalidProjectId` (not a whole number, or not an own or public project),
+            `errors.rest.invalidTemplateId` (not a positive whole number, or not an own or public
+            document template), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/documents/upload:
+    post:
+      operationId: uploadDocument
+      tags: [Documents]
+      summary: Upload a document file
+      description: |
+        Creates a document from one uploaded `.pdf`, `.zip`, or `.delta` file, owned by the caller;
+        the dashboard's Upload. The key rights are checked before the upload is read. The content must
+        fit the extension: a PDF starts with `%PDF-`, a ZIP with a `PK` record, a `.delta` file is
+        a document delta (JSON `{"ops": [...]}` with insert ops only, see `400`). At most 100 MB per
+        request (checked from `Content-Length` first, so a client still sending may see the connection
+        close instead of the `413`); a multipart request without
+        `Content-Length` is `411`. At most 20 form fields of up to 100 KB each. File names keep
+        non-ASCII characters. Counts against the smaller budget for expensive requests.
+      x-care-rights: [frontend.dashboard.documents.view, frontend.dashboard.documents.upload]
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The file (`.pdf`, `.zip`, or `.delta`). Only the first file is read.
+                projectId:
+                  type: string
+                  pattern: '^[0-9]*[1-9][0-9]*$'
+                  description: An own or public project. Empty or left out for none.
+                type:
+                  type: string
+                  enum: ['1', '2']
+                  description: For a `.delta` file only, 1 HTML (default) or 2 modal. Ignored for other files.
+                importAnnotations:
+                  type: string
+                  enum: ['false']
+                  description: |
+                    Importing a PDF's annotations is not supported over REST (it needs the PDF text
+                    the dashboard reads in the browser); any value but `false` is `400`.
+      responses:
+        '201':
+          description: |
+            The new document. `errors` lists problems that did not stop the upload, e.g. the PDF's
+            own annotations could not be removed, so the file was stored as sent.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document, errors]
+                properties:
+                  document:
+                    $ref: '#/components/schemas/Document'
+                  errors:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DocumentUploadWarning'
+        '400':
+          description: |
+            `errors.rest.fileRequired` (no file in the `file` field),
+            `errors.rest.importAnnotationsNotSupported`, `errors.rest.unsupportedDocumentType` (type
+            other than 1 or 2), `errors.rest.invalidProjectId` (not a whole number, or not an own or
+            public project), `errors.file.invalidFileType` (not `.pdf`, `.zip`, or `.delta`),
+            `errors.rest.fileContentMismatch` (content does not fit the extension; `params.type`
+            names it. A `.delta` file must be a document delta: JSON `{"ops": [...]}` where every op
+            is an object with an `insert`, a string or an embed object, and optional `attributes`, an
+            object; no retain or delete), or one of the shared bad request keys
+            (`errors.rest.invalidCharacter` also for a NUL in a form field or file name).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '411':
+          $ref: '#/components/responses/DocumentContentLengthRequired'
+        '413':
+          $ref: '#/components/responses/DocumentFileTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/documents/{idOrHash}:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: getDocument
+      tags: [Documents]
+      summary: Get a document
+      description: |
+        One document the caller may read: public, own, any with
+        `frontend.dashboard.assignments.viewAll`, or used in a study the caller owns or has a session
+        in (any study session with `frontend.dashboard.studies.fullAccess`). An existing document the
+        caller may not read is `403`, an unknown one `404`.
+      x-care-rights: [frontend.dashboard.documents.view]
+      responses:
+        '200':
+          description: The document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document]
+                properties:
+                  document:
+                    $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DocumentForbidden'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateDocument
+      tags: [Documents]
+      summary: Rename or publish a document
+      description: |
+        Changes `name` and/or `public` of an own document (publish is `{"public": true}`). Other
+        fields are ignored. A document the caller can read but does not own is `403`.
+      x-care-rights: [frontend.dashboard.documents.view]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  description: Trimmed; must not be blank.
+                public: {type: boolean}
+      responses:
+        '200':
+          description: The changed document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document]
+                properties:
+                  document:
+                    $ref: '#/components/schemas/Document'
+        '400':
+          description: |
+            `errors.rest.documentNameRequired` (name blank or not text),
+            `errors.rest.invalidPublicFlag` (public not a boolean), `errors.rest.noDocumentFields`
+            (neither name nor public sent), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DocumentForbidden'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteDocument
+      tags: [Documents]
+      summary: Delete a document
+      description: Soft-deletes an own document, as the dashboard does. Someone else's document is `403`, whatever the key's rights.
+      x-care-rights: [frontend.dashboard.documents.view]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DocumentForbidden'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/documents/{idOrHash}/content:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: getDocumentContent
+      tags: [Documents]
+      summary: Get the text of an HTML or modal document
+      description: |
+        The current text of an HTML or modal document the caller may read (same rule as
+        `GET /rest/v1/documents/{idOrHash}`): the saved editor data plus edits not yet written to
+        it, as a Quill delta and as plain text. Not the copies inside study sessions. PDF and ZIP
+        documents use `/file`.
+      x-care-rights: [frontend.dashboard.documents.view]
+      responses:
+        '200':
+          description: The document with its content.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document, delta, text]
+                properties:
+                  document:
+                    $ref: '#/components/schemas/Document'
+                  delta:
+                    $ref: '#/components/schemas/EditorDelta'
+                  text:
+                    type: string
+                    description: The plain text of the delta (text inserts joined).
+        '400':
+          description: '`errors.rest.documentHasNoText`: the document is a PDF or ZIP.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DocumentForbidden'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/documents/{idOrHash}/file:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: getDocumentFile
+      tags: [Documents]
+      summary: Download the file of a PDF or ZIP document
+      description: |
+        The stored PDF or ZIP bytes of a document the caller may read (same rule as
+        `GET /rest/v1/documents/{idOrHash}`), as a download named after the original file name (or
+        the document name plus `.pdf`/`.zip`). Errors are JSON.
+      x-care-rights: [frontend.dashboard.documents.view]
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition:
+              description: '`attachment` with the file name.'
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: '`errors.rest.documentHasNoBinaryFile`: the document is HTML or modal; use `/content`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DocumentForbidden'
+        '404':
+          description: |
+            `errors.rest.documentNotFound` (no document with this id or hash), or
+            `errors.rest.documentFileMissing` (the document exists but its file is not on the server).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: replaceDocumentFile
+      tags: [Documents]
+      summary: Replace the file of a PDF or ZIP document
+      description: |
+        Replaces the bytes of an own PDF or ZIP document; id and hash stay the same. The key
+        rights are checked before the upload is read. The new file must have the document's extension and fit
+        it (as for upload). Replacing a PDF deletes all its annotations and comments. Same size
+        limits as upload. Counts against the smaller budget for expensive requests.
+      x-care-rights: [frontend.dashboard.documents.view, frontend.dashboard.assignments.replaceDeleteSubmissions]
+      x-care-heavy: true
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: The new file, with the document's extension (`.pdf` or `.zip`). Only the first file is read.
+      responses:
+        '200':
+          description: The file was replaced.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [documentId, hash]
+                properties:
+                  documentId: {type: integer}
+                  hash: {type: string}
+        '400':
+          description: |
+            `errors.rest.fileRequired` (no file in the `file` field),
+            `errors.documents.replaceFileNameRequired` (the file has no name),
+            `errors.documents.replaceOnlyPdfZip` (the document is HTML or modal),
+            `errors.documents.replaceTypeMismatch` (another extension; `params.expected`,
+            `params.actual`), `errors.rest.fileContentMismatch` (content does not fit the extension;
+            `params.type`), or one of the shared bad request keys (`errors.rest.invalidCharacter` also
+            for a NUL in a form field or file name).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DocumentForbidden'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '411':
+          $ref: '#/components/responses/DocumentContentLengthRequired'
+        '413':
+          $ref: '#/components/responses/DocumentFileTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          description: |
+            `errors.rest.replacePromoteFailed` (`params.documentId`): the change was saved (the
+            annotations are cleared) but the new file could not be moved into place; it stays on the
+            server and the log says where. Otherwise `errors.server.unknownError`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /rest/v1/documents/{idOrHash}/annotations:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: listDocumentAnnotations
+      tags: [Documents]
+      summary: List the annotations of a document
+      description: |
+        Read-only. Needs read access to the document (same rule as
+        `GET /rest/v1/documents/{idOrHash}`). With `frontend.dashboard.studies.fullAccess` every
+        annotation; otherwise the caller's own, and other users' made in a study session when the
+        study is collaborative and the caller has a session in it, or the study is closed and the
+        caller has a session in it, created it, or is its user. Other users' annotations outside a
+        study session are left out. Drafts are never returned.
+      x-care-rights: [frontend.dashboard.documents.view]
+      responses:
+        '200':
+          description: The annotations.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [annotations]
+                properties:
+                  annotations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DocumentAnnotation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DocumentForbidden'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/documents/{idOrHash}/comments:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: listDocumentComments
+      tags: [Documents]
+      summary: List the comments of a document
+      description: |
+        Read-only. Same access and visibility rules as the annotations of the document. Drafts are
+        never returned.
+      x-care-rights: [frontend.dashboard.documents.view]
+      responses:
+        '200':
+          description: The comments.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [comments]
+                properties:
+                  comments:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DocumentComment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/DocumentForbidden'
+        '404':
+          $ref: '#/components/responses/DocumentNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    DocumentUploadWarning:
+      type: object
+      description: A problem that did not stop an upload.
+      required: [message]
+      properties:
+        message:
+          type: string
+          description: The i18n key, e.g. `errors.documents.annotationDeleteFailedGeneric`.
+        params:
+          type: object
+          additionalProperties: true
+    DocumentAnnotation:
+      type: object
+      description: ANNOTATION_FIELDS in rest/notes.js.
+      properties:
+        id: {type: integer}
+        documentId: {type: integer}
+        userId:
+          type: integer
+          nullable: true
+          description: Null on an anonymous annotation that is not the caller's own.
+        text: {type: string, nullable: true}
+        tagId: {type: integer, nullable: true}
+        selectors:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: Where the annotation sits in the document.
+        studySessionId: {type: integer, nullable: true}
+        studyStepId: {type: integer, nullable: true}
+        anonymous: {type: boolean, nullable: true}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DocumentComment:
+      type: object
+      description: COMMENT_FIELDS in rest/notes.js.
+      properties:
+        id: {type: integer}
+        documentId: {type: integer}
+        annotationId: {type: integer, nullable: true}
+        parentCommentId: {type: integer, nullable: true}
+        userId:
+          type: integer
+          nullable: true
+          description: Null on an anonymous comment that is not the caller's own.
+        text: {type: string, nullable: true}
+        tags:
+          type: string
+          nullable: true
+          description: The tags as stored (text).
+        studySessionId: {type: integer, nullable: true}
+        studyStepId: {type: integer, nullable: true}
+        anonymous: {type: boolean, nullable: true}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+  responses:
+    DocumentNotFound:
+      description: '`errors.rest.documentNotFound`: no document with this id or hash.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    DocumentForbidden:
+      description: |
+        `errors.rest.documentNoAccess` (the caller may not read the document, or, for a change, does
+        not own it), or one of the shared forbidden keys (`errors.rest.missingTokenRight`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    DocumentContentLengthRequired:
+      description: '`errors.rest.contentLengthRequired`: a multipart request without `Content-Length` (chunked); its size cannot be checked first.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    DocumentFileTooLarge:
+      description: '`errors.rest.fileTooLarge`: the request (by its `Content-Length`) or a file is over 100 MB.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

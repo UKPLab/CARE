@@ -46,6 +46,7 @@
               <TButtonGroup
                 :buttons="controller.buttons"
                 :params="controller.manageSizerParams"
+                :layout="controller.options && controller.options.rowActions"
               />
             </div>
           </th>
@@ -137,6 +138,7 @@ applySearch(query) {
       this.controller.searchQuery = next;
       this.controller.currentPage = 1;
       this.controller.fetchQueryPage({nav: {}});
+      this.controller.emitSearchChange();
     },
 getSelection() {
       const payload = this.controller.buildQueryPayload();

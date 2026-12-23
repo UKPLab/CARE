@@ -2,12 +2,9 @@
     "projects": {
         "title": "Projets",
         "assignProjectsToUsers": "Attribuer des projets à des utilisateurs",
-        "selectProjectToAssign": "Sélectionnez le projet à attribuer :",
         "OneProjectSelected": "1 projet sélectionné",
         "ZeroProjectsSelected": "0 projet sélectionné",
-        "selectUsersToAssignProjectsTo": "Sélectionnez les utilisateurs à qui attribuer les projets :",
         "usersSelected": "{count} utilisateur(s) sélectionné(s)",
-        "confirmAssignment": "Confirmer l'attribution :",
         "summary": "Résumé :",
         "aboutToAssign": "Vous êtes sur le point d'attribuer {projectCount} projet à {userCount} utilisateur(s).",
         "noteLabel": "Remarque :",
@@ -368,7 +365,6 @@
         "userUpdatedMessage": "Utilisateur mis à jour !",
         "bulkImportUsers": "Importer des utilisateurs en masse",
         "dragAndDropCSV": "Glissez-déposez un fichier CSV ici",
-        "orClickToUpload": "ou cliquez pour l'importer",
         "csvTemplateHint": "Veuillez vérifier le format ou {0} ici.",
         "downloadTemplate": "télécharger le modèle",
         "bulkImportConfirm": "Voulez-vous vraiment créer {newCount} utilisateur(s) en masse {br} et écraser {dupCount} utilisateur(s) ?",
@@ -401,7 +397,6 @@
         "userHasNoAssignedRights": "Cet utilisateur n'a aucun droit attribué",
         "userRole": "Rôle de l'utilisateur",
         "userRight": "Droit de l'utilisateur",
-        "okay": "OK",
         "adminHasFullRights": "l'administrateur dispose de tous les droits",
         "roleNoAssociatedRights": "ce rôle n'a encore aucun droit associé",
         "csvErrorHint": "Votre fichier CSV contient les erreurs suivantes. Veuillez les corriger et importer à nouveau le fichier.",
@@ -588,5 +583,217 @@
             "numberOfSteps": "Nombre d'étapes"
         }
     },
-    "ai": {}
+    "ai": {},
+    "apiTokens": {
+        "title": "Clés API",
+        "createTooltip": "Créer une clé API",
+        "createTitle": "Créer une clé API",
+        "nameLabel": "Nom",
+        "secretLabel": "Secret",
+        "rightsLabel": "Droits",
+        "rightsHelp": "La clé ne peut faire que ce que vous cochez ici, et jamais plus que votre propre compte. Commencez par le plus petit ensemble dont le script a besoin.",
+        "presetLabel": "Partir de",
+        "presetNone": "Rien de sélectionné",
+        "presetAll": "Tous mes droits",
+        "presetRole": "Rôle : {role}",
+        "rightsSelected": "{count} droits sélectionnés sur {total}",
+        "rightName": "Droit",
+        "rightDescription": "Ce qu'il permet",
+        "rightsRequired": "Sélectionnez au moins un droit.",
+        "expiryLabel": "Expire",
+        "expiryNever": "Jamais",
+        "expiryDays": "Dans {days} jours",
+        "expiryHelp": "Après cette date, la clé ne fonctionne plus et il faut en créer une nouvelle.",
+        "secretOnceWarning": "Copiez ce secret maintenant. CARE ne l'affichera plus.",
+        "showSecret": "Afficher le secret",
+        "hideSecret": "Masquer le secret",
+        "copySecret": "Copier le secret",
+        "closeWithoutCopyTitle": "la fermeture",
+        "closeWithoutCopyMessage": "Une fois cette fenêtre fermée, CARE ne pourra plus afficher le secret ; sans lui, la clé est inutilisable. Vérifiez que vous l'avez copié. Fermer quand même ?",
+        "revoke": "Révoquer",
+        "revokeConfirm": "Révoquer la clé « {name} » ? Les scripts qui l'utilisent cesseront de fonctionner.",
+        "columns": {
+            "name": "Nom",
+            "prefix": "Préfixe",
+            "createdAt": "Créé",
+            "lastUsedAt": "Dernière utilisation",
+            "userId": "ID utilisateur",
+            "rights": "Droits",
+            "expiresAt": "Expire"
+        },
+        "toasts": {
+            "loadFailed": "Impossible de charger les clés",
+            "createFailed": "Impossible de créer la clé",
+            "revokeFailed": "Impossible de révoquer la clé",
+            "copied": "Secret copié",
+            "copyFailed": "Impossible de copier le secret",
+            "rightsLoadFailed": "Impossible de charger les droits que vous pouvez attribuer"
+        },
+        "featureColumn": "Fonction (lecture et écriture)",
+        "moreOptions": "Autres options",
+        "alsoIn": "aussi : {features}",
+        "usedBy": "Utilisé par",
+        "advancedToggle": "Choisir les droits un par un (avancé)",
+        "groupsHelp": "Cocher une fonction permet à la clé de lire et de modifier vos propres éléments de celle-ci ; l'API n'a pas de droit en lecture seule distinct pour cela. Les configurations, les détails de la clé et les noms des rôles sont toujours lisibles.",
+        "partialHelp": "Un tiret signifie que certaines options d'une fonction sont choisies, mais pas la fonction elle-même. La plupart des options ne marchent qu'avec leur fonction ; cochez sa case pour l'ajouter.",
+        "groups": {
+            "documents": {
+                "name": "Documents",
+                "allows": "Lire les documents (texte, annotations, commentaires) ; créer, renommer, supprimer les vôtres.",
+                "extras": {
+                    "upload": "Téléverser des fichiers",
+                    "replace": "Remplacer le fichier d'un document",
+                    "all": "Documents de tous les utilisateurs"
+                }
+            },
+            "projects": {
+                "name": "Projets",
+                "allows": "Lire les projets et changer de projet actuel ; créer, modifier, supprimer des projets.",
+                "note": "La liste fonctionne aussi avec Documents."
+            },
+            "studies": {
+                "name": "Études",
+                "allows": "Lire et exporter les études ; créer, importer, modifier, fermer, rouvrir, supprimer les vôtres ; supprimer ou copier leurs sessions.",
+                "note": "Lit aussi les workflows et les jeux de tags.",
+                "extras": {
+                    "seeAll": "Études, sessions et scores de tous les utilisateurs",
+                    "manage": "Gérer les études des autres, fermer/ouvrir/supprimer en lot"
+                }
+            },
+            "sessions": {
+                "name": "Sessions d'étude",
+                "allows": "Lire les sessions et les scores des études visibles ; démarrer et terminer des sessions."
+            },
+            "review": {
+                "name": "Attributions de relecture",
+                "allows": "Attribuer des relecteurs dans une étude visible, un à la fois.",
+                "note": "Les relecteurs par rôle demandent aussi Trouver des utilisateurs.",
+                "extras": {
+                    "bulk": "En lot"
+                }
+            },
+            "assignments": {
+                "name": "Devoirs",
+                "allows": "Lire vos devoirs ; créer, modifier, fermer, supprimer les vôtres.",
+                "extras": {
+                    "all": "Devoirs et rendus de tous les utilisateurs",
+                    "edit": "Modifier les devoirs des autres"
+                }
+            },
+            "submissions": {
+                "name": "Rendus",
+                "allows": "Lire vos rendus ; téléverser et supprimer les vôtres.",
+                "extras": {
+                    "forOthers": "Téléverser pour d'autres utilisateurs",
+                    "replace": "Supprimer les rendus des autres"
+                }
+            },
+            "templates": {
+                "name": "Modèles",
+                "allows": "Modèles de document, d'étude et de prompt : lire, exporter ; créer, importer, modifier, copier, supprimer les vôtres.",
+                "note": "Les modèles d'e-mail ne sont jamais disponibles via l'API."
+            },
+            "workflows": {
+                "name": "Workflows",
+                "allows": "Lire les workflows ; créer, importer, copier, modifier, supprimer les vôtres."
+            },
+            "tags": {
+                "name": "Jeux de tags",
+                "allows": "Lire les jeux de tags ; créer, modifier, supprimer les vôtres."
+            },
+            "configurations": {
+                "name": "Configurations",
+                "allows": "Créer, modifier, supprimer vos grilles, schémas et plans de dialogue.",
+                "note": "La lecture fonctionne avec toute clé."
+            },
+            "users": {
+                "name": "Trouver des utilisateurs",
+                "allows": "Rechercher des étudiants par e-mail ou identifiant externe ; les choisir comme relecteurs ou leur copier des sessions.",
+                "extras": {
+                    "mentors": "Aussi les mentors",
+                    "all": "Tous les utilisateurs"
+                }
+            },
+            "ungrouped": {
+                "sessionsReadOnly": "Sessions d'étude (lecture seule)"
+            },
+            "other": {
+                "name": "Autre"
+            }
+        },
+        "expiryState": {
+            "soon": "Expire bientôt",
+            "expired": "Expiré"
+        },
+        "docsLink": "Documentation de l'API",
+        "docsLinkTooltip": "Ouvre la documentation de l'API REST dans un nouvel onglet. Cliquez sur Authorize et saisissez une de vos clés API pour essayer des requêtes."
+    },
+    "home": {
+        "openStudies": "Études ouvertes",
+        "addedThisWeek": "{count} ajoutés cette semaine",
+        "closingSoon": "{count} se terminent sous 7 jours",
+        "oldestStarted": "La plus ancienne a commencé il y a {when}",
+        "continue": "Reprendre",
+        "yourSessions": "Vos sessions",
+        "started": "Commencée il y a {when}",
+        "noOpenSessions": "Aucune session ouverte",
+        "submissionsOpen": "{count} ouverts au dépôt",
+        "submissionsClosed": "{count} fermés",
+        "nothingToResume": "Rien à reprendre pour le moment",
+        "openSessionsCount": "{count} sessions ouvertes",
+        "startSomething": "Commencer quelque chose de nouveau",
+        "startDocumentsDetail": "Importer un document ou en créer un nouveau",
+        "startStudiesDetail": "Participer à une étude ouverte",
+        "links": {
+            "title": "Liens CARE",
+            "docs": "Documentation",
+            "website": "Site web"
+        },
+        "viewAll": "Tout voir",
+        "activitySummary": "Sur les {weeks} dernières semaines : {parts}",
+        "activityCount": "{count} {description}",
+        "activityWeek": "Semaine du {range}",
+        "activityNow": "Maintenant",
+        "activityDocuments": "documents ajoutés",
+        "activitySessions": "sessions commencées",
+        "activitySessionsFinished": "sessions terminées",
+        "activityStudies": "études créées",
+        "activityStudiesClosed": "études clôturées",
+        "activitySubmissions": "devoirs créés",
+        "activitySubmitted": "travaux déposés",
+        "dueIn": "Échéance dans {when}",
+        "overdue": "Terminée il y a {when}",
+        "noDeadline": "Sans échéance",
+        "deadlineStudy": "L'étude se termine le {date}",
+        "deadlineTimeLimit": "La limite de temps se termine le {date}",
+        "stepOf": "À l'étape {current} sur {total}",
+        "upcomingDeadlines": "Échéances à venir",
+        "closesIn": "Se termine dans {when}",
+        "endsOn": "Se termine le {date}",
+        "noUpcomingDeadlines": "Aucune étude ne se termine bientôt",
+        "withoutDeadline": "{count} études ouvertes sans date de fin",
+        "kindSession": "Session d'étude",
+        "kindPdf": "Document PDF",
+        "kindText": "Document texte",
+        "kindConfig": "Configuration",
+        "edited": "Modifié il y a {when}",
+        "lastSevenDays": "7 derniers jours",
+        "weekEvents": "Activité : {count}",
+        "dayEvents": "{date} : {count} (documents ajoutés, sessions commencées ou terminées)",
+        "guest": {
+            "badge": "Accès invité",
+            "title": "Bienvenue sur CARE",
+            "intro": "Explorez la plateforme, essayez l'annotation sur le document d'exemple ou participez à une étude à laquelle vous avez été invité.",
+            "register": "Pour conserver vos documents et votre progression à votre nom, créez un compte.",
+            "askAdmin": "Pour obtenir un compte personnel, contactez votre administrateur.",
+            "example": "Exemple",
+            "createAccount": "Créer un compte",
+            "startHere": "Pour commencer",
+            "showcaseDetail": "Document d'exemple pour essayer l'annotation",
+            "documentsDetail": "Importer et ouvrir des documents",
+            "studiesDetail": "Études auxquelles vous avez été invité",
+            "studyDetail": "Ouvrir pour commencer ou reprendre",
+            "noStudies": "Aucune étude ouverte pour le moment"
+        }
+    }
 }

@@ -1,0 +1,11 @@
+# The API key scheme. index.yaml applies it to every operation; an operation open without a key
+# says `security: []`.
+securitySchemes:
+  bearerAuth:
+    type: http
+    scheme: bearer
+    description: |
+      Paste one of your API keys from the **API keys** page in CARE (it starts with `care_`; leave
+      out the word "Bearer"). Requests then run as you, limited to the rights you gave the key. A
+      `403` answer means the key lacks a right the route needs; each route lists them under
+      **Key rights**.

@@ -191,25 +191,4 @@ export default {
 .quill-editor-container {
   min-height: 400px;
 }
-
-.quill-editor-container .ql-editor {
-  font-family: 'Courier New', monospace !important;
-  font-size: 0.875rem !important;
-  line-height: 1.5 !important;
-  background-color: var(--bs-tertiary-bg, #f8f9fa) !important;
-  border: 1px solid var(--bs-border-color, #dee2e6) !important;
-  border-radius: 0.375rem !important;
-  padding: 1rem !important;
-  color: var(--bs-body-color, #212529) !important;
-  min-height: 400px !important;
-}
-
-.quill-editor-container .ql-container {
-  border: none !important;
-  font-family: 'Courier New', monospace !important;
-}
-
-.quill-editor-container .ql-toolbar {
-  display: none !important;
-}
 </style>

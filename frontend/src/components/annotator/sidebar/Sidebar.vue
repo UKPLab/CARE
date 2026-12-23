@@ -35,7 +35,7 @@
 
     <li v-if="!componentReadOnly" id="addPageNote" role="none">
       <BasicButton
-        class="btn btn-light"
+        class="anno-doc-note"
         icon="plus-lg"
         :text="$t('annotator.documentNote')"
         @click="createDocumentComment"
@@ -49,6 +49,7 @@ import SidebarEditHistory from "./SidebarEditHistory.vue";
 import AnnoCard from "./card/AnnoCard.vue";
 import ReadOnlyNotice from "./ReadOnlyNotice.vue";
 import { resolveApiMessage } from "@/assets/utils";
+import { scrollElement } from "@/assets/anchoring/scroll";
 import BasicButton from "@/basic/Button.vue";
 
 /** Sidebar component of the Annotator
@@ -59,7 +60,7 @@ import BasicButton from "@/basic/Button.vue";
  */
 export default {
   name: "AnnotationSidebar",
-  subscribeTable: ["comment", "annotation"],
+  // Comments and annotations of the document are subscribed by Annotator.vue
   components: {SidebarEditHistory, ReadOnlyNotice, AnnoCard, BasicButton},
   inject: {
     // Whether the study step this sidebar belongs to is on screen; outside a study always true
@@ -219,7 +220,8 @@ export default {
      */
     async onSidebarScroll(annotationId) {
       // in case the comment might not be loaded yet, or belongs to another document or step
-      const comment = this.documentComments.find(comm => comm.annotationId === annotationId);
+      const wanted = Number(annotationId);
+      const comment = this.documentComments.find(comm => comm.annotationId === annotationId || comm.annotationId === wanted);
       if (!comment || !this.isStepShown) {
         return;
       }
@@ -283,13 +285,28 @@ export default {
         }));
     },
     async sidebarScrollTo(commentId) {
-      this.$emit("scroll-to-comment", document.getElementById('comment-' + commentId).offsetTop - 52.5);
-
-      //await scrollElement(scrollContainer, document.getElementById('comment-' + commentId).offsetTop - 52.5);
+      const card = document.getElementById('comment-' + commentId);
+      if (!card) return;
+      const scroller = this.scrollParent(card);
+      if (scroller) {
+        const top = card.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+        await scrollElement(scroller, Math.max(0, top - 12));
+      }
 
       if (this.$refs["annocard" + commentId]) {
         this.$refs["annocard" + commentId][0].putFocus();
       }
+    },
+    scrollParent(element) {
+      let node = element.parentElement;
+      while (node) {
+        const overflow = getComputedStyle(node).overflowY;
+        if ((overflow === "auto" || overflow === "scroll") && node.scrollHeight > node.clientHeight) {
+          return node;
+        }
+        node = node.parentElement;
+      }
+      return null;
     },
     createDocumentComment() {
       this.$socket.emit('commentUpdate', {
@@ -328,13 +345,16 @@ export default {
 }
 
 #addPageNote {
-  padding-top: 1rem;
-  text-align: center;
+  padding: .75rem .75rem 0;
 }
 
-#addPageNote .btn {
-  border: none;
-  color: var(--bs-secondary-color, #575757);
+#addPageNote .anno-doc-note {
+  width: 100%;
+  border: 1px dashed color-mix(in srgb, var(--bs-secondary-color) 42%, var(--bs-border-color));
+  border-radius: var(--care-radius-md);
+  background: transparent;
+  color: var(--bs-secondary-color);
+  padding: .55rem .75rem;
 }
 
 </style>

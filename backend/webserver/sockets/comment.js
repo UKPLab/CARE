@@ -14,12 +14,20 @@ class CommentSocket extends Socket {
 
     /**
      * Update comments in the database after verifying the user has permission to edit it.
-     * 
+     * Only the text, the tags and the deleted flag can change, and the comment is no longer a draft.
+     *
+     * The main comment of an annotation (no parent comment, same author and document) is kept in step with its annotation
+     * in the same transaction: saving it also saves the annotation (no longer a draft, new updatedAt for the card header),
+     * and deleting it deletes the annotation, which deletes all of its comments.
+     * The comment is sent to everyone on the document only after the transaction commits.
+     *
      * @param {Object} data containing the inputs
      * @param {number} data.commentId the id of the comment
-     * @param {object} data.comment the comment object
+     * @param {string} data.text the new text of the comment
+     * @param {string} data.tags the tags of the comment as a JSON string
+     * @param {boolean} data.deleted whether the comment is deleted
      * @param {object} options containing transaction
-     * @return {Promise<void>} A promise that resolves once the comment has been updated and the notification has been sent.
+     * @return {Promise<void>} A promise that resolves once the comment has been updated; the refresh is sent after commit.
      * @throws {Error} Throws an error if the user is not allowed to edit the comment, or if any database operation fails.
      */
     async updateComment(data, options) {
@@ -34,8 +42,31 @@ class CommentSocket extends Socket {
             throw Error("errors.permission.noCommentEditPermission");
         }
 
-        const newComment = await this.models['comment'].updateById(data.commentId, Object.assign(data, {draft: false}), {transaction: options.transaction});
-        this.emitDoc(newComment.documentId, "commentRefresh", newComment);
+        const isMainCommentOfAnnotation = origComment.annotationId != null && origComment.parentCommentId == null;
+        // Not found when the annotation is already deleted: then the comment is updated on its own
+        const annotation = isMainCommentOfAnnotation
+            ? await this.models['annotation'].getById(origComment.annotationId, {transaction: options.transaction})
+            : null;
+        // A comment that only points at the annotation's id, e.g. from another user or document, is updated on its own
+        const belongsToAnnotation = !!annotation
+            && Number(annotation.userId) === Number(origComment.userId)
+            && Number(annotation.documentId) === Number(origComment.documentId);
+        if (belongsToAnnotation) {
+            const annotationSocket = this.getSocket("AnnotationSocket");
+            if (data.deleted) {
+                // A card without its annotation would leave a highlight nobody can edit or delete
+                await annotationSocket.updateAnnotation({annotationId: annotation.id, deleted: true}, options);
+                return;
+            }
+            await annotationSocket.updateAnnotation({annotationId: annotation.id}, options);
+        }
+
+        // Only these fields may change, so a client cannot move the comment to another annotation, document or owner
+        const changes = {...pickObjectAttributeSubset(data, ['text', 'tags', 'deleted']), draft: false};
+        const newComment = await this.models['comment'].updateById(data.commentId, changes, {transaction: options.transaction});
+        options.transaction.afterCommit(async () => {
+            await this.emitDoc(newComment.documentId, "commentRefresh", newComment);
+        });
     }
     /**
      * Adds a new comment to the database after verifying user permissions.
@@ -85,7 +116,10 @@ class CommentSocket extends Socket {
         };
         const comment = await this.models['comment'].add(newComment, {transaction: options.transaction});
 
-        this.emit("commentRefresh", comment);
+        // Sent after commit, so a rolled back comment (or annotation, when called from AnnotationSocket) is never shown
+        options.transaction.afterCommit(async () => {
+            await this.emit("commentRefresh", comment);
+        });
     }
 
     /**

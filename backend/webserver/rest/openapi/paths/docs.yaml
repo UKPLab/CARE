@@ -1,0 +1,27 @@
+# Routes of routes/rest/docs.js. The Swagger UI page at /rest/docs is outside /rest/v1 and not listed.
+paths:
+  /rest/v1/openapi.json:
+    get:
+      operationId: getOpenApiDocument
+      tags: [Documentation]
+      summary: Get this API description
+      description: |
+        The OpenAPI document of the REST API, as JSON. Open without an API key; not rate-limited and
+        not written to the API key activity log. Answers 404 while API keys or the setting
+        `system.auth.apiTokens.docsEnabled` (Settings › API keys › Show API documentation) are off.
+      security: []
+      x-care-rights: []
+      responses:
+        '200':
+          description: The OpenAPI document.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '404':
+          description: '`errors.rest.routeNotFound`: the documentation is switched off.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'

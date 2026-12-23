@@ -42,7 +42,7 @@
           @click="close"
         />
         <a
-          class="btn btn-primary d-inline-flex align-items-center gap-2 care-focus-ring"
+          class="btn btn-primary d-inline-flex align-items-center gap-2"
           :href="githubRepoUrl"
           target="_blank"
           rel="noopener noreferrer"

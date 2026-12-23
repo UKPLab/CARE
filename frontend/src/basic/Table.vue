@@ -2,9 +2,11 @@
   <QuickFilter
     v-if="options && options['search']"
     v-model="search"
+    class="table-search"
   >
     <slot name="additional-buttons" />
   </QuickFilter>
+  <div class="table-scroll-frame">
   <div
     ref="tableWrapper"
     class="table-wrapper"
@@ -58,28 +60,64 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-if="serverSidePagination && total > 0 && data.length === 0">
-          <td
-            :colspan="columns.length"
-            class="text-center"
-          >
-            {{ $t('common.loadingFromServer') }}
-          </td>
-        </tr>
-        <tr v-else-if="!data || data.length === 0">
-          <td
-            :colspan="emptyColspan"
-            class="text-center"
-          >
-            {{ $t('common.noData') }}
-          </td>
-        </tr>
-        <BasicRow
-          v-for="r in tableData"
-          v-else
-          :key="r.id"
-          :row="r"
-        />
+        <template v-if="serverSidePagination && total > 0 && data.length === 0">
+          <tr>
+            <td
+              :colspan="columns.length"
+              class="text-center"
+            >
+              {{ $t('common.loadingFromServer') }}
+            </td>
+          </tr>
+        </template>
+        <!-- Data not there yet: loader, not the "Nothing here yet" empty state. -->
+        <template v-else-if="isLoading && (!data || data.length === 0)">
+          <tr>
+            <td
+              :colspan="emptyColspan"
+              class="text-center"
+            >
+              <Loader
+                :loading="true"
+                :size="2"
+                class="py-4"
+              />
+            </td>
+          </tr>
+        </template>
+        <!-- No rows at all, or the plain search / column filters hid every row: fallback lens.
+             The branch stays on <template>, not on the v-for: Vue drops nextSibling when a
+             v-else and a v-for share one <tr> and the empty row is replaced by real rows. -->
+        <template v-else-if="!data || data.length === 0 || tableData.length === 0">
+          <tr>
+            <td
+              :colspan="emptyColspan"
+              class="text-center"
+            >
+              <div class="table-empty-cell">
+                <TableEmptyState
+                  :filtered="!!data && data.length > 0"
+                  :search-text="search.trim()"
+                  :action-label="!data || data.length === 0 ? emptyAction?.label : ''"
+                  :action-icon="emptyAction?.icon"
+                  compact
+                  @clear="clearTableSearch"
+                  @action="emptyAction?.handler()"
+                />
+              </div>
+            </td>
+          </tr>
+        </template>
+        <template v-else>
+          <!-- v-memo: a row is only re-rendered when something it shows changed (rowMemo).
+               BasicRow reads selection, layout and actions from this table (provide). -->
+          <BasicRow
+            v-for="r in tableData"
+            :key="r.id"
+            v-memo="rowMemo(r)"
+            :row="r"
+          />
+        </template>
         <tr v-if="isAllMode && allRenderLimit < total" ref="loadMoreSentinel">
           <td 
             :colspan="emptyColspan" 
@@ -90,6 +128,13 @@
         </tr>
       </tbody>
     </table>
+  </div>
+  <ScrollHints
+    :left="scrollHintLeft"
+    :right="scrollHintRight"
+    :frame="scrollHintFrame"
+    @scroll="scrollTableBy"
+  />
   </div>
   <div
     v-if="selectableRows && !(options && options.singleSelect)"
@@ -115,6 +160,10 @@
 <script>
 import Pagination from "./table/Pagination.vue";
 import HeaderCell from "./table/HeaderCell.vue";
+import ScrollHints from "./table/ScrollHints.vue";
+import TableEmptyState from "./table/EmptyState.vue";
+import Loader from "./Loading.vue";
+import { viewport } from "@/assets/viewport.js";
 import BasicRow from "./table/BasicRow.vue";
 import QuickFilter from "./table/QuickFilter.vue";
 import deepEqual from "deep-equal";
@@ -124,6 +173,7 @@ import { tableDataPipelineData, tableDataPipelineComputed, tableDataPipelineMeth
 import { tableRowInteractionsData, tableRowInteractionsComputed, tableRowInteractionsMethods } from "@/basic/table/helpers/tableRowInteractions.js";
 import { tableProgressiveRenderingData, tableProgressiveRenderingMethods } from "@/basic/table/helpers/tableProgressiveRendering.js";
 import { tableCellHelpersMethods } from "@/basic/table/helpers/tableCellHelpers.js";
+import { tableScrollHintsData, tableScrollHintsMethods, tableScrollHintsWatch } from "@/basic/table/helpers/tableScrollHints.js";
 
 /**
  * generic table with feature-rich API
@@ -158,9 +208,13 @@ export default {
   components: {
     QuickFilter,
     Pagination,
-    HeaderCell,
     BasicRow,
+    HeaderCell,
+    ScrollHints,
+    TableEmptyState,
+    Loader,
   },
+  // Rows (BasicRow) read selection, layout and actions from the table
   provide() {
     return { basicTableController: this };
   },
@@ -206,6 +260,25 @@ export default {
       required: false,
       default: null,
     },
+    /**
+     * Offered in the empty state when there are no rows at all, e.g. the page's "Add" button:
+     * { label: String, icon?: String, handler: Function }. Pass it only if the user may create.
+     */
+    emptyAction: {
+      type: Object,
+      required: false,
+      default: null,
+    },
+    /**
+     * Rows are still loading: show a loader instead of the empty state.
+     * Left unset, it follows the nearest parent with `subscribeTable` (true until the server
+     * has answered all its subscriptions, see plugins/subscribeTable.js).
+     */
+    loading: {
+      type: Boolean,
+      required: false,
+      default: null,
+    },
   },
   emits: ["action", "update:modelValue", "paginationUpdate"],
   data: function () {
@@ -222,9 +295,19 @@ export default {
       ...tableRowInteractionsData(),
       // tableProgressiveRendering.js
       ...tableProgressiveRenderingData(),
+      // tableScrollHints.js
+      ...tableScrollHintsData(),
     };
   },
   computed: {
+    /** See the `loading` prop. */
+    isLoading() {
+      if (this.loading !== null) return this.loading;
+      for (let p = this.$parent; p; p = p.$parent) {
+        if (p.$options.subscribeTable) return (p.$data.subscriptionsPending || 0) > 0;
+      }
+      return false;
+    },
     visibleColumns() {
       return visibleColumnsForRows(this.columns, this.data);
     },
@@ -238,6 +321,8 @@ export default {
     ...tableRowInteractionsComputed,
   },
   watch: {
+    // tableScrollHints.js
+    ...tableScrollHintsWatch,
     currentData: {
       handler() {
         // The parent's v-model target may already be gone while the table unmounts
@@ -316,6 +401,7 @@ export default {
     if (this.hasFixedColumns || this.hasManageButtons) {
       this.setupFixedColumns();
     }
+    this.setupScrollHints();
   },
   created() {
     this.initFixedColumns();
@@ -324,8 +410,35 @@ export default {
     this._unmounting = true;
     this.cleanupFixedColumns();
     this.cleanupAllObserver();
+    this.cleanupScrollHints();
   },
   methods: {
+    /**
+     * Everything a body row reads, for its v-memo. Parents hand over their own row objects and
+     * some change them in place, so the row is compared by its values (shallow), not only by
+     * identity. A change inside a nested value object that is mutated in place (instead of being
+     * replaced) is not seen; parents build such objects in computeds, which replace them.
+     * Add an entry here when the row template starts reading new state.
+     * @param {Object} r Row
+     * @returns {Array}
+     */
+    rowMemo(r) {
+      return [
+        r,
+        ...Object.values(r),
+        this.selectableRows,
+        this.selectableRows && this.isRowSelected(r),
+        this.visibleColumns,
+        this.buttons,
+        this.options,
+        this.manageColumnStyle,
+        this.shouldFixManageColumn,
+        this.hasRightFixedColumns,
+        this.fixedColumnStyles,
+        viewport.compact,
+        this.$i18n?.locale,
+      ];
+    },
     // tableLayout.js
     ...tableLayoutMethods,
     // tableFixedColumns.js
@@ -338,8 +451,28 @@ export default {
     ...tableProgressiveRenderingMethods,
     // tableCellHelpers.js
     ...tableCellHelpersMethods,
+    // tableScrollHints.js
+    ...tableScrollHintsMethods,
+    /** "Clear search" in the empty state: drop the text and every column filter. */
+    clearTableSearch() {
+      this.search = "";
+      if (!this.filter) return;
+      Object.values(this.filter).forEach((column) => {
+        if ("operator" in column) {
+          column.value = "";
+        } else {
+          Object.keys(column).forEach((key) => { column[key] = false; });
+        }
+      });
+    },
   },
 };
 </script>
 
 <style scoped src="./table/table.css"></style>
+
+<!-- Search bar styles, also used by the big table search (table/Search.vue).
+     @import on purpose: two <style src> blocks with the same file break the build. -->
+<style>
+@import "./table/searchBar.css";
+</style>

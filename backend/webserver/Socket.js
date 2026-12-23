@@ -20,6 +20,10 @@ const MAX_EXPLICIT_SELECTION = 10000;
 // Rows a single broadcast may animate row by row in query-mode; above this the client refetches.
 const MAX_DELTA_ROWS = 100;
 
+// Rights cache shared by REST broadcasts (see broadcastChangesWithoutSocket), per server.
+const restRightsCaches = new WeakMap();
+const REST_RIGHTS_CACHE_MS = 60 * 1000;
+
 /**
  * Defines as new Socket class
  *
@@ -239,6 +243,64 @@ module.exports = class Socket {
         }
 
         return count;
+    }
+
+    /**
+     * Broadcast a committed transaction's changes when no live socket is involved (REST writes,
+     * see utils/restBroadcast.js). Runs broadcastTransactionChanges on a bare instance, so each
+     * browser still gets only the rows its user may see. Keep this working if the broadcast path
+     * starts to need this.socket: today it only reads this.socket?.id. Rows sent from here carry no
+     * creator_name (that lookup needs a socket); the dashboard shows it after the next full load.
+     *
+     * @param {Server} server main server instance
+     * @param {number} userId the user who made the change
+     * @param {Object} transaction a committed transaction with .changes
+     * @returns {Promise<void>}
+     */
+    static async broadcastChangesWithoutSocket(server, userId, transaction) {
+        // One rights cache per server for all REST broadcasts. A user's roles changing reloads their
+        // entry at once (isAdmin); entries older than a minute are reloaded too, so a change to a
+        // role's own rights reaches REST broadcasts within a minute.
+        let shared = restRightsCaches.get(server);
+        if (!shared) {
+            shared = {};
+            restRightsCaches.set(server, shared);
+        }
+        // Each broadcast works on its own copy and writes back only entries at least as new as the
+        // shared ones, so an answer computed from old roles never lands in an entry reloaded meanwhile.
+        // Expired entries are dropped, not copied: they reload on use, so the cache only holds users
+        // seen in the last minute and stays small.
+        const now = Date.now();
+        const userInfo = {};
+        for (const [id, info] of Object.entries(shared)) {
+            if (now - info.lastRolesUpdate.getTime() > REST_RIGHTS_CACHE_MS) {
+                delete shared[id];
+                continue;
+            }
+            userInfo[id] = {...info, rights: {...info.rights}};
+        }
+        const broadcaster = Object.create(Socket.prototype);
+        Object.assign(broadcaster, {
+            server,
+            io: server.io,
+            socket: null,
+            models: server.db.models,
+            logger: server.logger,
+            userId,
+            userInfo,
+        });
+        // creator_name needs getSocket("UserSocket"), which needs a socket: send the rows without it.
+        broadcaster.updateCreatorName = async (data) => data;
+        try {
+            await broadcaster.broadcastTransactionChanges(transaction);
+        } finally {
+            for (const [id, info] of Object.entries(userInfo)) {
+                const current = shared[id];
+                if (!current || info.lastRolesUpdate >= current.lastRolesUpdate) {
+                    shared[id] = info;
+                }
+            }
+        }
     }
 
     /**
@@ -753,7 +815,8 @@ module.exports = class Socket {
      * @param {Object} [params.scope] consumer scope a filter item cannot express (e.g. Publish
      *   Assessment's configuration + workflow-step selection); the model reads it
      * @returns {Promise<Object>} model, attributes, where, allAttributes, allowedAttributeNames,
-     *   injectCtx, filterSpec, columnFilters, search, searchColumns, needsViewJoin, usesStateView
+     *   injectCtx, filterSpec, columnFilters, search, searchColumns, needsViewJoin, usesStateView,
+     *   crossTable
      */
     async resolveQueryTableScope({table, filter = [], query = {}, scope = null}) {
         if (!table) {
@@ -799,10 +862,14 @@ module.exports = class Socket {
 
         // Rows a wizard step means but a filter item cannot name (join over other tables). The model
         // validates the request and owns the SQL; an unusable scope must throw there, not widen the list.
+        // Set once the WHERE may read other tables (scope SQL, model-SQL chips, search subqueries).
+        // Callers then read past the model cache, which only this model's own writes clear.
+        let crossTable = false;
         if (scope && typeof model.getQueryTableScopeFilter === "function") {
             const scopeWhere = await model.getQueryTableScopeFilter(scope, injectCtx);
             if (scopeWhere) {
                 allFilter = {[Op.and]: [allFilter, scopeWhere]};
+                crossTable = true;
             }
         }
 
@@ -823,6 +890,7 @@ module.exports = class Socket {
             });
             if (columnWhere) {
                 allFilter = {[Op.and]: [allFilter, columnWhere]};
+                crossTable = true;
             }
         }
 
@@ -831,7 +899,7 @@ module.exports = class Socket {
             : "";
         let searchColumns = null;
         if (search) {
-            const injects = await this.resolveQueryTableInjects(model, this.userId, this.rolesUpdatedAt);
+            const injects = await this.resolveQueryTableInjects(model, this.userId, this.rolesUpdatedAt, scope);
             searchColumns = typeof model.getQueryTableSearchColumns === "function"
                 ? await model.getQueryTableSearchColumns(injectCtx)
                 : null;
@@ -845,6 +913,7 @@ module.exports = class Socket {
             });
             if (searchWhere) {
                 allFilter = {[Op.and]: [allFilter, searchWhere]};
+                crossTable = true;
             }
         }
 
@@ -869,6 +938,7 @@ module.exports = class Socket {
             searchColumns,
             needsViewJoin,
             usesStateView,
+            crossTable,
         };
     }
 
@@ -1108,16 +1178,20 @@ module.exports = class Socket {
      * @param {Object} model Sequelize model
      * @param {number} userId
      * @param {Date} rolesUpdatedAt
+     * @param {Object} [scope] queryTable scope from the client, when this read is one query
      * @returns {Promise<Array<Object>>}
      */
-    async resolveQueryTableInjects(model, userId, rolesUpdatedAt) {
+    async resolveQueryTableInjects(model, userId, rolesUpdatedAt, scope = null) {
         if (typeof model.getQueryTableInjects !== "function") {
             return [];
         }
         return model.getQueryTableInjects({
             userId,
             rolesUpdatedAt,
+            scope,
             hasAccess: (right) => this.hasAccess(right, userId, rolesUpdatedAt),
+            // Same as the scope context: injects that follow another table's ACL need it (tag counts).
+            isAdmin: () => this.isAdmin(userId, rolesUpdatedAt),
         });
     }
 
@@ -1128,14 +1202,15 @@ module.exports = class Socket {
      * @param {number} userId viewer
      * @param {Date} rolesUpdatedAt
      * @param {import("sequelize").Transaction} [transaction] share the caller's transaction; omit for a plain read
+     * @param {Object} [scope] queryTable scope from the client, when this read is one query
      * @returns {Promise<Object[]>}
      */
-    async enrichQueryTableItems(tableName, items, userId, rolesUpdatedAt, transaction = null) {
+    async enrichQueryTableItems(tableName, items, userId, rolesUpdatedAt, transaction = null, scope = null) {
         if (!items?.length) {
             return items || [];
         }
         const model = this.models[tableName];
-        const injects = await this.resolveQueryTableInjects(model, userId, rolesUpdatedAt);
+        const injects = await this.resolveQueryTableInjects(model, userId, rolesUpdatedAt, scope);
         if (!injects.length) {
             return items;
         }
@@ -1309,7 +1384,7 @@ module.exports = class Socket {
                     attributes: {exclude: excludedAttributes},
                 });
 
-                this.emit(fTable.table + "Refresh", fdata, true);
+                await this.emit(fTable.table + "Refresh", fdata, true);
 
                 // recurse into foreign table’s related tables
                 if (fdata.length > 0) {
@@ -1344,7 +1419,7 @@ module.exports = class Socket {
                     attributes: {exclude: excludedAttributes},
                 });
 
-                this.emit(pTable.table + "Refresh", pdata, true);
+                await this.emit(pTable.table + "Refresh", pdata, true);
 
                 // recurse into parent table’s related tables
                 if (pdata.length > 0) {
@@ -1406,7 +1481,9 @@ module.exports = class Socket {
         // send additional data if needed
         await this.sendRelatedTablesRecursive(tableName, data, defaultExcludes);
 
-        this.emit(tableName + "Refresh", data, true);
+        // Awaited: emit() looks up creator names first, so without it the subscription ack
+        // reaches the client before the rows (the study edit window then built empty steps).
+        await this.emit(tableName + "Refresh", data, true);
         return data;
 
     }
@@ -1681,7 +1758,13 @@ module.exports = class Socket {
     async broadcastTable(tableName, data, operation = null) {
         const sockets = await this.io.fetchSockets();
         if (!sockets) return;
-        const rows = Array.isArray(data) ? data : [data];
+        let rows = Array.isArray(data) ? data : [data];
+        // creator_name is not a column. A full load adds it in emit(); a live update has to as well,
+        // or the name stays blank until the page is reloaded.
+        const namedRows = await this.updateCreatorName(rows);
+        if (Array.isArray(namedRows)) {
+            rows = namedRows;
+        }
         // Who committed: FE uses this on Delta/Stale (own tab applies now, others may banner).
         const originSocketId = this.socket?.id || null;
         // One allow-list per user for this broadcast. Several tabs share a userId.
@@ -1728,9 +1811,26 @@ module.exports = class Socket {
                     });
                     return;
                 }
-                const enrichedRows = await this.enrichQueryTableItems(
-                    tableName, project(filteredRows), userId, rolesUpdatedAt
-                );
+                // Inject the fields every mounted view's scope asks for, each field once.
+                const scopes = [...(socket.queryTableScopes?.[tableName]?.values() || [])];
+                const injects = [];
+                const injectKeys = new Set();
+                for (const scope of scopes.length ? scopes : [null]) {
+                    const scopeInjects = await this.resolveQueryTableInjects(
+                        this.models[tableName], userId, rolesUpdatedAt, scope
+                    );
+                    for (const inject of scopeInjects) {
+                        const key = inject.as ?? JSON.stringify(inject);
+                        if (!injectKeys.has(key)) {
+                            injectKeys.add(key);
+                            injects.push(inject);
+                        }
+                    }
+                }
+                const projectedRows = project(filteredRows);
+                const enrichedRows = injects.length
+                    ? await this.handleInjections(injects, projectedRows.map((row) => ({...row})))
+                    : projectedRows;
                 // One Delta per row so bulk same-op (multi-delete) can animate / bump
                 // immediately for on-page and next-page rows without a Stale banner.
                 for (const row of enrichedRows) {

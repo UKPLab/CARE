@@ -35,4 +35,3 @@ export default {
 };
 </script>
 
-<style scoped src="./sidebar.css"></style>

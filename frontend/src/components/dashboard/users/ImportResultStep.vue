@@ -37,7 +37,7 @@
     <div class="link-container">
       <BasicButton
         v-if="importType === 'moodle'"
-        class="btn btn-outline-info"
+        class="btn btn-outline-secondary"
         :title="$t('dashboard.users.uploadToMoodle')"
         @click="$emit('upload-to-moodle')"
       />
@@ -136,7 +136,7 @@ export default {
 
 .error-container {
   margin: 0.25rem auto 0.5rem;
-  color: firebrick;
+  color: var(--bs-form-invalid-color);
 
   ul {
     margin-bottom: 0.25rem;

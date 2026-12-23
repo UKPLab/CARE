@@ -22,10 +22,10 @@
                 @paste="onPaste"
                 @copy="onCopy"
               />
-            <TemplateExamplePreview
-              v-show="previewMode && templateSupportsPlaceholderPreview"
-              :html="previewDisplayHtml"
-            />
+              <TemplateExamplePreview
+                v-show="previewMode && templateSupportsPlaceholderPreview"
+                :html="previewDisplayHtml"
+              />
             </div>
           </div>
         </div>
@@ -39,11 +39,8 @@
       />
     </span>
   </template>
-
+  
   <script>
-import TemplateQuillSurface from "./TemplateQuillSurface.vue";
-import TemplateExamplePreview from "./TemplateExamplePreview.vue";
-import TemplateLanguageChoiceModal from "./TemplateLanguageChoiceModal.vue";
   /**
    * Template Editor component
    *
@@ -54,10 +51,12 @@ import TemplateLanguageChoiceModal from "./TemplateLanguageChoiceModal.vue";
    *
    * @author Mohammad Elwan
    */
-  import "quill/dist/quill.snow.css";
   import debounce from "lodash.debounce";
   import {Editor} from "@/components/editor/editorStore.js";
   import Loader from "@/basic/Loading.vue";
+  import TemplateQuillSurface from "@/components/editor/template/TemplateQuillSurface.vue";
+  import TemplateExamplePreview from "@/components/editor/template/TemplateExamplePreview.vue";
+  import TemplateLanguageChoiceModal from "@/components/editor/template/TemplateLanguageChoiceModal.vue";
   import { quillTemplateToolbarData, quillTemplateToolbarComputed, quillTemplateToolbarMethods } from "@/components/editor/template/helpers/quillTemplateToolbar.js";
   import { templateLanguageSwitchingData, templateLanguageSwitchingComputed, templateLanguageSwitchingMethods } from "@/components/editor/template/helpers/templateLanguageSwitching.js";
   import { templateContentSyncData, templateContentSyncComputed, templateContentSyncMethods } from "@/components/editor/template/helpers/templateContentSync.js";
@@ -65,7 +64,7 @@ import TemplateLanguageChoiceModal from "./TemplateLanguageChoiceModal.vue";
 
   export default {
     name: "TemplateEditor",
-    components: {TemplateQuillSurface, TemplateExamplePreview, TemplateLanguageChoiceModal, Loader},
+    components: { Loader, TemplateQuillSurface, TemplateExamplePreview, TemplateLanguageChoiceModal },
     inject: {
       currentStudyStep: {type: Object, required: false, default: null},
       studySessionId: {type: Number, required: false, default: null},
@@ -115,7 +114,59 @@ import TemplateLanguageChoiceModal from "./TemplateLanguageChoiceModal.vue";
       ...templateContentSyncComputed,
       // templatePlaceholderPreview.js (templateSupportsPlaceholderPreview, previewDisplayHtml)
       ...templatePlaceholderPreviewComputed,
-
+      editorOptions() {
+        const toolsMap = {
+          "editor.toolbar.tools.font": {font: []},
+          "editor.toolbar.tools.size": {size: []},
+          "editor.toolbar.tools.align": {align: []},
+          "editor.toolbar.tools.header": ["header", "1", "2", "3", "4", "5", "6"],
+          "editor.toolbar.tools.bold": "bold",
+          "editor.toolbar.tools.italic": "italic",
+          "editor.toolbar.tools.underline": "underline",
+          "editor.toolbar.tools.strike": "strike",
+          "editor.toolbar.tools.blockquote": "blockquote",
+          "editor.toolbar.tools.code-block": "code-block",
+          "editor.toolbar.tools.formula": "formula",
+          "editor.toolbar.tools.subscript": {script: "sub"},
+          "editor.toolbar.tools.superscript": {script: "super"},
+          "editor.toolbar.tools.indent": [{indent: "-1"}, {indent: "+1"}],
+          "editor.toolbar.tools.direction": {direction: []},
+          "editor.toolbar.tools.color": {color: []},
+          "editor.toolbar.tools.background": {background: []},
+          "editor.toolbar.tools.orderedList": {list: "ordered"},
+          "editor.toolbar.tools.unorderedList": {list: "bullet"},
+          "editor.toolbar.tools.checkList": {list: "check"},
+          "editor.toolbar.tools.link": "link",
+          "editor.toolbar.tools.image": "image",
+          "editor.toolbar.tools.video": "video",
+          "editor.toolbar.tools.clean": "clean"
+        };
+  
+        const toolbarTools = [];
+        const hiddenTools = ['editor.toolbar.tools.formula', 'editor.toolbar.tools.link', 'editor.toolbar.tools.image', 'editor.toolbar.tools.video'];
+  
+        for (const [key, tool] of Object.entries(toolsMap)) {
+          if (hiddenTools.includes(key)) {
+            continue;
+          }
+  
+          if (this.$store.getters["settings/getValue"](key) === "true") {
+            toolbarTools.push(tool);
+          }
+        }
+  
+        // Always pass toolbarTools when setting is on so format buttons are created.
+        // readOnly watcher hides/shows them; passing [] when readOnly would leave toolbar with only languages.
+        const toolbarContainer = this.$store.getters["settings/getValue"]("editor.toolbar.visibility") === "true"
+          ? toolbarTools
+          : [];
+        return {
+          modules: {
+            toolbar: { container: toolbarContainer }
+          },
+          theme: "snow"
+        };
+      },
     },
     watch: {
       readOnly: {
@@ -151,10 +202,10 @@ import TemplateLanguageChoiceModal from "./TemplateLanguageChoiceModal.vue";
     mounted() {
       const editorId = `editor-container-template-${this.templateId}`;
       const editorContainer = document.getElementById(editorId);
-
+  
       if (editorContainer) {
         this.editor = new Editor(editorContainer, this.editorOptions);
-
+  
         if (this.toolbarVisible) {
           const toolbarButtons = document.querySelectorAll(`#${editorId} .ql-toolbar button`);
           toolbarButtons.forEach(button => {
@@ -168,10 +219,10 @@ import TemplateLanguageChoiceModal from "./TemplateLanguageChoiceModal.vue";
         this.injectEditPreviewToggle(editorId);
         this.syncEditPreviewPickerLabel();
         this.syncToolbarFormatVisibility();
-
+  
         this.editor.getEditor().enable(!this.readOnly);
         this.editor.getEditor().on('text-change', this.handleTextChange);
-
+  
         // Handle placeholder insertion
         this.insertTextHandler = (data) => {
           if (data.templateId === this.templateId) {
@@ -179,12 +230,12 @@ import TemplateLanguageChoiceModal from "./TemplateLanguageChoiceModal.vue";
           }
         };
         this.eventBus.on("editorInsertText", this.insertTextHandler);
-
+  
         setTimeout(() => {
           this.emitContentForPlaceholders();
         }, 500);
       }
-
+      
       this.debouncedProcessDelta = debounce(this.processDelta, this.debounceTimeForEdits);
 
       // Warn before full-page unload (forced URL / tab close) when edits are unsaved,
@@ -280,27 +331,28 @@ import TemplateLanguageChoiceModal from "./TemplateLanguageChoiceModal.vue";
     }
   };
   </script>
-
+  
   <style scoped>
-.pageLoader {
+  .pageLoader {
     position: absolute;
     top: 25%;
     left: 50%;
     transform: translate(-50%, -50%)
   }
 
-.template-viewer-column {
+  .template-viewer-column {
     display: flex;
     flex-direction: column;
     min-height: 0;
     overflow: hidden;
   }
 
-.template-viewport {
+  .template-viewport {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
     min-height: 0;
     overflow: hidden;
   }
-</style>
+
+  </style>

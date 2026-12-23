@@ -8,27 +8,16 @@ import SocketIO from 'socket.io-client';
 import VueSocketIO from 'vue-3-socket.io';
 import store from "./store";
 import router from './router';
-import './assets/styles/global.css';
 
 const app = Vue.createApp({
     render: () => Vue.h(App)
 });
 
 
-import { createI18n } from 'vue-i18n'
-import i18nBundles from '@i18n/i18n-bundles.js'
-import { DEFAULT_LOCALE, getInitialLocale } from '@/assets/locale.js'
+// i18n instance lives in its own module to avoid circular imports (utils.js / App.vue → main.js)
+import { i18n } from '@/i18n.js'
 
-export const i18n = createI18n({
-  legacy: true,
-  globalInjection: true,
-  locale: getInitialLocale(),
-  fallbackLocale: DEFAULT_LOCALE,
-  messages: i18nBundles,
-  pluralizationRules: {
-    fr: (choice, choicesLength) => (choicesLength === 2 && Math.abs(choice) > 1 ? 1 : 0),
-  },
-});
+export { i18n };
 
 app.use(i18n);
 
@@ -38,16 +27,38 @@ if (process.env.NODE_ENV !== 'production') {
     app.config.devtools = true;
 }
 
+// Performance tier (high / medium / low) for weak machines: sets <html data-perf> before the
+// first paint, then re-measures every 30 s. Components read it as `this.$perf.tier`.
+import { perf, startPerformanceMonitor } from '@/assets/performanceMonitor.js';
+
+startPerformanceMonitor();
+app.config.globalProperties.$perf = perf;
+
+// Translated "Loading..." for the CSS that replaces spinners with text on weak devices
+// (global.css, Performance tiers). Re-runs when the locale changes.
+Vue.watchEffect(() => {
+    document.documentElement.style.setProperty(
+        '--care-loading-label',
+        JSON.stringify(i18n.global.t('common.loading'))
+    );
+});
+
 // Bootstrap
 import 'bootstrap/dist/css/bootstrap.css'
 // import 'bootstrap/dist/js/bootstrap.bundle.js'
 import 'bootstrap-vue-3/dist/bootstrap-vue-3.css'
 import "bootstrap-icons/font/bootstrap-icons.css";
+import "quill/dist/quill.snow.css";
+// App-wide fonts, chosen in tokens.css. Self-hosted by Vite (no font CDN), SIL Open Font License 1.1.
+// Import them only here, not in components.
+import "@fontsource-variable/inter/opsz.css";
+import "@fontsource-variable/jetbrains-mono/wght.css";
+// CARE styles: design tokens first, then the global rules built on them. Both after Bootstrap.
+import './assets/styles/tokens.css';
+import './assets/styles/global.css';
 import BootstrapVue3 from "bootstrap-vue-3";
-import {BToastPlugin} from 'bootstrap-vue-3'
 
 app.use(BootstrapVue3);
-app.use(BToastPlugin);
 
 // VNetworkGraph
 import VNetworkGraph from 'v-network-graph';
@@ -76,6 +87,17 @@ function withStatsClientTime(socket) {
     return socket;
 }
 
+// Socket debug logging is opt-in (localStorage "care.debugSocket" = "1"). It used to be on for
+// every dev build and console.info'd every socket message with its full payload: with DevTools
+// open that formatting (and the payloads kept alive by the console) dominates a profile.
+let socketDebug;
+try {
+    socketDebug = process.env.NODE_ENV !== 'production' && localStorage.getItem('care.debugSocket') === '1';
+} catch (_error) {
+    // Storage blocked (private mode, sandboxed frame): no socket debug logging
+    socketDebug = false;
+}
+
 const socketConnection = withStatsClientTime(SocketIO(getServerURL(),
     {
         path: '',
@@ -85,8 +107,7 @@ const socketConnection = withStatsClientTime(SocketIO(getServerURL(),
     }));
 
 const socketio = new VueSocketIO({
-     
-    debug: (process.env.NODE_ENV !== 'production'),
+    debug: socketDebug,
     connection: socketConnection,
     vuex: {
         store,
@@ -116,6 +137,11 @@ app.use(subscribeTable);
 import ai from "@/plugins/ai";
 
 app.use(ai);
+
+// Styled popup for every native <select> (the browser popup cannot be styled)
+import selectEnhancer from "@/plugins/selectEnhancer";
+
+app.use(selectEnhancer);
 
 // Recent sanitized diagnostics attached to problem reports
 import { installDiagnostics } from "@/assets/diagnostics.js";

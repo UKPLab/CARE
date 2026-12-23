@@ -16,6 +16,7 @@ const Socket = require(path.resolve(__dirname, "./Socket.js"));
 const Service = require(path.resolve(__dirname, "./Service.js"));
 const RPC = require(path.resolve(__dirname,"./RPC.js"));
 const statsScheduler = require('../db/stats');
+const apiTokenExpiry = require('./utils/apiTokenExpiry');
 const nodemailer = require('nodemailer');
 const { setupDevAdmin } = require('./utils/devAdmin');
 const { initializeAuth } = require("./auth");
@@ -40,6 +41,13 @@ module.exports = class Server {
         this.logger = require("../utils/logger")("webServer", this.db);
 
         this.app = express();
+        // Behind a reverse proxy such as nginx, every request comes from the proxy's address.
+        // TRUST_PROXY (e.g. 1 for one nginx hop) makes req.ip the client's address again, which
+        // the REST API's per-IP limit needs. Empty means no proxy is trusted.
+        if (process.env.TRUST_PROXY) {
+            const trust = process.env.TRUST_PROXY.trim();
+            this.app.set('trust proxy', /^\d+$/.test(trust) ? Number(trust) : (trust === 'true' ? true : trust));
+        }
         this.socket = null;
         this.cache = {};
         this.cache['userName'] = {};
@@ -79,6 +87,10 @@ module.exports = class Server {
             limit: "10kb" 
         }));
 
+        // REST uses Bearer tokens, never the login session. Registered before session management so
+        // script calls do not create a session row each time.
+        require("./routes/rest")(this);
+
         this.logger.debug("Initializing Session management...");
         this.session = this.#initSessionManagement();
         this.app.use(this.session);
@@ -103,7 +115,7 @@ module.exports = class Server {
             if (req.method !== "GET") {
                 return next();
             }
-            if (req.path.startsWith("/api") || req.path.startsWith("/auth") || req.path.startsWith("/docs")) {
+            if (req.path.startsWith("/api") || req.path.startsWith("/auth") || req.path.startsWith("/docs") || req.path.startsWith("/rest")) {
                 return next();
             }
             return res.sendFile(path.resolve(__dirname, "../../dist/index.html"));
@@ -119,7 +131,9 @@ module.exports = class Server {
         }).catch((err) => {
             this.logger.error("initMailServer failed: " + err);
         });
-        Promise.resolve(setupDevAdmin(this)); // When DEV_SKIP_WIZARD=true only: creates first admin from env and marks wizard complete.
+        // When DEV_SKIP_WIZARD=true only: creates first admin from env and marks wizard complete.
+        // Tests await this before logging in as admin.
+        this.devAdminReady = setupDevAdmin(this);
         this.#initWebsocketServer();
         this.#discoverComponents("./rpcs", RPC, this.addRPC.bind(this));
         this.#discoverComponents("./sockets", Socket, this.addSocket.bind(this));
@@ -378,6 +392,8 @@ module.exports = class Server {
             };
             // Ref-count of mounted BackendTables per autoTable
             socket.currentQueries = {};
+            // Scopes asked for by the mounted BackendTables, per autoTable (see AppSocket.queryTable)
+            socket.queryTableScopes = {};
             socket.userId = "";
             // broadcastTable reads socket.user for every subscribed or query-mode socket.
             // Set it here (the auth middleware above guarantees session.passport), so a
@@ -532,6 +548,8 @@ module.exports = class Server {
         } catch (e) {
             this.logger.warn('Failed to start DB stats scheduler: ' + e.message);
         }
+        // Daily API key expiry warning mails (not under NODE_ENV=test)
+        apiTokenExpiry.start(this);
         // Recover any recordings interrupted by the previous server shutdown
         recoverInterruptedRecordings(this).catch((e) => {
             this.logger.warn("recoverInterruptedRecordings failed: " + e);
@@ -555,6 +573,11 @@ module.exports = class Server {
         if (this._statsScheduler) {
             this._statsScheduler.stop(this.logger);
         }
+        apiTokenExpiry.stop();
+        // Write the REST activity rows still buffered before the database closes.
+        await this.restRequestLog?.stop().catch((err) => this.logger.error('REST activity log flush failed: ' + err));
+        // SIGINT/SIGTERM await stop() and then exit, so the pool must finish closing first.
+        await this.db.sequelize.close();
     }
 
     /**

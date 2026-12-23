@@ -10,7 +10,7 @@
     @click="$emit('toggle')"
   >
     <span class="arrow-toggle sidebar-icon">
-      <LoadIcon name="chevron-double-right" />
+      <LoadIcon icon-name="chevron-double-right" />
     </span>
 
     <!-- Expanded mode -->

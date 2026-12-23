@@ -42,7 +42,8 @@
       "label": "User ID of the document"
     },
     "public": {
-      "label": "Is the document published?"
+      "label": "Is the document published?",
+      "editHelp": "Shown for information only. To publish, use \u201cPublish document\u201d (cloud icon) in the Manage column of the documents table. Publishing cannot be undone."
     }
   },
   "messages": {

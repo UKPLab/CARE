@@ -10,6 +10,7 @@ For unit and component tests, see :doc:`the shared testing workflow <../testing>
    :maxdepth: 2
 
    basic/basic
+   styling
    components/components
    setup_wizard
    plugins

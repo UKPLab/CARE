@@ -1,6 +1,6 @@
 <template>
   <div>
-    <h6 class="text-secondary">{{ $t('nlp.inputMap.inputMapping') }}</h6>
+    <h6 class="text-muted">{{ $t('nlp.inputMap.inputMapping') }}</h6>
     <InputMapSourceRow
         v-for="input in inputs"
         :key="input"
@@ -346,9 +346,3 @@ export default {
   },
 };
 </script>
-
-<style scoped>
-.text-secondary {
-  color: var(--bs-secondary-color, #6c757d) !important;
-}
-</style>

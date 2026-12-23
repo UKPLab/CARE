@@ -1,0 +1,1037 @@
+# Routes of routes/rest/studies.js (logic in rest/studies.js, rest/studyActions.js, and
+# rest/studyTransfer.js; body checks in routes/rest/studyInput.js). See ../README.md.
+paths:
+  /rest/v1/studies:
+    get:
+      operationId: listStudies
+      tags: [Studies]
+      summary: List studies
+      description: |
+        The studies of the Studies dashboard table: no templates, only the caller's default project,
+        and the dashboard's owner rule (studies the caller created; every study with
+        `frontend.dashboard.studies.fullAccess` on the key). Oldest first.
+      x-care-rights: [frontend.dashboard.studies.view]
+      responses:
+        '200':
+          description: The studies.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [studies]
+                properties:
+                  studies:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudyWithAiLimits'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createStudy
+      tags: [Studies]
+      summary: Create a study from a study template
+      description: |
+        Creates a study from a study template the caller may see (own, or any with
+        `frontend.dashboard.studies.fullAccess`); the caller owns it. Fields left out come from the
+        template, including its steps and AI cost limits. Unknown keys (`userId`, `public`, ...) are
+        ignored. Checked before saving: a sent tag set is the caller's own or public, the workflow
+        exists, each step belongs to it, every linked document is accessible, and every configuration
+        a step names exists and is visible.
+      x-care-rights: [frontend.dashboard.studies.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [templateId]
+                  properties:
+                    templateId:
+                      oneOf:
+                        - {type: integer, minimum: 1}
+                        - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+                      description: The study template to create the study from.
+                - $ref: '#/components/schemas/StudyFieldsInput'
+            example:
+              templateId: 3
+              name: Peer review, winter term
+              description: {ops: [{insert: "Read the paper and annotate it.\n"}]}
+              limitSessionsPerUser: 1
+      responses:
+        '201':
+          description: The new study.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [study]
+                properties:
+                  study:
+                    $ref: '#/components/schemas/StudyWithAiLimits'
+        '400':
+          description: |
+            `errors.rest.templateIdRequired` (no templateId), `errors.rest.invalidTemplateId` (not a
+            positive whole number), `errors.rest.notAStudyTemplate` (templateId is a study, not a
+            template), `errors.rest.invalidStudyField` (a field of the wrong type or out of range, or
+            malformed stepDocuments), `errors.rest.studyNameRequired` (an empty name, or neither the
+            body nor the template has one), `errors.rest.invalidStudyDescription`,
+            `errors.rest.tagSetNotFound`, `errors.rest.workflowNotFound`,
+            `errors.rest.stepNotInWorkflow`, `errors.rest.stepDocumentNotFound`,
+            `errors.rest.stepConfigurationNotFound`, `errors.rest.stepConfigurationWrongType` (a
+            dialogue plan setting names another kind of configuration), or one of the shared bad
+            request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.studyNoAccess` (the template belongs to someone else and the key has no
+            `frontend.dashboard.studies.fullAccess`),
+            `errors.rest.tagSetNoAccess` (another user's private tag set),
+            `errors.rest.documentNoAccess` (a linked document the caller may not open),
+            `errors.rest.stepConfigurationNoAccess` (another user's hidden configuration), or one of
+            the shared forbidden keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: '`errors.rest.templateNotFound`: no study or template with this templateId, or it is deleted.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/study-templates:
+    get:
+      operationId: listStudyTemplates
+      tags: [Studies]
+      summary: List study templates
+      description: |
+        The study templates the caller may create studies and assignments from: their own, or every
+        template with `frontend.dashboard.studies.fullAccess` on the key. Ordered by id.
+      x-care-rights: [frontend.dashboard.studies.view]
+      responses:
+        '200':
+          description: The study templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [templates]
+                properties:
+                  templates:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudyTemplateSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/import:
+    post:
+      operationId: importStudies
+      tags: [Studies]
+      summary: Import study templates
+      description: |
+        Creates study templates from a study export file, the way the dashboard import does: a JSON
+        list of export records, or `{"content": "...", "format": "json" | "yaml"}` with the file text.
+        Only the study fields `POST /rest/v1/studies` accepts are read, with the same checks (tag set,
+        workflow, steps, documents, configurations); owner, closed state, and other columns of the file
+        are ignored. The caller owns the templates. All or nothing: one bad item creates none. Counts
+        against the smaller budget for expensive requests.
+      x-care-rights: [frontend.dashboard.studies.view]
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/StudyImportItem'
+                - type: object
+                  required: [content]
+                  properties:
+                    content:
+                      type: string
+                      minLength: 1
+                      description: The export file text; it must hold a list of records.
+                    format:
+                      type: string
+                      enum: [json, yaml, yml]
+                      default: json
+      responses:
+        '201':
+          description: The new study templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [studies]
+                properties:
+                  studies:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudyWithAiLimits'
+        '400':
+          description: |
+            `errors.rest.importContentRequired` (no content, an empty list, content that is not a
+            list, or an item that is not an object), `errors.rest.importParseFailed` (the content is
+            not valid JSON or YAML), `errors.rest.unsupportedExportFormat` (format is not json, yaml,
+            or yml), `errors.rest.invalidStudyField`, `errors.rest.studyNameRequired` (an item without
+            a name, or a blank one), `errors.rest.invalidStudyDescription`, `errors.rest.tagSetNotFound`,
+            `errors.rest.workflowNotFound`, `errors.rest.stepNotInWorkflow`,
+            `errors.rest.stepDocumentNotFound`, `errors.rest.stepConfigurationNotFound`,
+            `errors.rest.stepConfigurationWrongType`, or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.tagSetNoAccess`, `errors.rest.documentNoAccess`,
+            `errors.rest.stepConfigurationNoAccess`, or one of the shared forbidden keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/close:
+    post:
+      operationId: closeStudies
+      tags: [Studies]
+      summary: Close several studies
+      description: |
+        Closes up to 100 studies, each in its own transaction, so one that fails does not undo the
+        others. Always `200`: studies that could not be closed are listed under `failed` with the
+        error a single-study request would get. With `notifySessions: true` users with unfinished
+        sessions get the close email. Counts against the smaller budget for expensive requests.
+      x-care-rights: [frontend.dashboard.studies.canManageStudies]
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/StudyBulkIds'
+                - type: object
+                  properties:
+                    notifySessions:
+                      type: boolean
+                      default: false
+                      description: Email users with unfinished sessions; only `true` sends.
+      responses:
+        '200':
+          description: The closed studies and the ones that failed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [closedCount, studies, failed]
+                properties:
+                  closedCount: {type: integer}
+                  studies:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudyWithAiLimits'
+                  failed:
+                    type: array
+                    description: '`errors.rest.studyNotFound` or `errors.rest.studyAlreadyClosed` per study.'
+                    items:
+                      $ref: '#/components/schemas/StudyBulkFailure'
+        '400':
+          $ref: '#/components/responses/StudyBulkBadIds'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/open:
+    post:
+      operationId: openStudies
+      tags: [Studies]
+      summary: Reopen several studies
+      description: |
+        Reopens up to 100 studies (clears `closed`, like Restart in the dashboard), each in its own
+        transaction. Always `200`: studies that could not be opened are listed under `failed`. An open
+        study is not an error. Counts against the smaller budget for expensive requests.
+      x-care-rights: [frontend.dashboard.studies.canManageStudies]
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudyBulkIds'
+      responses:
+        '200':
+          description: The reopened studies and the ones that failed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [openedCount, studies, failed]
+                properties:
+                  openedCount: {type: integer}
+                  studies:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StudyWithAiLimits'
+                  failed:
+                    type: array
+                    description: '`errors.rest.studyNotFound` per study.'
+                    items:
+                      $ref: '#/components/schemas/StudyBulkFailure'
+        '400':
+          $ref: '#/components/responses/StudyBulkBadIds'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/delete:
+    post:
+      operationId: deleteStudies
+      tags: [Studies]
+      summary: Delete several studies
+      description: |
+        Soft-deletes up to 100 studies, each in its own transaction. Always `200`: studies that could
+        not be deleted are listed under `failed`. Counts against the smaller budget for expensive
+        requests.
+      x-care-rights: [frontend.dashboard.studies.canManageStudies]
+      x-care-heavy: true
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudyBulkIds'
+      responses:
+        '200':
+          description: How many studies were deleted, and the ones that failed.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [deletedCount, failed]
+                properties:
+                  deletedCount: {type: integer}
+                  failed:
+                    type: array
+                    description: '`errors.rest.studyNotFound` per study (also for one already deleted).'
+                    items:
+                      $ref: '#/components/schemas/StudyBulkFailure'
+        '400':
+          $ref: '#/components/responses/StudyBulkBadIds'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/{idOrHash}:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: getStudy
+      tags: [Studies]
+      summary: Get a study
+      description: |
+        One study of the caller's study list (same rule as `GET /rest/v1/studies`). A study outside
+        that list, a template included, is `403`.
+      x-care-rights: [frontend.dashboard.studies.view]
+      responses:
+        '200':
+          description: The study.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [study]
+                properties:
+                  study:
+                    $ref: '#/components/schemas/StudyWithAiLimits'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/StudyForbidden'
+        '404':
+          $ref: '#/components/responses/StudyNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateStudy
+      tags: [Studies]
+      summary: Change a study
+      description: |
+        Changes fields of a study the caller may change (they created it, or the key has
+        `frontend.dashboard.studies.canManageStudies`). At least one field is required. A closed study
+        or a template is refused. `tagSetId` and `workflowId` are checked only when they change.
+        New `stepDocuments` make a new study version: the answer is that version, with a new id.
+        AI cost limits are changed in place; `0` or `null` removes one.
+      x-care-rights: [frontend.dashboard.studies.view]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/StudyFieldsInput'
+              minProperties: 1
+      responses:
+        '200':
+          description: The changed study (the new version when stepDocuments were sent).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [study]
+                properties:
+                  study:
+                    $ref: '#/components/schemas/StudyWithAiLimits'
+        '400':
+          description: |
+            `errors.rest.noStudyFields` (no known field), `errors.rest.invalidStudyField`,
+            `errors.rest.studyNameRequired` (an empty name), `errors.rest.invalidStudyDescription`,
+            `errors.rest.studyNotEditable` (the study is closed or a template),
+            `errors.rest.tagSetNotFound`, `errors.rest.workflowNotFound`,
+            `errors.rest.stepNotInWorkflow`, `errors.rest.stepDocumentNotFound`,
+            `errors.rest.stepConfigurationNotFound`, `errors.rest.stepConfigurationWrongType`,
+            `errors.budget.notOwned` or `errors.budget.entityNotOwned` (an AI cost limit of a study
+            whose budget belongs to another user, e.g. a review study), or one of the shared bad
+            request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.studyNoAccess` (the caller may not change this study),
+            `errors.rest.tagSetNoAccess`, `errors.rest.documentNoAccess`,
+            `errors.rest.stepConfigurationNoAccess`, or one of the shared forbidden keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/StudyNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteStudy
+      tags: [Studies]
+      summary: Delete a study
+      description: |
+        Soft-deletes a study or template the caller may change (they created it, or the key has
+        `frontend.dashboard.studies.canManageStudies`). The study's AI budgets are deleted with it.
+      x-care-rights: [frontend.dashboard.studies.view]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/StudyForbidden'
+        '404':
+          $ref: '#/components/responses/StudyNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/{idOrHash}/export:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    get:
+      operationId: exportStudy
+      tags: [Studies]
+      summary: Export a study
+      description: |
+        The study as a download file, the shape `POST /rest/v1/studies/import` takes: a list with one
+        record holding only `STUDY_EXPORT_FIELDS` and the `study_step` rows. Anyone who may see the
+        study (they created it, or `frontend.dashboard.studies.fullAccess` on the key) may export it,
+        templates included.
+      x-care-rights: [frontend.dashboard.studies.view]
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: File format, case ignored.
+          schema:
+            type: string
+            enum: [json, yaml, yml]
+            default: json
+      responses:
+        '200':
+          description: 'The file, with `Content-Disposition: attachment; filename="study_<id>.json"` (or `.yaml`).'
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudyExportRecord'
+            application/yaml:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudyExportRecord'
+        '400':
+          description: '`errors.rest.unsupportedExportFormat`: format is not json, yaml, or yml.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/StudyForbidden'
+        '404':
+          $ref: '#/components/responses/StudyNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/{idOrHash}/template:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    post:
+      operationId: saveStudyAsTemplate
+      tags: [Studies]
+      summary: Save a study as a template
+      description: |
+        Copies a study the caller may change into a new study template with its steps and AI cost
+        limits; the caller owns it. The template starts open, without `closed`, `userIdClosed`, or
+        `parentStudyId`. The body is not read.
+      x-care-rights: [frontend.dashboard.studies.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: The new template.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [study]
+                properties:
+                  study:
+                    $ref: '#/components/schemas/StudyWithAiLimits'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/StudyForbidden'
+        '404':
+          $ref: '#/components/responses/StudyNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/{idOrHash}/close:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    post:
+      operationId: closeStudy
+      tags: [Studies]
+      summary: Close a study
+      description: |
+        Closes a study the caller may change. With `notifySessions: true` users with unfinished
+        sessions get the close email after commit.
+      x-care-rights: [frontend.dashboard.studies.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                notifySessions:
+                  type: boolean
+                  default: false
+                  description: Email users with unfinished sessions; only `true` sends.
+      responses:
+        '200':
+          description: The closed study.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [study]
+                properties:
+                  study:
+                    $ref: '#/components/schemas/StudyWithAiLimits'
+        '400':
+          description: '`errors.rest.studyAlreadyClosed`, or one of the shared bad request keys.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/StudyForbidden'
+        '404':
+          $ref: '#/components/responses/StudyNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/studies/{idOrHash}/open:
+    parameters:
+      - $ref: '#/components/parameters/IdOrHash'
+    post:
+      operationId: openStudy
+      tags: [Studies]
+      summary: Reopen a study
+      description: |
+        Reopens a study the caller may change (clears `closed`, like Restart in the dashboard). An
+        open study is not an error. The body is not read.
+      x-care-rights: [frontend.dashboard.studies.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The reopened study.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [study]
+                properties:
+                  study:
+                    $ref: '#/components/schemas/StudyWithAiLimits'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/StudyForbidden'
+        '404':
+          $ref: '#/components/responses/StudyNotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    StudyWithAiLimits:
+      description: A study as every study route answers it (publicStudiesWithLimits in rest/studies.js).
+      allOf:
+        - $ref: '#/components/schemas/Study'
+        - type: object
+          properties:
+            aiCostLimitTotal:
+              type: number
+              nullable: true
+              description: AI cost limit of the whole study; null is no limit.
+            aiCostLimitPerSession:
+              type: number
+              nullable: true
+              description: AI cost limit per session; null is no limit.
+            aiCostLimitPerUser:
+              type: number
+              nullable: true
+              description: AI cost limit per user; null is no limit.
+
+    StudyTemplateSummary:
+      type: object
+      description: A study template as GET /rest/v1/study-templates lists it (listStudyTemplates in rest/studies.js).
+      properties:
+        id: {type: integer}
+        hash: {type: string}
+        name: {type: string, nullable: true}
+        description:
+          allOf:
+            - $ref: '#/components/schemas/EditorDelta'
+          nullable: true
+          description: The description as editor data, or null when none is stored as editor data.
+        descriptionText:
+          type: string
+          nullable: true
+          description: The description as plain text.
+        workflowId: {type: integer, nullable: true}
+        userId: {type: integer}
+
+    StudyDescriptionInput:
+      type: object
+      description: |
+        Editor data (a Quill delta) as the dashboard's editor saves it. Each op needs `insert` (text, or
+        an object for an embed) and may have an `attributes` object; other keys are dropped. Plain text
+        is refused.
+      required: [ops]
+      properties:
+        ops:
+          type: array
+          items:
+            type: object
+            required: [insert]
+            properties:
+              insert:
+                oneOf:
+                  - {type: string}
+                  - {type: object, additionalProperties: true}
+              attributes:
+                type: object
+                additionalProperties: true
+      example:
+        ops: [{insert: "Your text\n"}]
+
+    StudyStepDocumentInput:
+      type: object
+      description: |
+        The document and configuration of one workflow step (readStepDocuments in
+        routes/rest/studyInput.js). Ids may be numbers or strings of digits. Other keys are dropped.
+      required: [id]
+      properties:
+        id:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+          description: The workflow step id; it must be a step of the study's workflow.
+        documentId:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+          nullable: true
+          description: A document the caller may open.
+        configuration:
+          type: object
+          additionalProperties: true
+          default: {}
+          description: |
+            Step settings. A configuration named in `settings.configurationId`, `configurationId`, or
+            `settings.dialoguePlanConfigurationId` must exist and be visible to the caller.
+
+    StudyFieldsInput:
+      type: object
+      description: |
+        The study fields create and change take (readStudyFields in routes/rest/studyInput.js). Other
+        keys are ignored. Integer fields take a number or a string of digits. AI cost limits are amounts,
+        not ids, and take only a JSON number (decimals allowed).
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Trimmed; it must not be empty.
+        description:
+          allOf:
+            - $ref: '#/components/schemas/StudyDescriptionInput'
+          nullable: true
+          description: The description as editor data; null clears it.
+        workflowId:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+        tagSetId:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+          description: The caller's own or a public tag set.
+        timeLimit:
+          oneOf:
+            - {type: integer, minimum: 0}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+          description: 0 or null is no limit.
+        limitSessions:
+          oneOf:
+            - {type: integer, minimum: 0}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+          description: Sessions in total; 0 or null is no limit.
+        limitSessionsPerUser:
+          oneOf:
+            - {type: integer, minimum: 0}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+          description: Sessions per user; 0 or null is no limit.
+        start: {type: string, format: date-time, nullable: true}
+        end: {type: string, format: date-time, nullable: true}
+        collab: {type: boolean}
+        anonymize: {type: boolean}
+        resumable: {type: boolean}
+        multipleSubmit: {type: boolean}
+        enableEmailNotifications: {type: boolean}
+        aiCostLimitTotal: {type: number, minimum: 0, nullable: true, description: '0 or null is no limit.'}
+        aiCostLimitPerSession: {type: number, minimum: 0, nullable: true, description: '0 or null is no limit.'}
+        aiCostLimitPerUser: {type: number, minimum: 0, nullable: true, description: '0 or null is no limit.'}
+        stepDocuments:
+          type: array
+          description: Replaces the steps' documents and configurations (the template's when creating).
+          items:
+            $ref: '#/components/schemas/StudyStepDocumentInput'
+
+    StudyExportStep:
+      type: object
+      description: |
+        A study_step row of an export, without draft, anonymous, createdAt, updatedAt, deleted,
+        deletedAt, userId, and id (as in the dashboard's export).
+      additionalProperties: true
+      properties:
+        studyId: {type: integer}
+        stepNumber: {type: integer}
+        workflowStepId: {type: integer, nullable: true}
+        stepType: {type: integer, nullable: true}
+        documentId: {type: integer, nullable: true}
+        studyStepPrevious: {type: integer, nullable: true}
+        studyStepDocument: {type: integer, nullable: true}
+        allowBackward: {type: boolean, nullable: true}
+        configuration:
+          type: object
+          nullable: true
+          additionalProperties: true
+
+    StudyExportRecord:
+      type: object
+      description: |
+        One study of an export file: only STUDY_EXPORT_FIELDS in rest/studyTransfer.js (no id, hash,
+        owner, project, closed state, parent, or timestamps), plus its study_step rows.
+      properties:
+        name: {type: string, nullable: true}
+        description:
+          type: string
+          nullable: true
+          description: The stored JSON string of editor data, as in the dashboard export.
+        workflowId: {type: integer, nullable: true}
+        tagSetId: {type: integer, nullable: true}
+        template: {type: boolean, nullable: true}
+        enableEmailNotifications: {type: boolean, nullable: true}
+        timeLimit: {type: integer, nullable: true}
+        limitSessions: {type: integer, nullable: true}
+        limitSessionsPerUser: {type: integer, nullable: true}
+        start: {type: string, format: date-time, nullable: true}
+        end: {type: string, format: date-time, nullable: true}
+        collab: {type: boolean, nullable: true}
+        anonymize: {type: boolean, nullable: true}
+        resumable: {type: boolean, nullable: true}
+        multipleSubmit: {type: boolean, nullable: true}
+        aiCostLimitTotal: {type: number, nullable: true}
+        aiCostLimitPerSession: {type: number, nullable: true}
+        aiCostLimitPerUser: {type: number, nullable: true}
+        study_step:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudyExportStep'
+
+    StudyImportItem:
+      type: object
+      description: |
+        One study of an import: an export record, or the fields `POST /rest/v1/studies` takes (same
+        checks; null counts as not set). `description` may also be a JSON string of editor data, as
+        exports store it. Without `stepDocuments`, the `study_step` rows give the steps' documents and
+        configurations. Other keys (`template`, owner, ...) are ignored. Every item needs a `name`.
+      additionalProperties: true
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 255}
+        description:
+          oneOf:
+            - $ref: '#/components/schemas/StudyDescriptionInput'
+            - type: string
+              description: A JSON string of editor data.
+          nullable: true
+        workflowId:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+        tagSetId:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+        timeLimit:
+          oneOf:
+            - {type: integer, minimum: 0}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+        limitSessions:
+          oneOf:
+            - {type: integer, minimum: 0}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+        limitSessionsPerUser:
+          oneOf:
+            - {type: integer, minimum: 0}
+            - {type: string, pattern: '^[0-9]+$'}
+          nullable: true
+        start: {type: string, format: date-time, nullable: true}
+        end: {type: string, format: date-time, nullable: true}
+        collab: {type: boolean, nullable: true}
+        anonymize: {type: boolean, nullable: true}
+        resumable: {type: boolean, nullable: true}
+        multipleSubmit: {type: boolean, nullable: true}
+        enableEmailNotifications: {type: boolean, nullable: true}
+        aiCostLimitTotal: {type: number, minimum: 0, nullable: true}
+        aiCostLimitPerSession: {type: number, minimum: 0, nullable: true}
+        aiCostLimitPerUser: {type: number, minimum: 0, nullable: true}
+        stepDocuments:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudyStepDocumentInput'
+        study_step:
+          type: array
+          description: Read when `stepDocuments` is not there; rows without workflowStepId are skipped.
+          items:
+            $ref: '#/components/schemas/StudyExportStep'
+
+    StudyBulkIds:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: Study ids, numbers or strings of digits (at least 1).
+          items:
+            oneOf:
+              - {type: integer, minimum: 1}
+              - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+
+    StudyBulkFailure:
+      type: object
+      description: A study a bulk route could not change, with the error a single-study request would answer.
+      required: [id, message]
+      properties:
+        id: {type: integer}
+        message:
+          type: string
+          description: The i18n key; `errors.server.unknownError` for an unexpected failure.
+        error:
+          type: string
+          description: The English sentence for the key.
+        params:
+          type: object
+          additionalProperties: true
+
+  responses:
+    StudyNotFound:
+      description: '`errors.rest.studyNotFound`: no study with this id or hash, or it is deleted.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    StudyForbidden:
+      description: |
+        `errors.rest.studyNoAccess` (the key may not see or change this study), or one of the shared
+        forbidden keys (`errors.rest.missingTokenRight`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    StudyBulkBadIds:
+      description: |
+        `errors.rest.studyIdsRequired` (ids missing, not a list, or empty),
+        `errors.rest.tooManyStudyIds` (more than 100), `errors.rest.invalidStudyIds` (an id that is
+        not a whole number of at least 1), or one of the shared bad request keys.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

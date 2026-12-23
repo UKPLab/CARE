@@ -1,0 +1,86 @@
+# Routes of routes/rest/users.js (findUsers in rest/users.js). See ../README.md.
+paths:
+  /rest/v1/users:
+    get:
+      operationId: findUsers
+      tags: [Users]
+      summary: Look up users
+      description: |
+        Finds users by exact email (case included) or external id; there is no way to list all
+        users. Returns each user's id and role names, plus the email or extId the caller asked with;
+        names are never returned. A user is returned only when the key can use
+        `backend.socket.user.getUsers.<role>` for one of the user's roles, or
+        `backend.socket.user.getUsers.all`; other users are left out without an error. A key with
+        none of the rights below is `403` before the query is checked.
+      x-care-rights: [backend.socket.user.getUsers.student, backend.socket.user.getUsers.mentor, backend.socket.user.getUsers.all]
+      x-care-rights-mode: any
+      parameters:
+        - name: email
+          in: query
+          required: false
+          description: |
+            Emails to look up, comma-separated or repeated (`?email=a@x.org,b@x.org` or
+            `?email=a@x.org&email=b@x.org`). Values are trimmed; empty and repeated ones are dropped.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items: {type: string}
+        - name: extId
+          in: query
+          required: false
+          description: External ids to look up, comma-separated or repeated. Digits only, small enough for an integer column.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              pattern: '^[0-9]+$'
+      responses:
+        '200':
+          description: The users found and visible to the key, ordered by id; unknown values are simply missing.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [users]
+                properties:
+                  users:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserLookupResult'
+        '400':
+          description: |
+            `errors.rest.userLookupRequired` (neither `email` nor `extId` given),
+            `errors.rest.invalidUserLookup` (an `extId` that is not digits or too large),
+            `errors.rest.userLookupTooMany` (more than 100 emails and external ids together).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    UserLookupResult:
+      type: object
+      description: One user found by findUsers in rest/users.js. Only the lookup values the caller sent are echoed.
+      required: [id, roles]
+      properties:
+        id: {type: integer}
+        roles:
+          type: array
+          items: {type: string}
+          description: The user's role names, each once.
+        email:
+          type: string
+          description: Present when the user was matched by one of the emails asked for.
+        extId:
+          type: integer
+          description: Present when the user was matched by one of the external ids asked for.

@@ -32,6 +32,12 @@
       @hide="restorePicker"
   />
   <ReadOnlyBadge :show="readOnlyComputed"/>
+  <!-- Who else is on this link right now. On the page, not in a step: it stays while moving between steps -->
+  <PresenceBadge
+      v-if="presence"
+      :kind="presence.kind"
+      :target-id="presence.id"
+  />
   <StudyWorkspace
       :study="study"
       :study-session="studySession"
@@ -43,7 +49,7 @@
       @update-step="updateStep"
       @finish="finish"
       @loading-error="setStudyError($event.message, $event.code)"
-      @error="$refs.studyModal.close()"
+      @error="$refs.studyModal?.close()"
   />
 </template>
 
@@ -65,12 +71,13 @@ import StudyInstructions from "@/components/study/StudyInstructions.vue";
 import StudyErrorPage from "@/components/study/StudyErrorPage.vue";
 import ReadOnlyBadge from "@/components/study/ReadOnlyBadge.vue";
 import StudyWorkspace from "@/components/study/StudyWorkspace.vue";
+import PresenceBadge from "@/components/common/PresenceBadge.vue";
 import {computed} from "vue";
 import { resolveApiMessage } from "@/assets/utils";
 
 export default {
   name: "StudyRoute",
-  components: {FinishModal, GitHubStarModal, StudyModal, StudyInstructions, StudyErrorPage, ReadOnlyBadge, StudyWorkspace},
+  components: {FinishModal, GitHubStarModal, StudyModal, StudyInstructions, StudyErrorPage, ReadOnlyBadge, StudyWorkspace, PresenceBadge},
   inject: ["setStatsContext"],
   provide() {
     return {
@@ -80,8 +87,9 @@ export default {
       currentStudyStep: computed(() => this.currentStep),
     };
   },
-  // TODO: Only subscribe relevant entries (like current study session and steps)
-  subscribeTable: ["study_step", "study_session", "workflow", "workflow_step", "annotation"],
+  // The study, its steps and its sessions are subscribed by study id once it is known (watch: studyId),
+  // annotations by session: unfiltered, these tables hold every row the user may read (all studies for an admin).
+  subscribeTable: ["workflow", "workflow_step"],
   props: {
     studyHash: {type: String, required: false, default: null},
     initStudySessionId: {type: Number, required: false, default: 0},
@@ -93,6 +101,9 @@ export default {
       timeLeft: 0,
       timerInterval: null,
       localStudyStepId: 0,
+      // Step the user moved to whose save the server has not confirmed yet (see updateStep)
+      pendingStudyStepId: null,
+      stepRequestsInFlight: 0,
       studyError: null,
       finishModalOpen: false,
       pendingStarPrompt: false,
@@ -146,10 +157,28 @@ export default {
       if (this.readOnlyComputed && this.firstStep) {
         return this.localStudyStepId === 0 ? this.firstStep.id : this.localStudyStepId;
       }
+      if (this.pendingStudyStepId !== null) {
+        return this.pendingStudyStepId;
+      }
       if (this.studySession && this.studySession.studyStepId) {
         return this.studySession.studyStepId;
       }
       return null;
+    },
+    /**
+     * Steps the session has reached (studyStepIdMax and the steps before it). Their content is
+     * already loaded, so moving between them does not have to wait for the server.
+     */
+    reachedStepIds() {
+      const ids = new Set();
+      let step = this.studySession
+          ? this.$store.getters["table/study_step/get"](this.studySession.studyStepIdMax)
+          : null;
+      while (step && !ids.has(step.id)) {
+        ids.add(step.id);
+        step = step.studyStepPrevious ? this.$store.getters["table/study_step/get"](step.studyStepPrevious) : null;
+      }
+      return ids;
     },
     studySessionFinished() {
       return !!(this.studySession && this.studySession.end);
@@ -167,6 +196,15 @@ export default {
         }
       }
       return false;
+    },
+    /**
+     * Presence of the running session, whatever link opened it (study, session or review link):
+     * only people in the same session see each other. The server shows it only for collaborative studies.
+     * @returns {{kind: string, id: number}|null}
+     */
+    presence() {
+      if (!this.studySession?.start || this.studyError || !this.studySessionId) return null;
+      return {kind: "session", id: this.studySessionId};
     },
     readOnlyComputed() {
       if (this.readOnly) {
@@ -196,6 +234,31 @@ export default {
     studyStatsContext: {
       handler(context) {
         this.setStatsContext(context);
+      },
+      immediate: true,
+    },
+    // The server saved the step the user moved to, or moved the session itself (e.g. from another tab):
+    // show the session's step again. A step saved while a later click is still on its way is not shown.
+    "studySession.studyStepId"(stepId) {
+      if (stepId === this.pendingStudyStepId || this.stepRequestsInFlight === 0) {
+        this.pendingStudyStepId = null;
+      }
+    },
+    studyId: {
+      handler(studyId) {
+        if (!studyId) return;
+        this.$subscribeAppData({table: "study", filter: [{key: "id", value: studyId}]});
+        this.$subscribeAppData({table: "study_step", filter: [{key: "studyId", value: studyId}]});
+        this.$subscribeAppData({table: "study_session", filter: [{key: "studyId", value: studyId}]});
+      },
+      immediate: true,
+    },
+    studySessionId: {
+      handler(studySessionId) {
+        if (!studySessionId) return;
+        // The session row first (it brings its study along), in case the study is not known yet
+        this.$subscribeAppData({table: "study_session", filter: [{key: "id", value: studySessionId}]});
+        this.$subscribeAppData({table: "annotation", filter: [{key: "studySessionId", value: studySessionId}]});
       },
       immediate: true,
     },
@@ -249,7 +312,7 @@ export default {
               if (!response.success) {
                 this.setStudyError(response.message, response.code);
               } else if (notStarted()) {
-                this.$refs.studyModal.open();
+                this.openStudyModal();
               }
             }
         );
@@ -261,11 +324,21 @@ export default {
         });
         this.$router.push("/");
       } else if (notStarted()) {
-        this.$refs.studyModal.open();
+        this.openStudyModal();
       }
     },
     start(data) {
       this.studySessionId = data.studySessionId;
+    },
+    /**
+     * The start modal is rendered only for a session that has not started, and the
+     * socket reply can arrive in the same turn that makes that true. Wait for the
+     * render; skip the call if the view is already gone.
+     */
+    openStudyModal() {
+      this.$nextTick(() => {
+        this.$refs.studyModal?.open();
+      });
     },
     calcTimeLeft() {
       if (this.studySession.start) {
@@ -382,11 +455,25 @@ export default {
       if (this.readOnlyComputed) {
         this.localStudyStepId = step;
       } else {
+        // Moving between steps already reached (e.g. back and forth between an annotator and an editor step):
+        // switch right away instead of after the server round trip. A new step waits for the server, which
+        // records it as reached and so makes it loadable.
+        this.pendingStudyStepId = this.reachedStepIds.has(step) ? step : null;
+        this.stepRequestsInFlight += 1;
         this.$socket.emit("appDataUpdate", {
               table: "study_session", data: {id: this.studySessionId, studyStepId: step},
             },
             (result) => {
-              if (!result.success) {
+              this.stepRequestsInFlight = Math.max(0, this.stepRequestsInFlight - 1);
+              if (result.success) {
+                if (this.stepRequestsInFlight === 0 && this.studySession?.studyStepId === this.pendingStudyStepId) {
+                  this.pendingStudyStepId = null;
+                }
+              } else {
+                // Back to the step the session is on
+                if (this.pendingStudyStepId === step) {
+                  this.pendingStudyStepId = null;
+                }
                 this.eventBus.emit("toast", {
                   title: this.$t('errors.studies.stepUpdateFailed'),
                   message: resolveApiMessage(result),

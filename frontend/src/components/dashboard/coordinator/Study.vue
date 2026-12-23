@@ -115,18 +115,51 @@ export default {
         });
       });
     },
+    /**
+     * Rows the form reads from Vuex. Documents are not loaded as a whole table: only the
+     * viewer's own documents of this project (the options of the step document select,
+     * study_step.fields) and the documents the loaded steps point to (Coordinator copies
+     * their parentDocumentId into the step entries).
+     * @param {number} studyId 0 for a new study
+     * @returns {Promise<Array>}
+     */
     loadFormData(studyId) {
+      const userId = this.$store.getters["auth/getUserId"];
+      const projectId = parseInt(this.$store.getters["settings/getValue"]("projects.default"));
       const waits = [
-        this.subscribeAppData({table: "document"}),
+        this.subscribeAppData({
+          table: "document",
+          filter: [
+            {key: "userId", value: userId},
+            {key: "projectId", value: Number.isNaN(projectId) ? null : projectId},
+            {key: "hideInFrontend", value: false},
+          ],
+        }),
         this.subscribeAppData({table: "tag_set"}),
       ];
       if (studyId) {
         waits.push(this.subscribeAppData({
           table: "study_step",
           filter: [{key: "studyId", value: Number(studyId)}],
-        }));
+        }).then(() => this.subscribeStepDocuments(studyId)));
       }
       return Promise.all(waits);
+    },
+    /**
+     * Subscribe the documents the steps of a study use. Runs after the study_step subscription
+     * resolved, so the steps are already in the store.
+     * @param {number} studyId
+     * @returns {Promise<string|null>} subscription id, or null when no step has a document
+     */
+    subscribeStepDocuments(studyId) {
+      const steps = this.$store.getters["table/study_step/getFiltered"](
+        (step) => step.studyId === Number(studyId)
+      ) || [];
+      const ids = [...new Set(steps.map((step) => step.documentId).filter((id) => id != null))];
+      if (ids.length === 0) {
+        return Promise.resolve(null);
+      }
+      return this.subscribeAppData({table: "document", filter: [{key: "id", values: ids}]});
     },
     /**
      * @param {number} studyId 0 for a new study

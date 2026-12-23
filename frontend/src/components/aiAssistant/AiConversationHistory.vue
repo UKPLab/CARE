@@ -13,7 +13,7 @@
 
     <div v-if="loadFailed" class="alert alert-danger m-2" role="alert">
       {{ $t("ai.chat.errors.loadFailed") }}
-      <BasicButton :disabled="loading" @click="$emit('retry', null)">{{ $t("ai.chat.retry") }}</BasicButton>
+      <BasicButton class="btn-sm btn-outline-danger ms-2" :disabled="loading" @click="$emit('retry', null)">{{ $t("ai.chat.retry") }}</BasicButton>
     </div>
   </div>
 </template>

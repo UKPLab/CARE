@@ -62,6 +62,13 @@ then broadcasts ``<tableName>Refresh`` events that update the Vuex module.
        // ...
    }
 
+.. note::
+
+   ``subscribeTable`` copies every row the user may read into the store. For large lists shown in
+   a dashboard table, use ``BackendTable`` instead: it loads one page at a time over
+   ``queryTable`` and receives live updates without a subscription. See
+   :doc:`Backend Table <basic/backend_table>`.
+
 Supported Getters
 ~~~~~~~~~~~~~~~~~
 

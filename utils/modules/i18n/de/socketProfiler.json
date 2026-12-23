@@ -12,8 +12,6 @@
   },
   "import": {
     "title": "Aufzeichnung importieren",
-    "selectFile": "Aufzeichnungsdatei auswählen (JSON):",
-    "selected": "Ausgewählt: {name}",
     "previewIntro": "Die folgende Aufzeichnung importieren aus",
     "traceCount": "Anzahl Traces",
     "exportedAt": "Exportiert am",

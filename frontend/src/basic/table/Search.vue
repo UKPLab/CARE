@@ -17,7 +17,7 @@ import { markRaw } from "vue";
 import SearchField from "./search/SearchField.vue";
 import QueryActions from "./search/QueryActions.vue";
 import LoadIcon from "@/basic/Icon.vue";
-import { defaultOperator, operatorsFor, serializeToken } from "./searchTokens.js";
+import { defaultOperator, mergeTokens, operatorsFor, serializeToken } from "./searchTokens.js";
 
 /**
  * Interactive table search bar with GitLab-style filter tokens.
@@ -61,6 +61,8 @@ export default {
       suggestionsOpen: false,
       stage: "key", // key → operator → value
       pending: {key: null, operator: null},
+      // Value stage collects several values: the draft is shown in [ ] and read as `[draft]`.
+      listMode: false,
       highlight: -1, // keyboard focus in the suggestion list; 
       hoverIndex: -1, // pointer hover;
       editIndex: null, // token currently expanded to its raw form
@@ -72,6 +74,8 @@ export default {
       menuLeft: 0,
       formDateValue: null,
       formDatePickerOptions: {key: "search-date"},
+      formDateValueTo: null,
+      formDateToPickerOptions: {key: "search-date-to"},
       // Rendered parts and elements by name; not reactive, like $refs.
       searchRefs: markRaw({}),
     };
@@ -143,6 +147,9 @@ export default {
     setEditText(value) {
       this.editText = value;
     },
+    setFormDateValueTo(value) {
+      this.formDateValueTo = value || null;
+    },
     nextUid() {
       this.uidCounter += 1;
       return this.uidCounter;
@@ -154,12 +161,18 @@ export default {
         delete this.gapEls[index];
       }
     },
+    /**
+     * One chip per column. A second value is merged into it when it can be (`=` + `=` → any of,
+     * `!=` + `!=` → none of, `~` + `~` on enum / list → has all of, see mergeTokens); otherwise
+     * it replaces the chip.
+     */
     addToken(token) {
       const index = this.tokens.findIndex((existing) => existing.key === token.key);
       if (index === -1) {
         this.tokens.push({...token, uid: this.nextUid()});
       } else {
-        this.tokens.splice(index, 1, {...token, uid: this.tokens[index].uid});
+        const merged = mergeTokens(this.schema, this.tokens[index], token);
+        this.tokens.splice(index, 1, {...(merged || token), uid: this.tokens[index].uid});
       }
       this.emitUpdate();
     },
@@ -215,12 +228,12 @@ export default {
     closeSuggestions(...args) { return this.searchRefs.SuggestionsMenu.closeSuggestions(...args); },
     moveHighlight(...args) { return this.searchRefs.SuggestionsMenu.moveHighlight(...args); },
     pickSuggestion(...args) { return this.searchRefs.SuggestionsMenu.pickSuggestion(...args); },
+    startList(...args) { return this.searchRefs.SuggestionsMenu.startList(...args); },
   },
 };
 </script>
 
-<style scoped>
-.table-search {
-  position: relative;
-}
+<!-- Search bar styles, also used by the small table search (Table.vue, see the note there) -->
+<style>
+@import "./searchBar.css";
 </style>

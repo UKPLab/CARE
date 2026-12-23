@@ -59,42 +59,39 @@
       <!-- Swaps the two documents of a split -->
       <BasicButton
           v-if="layout"
-          class="btn-sm btn-outline-secondary"
+          class="btn-icon"
           :title="$t('components.studyRoute.panes.flip')"
           :props="{ key: 'studyPane.flip', from: layout }"
           @click="flip"
       >
         <LoadIcon :icon-name="isSplit('row') ? 'arrow-left-right' : 'arrow-down-up'" :size="16"/>
       </BasicButton>
-      <div
-          v-for="direction in directions"
-          :key="direction"
-          class="dropdown"
-      >
+      <BasicPopupMenu v-for="direction in directions" :key="direction">
+        <template #trigger="{ open, toggle }">
+          <BasicButton
+              class="btn-icon"
+              :aria-pressed="isSplit(direction)"
+              :aria-haspopup="hasChoice ? 'menu' : null"
+              :aria-expanded="hasChoice ? open : null"
+              :title="splitTitle(direction)"
+              :props="{ key: 'studyPane.split', direction, from: layout }"
+              @click="hasChoice ? toggle() : split(direction, earlierSteps[0].id)"
+          >
+            <LoadIcon :icon-name="splitIcons[direction]" :size="16"/>
+            <LoadIcon v-if="hasChoice" icon-name="chevron-down" :size="10"/>
+          </BasicButton>
+        </template>
         <BasicButton
-            class="btn-sm btn-outline-secondary"
-            :class="{ 'dropdown-toggle': hasChoice }"
-            :aria-pressed="isSplit(direction)"
-            :data-bs-toggle="hasChoice ? 'dropdown' : null"
-            :aria-expanded="hasChoice ? 'false' : null"
-            :title="splitTitle(direction)"
-            :props="{ key: 'studyPane.split', direction, from: layout }"
-            @click="onSplitClick(direction)"
-        >
-          <LoadIcon :icon-name="splitIcons[direction]" :size="16"/>
-        </BasicButton>
-        <ul v-if="hasChoice" class="dropdown-menu dropdown-menu-end">
-          <li v-for="step in earlierSteps" :key="step.id">
-            <BasicButton
-                class="dropdown-item"
-                :aria-current="isSplit(direction) && modelValue === step.id ? 'true' : null"
-                :title="labels[step.id]"
-                :props="{ key: 'studyPane.split', direction, from: layout, stepId: step.id }"
-                @click="split(direction, step.id)"
-            />
-          </li>
-        </ul>
-      </div>
+            v-for="step in earlierSteps"
+            :key="step.id"
+            class="popup-menu-item"
+            role="menuitemradio"
+            :aria-checked="isSplit(direction) && modelValue === step.id"
+            :title="labels[step.id]"
+            :props="{ key: 'studyPane.split', direction, from: layout, stepId: step.id }"
+            @click="split(direction, step.id)"
+        />
+      </BasicPopupMenu>
     </div>
   </div>
   <StudyPaneDivider :layout="layout"/>
@@ -108,12 +105,13 @@
  */
 import StudyPaneDivider from "./StudyPaneDivider.vue";
 import BasicButton from "@/basic/Button.vue";
+import BasicPopupMenu from "@/basic/PopupMenu.vue";
 import TopBarButton from "@/basic/navigation/TopBarButton.vue";
 import LoadIcon from "@/basic/Icon.vue";
 
 export default {
   name: "StudyPaneStrip",
-  components: {StudyPaneDivider, BasicButton, TopBarButton, LoadIcon},
+  components: {StudyPaneDivider, BasicButton, BasicPopupMenu, TopBarButton, LoadIcon},
   props: {
     modelValue: {
       type: Number,
@@ -149,8 +147,8 @@ export default {
       // Split layouts, named after the CSS flex-direction they use; a flipped split adds "-reverse"
       directions: ["row", "column"],
       splitIcons: {row: "layout-split", column: "view-stacked"},
-      // Icon of each step type (1 Annotator, 2 Editor, 3 Modal), as in the workflow editor
-      stepIcons: {1: "pencil-square", 2: "file-text", 3: "window"},
+      // Icon of each step type (1 Annotator, 2 Editor, 3 Modal, 4 Dialogue), as in the workflow editor
+      stepIcons: {1: "pencil-square", 2: "file-text", 3: "window", 4: "chat-dots"},
     };
   },
   computed: {
@@ -206,12 +204,6 @@ export default {
     splitTitle(direction) {
       return this.$t(`components.studyRoute.panes.split.${direction}`);
     },
-    onSplitClick(direction) {
-      // With a menu, the menu entries do the work
-      if (!this.hasChoice) {
-        this.split(direction, this.earlierSteps[0].id);
-      }
-    },
     // Show an earlier step left of the current one; picking the same split again closes it
     split(direction, stepId) {
       if (this.modelValue === stepId && this.isSplit(direction)) {
@@ -235,27 +227,17 @@ export default {
 <style scoped>
 .pane-strip {
   position: fixed;
-  top: var(--top-bar-height);
+  top: var(--care-top-bar-height);
   left: 0;
   right: 0;
-  height: var(--strip-height);
-  padding-top: 4px;
+  height: var(--care-strip-height);
   z-index: 1020;
-}
-
-/* An active split button is marked by aria-pressed, not by a class: changing its class would break its menu.
-   It and the chosen menu entry get the colours of an active tab (btn-primary). */
-.pane-strip .btn[aria-pressed="true"],
-.pane-strip .dropdown-item[aria-current="true"] {
-  background-color: var(--look-back-accent);
-  border-color: var(--look-back-accent);
-  color: var(--look-back-on-accent);
 }
 
 /* The step the student is on keeps a ring, also while an earlier step is shown.
    The list has a little padding so its scrolling does not cut the ring off. */
 .pane-strip .btn[aria-current="step"] {
-  outline: 2px solid var(--look-back-accent);
+  outline: 2px solid var(--care-primary);
   outline-offset: 2px;
 }
 
@@ -267,12 +249,5 @@ export default {
 /* A long workflow scrolls sideways inside the bar instead of pushing the split buttons away */
 .pane-strip > ol {
   min-width: 0;
-}
-
-/* A button whose menu is open is not lit up, so only the active split is */
-.pane-strip .btn.show:not([aria-pressed="true"]) {
-  background-color: transparent;
-  border-color: var(--bs-btn-border-color);
-  color: var(--bs-btn-color);
 }
 </style>

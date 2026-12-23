@@ -1,0 +1,275 @@
+# Routes of routes/rest/tags.js (logic in rest/tags.js): tag sets with their tags.
+paths:
+  /rest/v1/tag-sets:
+    get:
+      operationId: listTagSets
+      tags: [Tag sets]
+      summary: List tag sets
+      description: |
+        The caller's own tag sets and public ones, in id order, each with its tags (the caller's own
+        and public tags). These are the tag sets a study may use.
+      x-care-rights: [frontend.dashboard.tags.view, frontend.dashboard.studies.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The tag sets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tagSets]
+                properties:
+                  tagSets:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TagSet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createTagSet
+      tags: [Tag sets]
+      summary: Create a tag set
+      description: |
+        Creates a private tag set owned by the caller, with its tags. As in the dashboard, it goes into
+        the caller's current project: their own `projects.default` setting, else the system one.
+        There is no project choice.
+      x-care-rights: [frontend.dashboard.tags.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 255}
+                description: {type: string, maxLength: 255, default: ''}
+                tags:
+                  type: array
+                  description: The tags to create. Entries must not carry an `id` here.
+                  items:
+                    $ref: '#/components/schemas/TagInput'
+            example:
+              name: Feedback
+              tags:
+                - {name: good, colorCode: success}
+                - {name: unclear, colorCode: warning, description: Needs a rewrite.}
+      responses:
+        '201':
+          description: The new tag set with its tags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tagSet]
+                properties:
+                  tagSet:
+                    $ref: '#/components/schemas/TagSet'
+        '400':
+          description: |
+            `errors.rest.invalidTagSetField` (name missing or blank, a field of the wrong type, or a
+            malformed tag), `errors.rest.tagSetProjectNotSupported` (the body has a `projectId`),
+            `errors.rest.tagNotInSet` (a tag with an `id`; `params.id`), or one of the shared bad
+            request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/tag-sets/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getTagSet
+      tags: [Tag sets]
+      summary: Get a tag set
+      description: One tag set with all its tags, if it is the caller's own or public.
+      x-care-rights: [frontend.dashboard.tags.view, frontend.dashboard.studies.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The tag set.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tagSet]
+                properties:
+                  tagSet:
+                    $ref: '#/components/schemas/TagSet'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: |
+            `errors.rest.tagSetNoAccess` (another user's private tag set), or one of the shared
+            forbidden keys (`errors.rest.missingTokenRight`, ...).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/TagSetNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateTagSet
+      tags: [Tag sets]
+      summary: Change a tag set
+      description: |
+        Changes name, description, publishes (`public: true`), or replaces the tags of an own tag set.
+        At least one field is required. Publishing also publishes its tags and cannot be undone. With
+        `tags`, entries with an `id` change that tag, entries without one are added, and tags left out
+        are deleted.
+      x-care-rights: [frontend.dashboard.tags.view]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name: {type: string, minLength: 1, maxLength: 255}
+                description: {type: string, maxLength: 255}
+                public:
+                  type: boolean
+                  enum: [true]
+                  description: Only `true`; a published tag set stays public.
+                tags:
+                  type: array
+                  description: The full new tag list.
+                  items:
+                    $ref: '#/components/schemas/TagInput'
+      responses:
+        '200':
+          description: The changed tag set with its tags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tagSet]
+                properties:
+                  tagSet:
+                    $ref: '#/components/schemas/TagSet'
+        '400':
+          description: |
+            `errors.rest.invalidTagSetField` (no known field, a blank name, `public` other than `true`,
+            a field of the wrong type, or a malformed tag), `errors.rest.tagNotInSet` (a tag `id` that
+            is not a tag of this set; `params.id`), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TagSetForbidden'
+        '404':
+          $ref: '#/components/responses/TagSetNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteTagSet
+      tags: [Tag sets]
+      summary: Delete a tag set
+      description: Deletes an own tag set and its tags.
+      x-care-rights: [frontend.dashboard.tags.view]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TagSetForbidden'
+        '404':
+          $ref: '#/components/responses/TagSetNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    TagColorCode:
+      type: string
+      enum: [info, warning, success, danger]
+      description: |
+        One of the colours the tag model allows (its colorCode validation in db/models/tag.js; the
+        dashboard offers the same four). Any other value is `errors.rest.invalidTagSetField`.
+    Tag:
+      type: object
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        colorCode:
+          $ref: '#/components/schemas/TagColorCode'
+    TagInput:
+      type: object
+      description: One tag in a request body (readTag in rest/tags.js). Other keys are ignored.
+      required: [name, colorCode]
+      properties:
+        id:
+          oneOf:
+            - {type: integer, minimum: 1}
+            - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+          description: An existing tag of this set to change, as a number or a string of digits. Leave it out to add a tag.
+        name: {type: string, minLength: 1, maxLength: 255}
+        colorCode:
+          $ref: '#/components/schemas/TagColorCode'
+        description: {type: string, maxLength: 255, default: ''}
+    TagSet:
+      type: object
+      description: A tag set with its tags in id order (getTagSet and listTagSets in rest/tags.js).
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        public: {type: boolean, nullable: true}
+        userId: {type: integer}
+        projectId: {type: integer, nullable: true}
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+  responses:
+    TagSetNotFound:
+      description: '`errors.rest.tagSetNotFound`: no tag set with this id.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TagSetForbidden:
+      description: |
+        `errors.rest.tagSetNoAccess` (someone else's tag set), or one of the shared forbidden keys
+        (`errors.rest.missingTokenRight`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

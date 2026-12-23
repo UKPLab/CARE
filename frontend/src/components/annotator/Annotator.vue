@@ -7,7 +7,14 @@
   <span v-else>
     <div class="container-fluid d-flex min-vh-100 vh-100 flex-column">
       <div class="d-flex flex-grow-1 overflow-hidden top-padding">
-        <AnnotatorViewport :anchors="anchors" @copy="onCopy" @loaded="pdf = $event"/>
+        <div class="annotator-viewer-frame flex-grow-1">
+          <AnnotatorViewport :anchors="anchors" @copy="onCopy" @loaded="pdf = $event"/>
+          <!-- Outside the scroller, so the zoom toolbar stays put on horizontal scroll. -->
+          <div
+              :id="'pdfToolbarSlot-' + documentId + '-' + (studyStepId ?? 0)"
+              class="pdf-toolbar-slot"
+          />
+        </div>
         <AnnotationScrollMarkers :pdf="pdf"/>
         <BasicSidebar
             v-if="!sidebarDisabled"
@@ -31,7 +38,6 @@
                 <AnnotationSidebar
                   ref="sidebar"
                   @new-anno-card="changeSideBarView"
-                  @scroll-to-comment="scrollToComment"
                 />
               </template>
             </SidebarTemplate>
@@ -69,7 +75,10 @@ import {isCurrentStepTab, isLookBackTabShown, lookBackPaneProps} from "@/compone
 
 export default {
   name: "AnnotatorView",
-  subscribeTable: ['tag', 'tag_set', 'user_environment', 'study', 'study_session', 'comment', 'annotation', 'configuration'],
+  // Annotations and comments are subscribed for this document only, and studies / sessions only for the ones
+  // the document's annotations and comments come from (watch: documentId, documentSessionIds). Unfiltered,
+  // these tables hold every row the user may read (for an admin: every study and its steps).
+  subscribeTable: ['tag', 'tag_set', 'user_environment', 'configuration'],
   components: {
     SidebarTemplate,
     CurrentStepNote,
@@ -139,6 +148,21 @@ export default {
     downloadBeforeStudyClosingAllowed() {
       return this.$store.getters["settings/getValue"]("annotator.download.enabledBeforeStudyClosing") === "true"
     },
+    /**
+     * Sessions the annotations and comments of this document were made in, outside a study (where the
+     * open ones are hidden, see inScope); in a study, Study.vue loads the session and its study itself.
+     * Sorted, so the watcher only fires when the set changes.
+     */
+    documentSessionIds() {
+      if (this.studySessionId !== null) return [];
+      const ids = new Set();
+      for (const getter of ["table/annotation/getByKey", "table/comment/getByKey"]) {
+        for (const row of this.$store.getters[getter]("documentId", this.documentId)) {
+          if (row.studySessionId) ids.add(row.studySessionId);
+        }
+      }
+      return [...ids].sort((a, b) => a - b);
+    },
     openSessionIds() {
       return this.$store.getters["table/study_session/getAll"].filter(
           session => {
@@ -185,7 +209,8 @@ export default {
           id: 'toggle-nlp',
           icon: 'robot',
           title: this.nlpActive ? this.$t('annotator.deactivateNlpSupport') : this.$t('annotator.activateNlpSupport'),
-          color: this.nlpActive ? 'var(--care-nlp-active)' : 'var(--care-nlp-idle)',
+          color: this.nlpActive ? 'var(--care-nlp-active)' : null,
+          nlpOn: this.nlpActive,
           action: 'toggleNlp'
         });
       }
@@ -207,6 +232,21 @@ export default {
     },
   },
   watch: {
+    documentId: {
+      handler(documentId) {
+        if (!documentId) return;
+        this.$subscribeAppData({table: "annotation", filter: [{key: "documentId", value: documentId}]});
+        this.$subscribeAppData({table: "comment", filter: [{key: "documentId", value: documentId}]});
+      },
+      immediate: true,
+    },
+    // A session row comes with its study (autoTable parentTables), which says whether it is still open
+    documentSessionIds: {
+      handler(ids) {
+        this.$subscribeAppDataByIds("study_session", ids);
+      },
+      immediate: true,
+    },
     studySessionId: "loadDocumentData",
     studyStepId: "loadDocumentData",
     annotations: {handler: "emitData", deep: true},
@@ -243,9 +283,6 @@ export default {
     },
     isSidebarTabCurrent(slotName) {
       return isCurrentStepTab(slotName, this.lookBackTabs);
-    },
-    scrollToComment(offset) {
-      this.$refs.basicSidebar.scrollTo(offset);
     },
     changeSideBarView() {
       if (this.$refs.basicSidebar) {
@@ -327,3 +364,23 @@ export default {
   }
 }
 </script>
+
+<style scoped>
+
+.annotator-viewer-frame {
+  position: relative;
+  display: flex;
+  /* auto would freeze this column at the widened page width. */
+  min-width: 0;
+}
+
+/* Same spot as before: viewer border + scrollbar + p-3 + page border + 16px gap. */
+.pdf-toolbar-slot {
+  position: absolute;
+  top: 16px;
+  right: 48px;
+  z-index: 200;
+  pointer-events: none;
+}
+
+</style>

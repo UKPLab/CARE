@@ -1,0 +1,326 @@
+# Routes of routes/rest/projects.js (logic in rest/projects.js), including the caller's current
+# project under /rest/v1/me/project. See ../README.md.
+paths:
+  /rest/v1/projects:
+    get:
+      operationId: listProjects
+      tags: [Projects]
+      summary: List projects
+      description: |
+        The caller's own projects and every public project, closed ones included, ordered by id.
+        These are the projects documents can be put into.
+      x-care-rights: [frontend.dashboard.projects.view, frontend.dashboard.documents.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The projects.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [projects]
+                properties:
+                  projects:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createProject
+      tags: [Projects]
+      summary: Create a project
+      description: The caller owns the new project; it starts private and open. Only `name` and `description` are read.
+      x-care-rights: [frontend.dashboard.projects.view]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  description: Trimmed; must not be empty after trimming.
+                description:
+                  type: string
+                  default: ''
+            example:
+              name: Seminar 2026
+              description: Peer review in the winter term.
+      responses:
+        '201':
+          description: The new project.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [project]
+                properties:
+                  project:
+                    $ref: '#/components/schemas/Project'
+        '400':
+          description: |
+            `errors.rest.invalidProjectField` (no name, an empty name, or a field that is not text),
+            `errors.rest.valueTooLong` (a name over 255 characters), or one of the shared bad
+            request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/projects/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      operationId: getProject
+      tags: [Projects]
+      summary: Get a project
+      description: One project the caller owns, or a public one. Someone else's private project is `403`.
+      x-care-rights: [frontend.dashboard.projects.view, frontend.dashboard.documents.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The project.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [project]
+                properties:
+                  project:
+                    $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ProjectForbidden'
+        '404':
+          $ref: '#/components/responses/ProjectNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateProject
+      tags: [Projects]
+      summary: Change a project
+      description: |
+        Changes an own project. `public: true` publishes it, which cannot be undone (`public: false`
+        is refused). `closed: true` closes it now (an already closed project gets the current time
+        again), `closed: false` reopens it. At least one known field is required; others are ignored.
+      x-care-rights: [frontend.dashboard.projects.view]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  description: Trimmed; must not be empty after trimming.
+                description: {type: string}
+                public:
+                  type: boolean
+                  enum: [true]
+                  description: Only `true` is accepted.
+                closed: {type: boolean}
+            example:
+              closed: true
+      responses:
+        '200':
+          description: The changed project.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [project]
+                properties:
+                  project:
+                    $ref: '#/components/schemas/Project'
+        '400':
+          description: |
+            `errors.rest.invalidProjectField` (no known field, an empty name, `public` other than
+            `true`, or a field of the wrong type), `errors.rest.valueTooLong` (a name over 255
+            characters), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ProjectForbidden'
+        '404':
+          $ref: '#/components/responses/ProjectNotFound'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteProject
+      tags: [Projects]
+      summary: Delete a project
+      description: Soft-deletes an own project. As in the dashboard, its documents and studies are deleted too.
+      x-care-rights: [frontend.dashboard.projects.view]
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Success'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ProjectForbidden'
+        '404':
+          $ref: '#/components/responses/ProjectNotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /rest/v1/me/project:
+    get:
+      operationId: getCurrentProject
+      tags: [Projects]
+      summary: Get the current project
+      description: |
+        The caller's current project: the one picked in the dashboard's project picker (their
+        `projects.default` setting), else the system default. New tag sets go there, and documents,
+        assignments, and submissions sent without a `projectId`.
+      x-care-rights: [frontend.dashboard.projects.view, frontend.dashboard.documents.view]
+      x-care-rights-mode: any
+      responses:
+        '200':
+          description: The current project, or `null` when none is set or it was deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [project]
+                properties:
+                  project:
+                    allOf:
+                      - $ref: '#/components/schemas/Project'
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      operationId: setCurrentProject
+      tags: [Projects]
+      summary: Set the current project
+      description: |
+        Makes an own or public project the caller's current one; the same setting the dashboard's
+        picker writes. An open dashboard shows the change after a reload. `projectId` may be a number
+        or a string of digits.
+      x-care-rights: [frontend.dashboard.projects.view, frontend.dashboard.documents.view]
+      x-care-rights-mode: any
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [projectId]
+              properties:
+                projectId:
+                  oneOf:
+                    - {type: integer, minimum: 1}
+                    - {type: string, pattern: '^[0-9]*[1-9][0-9]*$'}
+            example:
+              projectId: 7
+      responses:
+        '200':
+          description: The new current project.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [project]
+                properties:
+                  project:
+                    $ref: '#/components/schemas/Project'
+        '400':
+          description: |
+            `errors.rest.invalidProjectField` (`projectId` missing or not a positive integer),
+            `errors.rest.invalidProjectId` (no such project, deleted, or someone else's private
+            project), or one of the shared bad request keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+components:
+  schemas:
+    Project:
+      type: object
+      description: PROJECT_PUBLIC_FIELDS in rest/projects.js.
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        description: {type: string, nullable: true}
+        userId: {type: integer, description: The owner.}
+        public: {type: boolean}
+        closed:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the project was closed; null while open.
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+  responses:
+    ProjectNotFound:
+      description: '`errors.rest.projectNotFound`: no project with this id (or it was deleted).'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ProjectForbidden:
+      description: |
+        `errors.rest.projectNoAccess` (someone else's project: private ones cannot be read, and only
+        own projects can be changed or deleted), or one of the shared forbidden keys
+        (`errors.rest.missingTokenRight`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

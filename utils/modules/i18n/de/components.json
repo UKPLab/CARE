@@ -1,6 +1,51 @@
 {
     "logs":{
         "title": "Protokolle",
+        "stats": {
+            "periods": {
+                "24h": "24 Stunden",
+                "7d": "7 Tagen",
+                "30d": "30 Tagen",
+                "365d": "12 Monaten"
+            },
+            "delta": "{change} ggü. den vorherigen {period}",
+            "deltaNew": "Neu: keine in den vorherigen {period}",
+            "deltaSame": "Wie in den vorherigen {period}",
+            "topWarnService": "Meiste Warnungen",
+            "topWarnServiceNote": "{count} Warnungen",
+            "noWarnings": "Keine Warnungen",
+            "periodLine": "Dieser Zeitraum: {current}, verglichen mit: {previous}",
+            "periodOnly": "Zeitraum: {current}",
+            "deltaAny": "{change} ggü. dem vorherigen Zeitraum",
+            "deltaNewAny": "Neu: keine im vorherigen Zeitraum",
+            "deltaSameAny": "Wie im vorherigen Zeitraum",
+            "totalEntries": "{count} Protokolleinträge in diesem Zeitraum ({info} Info, {debug} Debug)",
+            "title": "Statistik",
+            "rangeLabel": "Zeitraum",
+            "ranges": {
+                "24h": "24 Stunden",
+                "7d": "7 Tage",
+                "30d": "30 Tage",
+                "365d": "12 Monate",
+                "all": "Gesamter Zeitraum",
+                "custom": "Benutzerdefiniert"
+            },
+            "refresh": "Aktualisieren",
+            "loadFailed": "Protokollstatistik konnte nicht geladen werden",
+            "errors": "Fehler",
+            "warnings": "Warnungen",
+            "topService": "Meiste Fehler",
+            "topServiceNote": "{count} Fehler",
+            "noErrors": "Keine Fehler",
+            "filterHint": "Klicken, um sie in der Tabelle anzuzeigen",
+            "overTime": "Fehler und Warnungen im Zeitverlauf",
+            "byService": "Fehler und Warnungen nach Dienst",
+            "noService": "(kein Dienst)",
+            "otherServices": "Weitere Dienste ({count})",
+            "empty": "Keine Fehler oder Warnungen in diesem Zeitraum",
+            "weekOf": "Woche ab {date}",
+            "chartSummary": "{errors} Fehler und {warnings} Warnungen im gewählten Zeitraum"
+        },
     "columns": {
         "level": "Stufe",
         "time": "Zeit",
@@ -30,7 +75,6 @@
     },
     "documentRoute": {
         "errors": {
-        "goToDashboard": "Zum Dashboard",
         "documentNotFoundTitle": "Dokument nicht gefunden",
         "accessDeniedTitle": "Zugriff verweigert",
         "fileMissingTitle": "Datei nicht verfügbar",
@@ -58,13 +102,48 @@
             }
         },
         "errors": {
-        "goToDashboard": "Zum Dashboard",
         "studyNotFoundTitle": "Studie nicht gefunden",
         "accessDeniedTitle": "Zugriff verweigert",
         "filesMissingTitle": "Dateien nicht verfügbar",
         "documentNotFoundTitle": "Dokument nicht gefunden",
         "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten.",
         "foreignUnstartedSession": "Diese Studiensitzung wurde noch nicht gestartet und gehört einem anderen Benutzer."
+        }
+    },
+    "apiLogs": {
+        "title": "API-Protokolle",
+        "columns": {
+            "time": "Zeit",
+            "key": "API-Schlüssel",
+            "method": "Methode",
+            "route": "Route",
+            "status": "Status",
+            "duration": "Dauer",
+            "error": "Fehler",
+            "ip": "IP (gekürzt)",
+            "outcome": "Ergebnis"
+        },
+        "outcomes": {
+            "success": "Erfolgreich",
+            "clientError": "Client-Fehler (4xx)",
+            "serverError": "Server-Fehler (5xx)"
+        },
+        "replayed": "Aus einer Idempotency-Key-Wiederholung beantwortet",
+        "durationMs": "{ms} ms",
+        "durationS": "{s} s",
+        "stats": {
+            "loadFailed": "API-Protokollstatistik konnte nicht geladen werden",
+            "overTime": "Anfragen im Zeitverlauf",
+            "byRoute": "Anfragen nach Route",
+            "otherRoutes": "Andere Routen ({count})",
+            "noRoute": "(unbekannte Route)",
+            "empty": "Keine Anfragen in diesem Zeitraum",
+            "totalEntries": "{count} Anfragen in diesem Zeitraum, durchschnittlich {avg} ms",
+            "chartSummary": "{requests} Anfragen, {clientErrors} Client-Fehler und {serverErrors} Server-Fehler im gewählten Zeitraum",
+            "requests": "Anfragen",
+            "slowestRoute": "Langsamste Route",
+            "slowestRouteNote": "durchschnittlich {count} ms",
+            "noRequests": "Keine Anfragen"
         }
     }
 }

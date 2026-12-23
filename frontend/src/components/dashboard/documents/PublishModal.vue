@@ -81,20 +81,24 @@ export default {
     return {
       id: 0,
       success: false,
+      // Row from the Documents table; documents are not in Vuex.
+      document: null,
     }
   },
   computed: {
-    document() {
-      return this.$store.getters["table/document/get"](this.id);
-    },
     link() {
-      return window.location.origin + "/document/" + this.document.hash;
+      return window.location.origin + "/document/" + (this.document?.hash || "");
     }
   },
   methods: {
-    open(id) {
+    /**
+     * @param {number} id document id
+     * @param {Object} row document row from the table (hash, public)
+     */
+    open(id, row) {
       this.id = id;
-      this.success = this.document.public;
+      this.document = row || null;
+      this.success = !!this.document?.public;
       this.$refs.publishModal.openModal();
       if (this.acceptStats) {
         this.$socket.emit("stats", {

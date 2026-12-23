@@ -45,7 +45,6 @@ export default {
     Loader,
   },
   fetch_data: ["document_edit"],
-  subscribeTable: ["document_data"],
   inject: {
     studySessionId: {default: null},
     readOnly: {default: false},
@@ -88,6 +87,13 @@ export default {
     },
   },
   watch: {
+    // Only this document's data; unfiltered, the table holds every document's
+    documentId: {
+      handler(documentId) {
+        if (documentId) this.$subscribeAppData({table: "document_data", filter: [{key: "documentId", value: documentId}]});
+      },
+      immediate: true,
+    },
     unappliedEdits: {handler: "applyAdditionalEdits", deep: true},
     appliedEdits(newEdits, oldEdits) {
       this.processEdits(newEdits.filter(newEdit => !oldEdits.some(oldEdit => oldEdit.id === newEdit.id)));

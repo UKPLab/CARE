@@ -1,32 +1,102 @@
 /*
- * Layout shared by BasicTable (Table.vue) and BackendTable.vue: scroll wrapper, sticky header,
- * fixed columns
+ * Layout and look shared by BasicTable (Table.vue) and BackendTable.vue: scroll wrapper,
+ * sticky header, fixed columns, header/row styling.
+ *
+ * Theming: a page can set these on any ancestor (e.g. a tinted dashboard panel); every
+ * table, its search bar (Search.vue) and pagination (Pagination.vue) follow:
+ *   --table-bg            surface of the table, sticky cells and controls (default: body bg)
+ *   --table-head-bg       header row (default: --table-bg with a faint violet wash)
+ *   --table-border-color  row and control borders (default: translucent border colour)
+ * The --_table-* variables are resolved values for internal use only.
  */
 .table-wrapper {
+  --_table-bg: var(--table-bg, var(--bs-body-bg));
+  --_table-head-bg: var(
+    --table-head-bg,
+    color-mix(in srgb, var(--_table-bg) 94%, rgb(var(--care-violet-rgb)) 6%)
+  );
+  --_table-border: var(--table-border-color, var(--bs-border-color-translucent));
+  --_table-row-hover: var(--care-row-hover);
+
   position: relative;
   overflow-x: auto;
+  max-width: 100%;
   min-height: 80px;
   margin-bottom: 1rem;
+  /* Visible scrollbar: users missed the default thin overlay one. Tinted from the
+     text colour so it adapts to light and dark themes. */
+  --table-scrollbar-thumb: color-mix(in srgb, var(--bs-body-color) 32%, transparent);
+  --table-scrollbar-thumb-hover: color-mix(in srgb, var(--bs-body-color) 50%, transparent);
+  --table-scrollbar-track: color-mix(in srgb, var(--bs-body-color) 7%, transparent);
+}
+
+/* Firefox only: Chromium 121+ also understands scrollbar-color, but setting it there
+   disables the ::-webkit-scrollbar rules below, which give a sturdier bar. */
+@supports (-moz-appearance: none) {
+  .table-wrapper {
+    scrollbar-color: var(--table-scrollbar-thumb) var(--table-scrollbar-track);
+  }
+}
+
+/* Frame around the wrapper; positions the scroll hint overlay (ScrollHints.vue).
+   min-width: 0 lets a long cell scroll inside the frame instead of widening the page. */
+.table-scroll-frame {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Chromium/Safari: a visible track and a chunkier thumb instead of the thin
+   overlay scrollbar. */
+.table-wrapper::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+
+.table-wrapper::-webkit-scrollbar-track {
+  background: var(--table-scrollbar-track);
+  border-radius: 5px;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb {
+  background: var(--table-scrollbar-thumb);
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background-clip: padding-box;
+}
+
+.table-wrapper::-webkit-scrollbar-thumb:hover {
+  background: var(--table-scrollbar-thumb-hover);
+  background-clip: padding-box;
+}
+
+.table-wrapper::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 .table {
+  --bs-table-bg: var(--_table-bg);
+  --bs-table-striped-bg: transparent;
+  --bs-table-hover-bg: var(--_table-row-hover);
+  --bs-table-border-color: var(--_table-border);
   width: max-content;
   min-width: 100%;
   border-spacing: 0;
   border-collapse: separate;
+  font-size: 0.875rem;
 }
 
 .table-fixed {
   position: sticky;
-  background: var(--bs-body-bg, #fff);
+  background: var(--_table-bg);
 }
 
 .table-fixed-left.table-fixed-shadow {
-  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 2px 0 4px rgb(var(--care-shadow-rgb) / 0.1);
 }
 
 .table-fixed-right.table-fixed-shadow {
-  box-shadow: -2px 0 4px rgba(0, 0, 0, 0.1);
+  box-shadow: -2px 0 4px rgb(var(--care-shadow-rgb) / 0.1);
 }
 
 .table thead .table-fixed {
@@ -37,30 +107,146 @@
   cursor: pointer;
 }
 
+/* ---------- Row / select-all checkboxes ----------
+   Bigger box, a border that stays visible on the dark header, accent on hover/checked,
+   and a proper focus ring instead of the browser's thin inner outline. */
+.table-wrapper .form-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.table-wrapper .form-check-input {
+  float: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  cursor: pointer;
+  background-color: var(--bs-body-bg);
+  border: 1.5px solid color-mix(in srgb, var(--bs-body-color) 40%, transparent);
+  border-radius: .35rem;
+  transition: border-color var(--care-dur-fast) var(--care-ease),
+              background-color var(--care-dur-fast) var(--care-ease),
+              box-shadow var(--care-dur-fast) var(--care-ease);
+}
+
+.table-wrapper .form-check-input:hover:not(:disabled) {
+  border-color: var(--care-primary);
+}
+
+.table-wrapper .form-check-input:checked,
+.table-wrapper .form-check-input:indeterminate {
+  background-color: var(--care-primary);
+  border-color: var(--care-primary);
+}
+
+.table-wrapper .form-check-input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.table-wrapper .form-check-input:focus-visible {
+  border-color: var(--care-primary);
+  box-shadow: var(--care-focus-ring);
+}
+
+/* Header box sits on the tinted head row: keep it on the body surface so it reads as a control */
+.table-wrapper thead .form-check-input:not(:checked):not(:indeterminate) {
+  background-color: var(--_table-bg, var(--bs-body-bg));
+}
+
 .table-wrapper thead th {
   position: sticky;
   top: 0;
   z-index: 4;
-  background: var(--bs-body-bg, #fff);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--bs-secondary-color);
+  background: var(--_table-head-bg);
+  border-bottom: 1px solid var(--_table-border);
 }
 
 .table-wrapper thead th.table-fixed,
 .table-wrapper thead th.table-fixed-left,
 .table-wrapper thead th.table-fixed-right {
   z-index: 6 !important;
-  background: var(--bs-body-bg, #fff);
+  background: var(--_table-head-bg);
 }
 
 .table-wrapper thead th.table-fixed-right {
   z-index: 7 !important;
 }
 
+.table-wrapper tbody td {
+  max-width: 32rem;
+  padding: 0.7rem 0.8rem;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  transition: background-color var(--care-dur-fast) var(--care-ease);
+}
+
+/* Every table hovers rows, with or without the bootstrap `hover` option. */
+.table-wrapper tbody tr:hover > td {
+  --bs-table-bg-state: var(--_table-row-hover);
+}
+
+.table-wrapper tbody tr:hover > td.table-fixed-left.table-fixed-shadow {
+  box-shadow:
+    inset 0 0 0 9999px var(--_table-row-hover),
+    2px 0 4px rgb(var(--care-shadow-rgb) / 0.1);
+}
+
+.table-wrapper tbody tr:hover > td.table-fixed-right.table-fixed-shadow {
+  box-shadow:
+    inset 0 0 0 9999px var(--_table-row-hover),
+    -2px 0 4px rgb(var(--care-shadow-rgb) / 0.1);
+}
+
+.table-wrapper tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
 .table-wrapper tbody td.table-fixed,
 .table-wrapper tbody td.table-fixed-left,
 .table-wrapper tbody td.table-fixed-right {
   z-index: 2 !important;
-  background: var(--bs-body-bg, #fff);
+  background: var(--_table-bg);
 }
+
+/*
+ * Empty state row (EmptyState.vue). It spans every column, which can be wider than the
+ * visible area; pin its content to the wrapper's visible width (container query units)
+ * so it stays centred on screen. The wrapper only becomes a container while empty.
+ */
+.table-wrapper:has(.table-empty-cell) {
+  container-type: inline-size;
+}
+
+.table-empty-cell {
+  position: sticky;
+  left: 0;
+  /* Minus the cell's horizontal padding, or the row itself would cause a horizontal scroll. */
+  width: calc(100cqw - 1.6rem);
+}
+
+.table-wrapper tbody tr:hover > td:has(.table-empty-cell) {
+  --bs-table-bg-state: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-wrapper tbody td {
+    transition: none;
+  }
+}
+
+/* Search bar look (BasicTable and BackendTable): see searchBar.css */
 
 .input-group.input-group-sm,
 .input-group.input-group-sm .input-group-text,

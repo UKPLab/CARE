@@ -1,6 +1,51 @@
 {
     "logs": {
         "title": "Rapports",
+        "stats": {
+            "periods": {
+                "24h": "24 heures",
+                "7d": "7 jours",
+                "30d": "30 jours",
+                "365d": "12 mois"
+            },
+            "delta": "{change} par rapport à la période précédente ({period})",
+            "deltaNew": "Nouveau : aucun sur la période précédente ({period})",
+            "deltaSame": "Comme la période précédente ({period})",
+            "topWarnService": "Le plus d'avertissements",
+            "topWarnServiceNote": "{count} avertissements",
+            "noWarnings": "Aucun avertissement",
+            "periodLine": "Cette période : {current}, comparée à : {previous}",
+            "periodOnly": "Période : {current}",
+            "deltaAny": "{change} par rapport à la période précédente",
+            "deltaNewAny": "Nouveau : aucun sur la période précédente",
+            "deltaSameAny": "Comme la période précédente",
+            "totalEntries": "{count} entrées de rapport sur cette période ({info} info, {debug} débogage)",
+            "title": "Statistiques",
+            "rangeLabel": "Période",
+            "ranges": {
+                "24h": "24 heures",
+                "7d": "7 jours",
+                "30d": "30 jours",
+                "365d": "12 mois",
+                "all": "Toute la période",
+                "custom": "Personnalisé"
+            },
+            "refresh": "Actualiser",
+            "loadFailed": "Impossible de charger les statistiques des rapports",
+            "errors": "Erreurs",
+            "warnings": "Avertissements",
+            "topService": "Le plus d'erreurs",
+            "topServiceNote": "{count} erreurs",
+            "noErrors": "Aucune erreur",
+            "filterHint": "Cliquez pour les afficher dans le tableau",
+            "overTime": "Erreurs et avertissements dans le temps",
+            "byService": "Erreurs et avertissements par service",
+            "noService": "(aucun service)",
+            "otherServices": "Autres services ({count})",
+            "empty": "Aucune erreur ni avertissement sur cette période",
+            "weekOf": "Semaine du {date}",
+            "chartSummary": "{errors} erreurs et {warnings} avertissements sur la période choisie"
+        },
         "columns": {
             "level": "Niveau",
             "time": "Heure",
@@ -30,7 +75,6 @@
     },
     "documentRoute": {
         "errors": {
-            "goToDashboard": "Aller au tableau de bord",
             "documentNotFoundTitle": "Document introuvable",
             "accessDeniedTitle": "Accès refusé",
             "fileMissingTitle": "Fichier indisponible",
@@ -58,13 +102,48 @@
             }
         },
         "errors": {
-            "goToDashboard": "Aller au tableau de bord",
             "studyNotFoundTitle": "Étude introuvable",
             "accessDeniedTitle": "Accès refusé",
             "filesMissingTitle": "Fichiers indisponibles",
             "documentNotFoundTitle": "Document introuvable",
             "unexpectedError": "Une erreur inattendue s'est produite.",
             "foreignUnstartedSession": "Cette session d'étude n'a pas encore commencé et appartient à un autre utilisateur."
+        }
+    },
+    "apiLogs": {
+        "title": "Journaux de l'API",
+        "columns": {
+            "time": "Heure",
+            "key": "Clé API",
+            "method": "Méthode",
+            "route": "Route",
+            "status": "Statut",
+            "duration": "Durée",
+            "error": "Erreur",
+            "ip": "IP (tronquée)",
+            "outcome": "Résultat"
+        },
+        "outcomes": {
+            "success": "Réussies",
+            "clientError": "Erreurs client (4xx)",
+            "serverError": "Erreurs serveur (5xx)"
+        },
+        "replayed": "Réponse rejouée via Idempotency-Key",
+        "durationMs": "{ms} ms",
+        "durationS": "{s} s",
+        "stats": {
+            "loadFailed": "Impossible de charger les statistiques du journal de l'API",
+            "overTime": "Requêtes dans le temps",
+            "byRoute": "Requêtes par route",
+            "otherRoutes": "Autres routes ({count})",
+            "noRoute": "(route inconnue)",
+            "empty": "Aucune requête sur cette période",
+            "totalEntries": "{count} requêtes sur cette période, {avg} ms en moyenne",
+            "chartSummary": "{requests} requêtes, {clientErrors} erreurs client et {serverErrors} erreurs serveur sur la période choisie",
+            "requests": "Requêtes",
+            "slowestRoute": "Route la plus lente",
+            "slowestRouteNote": "{count} ms en moyenne",
+            "noRequests": "Aucune requête"
         }
     }
 }

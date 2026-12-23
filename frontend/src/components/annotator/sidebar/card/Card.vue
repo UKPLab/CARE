@@ -2,7 +2,7 @@
   <div
       ref="top"
       :class="{ shake: shake }"
-      class="card p-2"
+      class="card"
   >
     <div
         v-if="!loading"
@@ -12,10 +12,10 @@
         <slot name="header"/>
       </div>
     </div>
-    <div v-if="!collapsed" class="card-body p-1">
+    <div v-if="!collapsed" class="card-body">
       <div
           v-if="!loading"
-          class="d-grid gap-1 my-2"
+          class="anno-card-stack"
       >
         <slot name="body"/>
       </div>
@@ -36,7 +36,7 @@
     </div>
     <div
         v-if="!loading && hasThreadSlot && !collapsed"
-        class="card-body p-1"
+        class="anno-thread"
     >
       <slot name="thread"/>
     </div>
@@ -169,30 +169,58 @@ export default {
 }
 
 .card {
-  padding: 0;
+  padding: 12px 14px 10px;
+  border-radius: var(--care-radius-lg);
+  font-size: .875rem;
 }
 
 .card-body {
-  font-size: smaller;
-  color: var(--bs-secondary-color, #929292);
+  color: var(--bs-body-color);
+}
+
+.card > .card-header,
+.card > .card-body,
+.card > .card-footer {
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
 
 .card-header {
-  font-size: smaller;
-  color: var(--bs-secondary-color, #929292);
+  font-size: .8125rem;
+  color: var(--bs-body-color);
 }
 
-.card-footer {
+.anno-thread {
+  margin-top: .75rem;
+}
+
+.card-header .container-fluid,
+.card-footer .container {
+  width: auto;
+  max-width: none;
+  margin: 0;
   padding: 0;
 }
 
+.anno-card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  margin-top: .85rem;
+}
+
+.card-footer {
+  margin-top: .75rem;
+  padding-top: .5rem;
+  border-top: 1px solid var(--bs-border-color-translucent);
+}
+
 #footer-controls {
-  padding: 4px;
+  padding: 0;
 }
 
 #footer-controls .btn {
   border: none;
 }
-
-
 </style>

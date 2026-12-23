@@ -3,15 +3,9 @@
   <div v-else>
     <div class="container-fluid d-flex min-vh-100 vh-100 flex-column dashboard-wrapper">
       <div class="row d-flex flex-grow-1 overflow-hidden top-padding">
-        <div 
-          id="sidebarContainer"
-          class="col border mh-100 col-sm-auto g-0"
-        >
-          <Sidebar />
-        </div>
         <div
           id="viewerContainer"
-          class="col border mh-100 justify-content-center p-3"
+          class="col mh-100 justify-content-center p-3"
           style="overflow-y: scroll"
         >
          
@@ -34,7 +28,6 @@
  *
  * @author: Dennis Zyska, Nils Dycke
  */
-import Sidebar from "./dashboard/navigation/Sidebar.vue";
 import { defineAsyncComponent } from "vue";
 import Loading from "@/basic/Loading.vue";
 import NotFoundPage from "@/auth/NotFound.vue";
@@ -42,10 +35,26 @@ import NotFoundPage from "@/auth/NotFound.vue";
 
 const dashboardModules = import.meta.glob("./dashboard/*.vue");
 
+// One async wrapper per page module. currentComponent re-runs whenever the nav_element
+// table or the rights in the store change; a fresh defineAsyncComponent each time is a new
+// component type, so Vue unmounted and remounted the whole page (tables refetched, icons and
+// buttons rebuilt) on unrelated store updates.
+const asyncPageCache = new Map();
+function asyncPage(modulePath, loader) {
+  if (!asyncPageCache.has(modulePath)) {
+    asyncPageCache.set(modulePath, defineAsyncComponent({
+      loader,
+      loadingComponent: Loading,
+      errorComponent: NotFoundPage,
+    }));
+  }
+  return asyncPageCache.get(modulePath);
+}
+
 export default {
   name: "DashboardRoute",
   subscribeTable: ["nav_element"],
-  components: { Loading, Sidebar, NotFoundPage },
+  components: { Loading, NotFoundPage },
   props: {
     catchAll: {
       type: String,
@@ -89,11 +98,7 @@ export default {
           return NotFoundPage;
         }
 
-        return defineAsyncComponent({
-          loader,
-          loadingComponent: Loading,
-          errorComponent: NotFoundPage,
-        });
+        return asyncPage(modulePath, loader);
       } else {
         return Loading;
       }
@@ -104,7 +109,12 @@ export default {
 
 <style scoped>
 .dashboard-wrapper {
-  margin-top: -52.5px;
+  margin-top: calc(-1 * var(--care-top-bar-height));
+}
+
+#viewerContainer {
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 #viewerContainer::-webkit-scrollbar {

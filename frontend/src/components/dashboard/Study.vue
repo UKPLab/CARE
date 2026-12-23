@@ -1,6 +1,9 @@
 <template>
   <span>
-    <Card :title="$t('studies.title')">
+    <Card
+        class="study-dashboard dashboard-page"
+        :title="$t('studies.title')"
+    >
       <template #headerElements>
         <StudyToolbar
             @saved-templates="openSavedTemplates"
@@ -15,6 +18,7 @@
         <StudyTable
             ref="studyTable"
             @action="action"
+            @add="add"
         />
       </template>
     </Card>
@@ -36,9 +40,9 @@
 <script>
 import Card from "@/basic/dashboard/card/Card.vue";
 import StudyTable from "@/components/dashboard/study/StudyTable.vue";
+import StudyToolbar from "@/components/dashboard/study/StudyToolbar.vue";
 import StudyModal from "@/components/dashboard/coordinator/Study.vue";
 import StudySessionModal from "@/components/dashboard/study/StudySessionModal.vue";
-import StudyToolbar from "@/components/dashboard/study/StudyToolbar.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
 import AssignmentModal from "@/components/dashboard/study/AssignmentModal.vue";
 import InformationModal from "@/basic/modal/InformationModal.vue";
@@ -60,14 +64,14 @@ export default {
     StudyCloseModal,
     Card,
     StudyTable,
+    StudyToolbar,
     StudyModal,
     StudySessionModal,
-    StudyToolbar,
     ConfirmModal,
     AssignmentModal,
     InformationModal,
     SavedTemplatesModal,
-    PublishAssessmentModal
+    PublishAssessmentModal,
   },
   inject: {
     acceptStats: {
@@ -95,8 +99,6 @@ export default {
         publishAssessment: false,
       },
     }
-  },
-  computed: {
   },
   methods: {
     openStudyCoordinator(id = 0, linkOnly = false, row = null) {
@@ -300,7 +302,39 @@ export default {
 </script>
 
 <style scoped>
-.card .card-body {
-  padding: 1rem;
+/* ======================================================================
+   Studies dashboard: only what this page adds.
+   - Page shell, title and header buttons (ghost secondary, separator, one
+     filled primary): .dashboard-page, .dashboard-header-actions and
+     .dashboard-header-sep in global.css.
+   - Cards: StudyCardGrid.vue, which renders each study as a StatusCard
+     (basic/dashboard/card/StatusCard.vue, shared with My Sessions and Submissions).
+   - Table, search and pagination: the shared basic/table components.
+   ====================================================================== */
+
+/* ---------- Table view: panel on the tinted page ----------
+   Table, search bar, pagination, badges and row actions are styled by the shared
+   basic/table components. This page only feeds them the shell's panel colours
+   and puts the table into a panel. */
+
+.study-dashboard {
+  --table-bg: var(--care-card-surface);
+  --table-border-color: var(--care-page-border);
+}
+
+.study-dashboard :deep(.table-scroll-shell) {
+  margin-top: 1rem;
+  margin-bottom: 1.25rem;
+  background: var(--care-card-surface);
+  border: 1px solid var(--care-page-border);
+  border-radius: var(--care-radius-lg);
+  box-shadow: var(--care-card-shadow-flat);
+  overflow: hidden;
+}
+
+/* The shell is the frame now, so the wrapper and table drop their own bottom spacing. */
+.study-dashboard :deep(.table-scroll-shell .table-wrapper),
+.study-dashboard :deep(.table-scroll-shell .table) {
+  margin-bottom: 0;
 }
 </style>

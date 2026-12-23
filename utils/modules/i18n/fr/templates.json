@@ -38,7 +38,8 @@
                 "lastName": "Nom du destinataire",
                 "link": "Lien",
                 "otp": "Code à usage unique",
-                "tokenExpiry": "Expiration du lien"
+                "tokenExpiry": "Expiration du lien",
+                "tokenName": "Nom de la clé API"
             },
             "emailStudySession": {
                 "username": "Nom d'utilisateur du destinataire",
@@ -82,7 +83,8 @@
                 "lastName": "Nom du destinataire de l'e-mail.",
                 "link": "Lien d'action dans l'e-mail (par ex. URL de réinitialisation ou de vérification).",
                 "otp": "Code de vérification à usage unique pour l'authentification à deux facteurs par e-mail.",
-                "tokenExpiry": "Délai d'expiration en heures ou en minutes, selon le contexte de l'e-mail."
+                "tokenExpiry": "Délai d'expiration : heures ou minutes pour les liens et les codes, date d'expiration dans les avertissements d'expiration des clés API.",
+                "tokenName": "Nom de la clé API (e-mail d'avertissement d'expiration d'une clé API)."
             },
             "emailStudySession": {
                 "username": "Propriétaire du travail qui reçoit cet e-mail de session.",
@@ -126,7 +128,8 @@
                 "lastName": "Nom de la personne qui reçoit l'e-mail.",
                 "link": "URL incluse dans l'e-mail (par ex. réinitialisation du mot de passe, vérification ou inscription).",
                 "otp": "Code de vérification à usage unique pour l'authentification à deux facteurs par e-mail.",
-                "tokenExpiry": "Délai d'expiration en heures ou en minutes, selon le contexte de l'e-mail."
+                "tokenExpiry": "Délai d'expiration : heures ou minutes pour les liens et les codes, date d'expiration dans les avertissements d'expiration des clés API.",
+                "tokenName": "Nom de la clé API (e-mail d'avertissement d'expiration d'une clé API)."
             },
             "emailStudySession": {
                 "username": "Personne qui reçoit cet e-mail. Pour les notifications de début et de fin de session, il s'agit toujours du propriétaire du travail.",

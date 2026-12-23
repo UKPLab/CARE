@@ -1,6 +1,8 @@
 "use strict";
 
 const { assertStableEmailTemplateContent } = require("../../utils/helper/templateResolver");
+const { parseFooterLinks } = require("../../utils/helper/footerLinks");
+const TranslatableError = require("../../utils/TranslatableError");
 
 const MAIL_SERVICE_KEY_PREFIX = "system.mailService.";
 // Only list setting types where leading/trailing whitespace has no semantic value.
@@ -49,6 +51,22 @@ async function validateEmailTemplateSettings(models, settings, options = {}) {
             ...options,
             action: "assigning",
         });
+    }
+}
+
+/**
+ * Reject a footer link list (app.footer.links) with a bad URL or icon, or more than 5 links.
+ * The footer would drop such entries silently, so the admin is told here instead.
+ *
+ * @param {Object[]} settings
+ * @returns {void}
+ * @throws {TranslatableError} errors.settings.footerLinksInvalid
+ */
+function validateFooterLinkSettings(settings) {
+    for (const setting of settings) {
+        if (setting?.key === "app.footer.links" && !parseFooterLinks(setting.value).valid) {
+            throw new TranslatableError("errors.settings.footerLinksInvalid");
+        }
     }
 }
 
@@ -137,6 +155,7 @@ async function getSettingTypeByKey(Setting, settings, options = {}) {
  */
 async function saveSettings(Setting, settings, options = {}) {
     const list = Array.isArray(settings) ? settings : [];
+    validateFooterLinkSettings(list);
     if (options.models) {
         await validateEmailTemplateSettings(options.models, list, options);
     }

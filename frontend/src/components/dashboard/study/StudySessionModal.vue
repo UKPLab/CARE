@@ -104,6 +104,8 @@ export default {
       this.studyId = studyId;
       this.studyRecord = studyRow ? { ...studyRow } : null;
       this.$refs.studySessionModal.open();
+      // The table may stay mounted between openings: start its live "working now" column again
+      this.$nextTick(() => this.$refs.sessionTable?.watchSessions?.());
     },
     close() {
       this.$refs.studySessionModal.close();
@@ -112,6 +114,7 @@ export default {
       if (this.nestedModalOpen) {
         return;
       }
+      this.$refs.sessionTable?.stopWatchingSessions?.();
       this.$emit("hide");
     },
     onNestedModalHide() {

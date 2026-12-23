@@ -14,8 +14,9 @@
 </template>
 <script>
 
-import { OPERATOR_LABELS, OPERATOR_LABEL_KEYS, keyLabel, operatorsFor, PENDING_TOKEN_PATTERN } from "../searchTokens.js";
+import { OPERATOR_LABELS, OPERATOR_HINTS, DATE_OPERATOR_HINTS, keyLabel, operatorsFor, PENDING_TOKEN_PATTERN } from "../searchTokens.js";
 import LoadIcon from "@/basic/Icon.vue";
+import { draftListText } from "./listDraft.js";
 
 export default {
 name:"TableSearchPendingFilter",
@@ -24,10 +25,12 @@ inject:{controller:{from:"tableSearchController"}},
 computed:{
 pendingLabel() {
       if (!this.controller.pending.key) return "";
-      const operator = this.controller.pending.operator
-        ? (OPERATOR_LABEL_KEYS[this.controller.pending.operator]
-          ? this.controller.$t(OPERATOR_LABEL_KEYS[this.controller.pending.operator])
-          : (OPERATOR_LABELS[this.controller.pending.operator] || this.controller.pending.operator))
+      // Words, like the chip it becomes: "Level is", "Created on or after", "Time between".
+      const type = this.controller.schema[this.controller.pending.key]?.type;
+      const hints = type === "date" || type === "datetime" ? DATE_OPERATOR_HINTS : OPERATOR_HINTS;
+      const op = this.controller.pending.operator;
+      const operator = op
+        ? (hints[op] ? this.controller.$t(hints[op]) : (OPERATOR_LABELS[op] || op))
         : "";
       return `${keyLabel(this.controller.schema, this.controller.pending.key)} ${operator}`.trim();
     }},
@@ -40,10 +43,13 @@ abandonPendingToDraft() {
     },
 writePendingIntoDraft(caret) {
       const key = this.controller.pending.key;
-      const text = this.controller.pending.operator
+      const prefix = this.controller.pending.operator
         ? `${key}:${this.controller.pending.operator}`
         : keyLabel(this.controller.schema, key);
-      const leftover = this.controller.draft.trim();
+      // A list being typed goes back as `key:%[a, b]`, so it is still read as one filter.
+      const list = this.controller.listMode ? draftListText(this.controller.draft) : "";
+      const leftover = list ? "" : this.controller.draft.trim();
+      const text = list ? `${prefix}${list}` : prefix;
       this.controller.skipDraftPromote = true;
       this.resetPending();
       this.controller.draft = leftover ? `${text} ${leftover}` : text;
@@ -100,6 +106,7 @@ revivePendingFromDraft() {
       const ops = operatorsFor(this.controller.schema, key);
       if (!ops.includes(operator)) return false;
       this.controller.pending = {key, operator};
+      this.controller.listMode = false;
       this.controller.stage = "value";
       this.controller.draft = trimmed.slice(first.length).trimStart();
       this.controller.suggestionsOpen = true;
@@ -109,6 +116,7 @@ revivePendingFromDraft() {
     },
 resetPending() {
       this.controller.pending = {key: null, operator: null};
+      this.controller.listMode = false;
       this.controller.stage = "key";
       this.controller.highlight = -1;
       this.controller.hoverIndex = -1;
@@ -120,12 +128,13 @@ resetPending() {
 <style scoped>
 .token-chip {
   margin-inline-end: var(--token-chip-gap);
-  background-color: var(--bs-secondary-bg, #e9ecef);
-  border: 1px solid var(--bs-border-color, #dee2e6);
-  color: var(--bs-body-color, #212529);
-  font-weight: 400;
+  font-weight: 500;
+  color: var(--care-primary);
+  background-color: color-mix(in srgb, var(--care-primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--care-primary) 25%, transparent);
   cursor: pointer;
 }
+
 .token-chip-pending {
   border-style: dashed;
 }

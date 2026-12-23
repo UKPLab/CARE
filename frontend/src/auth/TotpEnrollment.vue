@@ -1,13 +1,13 @@
 <template>
           <!-- TOTP Setup Flow -->
-          <div class="totp-setup-section mt-3">
-            <div v-if="totpSetupStep === 'initiate'" class="setup-content">
+          <div class="border rounded bg-body-tertiary p-3 mt-3">
+            <div v-if="totpSetupStep === 'initiate'">
               <div class="alert alert-info">
                 <BasicIcon icon-name="info-circle" />
                 {{ $t("auth.twoFactor.settings.totp.scanQrInstruction") }}
               </div>
               <div class="text-center my-3">
-                <div v-if="totpQrCode" class="qr-code-container">
+                <div v-if="totpQrCode" class="qr-code-container border rounded">
                   <img
                     :src="totpQrCode"
                     :alt="$t('auth.twoFactor.settings.totp.qrCodeAlt')"
@@ -22,7 +22,7 @@
               <div v-if="totpSecret" class="alert alert-light small">
                 <strong>{{ $t("auth.twoFactor.settings.totp.manualEntry") }}</strong> {{ totpSecret }}
               </div>
-              <div class="form-group mt-3">
+              <div class="mt-3">
                 <label class="form-label">{{ $t("auth.twoFactor.settings.totp.enterVerificationCode") }}</label>
                 <input
                   v-model="totpVerificationCode"
@@ -192,21 +192,13 @@ export default {
  },
 };
 </script>
-<style scoped>
-.totp-setup-section {
-  background-color: var(--bs-tertiary-bg, #f8f9fa);
-  padding: 16px;
-  border-radius: 8px;
-  border: 1px solid var(--bs-border-color, #dee2e6);
-  margin-top: 12px;
-}
 
+<style scoped>
+/* White in both themes, so the code can be scanned. */
 .qr-code-container {
   display: inline-block;
   padding: 12px;
   background-color: white;
-  border-radius: 8px;
-  border: 1px solid var(--bs-border-color, #dee2e6);
 }
 
 .qr-code-image {
@@ -214,5 +206,4 @@ export default {
   max-width: 200px;
   height: auto;
 }
-
 </style>

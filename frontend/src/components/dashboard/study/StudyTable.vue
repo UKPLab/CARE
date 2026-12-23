@@ -12,29 +12,102 @@
       :options="options"
       :buttons="buttons"
       :max-table-height="'65vh'"
+      :card-mode="viewMode === 'cards'"
       @action="$emit('action', $event)"
-  />
+  >
+    <template #additional-buttons>
+      <div
+          class="study-view-toggle"
+          role="group"
+          :aria-label="$t('studies.cards.viewToggle')"
+          :class="{ 'is-table': viewMode === 'table' }"
+      >
+        <span
+            class="study-view-toggle-thumb"
+            aria-hidden="true"
+        />
+        <BasicButton
+            class="study-view-toggle-btn"
+            :class="{ active: viewMode === 'cards' }"
+            :title="$t('studies.cards.cardView')"
+            :aria-pressed="viewMode === 'cards'"
+            @click="setViewMode('cards')"
+        >
+          <LoadIcon
+              icon-name="grid-3x2-gap"
+              :size="15"
+          />
+        </BasicButton>
+        <BasicButton
+            class="study-view-toggle-btn"
+            :class="{ active: viewMode === 'table' }"
+            :title="$t('studies.cards.tableView')"
+            :aria-pressed="viewMode === 'table'"
+            @click="setViewMode('table')"
+        >
+          <LoadIcon
+              icon-name="table"
+              :size="15"
+          />
+        </BasicButton>
+      </div>
+    </template>
+    <template #cards="cards">
+      <StudyCardGrid
+          :rows="cards.rows"
+          :total="cards.total"
+          :loading="cards.loading"
+          :loading-visible="cards.loadingVisible"
+          :row-buttons="cards.rowButtons"
+          :row-state="cards.rowState"
+          :on-action="cards.onAction"
+          :show-owner="canReadPrivateInformation"
+          :searching="cards.searching"
+          :search-text="cards.searchText"
+          :clear-search="cards.clearSearch"
+          :on-create="() => $emit('add')"
+      />
+    </template>
+    <template #empty="empty">
+      <StudyEmptyState
+          v-if="!empty.loading || empty.searching"
+          :searching="empty.searching"
+          :search-text="empty.searchText"
+          :can-create="true"
+          compact
+          @clear="empty.clearSearch()"
+          @create="$emit('add')"
+      />
+    </template>
+  </BackendTable>
 </template>
 
 <script>
 import BackendTable from "@/basic/BackendTable.vue";
+import BasicButton from "@/basic/Button.vue";
+import LoadIcon from "@/basic/Icon.vue";
+import StudyCardGrid from "./StudyCardGrid.vue";
+import StudyEmptyState from "./StudyEmptyState.vue";
 import { dashboardRowAction, dashboardRowButton } from "@/basic/dashboard/actions.js";
 import {NUMERIC_OPERATORS, NUMERIC_OPERATORS_NE} from "@/basic/table/searchTokens.js";
 
+const STUDY_VIEW_STORAGE_KEY = "care.studyDashboardView";
+
 /**
- * Server-paged grid of the studies in the default project, with search tokens,
- * the dashboard ownership scope, and per-row study actions (emitted as `action`).
+ * Server-paged studies of the default project as cards or as a table, with search tokens, the dashboard
+ * ownership scope, and per-row study actions (emitted as `action`).
  *
  * @author: Dennis Zyska, Nils Dycke, Manu Sundar Raj Nandyal
  */
 export default {
   name: "StudyTable",
-  components: { BackendTable },
-  emits: ["action"],
+  components: { BackendTable, BasicButton, LoadIcon, StudyCardGrid, StudyEmptyState },
+  emits: ["action", "add"],
   data() {
     return {
+      viewMode: this.initialViewMode(),
       options: {
-        striped: true,
+        striped: false,
         hover: true,
         bordered: false,
         borderless: false,
@@ -46,6 +119,12 @@ export default {
         },
         search: true,
         sort: {column: "createdAt", order: "DESC"},
+        // Manage column: main actions as icons, the rest (and destructive ones, last) behind "more"
+        rowActions: {
+          maxInline: 3,
+          inline: ["openStudy", "copyStudyLink", "inspectStudySessions"],
+          menuOnly: ["editStudy", "restartStudy"],
+        },
       },
     };
   },
@@ -217,7 +296,7 @@ export default {
             },
             classMapping: {
               "not started": "bg-warning",
-              "closed": "bg-secondary",
+              "closed": "badge-violet",
               "running": "bg-success",
               "ended": "bg-danger",
             }
@@ -234,7 +313,7 @@ export default {
           type: "badge",
           typeOptions: {
             keyMapping: { true: this.$t('common.yes'), false: this.$t('common.no') },
-            classMapping: { true: "bg-success", false: "bg-danger" }
+            classMapping: { true: "bg-success", false: "bg-secondary" }
           }
         },
         {
@@ -243,7 +322,7 @@ export default {
           type: "badge",
           typeOptions: {
             keyMapping: {true: this.$t('common.yes'), false: this.$t('common.no')},
-            classMapping: {true: "bg-success", false: "bg-danger"}
+            classMapping: {true: "bg-success", false: "bg-secondary"}
           }
         },
         {
@@ -252,7 +331,7 @@ export default {
           type: "badge",
           typeOptions: {
             keyMapping: {true: this.$t('common.yes'), false: this.$t('common.no')},
-            classMapping: {true: "bg-success", false: "bg-danger"}
+            classMapping: {true: "bg-success", false: "bg-secondary"}
           }
         },
         {
@@ -261,7 +340,7 @@ export default {
           type: "badge",
           typeOptions: {
             keyMapping: {true: this.$t('common.yes'), false: this.$t('common.no')},
-            classMapping: {true: "bg-success", false: "bg-danger"}
+            classMapping: {true: "bg-success", false: "bg-secondary"}
           }
         },
       ];
@@ -287,6 +366,28 @@ export default {
       this.$refs.studiesBackendTable?.refetchCurrentWindow?.();
     },
     /**
+     * Last view the user picked; otherwise cards for owners of their own studies and the
+     * table for full-access users, who usually see many more rows.
+     * @returns {"cards"|"table"}
+     */
+    initialViewMode() {
+      try {
+        const saved = localStorage.getItem(STUDY_VIEW_STORAGE_KEY);
+        if (saved === "cards" || saved === "table") return saved;
+      } catch (_error) {
+        // Storage blocked (e.g. embedded): fall through to the default.
+      }
+      return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.fullAccess") ? "table" : "cards";
+    },
+    setViewMode(mode) {
+      this.viewMode = mode;
+      try {
+        localStorage.setItem(STUDY_VIEW_STORAGE_KEY, mode);
+      } catch (_error) {
+        // Not persisted; the choice still holds for this visit.
+      }
+    },
+    /**
      * Client mirror of the dashboard scope for live rows
      * Same rule as study.getQueryTableScopeFilter
      * @param {Object} row raw study row from a Delta
@@ -302,17 +403,21 @@ export default {
       return (row.createdByUserId === null && row.userId === this.userId)
           || row.createdByUserId === this.userId;
     },
+    /**
+     * Adds the state and the row buttons to a study row.
+     * @param {Object} st raw study row
+     * @returns {Object}
+     */
     enrichStudyRow(st) {
       let study = {...st};
 
+      // Same order as the server's STATE_SQL (backend/db/studyDashboardSortSql.js), which filters and
+      // sorts this column: "not started" and "ended" come before "closed". My Sessions uses
+      // studyState (closed first), matching its own server filter.
       if (study.start !== null && new Date(study.start) > new Date()) {
         study.state = "not started";
-      } else if (study.end !== null && new Date(study.end) < new Date()) {
-        if (study.multipleSubmit) {
-          study.state = study.closed ? "closed" : "running";
-        } else {
-          study.state = "ended";
-        }
+      } else if (study.end !== null && new Date(study.end) < new Date() && !study.multipleSubmit) {
+        study.state = "ended";
       } else {
         study.state = study.closed ? "closed" : "running";
       }
@@ -327,3 +432,73 @@ export default {
   },
 };
 </script>
+
+<style scoped>
+/* Segmented Cards / Table switch at the end of the search bar. */
+.study-view-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 0.5rem !important;
+  padding: 2px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: var(--care-radius-md) !important;
+  background: var(--bs-tertiary-bg);
+  isolation: isolate;
+}
+
+.study-view-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc(50% - 2px);
+  border-radius: var(--care-radius-sm);
+  background: var(--bs-body-bg);
+  box-shadow: 0 1px 2px rgb(var(--care-shadow-rgb) / 0.12), 0 1px 1px rgb(var(--care-shadow-rgb) / 0.06);
+  transition: transform 0.35s var(--care-ease);
+  z-index: -1;
+}
+
+.study-view-toggle.is-table .study-view-toggle-thumb {
+  transform: translateX(100%);
+}
+
+[data-bs-theme="dark"] .study-view-toggle-thumb {
+  background: color-mix(in srgb, var(--bs-body-bg) 82%, #ffffff 18%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.study-view-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--bs-secondary-color);
+  transition: color 0.2s ease;
+}
+
+.study-view-toggle-btn:hover {
+  color: var(--bs-emphasis-color);
+}
+
+.study-view-toggle-btn.active {
+  color: var(--care-primary);
+}
+
+.study-view-toggle-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--care-focus-ring);
+  border-radius: var(--care-radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .study-view-toggle-thumb {
+    transition: none;
+  }
+}
+</style>
