@@ -11,7 +11,7 @@ const TranslatableError = require("../../utils/TranslatableError");
 const {canOf} = require('../utils/restHelpers');
 const {getEmailContent} = require('../../utils/helper/email');
 const {userCanViewStudy, userCanManageStudy} = require('./studies');
-const {listableUsers, loadUsersByIds} = require('./users');
+const {requireListableUsers} = require('./users');
 
 const SESSION_FIELDS = ['id', 'hash', 'studyId', 'userId', 'studyStepId', 'numberSteps', 'start', 'end', 'createdAt'];
 
@@ -302,13 +302,8 @@ async function copyStudySession({userId, sessionId, userIds}, options) {
     const targets = [...new Set(userIds)];
     // Only users the caller may list, like the user table the dashboard's copy dialog picks from;
     // an id the caller may not list is answered like one that does not exist.
-    await loadUsersByIds(models, targets, transaction, 'errors.rest.userNotFound');
-    const listable = await listableUsers(models, targets,
-        (roleName) => canOf(options)(`backend.socket.user.getUsers.${roleName}`), transaction);
-    const hidden = targets.find((id) => !listable.has(id));
-    if (hidden !== undefined) {
-        throw new TranslatableError('errors.rest.userNotFound', {id: hidden});
-    }
+    await requireListableUsers(models, targets,
+        (roleName) => canOf(options)(`backend.socket.user.getUsers.${roleName}`), transaction, 'errors.rest.userNotFound');
     // Only a set limit is raised: 0 and null mean no limit and stay so.
     const limits = {};
     if (study.limitSessionsPerUser > 0) {

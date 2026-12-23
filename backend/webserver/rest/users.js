@@ -98,6 +98,34 @@ async function listableUsers(models, ids, canSeeRole, transaction) {
 }
 
 /**
+ * Check that every id names a user who exists, is not deleted and whom the caller may list
+ * (listableUsers). Used where a request names other users (reviewers, session copies).
+ * Both checks are made before any error, and the error names the first failing id in input order,
+ * so a hidden user is answered exactly like a missing one: checking existence first would tell
+ * which hidden ids exist.
+ *
+ * @param {Object} models the database models
+ * @param {number[]} ids the user ids
+ * @param {Function} canSeeRole resolves to true when the caller may list users of that role ('all' for every role)
+ * @param {Object} [transaction] the Sequelize transaction
+ * @param {string} notFoundKey the error for an id that has no user or one the caller may not list
+ * @returns {Promise<void>}
+ * @throws {TranslatableError} notFoundKey with params.id for the first id that is missing or hidden
+ */
+async function requireListableUsers(models, ids, canSeeRole, transaction, notFoundKey) {
+    if (ids.length === 0) {
+        return;
+    }
+    const users = await models['user'].getAllByKey('id', ids, {attributes: ['id'], transaction});
+    const existing = new Set(users.map((user) => user.id));
+    const listable = await listableUsers(models, ids, canSeeRole, transaction);
+    const failing = ids.find((id) => !existing.has(id) || !listable.has(id));
+    if (failing !== undefined) {
+        throw new TranslatableError(notFoundKey, {id: failing});
+    }
+}
+
+/**
  * User lookup for /rest/v1/users only.
  * Finds users by exact email or external id and returns their id and role names. There is no
  * "list everyone" path, and a user whose roles the caller may not list is left out without an error.
@@ -154,4 +182,5 @@ module.exports = {
     listableUsers,
     listRoles,
     loadUsersByIds,
+    requireListableUsers,
 };

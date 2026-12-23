@@ -11,7 +11,7 @@ const TranslatableError = require("../../utils/TranslatableError");
 const _ = require("lodash");
 const {ASSIGNMENT_MODES, ASSIGNMENT_TYPES, loadAssignmentItems, loadRoleGroups, loadTemplateForAssignment, planByReviewer, planByRole} = require('./reviewAssignmentPlans');
 const {canOf, countActive} = require('../utils/restHelpers');
-const {listableUsers, loadUsersByIds} = require('./users');
+const {requireListableUsers} = require('./users');
 const {createAssignmentStudy, itemStepDocuments} = require('./reviewAssignmentStudies');
 const {getEmailContent} = require('../../utils/helper/email');
 const {studyAiLimits, userCanManageStudy} = require('./studies');
@@ -19,23 +19,19 @@ const {studyAiLimits, userCanManageStudy} = require('./studies');
 /**
  * Check that every reviewer exists and is a user the key may list (backend.socket.user.getUsers.<role>
  * or .all, the rule of GET /rest/v1/users and of session copies). A user the key may not list is
- * answered like one that does not exist, so the answer does not tell whether the user exists.
+ * answered like one that does not exist, so the answer does not tell whether the user exists
+ * (both checks run before the error, see requireListableUsers).
  *
  * @param {Object} models the database models
  * @param {number[]} reviewerIds the reviewer user ids
  * @param {Object} [transaction] the Sequelize transaction
  * @param {Function} can checks a right of the token
  * @returns {Promise<void>}
- * @throws {TranslatableError} errors.rest.reviewerNotFound with params.id for the first unknown or hidden user
+ * @throws {TranslatableError} errors.rest.reviewerNotFound with params.id for the first unknown or hidden user, in input order
  */
 async function checkReviewers(models, reviewerIds, transaction, can) {
-    await loadUsersByIds(models, reviewerIds, transaction);
-    const listable = await listableUsers(models, reviewerIds,
-        (roleName) => can(`backend.socket.user.getUsers.${roleName}`), transaction);
-    const hidden = reviewerIds.find((id) => !listable.has(id));
-    if (hidden !== undefined) {
-        throw new TranslatableError('errors.rest.reviewerNotFound', {id: hidden});
-    }
+    await requireListableUsers(models, reviewerIds,
+        (roleName) => can(`backend.socket.user.getUsers.${roleName}`), transaction, 'errors.rest.reviewerNotFound');
 }
 
 /**

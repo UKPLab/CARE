@@ -35,15 +35,28 @@ function isDbInteger(value) {
 }
 
 /**
- * A whole number from a request: a JSON number, or a string of digits (form fields and query values
- * are strings). Anything else is null, so true, "", "1.5", and numbers too large for the database are
- * refused instead of read as 1, 0, or a server error.
+ * Whether a value is a non-blank string: what a required name or description of a REST request must be.
+ * Shared by readFields (is.text in routes/rest/routeHelpers.js) and the REST functions that check
+ * fields themselves, such as the template import.
+ *
+ * @param {*} value the value
+ * @returns {boolean}
+ */
+function isText(value) {
+    return typeof value === 'string' && value.trim() !== '';
+}
+
+/**
+ * A whole number from a request: a JSON number, or a string of digits with an optional minus sign
+ * (form fields and query values are strings). Anything else is null, so true, "", "1.5", " 5", and
+ * numbers too large for the database are refused instead of read as 1, 0, 5, or a server error.
  *
  * @param {*} value the value from the request
  * @returns {number|null} the number, or null
  */
 function readInteger(value) {
-    const number = typeof value === 'string' && /^-?\d+$/.test(value.trim()) ? Number(value) : value;
+    // No trim: rest_api.rst promises that " 5" is a bad request, as readDigits does.
+    const number = typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value;
     return isDbInteger(number) ? number : null;
 }
 
@@ -252,6 +265,6 @@ function containsNulCharacter(value) {
 }
 
 module.exports = {
-    canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, restErrorKey, sendKnownError, isDbInteger, readInteger,
+    canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, restErrorKey, sendKnownError, isText, readInteger,
     readDigits, readId, notDeleted, findActive, findOneActive, countActive, containsNulCharacter,
 };

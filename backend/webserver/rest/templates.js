@@ -13,23 +13,13 @@ const {
 const TranslatableError = require("../../utils/TranslatableError");
 const {translateMaybeKey} = require("../../utils/i18n");
 const {Op} = require('sequelize');
-const {findActive, findOneActive} = require('../utils/restHelpers');
+const {findActive, findOneActive, isText} = require('../utils/restHelpers');
 
 // sourceId is set while the template is a linked copy of a public template; such a copy is read-only until detached.
 const REST_TEMPLATE_FIELDS = ["id", "name", "description", "type", "defaultLanguage", "public", "userId", "sourceId"];
 
 // A language code as PATCH and PUT /rest/v1/templates/:id/content/:language accept it (en, de, de-CH).
 const TEMPLATE_LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
-
-/**
- * Whether a value is a non-blank string, as POST /rest/v1/templates requires for name and description.
- *
- * @param {*} value the value
- * @returns {boolean}
- */
-function isText(value) {
-    return typeof value === "string" && value.trim() !== "";
-}
 
 /**
  * The caller's own templates and public ones, without content.

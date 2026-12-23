@@ -9,7 +9,7 @@
 const fileUpload = require('express-fileupload');
 const {startRestTransaction} = require('../../utils/restBroadcast');
 const {tokenCan} = require('../../middleware/bearerAuth');
-const {sendKnownError, errorKey, readId, readInteger, containsNulCharacter} = require('../../utils/restHelpers');
+const {sendKnownError, errorKey, readId, readInteger, containsNulCharacter, isText} = require('../../utils/restHelpers');
 const {
     answerFromKey, answerFromRow, reserveKeyInTransaction, storeAnswerInTransaction, reserveKeyWithLease, finishLease,
 } = require('../../middleware/restIdempotency');
@@ -279,7 +279,7 @@ const withRead = (check, read) => Object.assign(check, {read});
  * a JSON number or a string of digits (see readId) and hand the handler a number.
  */
 const is = {
-    text: (value) => typeof value === 'string' && value.trim() !== '',
+    text: isText,
     textOrEmpty: (value) => typeof value === 'string',
     textOrNull: (value) => value === null || typeof value === 'string',
     bool: (value) => typeof value === 'boolean',
