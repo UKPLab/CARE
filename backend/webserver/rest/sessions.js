@@ -27,13 +27,15 @@ function publicSession(session) {
 
 /**
  * Sessions of one study, or the caller's own sessions when no study is given.
- * Someone who may see the study gets all its sessions. Anyone else gets only their own.
+ * Someone who may see the study (userCanViewStudy) gets all its sessions. A participant with at least
+ * one session in the study gets only their own. Anyone else is refused, like GET /studies/:idOrHash.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
  * @param {Object} [data.study] the study row
  * @param {Object} options the REST options (models, can)
  * @returns {Promise<Array<Object>>} the sessions
+ * @throws {TranslatableError} errors.rest.studyNoAccess when the caller may not see the study and has no session in it
  */
 async function listStudySessions({userId, study}, options) {
     const models = options.models;
@@ -41,8 +43,14 @@ async function listStudySessions({userId, study}, options) {
         return (await models['study_session'].getAllByKey('userId', userId)).map(publicSession);
     }
     const sessions = await models['study_session'].getAllByKey('studyId', study.id);
-    const seeAll = await userCanViewStudy(canOf(options), userId, study);
-    return sessions.filter((session) => seeAll || session.userId === userId).map(publicSession);
+    if (await userCanViewStudy(canOf(options), userId, study)) {
+        return sessions.map(publicSession);
+    }
+    const own = sessions.filter((session) => session.userId === userId);
+    if (own.length === 0) {
+        throw new TranslatableError('errors.rest.studyNoAccess');
+    }
+    return own.map(publicSession);
 }
 
 /**

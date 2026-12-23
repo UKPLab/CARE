@@ -13,26 +13,30 @@ const {pickScoresFromGradeRows} = require('assessment-score');
 const {positiveInt} = require('../../utils/helper/positiveInt.js');
 const {canOf, findActive} = require('../utils/restHelpers');
 
-// Stands in for the dashboard's admin check on document_data, as for other study data over REST.
+// With an admin owner, the token must also hold this right to read every user's scores, so a narrowed
+// admin key stays narrow (like the statistics routes: right plus admin owner).
 const SCORES_SEE_ALL = 'frontend.dashboard.studies.fullAccess';
 
 /**
  * Assessment scores of one study. The caller passes the sessions they may see; this only adds the scores.
  * Score rows go through the same read rule as the dashboard's document_data ACL
- * (Socket.getReadFilter): every row with studies.fullAccess on the token, otherwise only rows the
- * caller saved. This applies to the session rows and to the document rows used as fallback.
+ * (Socket.getReadFilter): an admin reads every row, everyone else (teachers and mentors too) only
+ * the rows they saved. This applies to the session rows and to the document rows used as fallback,
+ * so a session of another user comes back with empty scores unless the caller's own document-level
+ * row is the fallback, as on the Publish Assessment page.
  * Mirrors PublishAssessmentSocket.sendAssessmentData (publishAssessmentData) and resolveSessionScores.
- * Differs: one study per call, sessions passed in, studies.fullAccess on the token instead of admin.
+ * Differs: one study per call, sessions passed in; an admin's token must also hold studies.fullAccess.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
+ * @param {boolean} data.ownerIsAdmin whether the token owner has the admin role (req.apiAccess.roleNames)
  * @param {Object} data.study the study row
  * @param {Array<Object>} data.sessions sessions of that study the caller may see
  * @param {number} data.configurationId the assessment configuration the scores belong to
  * @param {Object} options the REST options (models, can)
  * @returns {Promise<Object>} {studyStepId, documentId, sessions}, each session with its scores
  */
-async function studyAssessmentScores({userId, study, sessions, configurationId}, options) {
+async function studyAssessmentScores({userId, ownerIsAdmin, study, sessions, configurationId}, options) {
     const models = options.models;
     const studySteps = await models["study_step"].getAllByKey("studyId", study.id) || [];
     const pairs = studySteps.map((step) => ({workflowId: study.workflowId, stepNumber: step.stepNumber}));
@@ -50,7 +54,7 @@ async function studyAssessmentScores({userId, study, sessions, configurationId},
     }
 
     const keys = assessmentResultKeys(step);
-    const ownRowsOnly = !(await canOf(options)(SCORES_SEE_ALL));
+    const ownRowsOnly = !(ownerIsAdmin === true && await canOf(options)(SCORES_SEE_ALL));
     const readRows = (where) => findActive(models["document_data"], {
         ...where,
         key: {[Op.in]: keys},

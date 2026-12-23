@@ -88,7 +88,8 @@ function registerRestSessionRoutes(server) {
         return {sessions: await listStudySessions({userId: req.apiUserId, study}, options)};
     }));
 
-    // Scores for the sessions the caller may see. Same visibility as the session list above.
+    // The sessions the caller may see, as in the session list above. Their scores: every user's for an
+    // admin owner, otherwise only the caller's own rows (as on the dashboard's Publish Assessment page).
     server.app.get('/rest/v1/studies/:idOrHash/assessment', needRead, (req, res) => read(req, res, 'study assessment', async (options) => {
         const configurationId = readId(req.query.configurationId);
         if (configurationId === null || configurationId < 1) {
@@ -96,7 +97,8 @@ function registerRestSessionRoutes(server) {
         }
         const study = await studyOrThrow(req.params.idOrHash);
         const sessions = await listStudySessions({userId: req.apiUserId, study}, options);
-        return studyAssessmentScores({userId: req.apiUserId, study, sessions, configurationId}, options);
+        const ownerIsAdmin = Boolean(req.apiAccess?.roleNames?.includes('admin'));
+        return studyAssessmentScores({userId: req.apiUserId, ownerIsAdmin, study, sessions, configurationId}, options);
     }));
 
     server.app.post('/rest/v1/studies/:idOrHash/sessions', needView, (req, res) =>

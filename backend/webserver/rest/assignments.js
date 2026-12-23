@@ -46,30 +46,51 @@ async function sharesByAssignment(models, assignmentIds, transaction) {
 }
 
 /**
- * The public fields of an assignment plus its share list.
+ * Which assignments' share lists the caller may read: the owner's, or all with viewAll on the token.
+ * Mirrors the read rule of assignment_share (its accessMap): a share recipient does not see
+ * who else the assignment is shared with.
+ *
+ * @param {Object} options the REST options (can)
+ * @param {number} userId the token owner's user id
+ * @returns {Promise<Function>} takes an assignment row, returns whether its shareWith is shown
+ */
+async function shareListReader(options, userId) {
+    const viewAll = await canOf(options)(ASSIGNMENTS_VIEW_ALL);
+    return (assignment) => viewAll || assignment.userId === userId;
+}
+
+/**
+ * The public fields of an assignment, plus its share list when the caller may read it.
  *
  * @param {Object} row the assignment row or model instance
  * @param {Map} shares the share lists from sharesByAssignment
- * @returns {Object} the assignment as REST returns it
+ * @param {Function} showShares from shareListReader
+ * @returns {Object} the assignment as REST returns it; without shareWith when the list is not readable
  */
-function assignmentWithShares(row, shares) {
+function assignmentWithShares(row, shares, showShares) {
     const plain = typeof row.get === 'function' ? row.get({plain: true}) : row;
     const assignment = Object.fromEntries(ASSIGNMENT_PUBLIC_FIELDS.map((key) => [key, plain[key] ?? null]));
-    assignment.shareWith = shares.get(plain.id) || {roles: [], users: []};
+    if (showShares(plain)) {
+        assignment.shareWith = shares.get(plain.id) || {roles: [], users: []};
+    }
     return assignment;
 }
 
 /**
- * One assignment as REST returns it, with its share list.
+ * One assignment as REST returns it, with its share list when the caller may read it.
  *
- * @param {Object} models the database models
+ * @param {Object} options the REST options (models, transaction, can)
+ * @param {number} userId the token owner's user id
  * @param {Object} row the assignment row or model instance
- * @param {Object} [transaction] the Sequelize transaction
  * @returns {Promise<Object>} the assignment
  */
-async function publicAssignment(models, row, transaction) {
+async function publicAssignment(options, userId, row) {
     const plain = typeof row.get === 'function' ? row.get({plain: true}) : row;
-    return assignmentWithShares(plain, await sharesByAssignment(models, [plain.id], transaction));
+    const showShares = await shareListReader(options, userId);
+    const shares = showShares(plain)
+        ? await sharesByAssignment(options.models, [plain.id], options.transaction)
+        : new Map();
+    return assignmentWithShares(plain, shares, showShares);
 }
 
 /**
@@ -185,6 +206,7 @@ async function checkAssignmentReferences(models, userId, fields, transaction) {
 /**
  * Own assignments, those shared with the caller, or all with viewAll on the token.
  * Mirrors the Assignments dashboard list (assignment table with Assignment.getUserFilter).
+ * shareWith only on own assignments, or on all with viewAll (see shareListReader).
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -199,8 +221,9 @@ async function listAssignments({userId}, options) {
         where = {[Op.or]: [filter.owned, ...(filter.shared ? [filter.shared] : [])]};
     }
     const rows = await findActive(models['assignment'], where, {order: [['id', 'ASC']]});
-    const shares = await sharesByAssignment(models, rows.map((row) => row.id));
-    return rows.map((row) => assignmentWithShares(row, shares));
+    const showShares = await shareListReader(options, userId);
+    const shares = await sharesByAssignment(models, rows.filter(showShares).map((row) => row.id));
+    return rows.map((row) => assignmentWithShares(row, shares, showShares));
 }
 
 /**
@@ -221,7 +244,7 @@ async function getAssignment({userId, id}, options) {
     if (!(await canSeeAssignment(options.models, userId, assignment, canOf(options)))) {
         throw new TranslatableError('errors.rest.assignmentNoAccess');
     }
-    return publicAssignment(options.models, assignment);
+    return publicAssignment(options, userId, assignment);
 }
 
 /**
@@ -246,7 +269,7 @@ async function addAssignment({userId, fields, shareWith}, options) {
     if (shareWith) {
         await replaceShares(models, assignment.id, shareWith, options.transaction);
     }
-    return publicAssignment(models, assignment, options.transaction);
+    return publicAssignment(options, userId, assignment);
 }
 
 /**
@@ -274,7 +297,7 @@ async function updateAssignment({userId, id, fields, shareWith}, options) {
     if (shareWith) {
         await replaceShares(models, assignment.id, shareWith, options.transaction);
     }
-    return publicAssignment(models, await models['assignment'].getById(assignment.id, {transaction: options.transaction}), options.transaction);
+    return publicAssignment(options, userId, await models['assignment'].getById(assignment.id, {transaction: options.transaction}));
 }
 
 /**
@@ -296,7 +319,7 @@ async function closeAssignment({userId, id}, options) {
         throw new TranslatableError('errors.rest.assignmentAlreadyClosed');
     }
     const updated = await options.models['assignment'].updateById(assignment.id, {closed: new Date()}, {transaction: options.transaction});
-    return publicAssignment(options.models, updated, options.transaction);
+    return publicAssignment(options, userId, updated);
 }
 
 /**

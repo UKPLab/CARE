@@ -9,10 +9,15 @@
 
 const TranslatableError = require("../../utils/TranslatableError");
 const yaml = require('js-yaml');
-const {assertCanManageStudy, assertStudyReferences, assertUsableTagSet, checkedStepDocuments, pickStudyFields, stepDocumentsFromStudy, studyAiLimits, userCanViewStudy} = require('./studies');
-const {canOf} = require('../utils/restHelpers');
+const {AI_LIMIT_FIELDS, STUDY_FIELDS, assertCanManageStudy, assertStudyReferences, assertUsableTagSet, checkedStepDocuments, pickStudyFields, stepDocumentsFromStudy, studyAiLimits, userCanViewStudy} = require('./studies');
+const {canOf, pickFields} = require('../utils/restHelpers');
 
-// ExportFormatModal strips these from child rows. The parent row only drops id.
+// The study columns an export carries: what an import needs to recreate the study (the fields
+// POST /rest/v1/studies and the import accept, plus the template flag and the AI cost limits).
+// An allow-list, so owner, project, hash, closed state, parent, timestamps, and any new column stay out.
+const STUDY_EXPORT_FIELDS = [...STUDY_FIELDS, 'template', ...AI_LIMIT_FIELDS];
+
+// ExportFormatModal strips these from child rows.
 const EXPORT_CHILD_STRIP = [
     'draft',
     'anonymous',
@@ -96,9 +101,9 @@ function stripExportChild(row) {
 }
 
 /**
- * The export records: each study without its id, with its study_step rows.
+ * The export records: each study's STUDY_EXPORT_FIELDS, with its study_step rows.
  *
- * @param {Array<Object>} studies the study rows
+ * @param {Array<Object>} studies the study rows, with their AI cost limits added
  * @param {Object} stepsByStudyId study id to its study_step rows
  * @returns {Array<Object>} the records
  */
@@ -107,10 +112,7 @@ function buildStudyExportRecords(studies, stepsByStudyId) {
         const children = (stepsByStudyId[study.id] || [])
             .filter((step) => !step.deleted)
             .map((step) => stripExportChild(step));
-        const withChildren = {...study, study_step: children};
-        return Object.fromEntries(
-            Object.entries(withChildren).filter(([key]) => key !== 'id')
-        );
+        return {...pickFields(study, STUDY_EXPORT_FIELDS), study_step: children};
     });
 }
 
@@ -152,8 +154,9 @@ function parseStudyImport(content, format) {
 /**
  * Mirrors the dashboard export modal for study and study_step. Same file shape: the description
  * stays the stored JSON string of editor data, which POST /rest/v1/studies/import accepts.
- * Differs: the AI cost limits (aiCostLimitTotal, aiCostLimitPerSession, aiCostLimitPerUser) are added,
- * so an import of the file keeps them.
+ * Differs: the study record holds only STUDY_EXPORT_FIELDS (no id, hash, owner, project, closed
+ * state, or timestamps), and the AI cost limits (aiCostLimitTotal, aiCostLimitPerSession,
+ * aiCostLimitPerUser) are added, so an import of the file keeps them.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
