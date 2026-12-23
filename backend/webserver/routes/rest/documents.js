@@ -2,7 +2,7 @@
 
 const fs = require('fs');
 const TranslatableError = require('../../../utils/TranslatableError');
-const {requireTokenRight, tokenCan} = require('../../middleware/bearerAuth');
+const {requireTokenRight, requireAllTokenRights, tokenCan} = require('../../middleware/bearerAuth');
 const {sendKnownError, readInteger} = require('../../utils/restHelpers');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, uploadFiles} = require('./routeHelpers');
@@ -82,7 +82,8 @@ function present(value) {
 function registerRestDocumentRoutes(server) {
     const models = server.db.models;
     const needDocuments = requireTokenRight(server, DOCUMENTS_VIEW);
-    const needUpload = requireTokenRight(server, DOCUMENTS_UPLOAD);
+    // Both rights in one middleware: the body's NUL check runs right after it (see bearerAuth).
+    const needUpload = requireAllTokenRights(server, [DOCUMENTS_VIEW, DOCUMENTS_UPLOAD]);
     const read = (req, res, label, work) => runRead(server, req, res, {label, errors: DOCUMENT_ERRORS}, work);
 
     server.app.get('/rest/v1/documents', needDocuments, (req, res) => read(req, res, 'list documents', async (options) => {
@@ -90,7 +91,7 @@ function registerRestDocumentRoutes(server) {
         return {documents: (documents || []).map(publicDocument)};
     }));
 
-    server.app.post('/rest/v1/documents/upload', needDocuments, needUpload, heavyRateLimit(server), uploadFiles(1), (req, res) => {
+    server.app.post('/rest/v1/documents/upload', needUpload, heavyRateLimit(server), uploadFiles(1), (req, res) => {
         // Files written before a failure are removed again after rollback.
         const writtenFiles = [];
         return runWrite(server, req, res, {
@@ -196,8 +197,8 @@ function registerRestDocumentRoutes(server) {
     });
 
     // The replace right is checked before the upload is read, so a key without it does not send the file first.
-    const needReplace = requireTokenRight(server, DOCUMENTS_REPLACE_FILE);
-    server.app.put('/rest/v1/documents/:idOrHash/file', needDocuments, needReplace, heavyRateLimit(server), uploadFiles(1), (req, res) => {
+    const needReplace = requireAllTokenRights(server, [DOCUMENTS_VIEW, DOCUMENTS_REPLACE_FILE]);
+    server.app.put('/rest/v1/documents/:idOrHash/file', needReplace, heavyRateLimit(server), uploadFiles(1), (req, res) => {
         // Files written before a failure are removed again after rollback, never after commit.
         const writtenFiles = [];
         return runWrite(server, req, res, {

@@ -3,7 +3,7 @@
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, is} = require('./routeHelpers');
 const {readInteger} = require('../../utils/restHelpers');
-const {requestHasRight} = require('../../middleware/bearerAuth');
+const {requestHasRight, requireAnyTokenRight} = require('../../middleware/bearerAuth');
 const {ASSIGNMENT_TYPES, ASSIGNMENT_MODES} = require('../../rest/reviewAssignmentPlans');
 const {createReviewAssignments} = require('../../rest/reviewAssignments');
 
@@ -195,11 +195,9 @@ function readAssignmentBody(body) {
  * @param {Server} server main server instance
  */
 function registerRestReviewAssignmentRoutes(server) {
-    server.app.post('/rest/v1/review-assignments', heavyRateLimit(server), (req, res) => {
-        // A token with neither right is refused before its body is read.
-        if (!requestHasRight(req, ADD_SINGLE) && !requestHasRight(req, ADD_BULK)) {
-            return res.status(403).json({message: 'errors.rest.missingTokenRight'});
-        }
+    // A token with neither right is refused before its body is read (and before its NUL check).
+    const needAnyAdd = requireAnyTokenRight(server, [ADD_SINGLE, ADD_BULK]);
+    server.app.post('/rest/v1/review-assignments', heavyRateLimit(server), needAnyAdd, (req, res) => {
         const parsed = readAssignmentBody(req.body);
         if (parsed.error) {
             return res.status(400).json({message: parsed.error});

@@ -194,7 +194,36 @@ function countActive(model, where, options = {}) {
     return model.count({...options, where: notDeleted(where)});
 }
 
+/**
+ * Whether a request body holds a NUL character (U+0000) in any string or object key, at any depth.
+ * PostgreSQL text cannot store it, and Sequelize writes it as the two characters "\0" instead of
+ * failing, so REST refuses it before any handler runs. Walks with its own stack, so a deeply nested
+ * body cannot overflow the call stack.
+ *
+ * @param {*} value the parsed body, or a list of values to check
+ * @returns {boolean}
+ */
+function containsNulCharacter(value) {
+    const pending = [value];
+    while (pending.length > 0) {
+        const item = pending.pop();
+        if (typeof item === 'string') {
+            if (item.includes('\u0000')) {
+                return true;
+            }
+        } else if (item !== null && typeof item === 'object') {
+            for (const [key, child] of Object.entries(item)) {
+                if (key.includes('\u0000')) {
+                    return true;
+                }
+                pending.push(child);
+            }
+        }
+    }
+    return false;
+}
+
 module.exports = {
     canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, restErrorKey, sendKnownError, isDbInteger, readInteger,
-    notDeleted, findActive, findOneActive, countActive,
+    notDeleted, findActive, findOneActive, countActive, containsNulCharacter,
 };

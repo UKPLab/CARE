@@ -1,8 +1,13 @@
 'use strict';
 
-const {tokenCan} = require('../../middleware/bearerAuth');
+const {tokenCan, requireAnyTokenRight} = require('../../middleware/bearerAuth');
 const {findUsers, USER_LOOKUP_LIMIT} = require('../../rest/users');
 const {readInteger} = require('../../utils/restHelpers');
+const {GROUP_DEFINITIONS} = require('../../utils/apiTokenRightGroups');
+
+// Every right the "Users" group of the key form covers (getUsers.student, .mentor, .all).
+const USERS_GROUP = GROUP_DEFINITIONS.find((group) => group.key === 'users');
+const USER_LOOKUP_RIGHTS = [...USERS_GROUP.rights, ...USERS_GROUP.extras.flatMap((extra) => extra.rights)];
 
 /**
  * Comma-separated or repeated query values, trimmed, without empties.
@@ -26,7 +31,8 @@ function readList(raw) {
 function registerRestUserRoutes(server) {
     const models = server.db.models;
 
-    server.app.get('/rest/v1/users', async (req, res) => {
+    // A key without any user-lookup right gets 403 like every other feature route, not an empty list.
+    server.app.get('/rest/v1/users', requireAnyTokenRight(server, USER_LOOKUP_RIGHTS), async (req, res) => {
         const emails = readList(req.query.email);
         const rawExtIds = readList(req.query.extId);
         if (emails.length === 0 && rawExtIds.length === 0) {

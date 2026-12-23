@@ -9,7 +9,7 @@
 const fileUpload = require('express-fileupload');
 const {startRestTransaction} = require('../../utils/restBroadcast');
 const {tokenCan} = require('../../middleware/bearerAuth');
-const {sendKnownError, errorKey, isDbInteger, readInteger} = require('../../utils/restHelpers');
+const {sendKnownError, errorKey, isDbInteger, readInteger, containsNulCharacter} = require('../../utils/restHelpers');
 const {
     answerFromKey, answerFromRow, reserveKeyInTransaction, storeAnswerInTransaction, reserveKeyWithLease, finishLease,
 } = require('../../middleware/restIdempotency');
@@ -25,7 +25,8 @@ const MAX_UPLOAD_FIELD_BYTES = 100 * 1024;
  * anything is read; a multipart request without Content-Length (chunked) is refused too, because
  * its size cannot be checked first. Busboy then caps each file, the number of files, and the number
  * and size of form fields. File names are read as UTF-8, so names like "Übersicht.pdf" are stored
- * as sent.
+ * as sent. A form field or file name with a NUL character is answered 400, as for JSON bodies
+ * (bearerAuth checks those right after the route's right; form fields exist only from here on).
  *
  * @param {number} maxFiles how many files one request may carry
  * @returns {Array<Function>} middleware to put in the route definition
@@ -52,6 +53,13 @@ function uploadFiles(maxFiles) {
             limitHandler: (req, res) => tooLarge(res),
             defParamCharset: 'utf8',
         }),
+        (req, res, next) => {
+            const fileNames = Object.values(req.files || {}).flat().map((file) => file.name);
+            if (containsNulCharacter([req.body, fileNames])) {
+                return res.status(400).json({message: 'errors.rest.invalidCharacter'});
+            }
+            return next();
+        },
     ];
 }
 
