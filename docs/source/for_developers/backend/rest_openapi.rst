@@ -48,10 +48,12 @@ changing a YAML file, regenerate it:
     cd backend
     npm run openapi:bundle
 
-``backend/tests/rest.openapi.test.js`` keeps code and document in step: it fails
-when a registered route is missing from the document or the document has a
-route that does not exist, on a broken ``$ref``, a duplicate operationId, an
-unknown right, and when the Sphinx copy is out of date. Route areas whose path
+``backend/tests/unit/rest.openapi.test.js`` keeps code and document in step. It needs no
+database, so CI runs it with the unit tests (``npm run test:unit``). It fails when a registered
+route is missing from the document or the document has a route that does not exist, on a broken
+``$ref``, a duplicate operationId, an unknown right, when ``x-care-rights``,
+``x-care-rights-mode`` or ``x-care-heavy`` differ from the right and ``heavyRateLimit``
+middleware the route really uses, and when the Sphinx copy is out of date. Route areas whose path
 file is not written yet are listed in its ``PENDING_AREAS``.
 
 Routes

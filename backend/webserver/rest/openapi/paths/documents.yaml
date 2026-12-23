@@ -121,8 +121,9 @@ paths:
         Creates a document from one uploaded `.pdf`, `.zip`, or `.delta` file, owned by the caller;
         the dashboard's Upload. The key rights are checked before the upload is read. The content must
         fit the extension: a PDF starts with `%PDF-`, a ZIP with a `PK` record, a `.delta` file is
-        JSON. At most 100 MB per request (checked from `Content-Length` first, so a client still
-        sending may see the connection close instead of the `413`); a multipart request without
+        a document delta (JSON `{"ops": [...]}` with insert ops only, see `400`). At most 100 MB per
+        request (checked from `Content-Length` first, so a client still sending may see the connection
+        close instead of the `413`); a multipart request without
         `Content-Length` is `411`. At most 20 form fields of up to 100 KB each. File names keep
         non-ASCII characters. Counts against the smaller budget for expensive requests.
       x-care-rights: [frontend.dashboard.documents.view, frontend.dashboard.documents.upload]

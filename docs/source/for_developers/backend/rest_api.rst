@@ -10,7 +10,7 @@ Every route is also described in an OpenAPI document: Swagger UI at
 ``/rest/docs`` (with **Try it out**), the JSON at ``/rest/v1/openapi.json``,
 and the generated reference in :doc:`rest_openapi`. A route added or changed
 here must be added or changed in ``backend/webserver/rest/openapi/`` too;
-``tests/rest.openapi.test.js`` fails otherwise.
+``backend/tests/unit/rest.openapi.test.js`` fails otherwise.
 
 Enable the feature
 ------------------
@@ -118,9 +118,12 @@ creating more keys does not give more budget:
   ``POST /sessions/:idOrHash/copy``, and the bulk ``POST /studies/close``,
   ``/studies/open``, and ``/studies/delete``.
 
-Before the key is checked, each IP address also has a budget for requests whose
-API key is missing, wrong, expired, or revoked: ``system.auth.apiTokens.failedAuthPerMinute``
-(default 60). Only those ``401`` answers count, so working scripts never use it up;
+Before the key is checked, each IP address also has a budget for requests the key
+check refuses: a key that is missing, wrong, expired, or revoked (``401``), or a known
+key that may not be used (``403`` ``errors.rest.guestCannotUseToken`` or
+``errors.rest.apiTokensNotAllowed``): ``system.auth.apiTokens.failedAuthPerMinute``
+(default 60). Requests that pass the key check never count, whatever the route
+answers (``403`` missing right, ``404``, ``400``), so working scripts never use it up;
 once it is used up, every request from that address is ``429`` for the rest of
 the minute. Behind a reverse proxy such as nginx, set ``TRUST_PROXY=1`` in
 ``.env`` so CARE sees the client's address and not the proxy's; otherwise all
@@ -344,8 +347,9 @@ retention job, rows of deleted users and revoked keys stay, and the table has
 the usual ``deleted`` and ``deletedAt`` columns.
 
 Requests refused before the key is looked up (``403``
-``errors.rest.apiTokensDisabled``, the per-IP ``429`` after failed logins) and
-requests whose client disconnects before the answer are not logged.
+``errors.rest.apiTokensDisabled``, the per-IP ``429`` after failed logins) are not
+logged. A request whose client disconnects before the answer is still stored once,
+with status ``499`` and no error key, since its handler may already have written data.
 
 The log is read like the server log on the Logs page. The admin-only dashboard
 page *API Logs* (Settings group, ``ApiLogs.vue``; nav element with

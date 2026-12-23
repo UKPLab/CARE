@@ -244,8 +244,8 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: |
-            `errors.rest.sessionNotFound`, or `errors.rest.userNotFound` with `params.id` (a user that
-            does not exist or that the key may not list).
+            `errors.rest.sessionNotFound`, or `errors.rest.userNotFound` with `params.id` (the first id
+            in `userIds` that names a user that does not exist or that the key may not list).
           content:
             application/json:
               schema:

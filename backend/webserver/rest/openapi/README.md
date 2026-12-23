@@ -56,11 +56,13 @@ your own paths file; touch `components/schemas.yaml` only for a shape several ar
 
 ```
 cd backend
-npm run openapi:bundle                              # rewrites docs/source/_static/openapi.json
-npx jest tests/rest.openapi.test.js                 # routes vs spec, refs, ids, rights, the copy
+npm run openapi:bundle                                    # rewrites docs/source/_static/openapi.json
+npm run test:unit -- tests/unit/rest.openapi.test.js      # routes vs spec, refs, ids, rights, the copy
 ```
 
-`tests/rest.openapi.test.js` fails when a route is missing from the spec (areas in its `PENDING_AREAS`
-excepted: remove your area there once its file is complete), when the spec has an operation no route
-registers, when an operation sits in another area's file, on a broken `$ref`, a duplicate
-`operationId`, an unknown right name, and when the Sphinx copy is stale.
+`tests/unit/rest.openapi.test.js` needs no database, so it runs with the unit tests in CI. It fails when
+a route is missing from the spec (areas in its `PENDING_AREAS` excepted: remove your area there once its
+file is complete), when the spec has an operation no route registers, when an operation sits in another
+area's file, on a broken `$ref`, a duplicate `operationId`, an unknown right name, when `x-care-rights`,
+`x-care-rights-mode` or `x-care-heavy` differ from the right and `heavyRateLimit` middleware the route
+really uses, and when the Sphinx copy is stale.

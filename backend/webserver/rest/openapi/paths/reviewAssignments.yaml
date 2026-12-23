@@ -20,7 +20,8 @@ paths:
         `frontend.dashboard.studies.fullAccess` is not enough. Every user named in `reviewers` or
         `counts` must be one the key may list (`backend.socket.user.getUsers.<role>` or `.all`, as for
         `GET /rest/v1/users`); any other id is `404` `errors.rest.reviewerNotFound`, the same answer as
-        for a user that does not exist, also in a dry run.
+        for a user that does not exist, also in a dry run. `params.id` names the first such id in the
+        order given (for `counts`, the lowest user id), whether it does not exist or may not be listed.
         Items the caller may assign: any with `frontend.dashboard.assignments.viewAll`, otherwise
         documents the caller can open, own submissions, and sessions of studies the caller can see.
         One transaction: if one item fails, nothing is created. `dryRun: true` writes nothing and
@@ -111,17 +112,19 @@ paths:
                       $ref: '#/components/schemas/ReviewAssignmentStudy'
         '400':
           description: |
-            Body checks, in this order: `errors.rest.assignmentTargetRequired` (not an object, or
-            neither `templateId` nor `studyId`), `errors.rest.invalidReviewAssignmentField`
-            (`notify` or `dryRun` not a boolean, `reviewers` not a list of ids, a bad `studyId`),
+            Body checks, in this order: `errors.rest.assignmentTargetRequired` (not an object),
+            `errors.rest.invalidReviewAssignmentField` (`notify` or `dryRun` not a boolean),
             `errors.rest.assignmentTargetConflict` (both `templateId` and `studyId`),
-            `errors.rest.invalidTemplateId`, `errors.rest.invalidAssignmentType`,
+            `errors.rest.assignmentTargetRequired` (neither `templateId` nor `studyId`),
+            `errors.rest.invalidReviewAssignmentField` (`reviewers` not a list of ids, or a bad
+            `studyId`), with `studyId` then `errors.rest.assignmentReviewersRequired` (no reviewers);
+            with `templateId`: `errors.rest.invalidTemplateId`, `errors.rest.invalidAssignmentType`,
             `errors.rest.invalidAssignmentMode` (unknown mode, or `sessionOwner` without type
             `study_session`), `errors.rest.assignmentItemsRequired` (no list of item ids),
             `errors.rest.invalidWorkflowMapping` (type `study_session` without a valid mapping, or a
             mapped step without a document), `errors.rest.assignmentReviewersRequired` (no reviewers
-            for `studyId` or `everyReviewer`; `roles` or `counts` malformed, repeating a key, or all
-            zero). Then: `errors.rest.studyNotEditable` (the target study is a template or closed),
+            for `everyReviewer`; `roles` or `counts` malformed, repeating a key, or all zero).
+            Then: `errors.rest.studyNotEditable` (the target study is a template or closed),
             `errors.rest.notAStudyTemplate`, and distribution failures with their `params`:
             `errors.assignment.noUsersFoundForRole`, `errors.assignment.notEnoughDocumentsForRole`,
             `errors.assignment.notEnoughDocumentsForReviewer`,
