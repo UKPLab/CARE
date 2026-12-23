@@ -13,7 +13,20 @@ const {translateMaybeKey} = require('../../../utils/i18n');
 const LABELS = 'dashboard.apiTokens.groups.';
 const DASHBOARD_PREFIX = 'frontend.dashboard.';
 
+/**
+ * The form's name of a feature.
+ *
+ * @param {Object} group a feature of GROUP_DEFINITIONS
+ * @returns {string} its translated name, e.g. "Documents"
+ */
 const groupName = (group) => translateMaybeKey(`${LABELS}${group.key}.name`);
+/**
+ * The form's name of a feature's extra.
+ *
+ * @param {Object} group a feature of GROUP_DEFINITIONS
+ * @param {Object} extra one of its extras
+ * @returns {string} the extra's translated name, e.g. "Upload files"
+ */
 const extraName = (group, extra) => translateMaybeKey(`${LABELS}${group.key}.extras.${extra.key}`);
 
 /**
@@ -42,6 +55,12 @@ function rightLabel(right, listed, anyOf) {
     return ungrouped ? translateMaybeKey(ungrouped.label) : right;
 }
 
+/**
+ * A right name without the common dashboard prefix, for the list in brackets.
+ *
+ * @param {string} right the right name
+ * @returns {string} e.g. "documents.view" for "frontend.dashboard.documents.view"
+ */
 const shortName = (right) => (right.startsWith(DASHBOARD_PREFIX) ? right.slice(DASHBOARD_PREFIX.length) : right);
 
 /**

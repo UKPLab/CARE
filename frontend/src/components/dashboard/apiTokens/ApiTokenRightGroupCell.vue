@@ -103,16 +103,19 @@ export default {
     /** The feature's checkbox is ticked */
     on: {
       type: Boolean,
+      required: false,
       default: false,
     },
     /** Some of its extras are ticked: an unticked feature box then shows a dash (indeterminate) */
     partial: {
       type: Boolean,
+      required: false,
       default: false,
     },
     /** [{key, label, rights, on, shared}]: shared names the other features with the same right */
     extras: {
       type: Array,
+      required: false,
       default: () => [],
     },
   },
@@ -123,7 +126,12 @@ export default {
     },
   },
   methods: {
-    /** Right names without the common prefixes. */
+    /**
+     * Right names without the common prefixes, for the small grey line under a feature or extra.
+     *
+     * @param {string[]} names full right names, e.g. "frontend.dashboard.documents.view"
+     * @returns {string} the short names joined with ", ", e.g. "documents.view"
+     */
     shortNames(names) {
       return names.map((name) => name.replace(/^frontend\.dashboard\./, "").replace(/^backend\.socket\.user\./, "")).join(", ");
     },
@@ -132,7 +140,7 @@ export default {
 </script>
 
 <!-- Same checkbox look as BasicTable's own selection column (the table parts include it the same way). -->
-<style scoped src="../../../basic/table/table.css"></style>
+<style scoped src="@/basic/table/table.css"></style>
 
 <style scoped>
 .extra {

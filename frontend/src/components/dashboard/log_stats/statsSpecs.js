@@ -17,7 +17,9 @@ const ERROR_OR_WARN = {operator: "%", value: ["error", "warn"]};
 
 /**
  * Chip of one group, `null` meaning rows without a value (`[null]` in a list).
- * @param {string|null} group
+ *
+ * @param {string|null} group the group's value (e.g. a service name), or null for rows without one
+ * @returns {{operator: string, value: (string|Array<null>)}} the filter chip for that group
  */
 function groupChip(group) {
   return group === null ? {operator: "=", value: [null]} : {operator: "=", value: group};

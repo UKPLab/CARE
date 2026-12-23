@@ -525,13 +525,21 @@ export default {
     allSelected(names) {
       return names.every((name) => this.selectedNames.includes(name));
     },
-    /** A feature shows ticked when all its own rights are selected. */
+    /**
+     * A feature shows ticked when all its own rights are selected.
+     *
+     * @param {Object} group a feature of visibleGroups ({key, label, rights, extras})
+     * @returns {boolean} true when the feature's box is ticked
+     */
     isGroupOn(group) {
       return this.allSelected(group.rights);
     },
     /**
      * An extra shows ticked when its own rights are selected, also without its feature (that
      * feature's box then shows a dash), so every selected right is visible.
+     *
+     * @param {Object} extra an extra of a feature ({key, label, rights})
+     * @returns {boolean} true when the extra's box is ticked
      */
     isExtraOn(extra) {
       return this.allSelected(extra.rights);
@@ -539,17 +547,31 @@ export default {
     /**
      * Other shown features with the same right as an extra, for its "also: ..." hint.
      *
+     * @param {Object} group a feature of visibleGroups ({key, label, rights, extras})
+     * @param {Object} extra one of the feature's extras ({key, label, rights})
      * @returns {string} their names, comma separated, or "" when the right is the extra's alone
      */
     sharedWith(group, extra) {
       return this.groupsSharing(group, extra).map((other) => this.$t(other.label)).join(", ");
     },
-    /** @returns {Object[]} the other shown features with an extra that has one of this extra's rights */
+    /**
+     * The other shown features that have an extra with one of this extra's rights.
+     *
+     * @param {Object} group a feature of visibleGroups ({key, label, rights, extras})
+     * @param {Object} extra one of the feature's extras ({key, label, rights})
+     * @returns {Object[]} those features, from visibleGroups
+     */
     groupsSharing(group, extra) {
       return this.visibleGroups.filter((other) => other.key !== group.key
         && other.extras.some((item) => item.rights.some((name) => extra.rights.includes(name))));
     },
-    /** A checkbox of the feature table changed: extraKey is null for the feature's own one. */
+    /**
+     * A checkbox of the feature table changed (the toggle event of ApiTokenRightGroupCell).
+     *
+     * @param {Object} group the feature of the row
+     * @param {string|null} extraKey the extra's key, or null for the feature's own checkbox
+     * @param {boolean} checked the checkbox's new state
+     */
     onGroupToggle(group, extraKey, checked) {
       if (extraKey === null) {
         this.toggleGroup(group, checked);
@@ -563,6 +585,9 @@ export default {
     /**
      * Ticks or unticks a feature. Unticking also unticks its extras, but keeps a right another
      * ticked feature has as an extra too.
+     *
+     * @param {Object} group a feature of visibleGroups ({key, label, rights, extras})
+     * @param {boolean} on true to tick, false to untick
      */
     toggleGroup(group, on) {
       const selected = new Set(this.selectedNames);
@@ -582,7 +607,13 @@ export default {
       }
       this.setSelected(selected);
     },
-    /** Ticks or unticks an extra. An extra needs its feature, so ticking it ticks the feature too. */
+    /**
+     * Ticks or unticks an extra. An extra needs its feature, so ticking it ticks the feature too.
+     *
+     * @param {Object} group the feature the extra belongs to
+     * @param {Object} extra one of the feature's extras ({key, label, rights})
+     * @param {boolean} on true to tick, false to untick
+     */
     toggleExtra(group, extra, on) {
       const selected = new Set(this.selectedNames);
       if (on) {
@@ -597,11 +628,17 @@ export default {
      * feature). Used by ticking an extra and by presets.
      *
      * @param {Set<string>} selected right names, changed in place
+     * @param {Object} group the feature the extra belongs to
+     * @param {Object} extra one of the feature's extras ({key, label, rights})
      */
     selectExtra(selected, group, extra) {
       [...extra.rights, ...group.rights].forEach((name) => selected.add(name));
     },
-    /** Stores a selection in the order of the rights list. */
+    /**
+     * Stores a selection in the order of the rights list.
+     *
+     * @param {Set<string>} selected the selected right names
+     */
     setSelected(selected) {
       this.selectedNames = this.availableRights.map((right) => right.name).filter((name) => selected.has(name));
     },
