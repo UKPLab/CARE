@@ -2,11 +2,11 @@
 
 const TranslatableError = require('../../../utils/TranslatableError');
 const {requireTokenRight, requireAnyTokenRight} = require('../../middleware/bearerAuth');
-const {loadByIdOrHash, readInteger} = require('../../utils/restHelpers');
+const {loadByIdOrHash} = require('../../utils/restHelpers');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, readId} = require('./routeHelpers');
 const {studyAssessmentScores} = require('../../rest/assessments');
-const {listStudySessions, getStudySession, startStudySession, finishStudySession, copyStudySession, deleteStudySession} = require('../../rest/sessions');
+const {listStudySessions, getStudySession, startStudySession, finishStudySession, copyStudySession, deleteStudySession, MAX_SESSION_COPY_USERS} = require('../../rest/sessions');
 const {loadStudyByIdOrHash} = require('../../rest/studies');
 
 // "My sessions" is the participant's own view. "Session overview" is the manager's view of a study.
@@ -128,9 +128,13 @@ function registerRestSessionRoutes(server) {
 
     server.app.post('/rest/v1/sessions/:idOrHash/copy', needStudies, heavyRateLimit(server), (req, res) => {
         // Ids as numbers or strings of digits, like every other id in the API.
-        const userIds = Array.isArray(req.body?.userIds) ? req.body.userIds.map(readInteger) : [];
-        if (userIds.length === 0 || userIds.some((id) => id === null || id < 1)) {
+        const userIds = Array.isArray(req.body?.userIds) ? req.body.userIds.map(readId) : [];
+        if (userIds.length === 0 || userIds.includes(null)) {
             return res.status(400).json({message: 'errors.rest.sessionUserIdsRequired'});
+        }
+        // Checked before the session is looked up, like the other body checks (copyStudySession checks it again).
+        if (userIds.length > MAX_SESSION_COPY_USERS) {
+            return res.status(400).json({message: 'errors.rest.tooManySessionUserIds', params: {max: MAX_SESSION_COPY_USERS}});
         }
         return write(req, res, 201, 'copy session', async (options) => {
             const session = await sessionOrThrow(req.params.idOrHash);

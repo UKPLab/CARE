@@ -9,7 +9,7 @@
 const fileUpload = require('express-fileupload');
 const {startRestTransaction} = require('../../utils/restBroadcast');
 const {tokenCan} = require('../../middleware/bearerAuth');
-const {sendKnownError, errorKey, isDbInteger, readInteger, containsNulCharacter} = require('../../utils/restHelpers');
+const {sendKnownError, errorKey, readId, readInteger, containsNulCharacter} = require('../../utils/restHelpers');
 const {
     answerFromKey, answerFromRow, reserveKeyInTransaction, storeAnswerInTransaction, reserveKeyWithLease, finishLease,
 } = require('../../middleware/restIdempotency');
@@ -82,16 +82,6 @@ function restOptions(server, req, transaction, extra = {}) {
         can: tokenCan(server, req),
         ...extra,
     };
-}
-
-/**
- * A path id: "12" is an id; anything else, or a number too large for an id column, is not.
- *
- * @param {*} raw the path parameter
- * @returns {number|null} the id, or null when it is not one
- */
-function readId(raw) {
-    return /^\d+$/.test(String(raw)) ? readInteger(String(raw)) : null;
 }
 
 // Database errors a request value causes, answered 400 instead of 500: a text longer than its
@@ -252,7 +242,8 @@ async function runRead(server, req, res, spec, work) {
  * Copy the allowed keys from a body after checking each value's type.
  *
  * @param {Object} body request body
- * @param {Object} rules key to its check function (see `is`)
+ * @param {Object} rules key to its check function (see `is`); a check with a `read` function stores
+ *   what that function returns instead of the raw value
  * @returns {Object} {fields}, or {error: true} when a value fails its check
  */
 function readFields(body, rules) {
@@ -267,19 +258,38 @@ function readFields(body, rules) {
         if (!check(body[key])) {
             return {error: true};
         }
-        fields[key] = typeof body[key] === 'string' ? body[key].trim() : body[key];
+        // A check with a read function also normalizes the value (ids sent as "12" become 12).
+        fields[key] = check.read ? check.read(body[key])
+            : typeof body[key] === 'string' ? body[key].trim() : body[key];
     }
     return {fields};
 }
 
-/** Type checks for readFields: each takes a value and returns whether it fits. */
+/**
+ * A check whose value readFields stores normalized: `read` turns the accepted value into the one to use.
+ *
+ * @param {Function} check takes a value, returns whether it fits
+ * @param {Function} read takes an accepted value, returns the value to store
+ * @returns {Function} the check, with `read` attached
+ */
+const withRead = (check, read) => Object.assign(check, {read});
+
+/**
+ * Type checks for readFields: each takes a value and returns whether it fits. id and idOrNull take
+ * a JSON number or a string of digits (see readId) and hand the handler a number.
+ */
 const is = {
     text: (value) => typeof value === 'string' && value.trim() !== '',
     textOrEmpty: (value) => typeof value === 'string',
     textOrNull: (value) => value === null || typeof value === 'string',
     bool: (value) => typeof value === 'boolean',
-    id: (value) => isDbInteger(value) && value > 0,
-    idOrNull: (value) => value === null || (isDbInteger(value) && value > 0),
+    id: withRead((value) => readId(value) !== null, readId),
+    idOrNull: withRead((value) => value === null || readId(value) !== null, (value) => (value === null ? null : readId(value))),
+    /** A whole number of at least min, as a number or a string of digits (readInteger); stored as a number. */
+    integerFrom: (min) => withRead((value) => {
+        const number = readInteger(value);
+        return number !== null && number >= min;
+    }, readInteger),
     dateOrNull: (value) => value === null || (typeof value === 'string' && !Number.isNaN(new Date(value).getTime())),
     object: (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value),
 };

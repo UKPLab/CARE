@@ -11,10 +11,32 @@ const TranslatableError = require("../../utils/TranslatableError");
 const _ = require("lodash");
 const {ASSIGNMENT_MODES, ASSIGNMENT_TYPES, loadAssignmentItems, loadRoleGroups, loadTemplateForAssignment, planByReviewer, planByRole} = require('./reviewAssignmentPlans');
 const {canOf, countActive} = require('../utils/restHelpers');
-const {loadUsersByIds} = require('./users');
+const {listableUsers, loadUsersByIds} = require('./users');
 const {createAssignmentStudy, itemStepDocuments} = require('./reviewAssignmentStudies');
 const {getEmailContent} = require('../../utils/helper/email');
-const {studyAiLimits, userCanViewStudy} = require('./studies');
+const {studyAiLimits, userCanManageStudy} = require('./studies');
+
+/**
+ * Check that every reviewer exists and is a user the key may list (backend.socket.user.getUsers.<role>
+ * or .all, the rule of GET /rest/v1/users and of session copies). A user the key may not list is
+ * answered like one that does not exist, so the answer does not tell whether the user exists.
+ *
+ * @param {Object} models the database models
+ * @param {number[]} reviewerIds the reviewer user ids
+ * @param {Object} [transaction] the Sequelize transaction
+ * @param {Function} can checks a right of the token
+ * @returns {Promise<void>}
+ * @throws {TranslatableError} errors.rest.reviewerNotFound with params.id for the first unknown or hidden user
+ */
+async function checkReviewers(models, reviewerIds, transaction, can) {
+    await loadUsersByIds(models, reviewerIds, transaction);
+    const listable = await listableUsers(models, reviewerIds,
+        (roleName) => can(`backend.socket.user.getUsers.${roleName}`), transaction);
+    const hidden = reviewerIds.find((id) => !listable.has(id));
+    if (hidden !== undefined) {
+        throw new TranslatableError('errors.rest.reviewerNotFound', {id: hidden});
+    }
+}
 
 /**
  * One study session per reviewer. Raises the study's session limit when it would be exceeded.
@@ -98,7 +120,11 @@ function assignmentResult(study, itemId, sessions) {
  * Create review assignments, or add reviewers to an existing study. One function for what the
  * dashboard does with assignmentCreateSingle, assignmentCreateBulk, and assignmentAdd.
  * Mirrors AssignmentSocket.createAssignmentSingle, createAssignmentBulk and addReviewer (assignmentCreateSingle,
- * assignmentCreateBulk, assignmentAdd). Differs: ids only, rows loaded and checked here.
+ * assignmentCreateBulk, assignmentAdd). Differs: ids only, rows loaded and checked here. Adding to an existing
+ * study needs the same manage rule as every REST study change (userCanManageStudy: its creator, or
+ * studies.canManageStudies on the key, which admins hold), where the dashboard asks for its owner or an admin.
+ * Named reviewers (studyId, 'everyReviewer', 'byCount') must be users the key may list (checkReviewers);
+ * 'byRole' already needs that right for each role, and 'sessionOwner' names no reviewers.
  *
  * With `studyId`: add one session per reviewer to that study.
  * With `templateId`: create one study per item from the template, then add the reviewer sessions.
@@ -139,13 +165,15 @@ async function createReviewAssignments(data, options) {
         if (!study) {
             throw new TranslatableError('errors.rest.studyNotFound');
         }
-        if (!(await userCanViewStudy(can, userId, study))) {
+        // Adding reviewers changes the study (new sessions, a higher session limit), so seeing it
+        // with studies.fullAccess (teachers, mentors) is not enough.
+        if (!(await userCanManageStudy(can, userId, study))) {
             throw new TranslatableError('errors.rest.studyNoAccess');
         }
         if (study.template || study.closed) {
             throw new TranslatableError('errors.rest.studyNotEditable');
         }
-        await loadUsersByIds(models, reviewerIds, transaction);
+        await checkReviewers(models, reviewerIds, transaction, can);
         if (dryRun) {
             return {dryRun: true, plan: [{studyId: study.id, reviewerIds}]};
         }
@@ -175,12 +203,12 @@ async function createReviewAssignments(data, options) {
     if (mode === 'byRole') {
         plan = planByRole(items, await loadRoleGroups(models, data.roles, reviewerIds, transaction, can));
     } else if (mode === 'byCount') {
-        await loadUsersByIds(models, Object.keys(data.counts).map(Number), transaction);
+        await checkReviewers(models, Object.keys(data.counts).map(Number), transaction, can);
         plan = planByReviewer(items, data.counts);
     } else if (mode === 'sessionOwner') {
         plan = items.map((item) => ({item, reviewerIds: [item.userId]}));
     } else {
-        await loadUsersByIds(models, reviewerIds, transaction);
+        await checkReviewers(models, reviewerIds, transaction, can);
         plan = items.map((item) => ({item, reviewerIds}));
     }
     if (dryRun) {

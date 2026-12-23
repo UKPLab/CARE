@@ -2,7 +2,7 @@
 
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, is} = require('./routeHelpers');
-const {readInteger} = require('../../utils/restHelpers');
+const {readInteger, readId} = require('../../utils/restHelpers');
 const {requestHasRight, requireAnyTokenRight} = require('../../middleware/bearerAuth');
 const {ASSIGNMENT_TYPES, ASSIGNMENT_MODES} = require('../../rest/reviewAssignmentPlans');
 const {createReviewAssignments} = require('../../rest/reviewAssignments');
@@ -26,17 +26,6 @@ const FORBIDDEN = new Set([
 ]);
 
 /**
- * An id from the body: a positive whole number, or a string of digits (as the docs promise for ids).
- *
- * @param {*} raw the value from the body
- * @returns {number|null} the id, or null when it is not one
- */
-function readBodyId(raw) {
-    const id = readInteger(raw);
-    return id !== null && id > 0 ? id : null;
-}
-
-/**
  * Read a list of ids from the body.
  *
  * @param {*} raw the list from the body
@@ -46,7 +35,7 @@ function readIds(raw) {
     if (!Array.isArray(raw)) {
         return null;
     }
-    const ids = raw.map(readBodyId);
+    const ids = raw.map(readId);
     return ids.includes(null) ? null : [...new Set(ids)];
 }
 
@@ -68,7 +57,7 @@ function readItemsList(raw, keyName) {
         if (items === null || items < 0) {
             return null;
         }
-        const key = keyName === 'userId' ? readBodyId(entry[keyName]) : entry[keyName];
+        const key = keyName === 'userId' ? readId(entry[keyName]) : entry[keyName];
         const validKey = keyName === 'userId'
             ? key !== null
             : (typeof key === 'string' && key !== '') || readInteger(key) !== null;
@@ -94,8 +83,8 @@ function readWorkflowMapping(raw) {
     }
     const mapping = {};
     for (const [key, value] of Object.entries(raw)) {
-        const target = value === 'previousSubmission' ? value : readBodyId(value);
-        if (readBodyId(key) === null || target === null) {
+        const target = value === 'previousSubmission' ? value : readId(value);
+        if (readId(key) === null || target === null) {
             return null;
         }
         mapping[key] = target;
@@ -138,7 +127,7 @@ function readAssignmentBody(body) {
     data.reviewerIds = reviewerIds;
 
     if (hasStudy) {
-        data.studyId = readBodyId(body.studyId);
+        data.studyId = readId(body.studyId);
         if (data.studyId === null) {
             return {error: 'errors.rest.invalidReviewAssignmentField'};
         }
@@ -148,7 +137,7 @@ function readAssignmentBody(body) {
         return {data, bulk: false};
     }
 
-    data.templateId = readBodyId(body.templateId);
+    data.templateId = readId(body.templateId);
     if (data.templateId === null) {
         return {error: 'errors.rest.invalidTemplateId'};
     }

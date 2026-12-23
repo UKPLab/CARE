@@ -4,14 +4,12 @@ const TranslatableError = require('../../../utils/TranslatableError');
 const {requireTokenRight} = require('../../middleware/bearerAuth');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, readId, readFields, is} = require('./routeHelpers');
-const {isDbInteger} = require('../../utils/restHelpers');
-const {listTemplates, listPlaceholders, exportTemplates, importTemplate, createTemplate, updateTemplate, setTemplateContent, removeTemplateLanguage, copyTemplate, detachTemplate, deleteTemplate} = require('../../rest/templates');
+const {listTemplates, listPlaceholders, exportTemplates, importTemplate, createTemplate, updateTemplate, setTemplateContent, removeTemplateLanguage, copyTemplate, detachTemplate, deleteTemplate, TEMPLATE_LANGUAGE: LANGUAGE} = require('../../rest/templates');
 
 const TEMPLATE_ERRORS = {
     notFound: new Set(['errors.templates.notFound', 'errors.rest.templateLanguageNotFound']),
     forbidden: new Set(['errors.rest.templateNoAccess']),
 };
-const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 
 const TEMPLATES_VIEW = 'frontend.dashboard.templates.view';
 
@@ -78,11 +76,13 @@ function registerRestTemplateRoutes(server) {
 
     server.app.post('/rest/v1/templates', needView, (req, res) => {
         const parsed = readFields(req.body, textFields);
-        if (parsed.error || !parsed.fields.name || !parsed.fields.description || !isDbInteger(req.body?.type)) {
+        // type as a number or a string of digits, like the placeholders query.
+        const type = readId(req.body?.type);
+        if (parsed.error || !parsed.fields.name || !parsed.fields.description || type === null) {
             return res.status(400).json({message: 'errors.rest.invalidTemplateField'});
         }
         return runWrite(server, req, res, spec('create template', {status: 201}), async (options) =>
-            ({template: await createTemplate({userId: req.apiUserId, ...parsed.fields, type: req.body.type}, options)}));
+            ({template: await createTemplate({userId: req.apiUserId, ...parsed.fields, type}, options)}));
     });
 
     server.app.patch('/rest/v1/templates/:id', needView, (req, res) => {

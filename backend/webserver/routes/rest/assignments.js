@@ -2,7 +2,6 @@
 
 const {requireTokenRight} = require('../../middleware/bearerAuth');
 const {runWrite, runRead, readId, readFields, is} = require('./routeHelpers');
-const {isDbInteger} = require('../../utils/restHelpers');
 const {listAssignments, getAssignment, addAssignment, updateAssignment, closeAssignment, deleteAssignment} = require('../../rest/assignments');
 
 const ASSIGNMENTS_VIEW = 'frontend.dashboard.assignments.view';
@@ -16,7 +15,7 @@ const FIELDS = {
     projectId: is.idOrNull,
     start: is.dateOrNull,
     end: is.dateOrNull,
-    maxRevisions: (value) => isDbInteger(value) && value >= -1,
+    maxRevisions: is.integerFrom(-1),
     validationConfigurationId: is.idOrNull,
     allowReUpload: is.bool,
     notifyOnSubmissionUpload: is.bool,
@@ -24,7 +23,8 @@ const FIELDS = {
 };
 
 /**
- * Read the share list of an assignment: {"roles": [id or name], "users": [id]}, both optional.
+ * Read the share list of an assignment: {"roles": [id or name], "users": [id]}, both optional. Ids
+ * may be numbers or strings of digits; the result holds them as numbers.
  *
  * @param {*} raw the shareWith value from the body
  * @returns {Object} {shareWith}, or {error: true} when the shape is wrong
@@ -38,11 +38,16 @@ function readShareWith(raw) {
     }
     const roles = raw.roles ?? [];
     const users = raw.users ?? [];
-    const roleOk = (value) => isDbInteger(value) || (typeof value === 'string' && value !== '');
-    if (!Array.isArray(roles) || !Array.isArray(users) || !roles.every(roleOk) || !users.every(is.id)) {
+    if (!Array.isArray(roles) || !Array.isArray(users)) {
         return {error: true};
     }
-    return {shareWith: {roles, users}};
+    // Ids as numbers or strings of digits (read as numbers); any other non-empty string is a role name.
+    const roleKeys = roles.map((value) => readId(value) ?? (typeof value === 'string' && value !== '' ? value : null));
+    const userIds = users.map(readId);
+    if (roleKeys.includes(null) || userIds.includes(null)) {
+        return {error: true};
+    }
+    return {shareWith: {roles: roleKeys, users: userIds}};
 }
 
 /**

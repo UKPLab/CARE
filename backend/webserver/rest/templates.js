@@ -18,6 +18,19 @@ const {findActive, findOneActive} = require('../utils/restHelpers');
 // sourceId is set while the template is a linked copy of a public template; such a copy is read-only until detached.
 const REST_TEMPLATE_FIELDS = ["id", "name", "description", "type", "defaultLanguage", "public", "userId", "sourceId"];
 
+// A language code as PATCH and PUT /rest/v1/templates/:id/content/:language accept it (en, de, de-CH).
+const TEMPLATE_LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
+
+/**
+ * Whether a value is a non-blank string, as POST /rest/v1/templates requires for name and description.
+ *
+ * @param {*} value the value
+ * @returns {boolean}
+ */
+function isText(value) {
+    return typeof value === "string" && value.trim() !== "";
+}
+
 /**
  * The caller's own templates and public ones, without content.
  *
@@ -378,17 +391,28 @@ async function deleteTemplate({userId, id}, options) {
 /**
  * Create one template from an export item. Same checks as templateImport. Only the named keys
  * are read, the owner is the caller, and the new template is never public.
- * Mirrors TemplateSocket.importTemplate (templateImport). Differs: never email templates, only known keys read.
+ * Mirrors TemplateSocket.importTemplate (templateImport). Differs: never email templates, only known keys read;
+ * name and description must be non-blank strings and every language code must match TEMPLATE_LANGUAGE, as on
+ * POST, PATCH, and PUT .../content/:language, so an imported template can be edited over REST; each language
+ * body gets the same checks as PUT .../content/:language (checkTemplateContent).
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
  * @param {Object} data.item one entry of an export
  * @param {Object} options the REST options (models, transaction)
  * @returns {Promise<Object>} the new template
- * @throws {TranslatableError} when the type, a language, or a placeholder is not valid
+ * @throws {TranslatableError} errors.rest.invalidTemplateField (name, description, or a language code), or when
+ *   the type, a language body, or a placeholder is not valid
  */
 async function importTemplate({userId, item}, options) {
     const Template = options.models["template"];
+    // Missing ones are left to assertCreateAllowed (errors.templates.missingCreateFields), as before.
+    for (const key of ["name", "description"]) {
+        const value = item?.[key];
+        if (value !== undefined && value !== null && value !== "" && !isText(value)) {
+            throw new TranslatableError("errors.rest.invalidTemplateField");
+        }
+    }
     const type = Template.assertCreateAllowed({
         name: item?.name,
         description: item?.description,
@@ -405,6 +429,9 @@ async function importTemplate({userId, item}, options) {
         if (!row || typeof row.language !== "string" || row.language === "") {
             throw new TranslatableError("errors.templates.languageRequired");
         }
+        if (!TEMPLATE_LANGUAGE.test(row.language)) {
+            throw new TranslatableError("errors.rest.invalidTemplateField");
+        }
         if (!row.content || !Array.isArray(row.content.ops)) {
             throw new TranslatableError("errors.templates.deltaOperationsRequired");
         }
@@ -414,21 +441,17 @@ async function importTemplate({userId, item}, options) {
         seen.add(row.language);
         rows.push({language: row.language, content: {ops: row.content.ops}});
     }
-    const defaultLanguage = typeof item.defaultLanguage === "string" && item.defaultLanguage
-        ? item.defaultLanguage
-        : rows[0]?.language || "en";
+    // Not given (missing, null, or ""): the first language, else en.
+    const givenDefault = item.defaultLanguage !== undefined && item.defaultLanguage !== null && item.defaultLanguage !== "";
+    if (givenDefault && (typeof item.defaultLanguage !== "string" || !TEMPLATE_LANGUAGE.test(item.defaultLanguage))) {
+        throw new TranslatableError("errors.rest.invalidTemplateField");
+    }
+    const defaultLanguage = givenDefault ? item.defaultLanguage : rows[0]?.language || "en";
     if (rows.length > 0 && !seen.has(defaultLanguage)) {
         throw new TranslatableError("errors.templates.importDefaultLanguageMissing", {language: defaultLanguage});
     }
     for (const row of rows) {
-        const duplicates = await getDuplicatePlaceholderIds(row.content, type, options.models, options);
-        if (duplicates.length > 0) {
-            throw new TranslatableError("errors.templates.duplicateBracketPlaceholders", {ids: duplicates.join(", ")});
-        }
-        const optionDuplicates = getDuplicatePlaceholderOptionTokens(row.content);
-        if (optionDuplicates.length > 0) {
-            throw new TranslatableError("errors.templates.duplicatePlaceholderOptions", {tokens: optionDuplicates.join(", ")});
-        }
+        await checkTemplateContent(row.content, type, options);
     }
     const created = await Template.createWithContents({
         name: item.name,
@@ -442,6 +465,7 @@ async function importTemplate({userId, item}, options) {
 }
 
 module.exports = {
+    TEMPLATE_LANGUAGE,
     copyTemplate,
     createTemplate,
     deleteTemplate,

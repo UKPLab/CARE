@@ -187,25 +187,58 @@ async function exportStudy({userId, studyId, format}, options) {
     };
 }
 
+// study.name is a VARCHAR(255): longer names are refused up front, as the database refuses them on POST /rest/v1/studies.
+const MAX_STUDY_NAME_LENGTH = 255;
+
 /**
- * Mirrors the dashboard import modal (studySaveAsTemplate with onlyTemplate). Differs: study field allow-list.
+ * Check the name of every import entry before anything is written: a non-blank string of at most
+ * MAX_STUDY_NAME_LENGTH characters, as POST /rest/v1/studies requires for the study it creates.
+ *
+ * @param {Array<Object>} items the import entries
+ * @returns {void}
+ * @throws {TranslatableError} errors.rest.studyNameRequired, errors.rest.invalidStudyField, or errors.rest.valueTooLong
+ */
+function assertImportNames(items) {
+    for (const item of items) {
+        const name = item?.name;
+        if (name === undefined || name === null) {
+            throw new TranslatableError('errors.rest.studyNameRequired');
+        }
+        if (typeof name !== 'string') {
+            throw new TranslatableError('errors.rest.invalidStudyField');
+        }
+        if (!name.trim()) {
+            throw new TranslatableError('errors.rest.studyNameRequired');
+        }
+        if (name.trim().length > MAX_STUDY_NAME_LENGTH) {
+            throw new TranslatableError('errors.rest.valueTooLong');
+        }
+    }
+}
+
+/**
+ * Mirrors the dashboard import modal (studySaveAsTemplate with onlyTemplate). Differs: study field allow-list;
+ * every entry needs a name (the dashboard modal creates a template without one), checked for all entries before
+ * any is written. The route runs the import in one transaction, so one bad entry creates nothing.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
  * @param {Array<Object>} data.items the checked import entries
  * @param {Object} options the REST options (models, transaction, can)
  * @returns {Promise<Array<Object>>} the new templates
- * @throws {TranslatableError} errors.rest.importContentRequired, errors.rest.tagSetNotFound, or errors.rest.tagSetNoAccess
+ * @throws {TranslatableError} errors.rest.importContentRequired, errors.rest.studyNameRequired,
+ *   errors.rest.invalidStudyField, errors.rest.valueTooLong, errors.rest.tagSetNotFound, or errors.rest.tagSetNoAccess
  */
 async function importStudies({userId, items}, options) {
     if (!Array.isArray(items) || items.length === 0) {
         throw new TranslatableError('errors.rest.importContentRequired');
     }
+    if (items.some((item) => !item || typeof item !== 'object' || Array.isArray(item))) {
+        throw new TranslatableError('errors.rest.importContentRequired');
+    }
+    assertImportNames(items);
     const created = [];
     for (const item of items) {
-        if (!item || typeof item !== 'object' || Array.isArray(item)) {
-            throw new TranslatableError('errors.rest.importContentRequired');
-        }
         // Allow-list: an imported file must not set owner, closed state, parent, or other columns.
         await assertUsableTagSet(options.models, userId, pickStudyFields(item).tagSetId, options.transaction);
         const stepDocuments = Array.isArray(item.stepDocuments)

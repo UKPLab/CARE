@@ -3,7 +3,7 @@
 const fs = require('fs');
 const TranslatableError = require('../../../utils/TranslatableError');
 const {requireTokenRight, requireAllTokenRights, tokenCan} = require('../../middleware/bearerAuth');
-const {sendKnownError, readInteger} = require('../../utils/restHelpers');
+const {sendKnownError, readInteger, readId} = require('../../utils/restHelpers');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, uploadFiles} = require('./routeHelpers');
 const {docTypes} = require('../../../db/models/document.js');
@@ -121,7 +121,7 @@ function registerRestDocumentRoutes(server) {
             }
             let projectId;
             if (present(req.body?.projectId)) {
-                projectId = readInteger(req.body.projectId);
+                projectId = readId(req.body.projectId);
                 if (projectId === null || !(await userCanUseProject(models, req.apiUserId, projectId))) {
                     throw new TranslatableError('errors.rest.invalidProjectId');
                 }
@@ -155,7 +155,7 @@ function registerRestDocumentRoutes(server) {
         }
         let projectId;
         if (req.body?.projectId !== undefined && req.body.projectId !== null) {
-            projectId = readInteger(req.body.projectId);
+            projectId = readId(req.body.projectId);
             if (projectId === null) {
                 throw new TranslatableError('errors.rest.invalidProjectId');
             }
@@ -163,8 +163,8 @@ function registerRestDocumentRoutes(server) {
         // Like projectId: null means no template; any other value sent must be a template id.
         let templateId;
         if (req.body?.templateId !== undefined && req.body.templateId !== null) {
-            templateId = readInteger(req.body.templateId);
-            if (templateId === null || templateId < 1) {
+            templateId = readId(req.body.templateId);
+            if (templateId === null) {
                 throw new TranslatableError('errors.rest.invalidTemplateId');
             }
         }

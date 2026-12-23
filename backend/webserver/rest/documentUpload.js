@@ -53,8 +53,8 @@ function removeWrittenFiles(filePaths, logger) {
 
 /**
  * Whether a file's content fits its extension: a PDF starts with %PDF- (within the first 1024 bytes,
- * as readers allow), a ZIP with a PK record, and a .delta file is JSON. Without this a text file
- * named .pdf is stored as a PDF and only fails when someone opens it.
+ * as readers allow), a ZIP with a PK record, and a .delta file is a document delta (see readDocumentDelta).
+ * Without this a text file named .pdf is stored as a PDF and only fails when someone opens it.
  *
  * @param {Buffer} file the file content
  * @param {string} extension the lowercase extension with its dot (.pdf, .zip, .delta)
@@ -70,21 +70,53 @@ function fileMatchesExtension(file, extension) {
         return ['PK\x03\x04', 'PK\x05\x06', 'PK\x07\x08'].includes(signature);
     }
     if (extension === '.delta') {
-        try {
-            JSON.parse(bytes.toString());
-            return true;
-        } catch (_error) {
-            return false;
-        }
+        return readDocumentDelta(bytes) !== null;
     }
     return true;
 }
 
 /**
+ * Read a .delta file as a document delta, the shape the editor's download writes (Quill getContents):
+ * JSON {ops: [...]} where every op is an object with an insert, a string or an embed object
+ * (an image, a formula), and optional attributes, an object. A document holds no retain or delete.
+ *
+ * @param {Buffer|string} file the file content
+ * @returns {Array<Object>|null} the ops, or null when the content is not a document delta
+ */
+function readDocumentDelta(file) {
+    let delta;
+    try {
+        delta = JSON.parse(Buffer.isBuffer(file) ? file.toString() : String(file));
+    } catch (_error) {
+        return null;
+    }
+    const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (!isObject(delta) || !Array.isArray(delta.ops)) {
+        return null;
+    }
+    const valid = delta.ops.every((op) => isObject(op)
+        && (typeof op.insert === 'string' || isObject(op.insert))
+        && (op.attributes === undefined || isObject(op.attributes)));
+    return valid ? delta.ops : null;
+}
+
+/**
+ * The length of document delta ops as the editor counts it (Quill Delta.length): a text insert
+ * counts its characters, an embed counts 1.
+ *
+ * @param {Array<Object>} ops the ops, checked by readDocumentDelta
+ * @returns {number} the length
+ */
+function deltaLength(ops) {
+    return ops.reduce((length, op) => length + (typeof op.insert === 'string' ? op.insert.length : 1), 0);
+}
+
+/**
  * Mirrors DocumentSocket.addDocument (documentAdd), nearly line for line. Differs: the owner is always the
  * token's user (REST offers no upload in someone else's name), there are no socket emits, the file content
- * must fit its extension (see fileMatchesExtension), and PDF annotations are not imported: that needs the
- * PDF text the dashboard extracts in the browser.
+ * must fit its extension (see fileMatchesExtension; a .delta file must be a document delta, so JSON without
+ * an ops array of inserts is refused instead of failing halfway), an embed counts 1 towards the edit's span as
+ * in the editor, and PDF annotations are not imported: that needs the PDF text the dashboard extracts in the browser.
  *
  * @param {Object} data
  * @param {number} data.actingUserId the token owner's user id
@@ -130,7 +162,8 @@ async function addDocument(data, options) {
 
         await writeTrackedFile(options, path.join(UPLOAD_PATH, `${doc.hash}.delta`), data.file);
 
-        const deltaContent = JSON.parse(data.file.toString());
+        // Checked by fileMatchesExtension above, so never null here.
+        const ops = readDocumentDelta(data.file);
 
         await models["document_edit"].add({
             documentId: doc.id,
@@ -140,8 +173,9 @@ async function addDocument(data, options) {
             draft: false,
             offset: 0,
             operationType: 0,
-            span: deltaContent.ops.reduce((span, op) => span + (op.insert ? op.insert.length : 0), 0),
-            text: deltaContent.ops.map(op => op.insert).join(''),
+            span: deltaLength(ops),
+            // Text only, like the plain text REST reads back: an embed has no text.
+            text: ops.map(op => (typeof op.insert === 'string' ? op.insert : '')).join(''),
             attributes: null,
         }, {transaction: options.transaction});
     } else if (fileType === ".zip") {
@@ -203,6 +237,7 @@ module.exports = {
     UPLOAD_PATH,
     addDocument,
     fileMatchesExtension,
+    readDocumentDelta,
     removeWrittenFiles,
     writeTrackedFile,
 };

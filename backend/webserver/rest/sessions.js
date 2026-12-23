@@ -261,12 +261,16 @@ async function finishStudySession({userId, sessionId}, options) {
     return publicSession(updated);
 }
 
+// At most this many user ids per copy request, the same cap as the bulk study ids (MAX_BULK_STUDY_IDS):
+// each id is a session row and raises the study's session limit, all in one transaction.
+const MAX_SESSION_COPY_USERS = 100;
+
 /**
  * Give copies of a session to other users. Only someone who may manage the study can do this.
  * Raises the study's session limits the same way studySessionCopy does, but only limits above 0.
  * Mirrors StudySessionSocket.copyStudySession (studySessionCopy). Differs: manage right from the token, target users
- * must be users the caller may list, a closed study is refused, and a limit of 0 (no limit) is kept instead of turned
- * into a fixed limit.
+ * must be users the caller may list, a closed study is refused, a limit of 0 (no limit) is kept instead of turned
+ * into a fixed limit, and at most MAX_SESSION_COPY_USERS user ids (duplicates counted) are accepted per call.
  *
  * @param {Object} data
  * @param {number} data.userId the token owner's user id
@@ -274,9 +278,13 @@ async function finishStudySession({userId, sessionId}, options) {
  * @param {number[]} data.userIds the users who get a copy
  * @param {Object} options the REST options (models, transaction, can)
  * @returns {Promise<Array<Object>>} the copies
- * @throws {TranslatableError} errors.rest.sessionNotFound, errors.rest.sessionNoAccess, errors.studies.studyClosed, or errors.rest.userNotFound
+ * @throws {TranslatableError} errors.rest.tooManySessionUserIds, errors.rest.sessionNotFound, errors.rest.sessionNoAccess,
+ *   errors.studies.studyClosed, or errors.rest.userNotFound
  */
 async function copyStudySession({userId, sessionId, userIds}, options) {
+    if (userIds.length > MAX_SESSION_COPY_USERS) {
+        throw new TranslatableError('errors.rest.tooManySessionUserIds', {max: MAX_SESSION_COPY_USERS});
+    }
     const models = options.models;
     const transaction = options.transaction;
     const source = await models['study_session'].getById(sessionId, {transaction});
@@ -320,6 +328,7 @@ async function copyStudySession({userId, sessionId, userIds}, options) {
 }
 
 module.exports = {
+    MAX_SESSION_COPY_USERS,
     copyStudySession,
     deleteStudySession,
     finishStudySession,

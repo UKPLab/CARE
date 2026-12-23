@@ -48,6 +48,34 @@ function readInteger(value) {
 }
 
 /**
+ * A whole number of 0 or more from a request: a JSON number, or a string of digits only. Leading
+ * zeros are read as usual ("007" is 7). Anything else is null: "", signs, spaces, "1.0", floats,
+ * booleans, arrays, and numbers too large for a database INTEGER column. Used for type codes, where
+ * 0 is a real value; ids use readId.
+ *
+ * @param {*} value the value from the path, query, form field, or JSON body
+ * @returns {number|null} the number, or null
+ */
+function readDigits(value) {
+    const number = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+    return isDbInteger(number) && number >= 0 ? number : null;
+}
+
+/**
+ * An id from a request (path, query, form field, or JSON body): a whole number of at least 1, given
+ * as a JSON number or a string of digits, read as readDigits reads it. 0 is never an id, so an id
+ * sent as 0 is refused instead of read as "no id". The result is always a number, so handlers can
+ * compare it with === and pass it to queries.
+ *
+ * @param {*} value the value from the request
+ * @returns {number|null} the id, or null when it is not one
+ */
+function readId(value) {
+    const id = readDigits(value);
+    return id !== null && id >= 1 ? id : null;
+}
+
+/**
  * "12" is an id, anything else is a hash.
  *
  * @param {string|number} idOrHash the id or hash from the path
@@ -225,5 +253,5 @@ function containsNulCharacter(value) {
 
 module.exports = {
     canOf, parseIdOrHash, loadByIdOrHash, pickFields, errorKey, restErrorKey, sendKnownError, isDbInteger, readInteger,
-    notDeleted, findActive, findOneActive, countActive, containsNulCharacter,
+    readDigits, readId, notDeleted, findActive, findOneActive, countActive, containsNulCharacter,
 };

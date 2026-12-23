@@ -2,6 +2,7 @@
 
 const {requireTokenRight} = require('../../middleware/bearerAuth');
 const {runWrite, runRead, readId, readFields, is} = require('./routeHelpers');
+const {readDigits} = require('../../utils/restHelpers');
 const {CONFIGURATION_TYPES, listConfigurations, getConfiguration, createConfiguration, updateConfiguration, deleteConfiguration} = require('../../rest/configurations');
 
 const CONFIGURATIONS_MANAGE = 'frontend.dashboard.configurations.manage';
@@ -11,16 +12,18 @@ const ERRORS = {
 };
 
 /**
- * Read a configuration type: "assessment", "validation", "dialoguePlan", or the number 0, 1, 2.
+ * Read a configuration type: "assessment", "validation", "dialoguePlan", or the number 0, 1, 2 (as a
+ * number or a string of digits).
  *
  * @param {*} raw the type value from the body
  * @returns {number|null} the type number, or null when it is not known
  */
 function readType(raw) {
-    if (Object.prototype.hasOwnProperty.call(CONFIGURATION_TYPES, raw)) {
+    if (typeof raw === 'string' && Object.prototype.hasOwnProperty.call(CONFIGURATION_TYPES, raw)) {
         return CONFIGURATION_TYPES[raw];
     }
-    return Object.values(CONFIGURATION_TYPES).includes(raw) ? raw : null;
+    const number = readDigits(raw);
+    return Object.values(CONFIGURATION_TYPES).includes(number) ? number : null;
 }
 
 /**
