@@ -7,8 +7,11 @@
  * ("Mirrors …"). Called by the routes in routes/rest/.
  */
 
-const {getDuplicatePlaceholderIds, getDuplicatePlaceholderOptionTokens} = require('../../utils/helper/templateResolver');
+const {
+    getDuplicatePlaceholderIds, getDuplicatePlaceholderOptionTokens, getMissingRequiredPlaceholders, formatMissingPlaceholderError,
+} = require('../../utils/helper/templateResolver');
 const TranslatableError = require("../../utils/TranslatableError");
+const {translateMaybeKey} = require("../../utils/i18n");
 const {Op} = require('sequelize');
 const {findActive, findOneActive} = require('../utils/restHelpers');
 
@@ -113,17 +116,67 @@ async function loadEditableTemplate(options, userId, id) {
 }
 
 /**
- * Check placeholders in one language body, as the socket does before saving.
+ * The placeholders a template of this type can use, in id order. Labels, descriptions, and option
+ * labels are i18n keys; the English text is added next to each.
+ * Mirrors TemplateSocket.getAllPlaceholders (templatePlaceholderGetAll). Differs: by template type,
+ * not template id (placeholders belong to the type), and never email template types.
+ *
+ * @param {Object} data
+ * @param {number} data.type the template type, one of Template.otherTemplateTypes
+ * @param {Object} options the REST options (models)
+ * @returns {Promise<Array<Object>>} the placeholders
+ * @throws {TranslatableError} errors.rest.emailTemplateType or errors.rest.invalidTemplateType
+ */
+async function listPlaceholders({type}, options) {
+    const Template = options.models["template"];
+    if (Template.emailTemplateTypes.includes(type)) {
+        throw new TranslatableError("errors.rest.emailTemplateType");
+    }
+    if (!Template.otherTemplateTypes.includes(type)) {
+        throw new TranslatableError("errors.rest.invalidTemplateType");
+    }
+    const rows = await options.models["placeholder"].getAllByKey("type", type, {order: [["id", "ASC"]]}) || [];
+    return rows.map((row) => ({
+        key: row.placeholderKey,
+        label: row.placeholderLabel,
+        labelText: translateMaybeKey(row.placeholderLabel),
+        description: row.placeholderDescription,
+        descriptionText: translateMaybeKey(row.placeholderDescription),
+        example: row.placeholderExample,
+        type: row.placeholderType,
+        required: row.required === true,
+        options: Array.isArray(row.placeholderOptions)
+            ? row.placeholderOptions.map((option) => ({
+                name: option?.name ?? null,
+                label: option?.label ?? null,
+                labelText: translateMaybeKey(option?.label ?? null),
+                valueType: option?.valueType ?? null,
+            }))
+            : [],
+    }));
+}
+
+/**
+ * Check placeholders in one language body, as the socket does before saving: every required
+ * placeholder of the type is present (TemplateSocket.closeTemplate / saveTemplate, same check and
+ * error), none is duplicated. Differs: the dashboard runs the required check only for email types,
+ * which REST never saves; here it runs for every type, so it applies as soon as a placeholder of a
+ * document, study, or prompt type is marked required.
  *
  * @param {Object} content the language body, a delta with ops
  * @param {number} type the template type
  * @param {Object} options the REST options (models)
  * @returns {Promise<void>}
- * @throws {TranslatableError} when the ops are missing or a placeholder is duplicated
+ * @throws {TranslatableError} when the ops are missing, a required placeholder is missing, or a placeholder is duplicated
  */
 async function checkTemplateContent(content, type, options) {
     if (!content || !Array.isArray(content.ops)) {
         throw new TranslatableError("errors.templates.deltaOperationsRequired");
+    }
+    const missing = await getMissingRequiredPlaceholders(content, type, options.models, {transaction: options.transaction});
+    if (missing.length > 0) {
+        const {key, params} = formatMissingPlaceholderError(missing, {action: "saving"});
+        throw new TranslatableError(key, params);
     }
     const duplicates = await getDuplicatePlaceholderIds(content, type, options.models, options);
     if (duplicates.length > 0) {
@@ -395,6 +448,7 @@ module.exports = {
     detachTemplate,
     exportTemplates,
     importTemplate,
+    listPlaceholders,
     listTemplates,
     removeTemplateLanguage,
     setTemplateContent,

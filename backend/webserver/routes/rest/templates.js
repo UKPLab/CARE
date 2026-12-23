@@ -5,7 +5,7 @@ const {requireTokenRight} = require('../../middleware/bearerAuth');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, readId, readFields, is} = require('./routeHelpers');
 const {isDbInteger} = require('../../utils/restHelpers');
-const {listTemplates, exportTemplates, importTemplate, createTemplate, updateTemplate, setTemplateContent, removeTemplateLanguage, copyTemplate, detachTemplate, deleteTemplate} = require('../../rest/templates');
+const {listTemplates, listPlaceholders, exportTemplates, importTemplate, createTemplate, updateTemplate, setTemplateContent, removeTemplateLanguage, copyTemplate, detachTemplate, deleteTemplate} = require('../../rest/templates');
 
 const TEMPLATE_ERRORS = {
     notFound: new Set(['errors.templates.notFound', 'errors.rest.templateLanguageNotFound']),
@@ -28,6 +28,18 @@ function registerRestTemplateRoutes(server) {
         label: 'list templates',
         errors: TEMPLATE_ERRORS,
     }, async (options) => ({templates: await listTemplates({userId: req.apiUserId}, options)})));
+
+    // Registered before any /templates/:id route so "placeholders" is not read as an id.
+    server.app.get('/rest/v1/templates/placeholders', needView, (req, res) => runRead(server, req, res, {
+        label: 'list template placeholders',
+        errors: TEMPLATE_ERRORS,
+    }, async (options) => {
+        const type = req.query.type === undefined ? null : readId(req.query.type);
+        if (type === null) {
+            throw new TranslatableError('errors.rest.invalidTemplateType');
+        }
+        return {placeholders: await listPlaceholders({type}, options)};
+    }));
 
     server.app.get('/rest/v1/templates/export', needView, (req, res) => runRead(server, req, res, {
         label: 'export templates',
