@@ -741,7 +741,8 @@
     "invalidStudyDescription": "Die Beschreibung muss aus Editor-Daten bestehen: ein Objekt mit einer \"ops\"-Liste, deren Einträge jeweils ein \"insert\" (Text oder Objekt) haben, so wie GET sie zurückgibt. Reiner Text wird nicht akzeptiert.",
     "emailTemplateType": "E-Mail-Vorlagen sind über die API nicht verfügbar. Verwenden Sie Typ 4, 5 oder 8.",
     "invalidTemplateType": "type muss ein Vorlagentyp sein: 4, 5 oder 8.",
-    "apiTokensNotAllowed": "Sie dürfen keine API-Schlüssel verwenden."
+    "apiTokensNotAllowed": "Sie dürfen keine API-Schlüssel verwenden.",
+    "tooManySessionUserIds": "Sie können eine Sitzung pro Anfrage an höchstens {max} Benutzer kopieren."
   },
   "problemReport": {
     "detailsExpired": "Die erfassten Details sind abgelaufen. Bitte die aktualisierten Details prüfen und erneut senden.",

@@ -711,7 +711,9 @@
         "expiryState": {
             "soon": "Expires soon",
             "expired": "Expired"
-        }
+        },
+        "docsLink": "API documentation",
+        "docsLinkTooltip": "Open the REST API documentation in a new tab. Use Authorize there with one of your API keys to try requests."
     },
     "sessionOverview": {
         "title": "Study Sessions Overview",

@@ -711,7 +711,9 @@
     "expiryState": {
       "soon": "Läuft bald ab",
       "expired": "Abgelaufen"
-    }
+    },
+    "docsLink": "API-Dokumentation",
+    "docsLinkTooltip": "Öffnet die Dokumentation der REST-API in einem neuen Tab. Klicken Sie dort auf Authorize und geben Sie einen Ihrer API-Schlüssel ein, um Anfragen auszuprobieren."
   },
   "sessionOverview": {
     "title": "Übersicht der Studiensitzungen",

@@ -724,7 +724,9 @@
         "expiryState": {
             "soon": "Expire bientôt",
             "expired": "Expiré"
-        }
+        },
+        "docsLink": "Documentation de l'API",
+        "docsLinkTooltip": "Ouvre la documentation de l'API REST dans un nouvel onglet. Cliquez sur Authorize et saisissez une de vos clés API pour essayer des requêtes."
     },
     "home": {
         "openStudies": "Études ouvertes",

@@ -706,7 +706,8 @@
         "invalidStudyDescription": "La description doit être au format de l'éditeur : un objet avec une liste « ops » dont chaque entrée a un « insert » (texte ou objet), tel que GET le renvoie. Le texte brut n'est pas accepté.",
         "emailTemplateType": "Les modèles d'e-mail ne sont pas disponibles via l'API. Utilisez le type 4, 5 ou 8.",
         "invalidTemplateType": "type doit être un type de modèle : 4, 5 ou 8.",
-        "apiTokensNotAllowed": "Vous n'êtes pas autorisé à utiliser des clés API."
+        "apiTokensNotAllowed": "Vous n'êtes pas autorisé à utiliser des clés API.",
+        "tooManySessionUserIds": "Vous pouvez copier une session vers {max} utilisateurs au maximum par requête."
     },
     "problemReport": {
     "detailsExpired": "Les informations collectées ont expiré. Vérifiez les informations actualisées et envoyez à nouveau.",

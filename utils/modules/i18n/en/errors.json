@@ -741,7 +741,8 @@
         "invalidStudyDescription": "The description must be editor data: an object with an \"ops\" list whose entries each have an \"insert\" (text or object), as GET returns it. Plain text is not accepted.",
         "emailTemplateType": "Email templates are not available over the API. Use type 4, 5, or 8.",
         "invalidTemplateType": "type must be a template type: 4, 5, or 8.",
-        "apiTokensNotAllowed": "You are not allowed to use API keys."
+        "apiTokensNotAllowed": "You are not allowed to use API keys.",
+        "tooManySessionUserIds": "Copy a session to at most {max} users per request."
     },
     "problemReport": {
     "detailsExpired": "The collected details have expired. Review the refreshed details and submit again.",
