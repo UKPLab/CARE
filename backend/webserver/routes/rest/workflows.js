@@ -3,7 +3,7 @@
 const {requireTokenRight, requireAnyTokenRight} = require('../../middleware/bearerAuth');
 const {heavyRateLimit} = require('../../middleware/restRateLimit');
 const {runWrite, runRead, readId, readFields, is} = require('./routeHelpers');
-const {listWorkflows, getWorkflow, copyWorkflow, importWorkflows, updateWorkflow, replaceWorkflowSteps, deleteWorkflow, readSteps} = require('../../rest/workflows');
+const {listWorkflows, getWorkflow, createWorkflow, copyWorkflow, importWorkflows, updateWorkflow, replaceWorkflowSteps, deleteWorkflow, readSteps} = require('../../rest/workflows');
 
 const WORKFLOWS_VIEW = 'frontend.dashboard.workflows.view';
 const STUDIES_VIEW = 'frontend.dashboard.studies.view';
@@ -14,7 +14,7 @@ const ERRORS = {
 const pick = (row) => ({id: row.id, name: row.name, description: row.description, userId: row.userId});
 
 /**
- * REST workflows. Created by copying an existing one or importing the dashboard's export file;
+ * REST workflows. Created from scratch, by copying an existing one, or by importing the dashboard's export file;
  * own workflows can be renamed, deleted while unused, and have their steps replaced while unused.
  *
  * @param {Server} server main server instance
@@ -34,6 +34,20 @@ function registerRestWorkflowRoutes(server) {
             const workflow = id && await getWorkflow({id}, {models});
             return workflow ? {workflow} : null;
         }));
+
+    server.app.post('/rest/v1/workflows', needWrite, (req, res) => {
+        const parsed = readFields(req.body, {name: is.text, description: is.text, hideInFrontend: is.bool});
+        // Name and description are both required, as in the dashboard's create form.
+        if (parsed.error || !parsed.fields.name || !parsed.fields.description) {
+            return res.status(400).json({message: 'errors.rest.invalidWorkflowField'});
+        }
+        const steps = readSteps(req.body.steps);
+        if (!steps) {
+            return res.status(400).json({message: 'errors.rest.invalidWorkflowSteps'});
+        }
+        return runWrite(server, req, res, spec('create workflow', {status: 201}), async (options) =>
+            ({workflow: await createWorkflow({userId: req.apiUserId, ...parsed.fields, steps}, options)}));
+    });
 
     // Registered before /workflows/:id routes so "import" is not read as an id.
     server.app.post('/rest/v1/workflows/import', needWrite, heavyRateLimit(server), (req, res) => {
