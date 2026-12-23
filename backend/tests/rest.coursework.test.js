@@ -197,7 +197,7 @@ describe('REST coursework', () => {
                 const res = await call('post', '/rest/v1/assignments', {name: 'REST bad role', shareWith: {roles: [role]}});
                 expect({role, status: res.statusCode}).toEqual({role, status: 400});
             }
-            for (const maxRevisions of ['-2', '1.5', '', true]) {
+            for (const maxRevisions of ['-2', '1.5', '', true, ' 2', '2 ']) {
                 const res = await call('post', '/rest/v1/assignments', {name: 'REST bad revisions', maxRevisions});
                 expect({maxRevisions, status: res.statusCode}).toEqual({maxRevisions, status: 400});
             }

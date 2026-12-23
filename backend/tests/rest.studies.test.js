@@ -1509,7 +1509,7 @@ describe('REST studies', () => {
             const study = await createStudy('REST number fields');
             const patch = (body) => request(server.http).patch('/rest/v1/studies/' + study.id).set(auth()).send(body);
             try {
-                for (const limitSessions of [true, '', TOO_BIG]) {
+                for (const limitSessions of [true, '', TOO_BIG, ' 3', '3 ']) {
                     const res = await patch({limitSessions});
                     expect(res.statusCode).toBe(400);
                     expect(res.body.message).toBe('errors.rest.invalidStudyField');

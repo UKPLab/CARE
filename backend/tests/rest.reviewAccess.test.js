@@ -216,6 +216,24 @@ describe('REST review assignments: study and reviewer access', () => {
             expect(unknown.body).toMatchObject({message: 'errors.rest.reviewerNotFound', params: {id: 99999999}});
             expect(await sessionCount(teacherStudy.id)).toBe(before);
         });
+
+        test('the first unknown or hidden reviewer in input order is named, so params.id does not tell which hidden ids exist', async () => {
+            const before = await sessionCount(teacherStudy.id);
+            for (const dryRun of [false, true]) {
+                for (const [reviewers, named] of [
+                    [[plainUser.id, 99999999], plainUser.id],
+                    [[plainUser.id, mentorUser.id], plainUser.id],
+                    [[99999999, plainUser.id], 99999999],
+                ]) {
+                    const res = await post({studyId: teacherStudy.id, reviewers, dryRun}, teacherToken);
+                    expect({reviewers, dryRun, status: res.statusCode, body: res.body}).toEqual({
+                        reviewers, dryRun, status: 404,
+                        body: expect.objectContaining({message: 'errors.rest.reviewerNotFound', params: {id: named}}),
+                    });
+                }
+            }
+            expect(await sessionCount(teacherStudy.id)).toBe(before);
+        });
     });
 
     describe('creating review assignments from a template', () => {
@@ -240,6 +258,24 @@ describe('REST review assignments: study and reviewer access', () => {
                 }, mentorsOnlyToken);
                 expect(res.statusCode).toBe(404);
                 expect(res.body).toMatchObject({message: 'errors.rest.reviewerNotFound', params: {id: plainUser.id}});
+            }
+            expect(await assignmentStudyCount()).toBe(before);
+        });
+
+        test('everyReviewer and byCount name the hidden reviewer also when the next id does not exist', async () => {
+            const before = await assignmentStudyCount();
+            for (const dryRun of [false, true]) {
+                const every = await post({
+                    templateId: template.id, items: [adminDoc.id], reviewers: [plainUser.id, 99999999], dryRun,
+                }, mentorsOnlyToken);
+                expect(every.statusCode).toBe(404);
+                expect(every.body).toMatchObject({message: 'errors.rest.reviewerNotFound', params: {id: plainUser.id}});
+                const byCount = await post({
+                    templateId: template.id, items: [adminDoc.id], mode: 'byCount',
+                    counts: [{userId: plainUser.id, items: 1}, {userId: 99999999, items: 1}], dryRun,
+                }, mentorsOnlyToken);
+                expect(byCount.statusCode).toBe(404);
+                expect(byCount.body).toMatchObject({message: 'errors.rest.reviewerNotFound', params: {id: plainUser.id}});
             }
             expect(await assignmentStudyCount()).toBe(before);
         });

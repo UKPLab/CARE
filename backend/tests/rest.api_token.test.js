@@ -88,6 +88,34 @@ describe('REST API tokens', () => {
             await revoke(cookie, created.token.id);
         });
 
+        test('a failure while building the answer stores no key, so no secret is lost', async () => {
+            const {cookie} = await adminSession();
+            const rights = await allTokenRights(server, cookie);
+            const settings = server.db.models['setting'];
+            const original = settings.getCached;
+            const ownMethod = Object.prototype.hasOwnProperty.call(settings, 'getCached');
+            // The expiry warning thresholds are read for the answer's expiresSoon flag.
+            settings.getCached = function (key, ...rest) {
+                if (String(key).startsWith('system.auth.apiTokens.expiryWarning')) {
+                    return Promise.reject(new Error('settings unavailable'));
+                }
+                return original.call(this, key, ...rest);
+            };
+            const name = 'answer fails ' + Date.now();
+            try {
+                const res = await request(server.http).post('/auth/api-tokens').set('Cookie', cookie).send({name, rights});
+                expect(res.statusCode).toBe(500);
+            } finally {
+                if (ownMethod) {
+                    settings.getCached = original;
+                } else {
+                    delete settings.getCached;
+                }
+            }
+            const stored = await server.db.models['api_token'].findAll({where: {name}, raw: true});
+            expect(stored).toHaveLength(0);
+        });
+
         test('GET rights lists attachable rights with descriptions and role presets within them', async () => {
             const {cookie} = await adminSession();
             const res = await request(server.http).get('/auth/api-tokens/rights').set('Cookie', cookie);
@@ -899,6 +927,46 @@ describe('REST API tokens', () => {
                 await server.db.models['setting'].set(FAILED_AUTH_SETTING, '100000');
                 server.app.set('trust proxy', false);
                 await revoke(cookie, created.token.id);
+            }
+        });
+
+        test('a known key that Bearer auth refuses (403) counts per IP; a route refusal after auth does not', async () => {
+            const models = server.db.models;
+            const {cookie} = await adminSession();
+            // Only DOCUMENTS_VIEW, so /studies answers 403 missingTokenRight after auth let it through.
+            const narrow = await mint(cookie, {name: 'ip limit narrow', rights: [DOCUMENTS_VIEW]});
+            const researcher = await addResearcherUser(models);
+            const session = await login(researcher.user.email, researcher.password);
+            const refused = await mint(session.cookie, {name: 'ip limit refused', rights: [DOCUMENTS_VIEW]});
+            // Without any role the owner loses the API keys right: bearerAuth answers 403 after the lookup.
+            const matching = models['user_role_matching'];
+            await matching.deleteUserRoles(researcher.user.id, await matching.getUserRolesById(researcher.user.id));
+            server.app.set('trust proxy', 1);
+            const from = (ip, secret, url = '/rest/v1/me') => request(server.http).get(url)
+                .set('X-Forwarded-For', ip).set('Authorization', 'Bearer ' + secret);
+            await models['setting'].set(FAILED_AUTH_SETTING, '3');
+            try {
+                for (let i = 0; i < 4; i++) {
+                    const missingRight = await from('203.0.113.21', narrow.secret, '/rest/v1/studies');
+                    expect(missingRight.statusCode).toBe(403);
+                    expect(missingRight.body.message).toBe('errors.rest.missingTokenRight');
+                    expect((await from('203.0.113.21', narrow.secret, '/rest/v1/no-such-route')).statusCode).toBe(404);
+                }
+                expect((await from('203.0.113.21', narrow.secret)).statusCode).toBe(200);
+
+                for (let i = 0; i < 3; i++) {
+                    const res = await from('203.0.113.22', refused.secret);
+                    expect(res.statusCode).toBe(403);
+                    expect(res.body.message).toBe('errors.rest.apiTokensNotAllowed');
+                }
+                const blocked = await from('203.0.113.22', refused.secret);
+                expect(blocked.statusCode).toBe(429);
+                expect(blocked.body.message).toBe('errors.rest.rateLimitExceeded');
+            } finally {
+                await models['setting'].set(FAILED_AUTH_SETTING, '100000');
+                server.app.set('trust proxy', false);
+                await revoke(cookie, narrow.token.id);
+                await models['user'].deleteById(researcher.user.id);
             }
         });
 

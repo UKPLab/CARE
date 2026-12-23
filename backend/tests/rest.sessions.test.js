@@ -169,9 +169,16 @@ describe('REST study sessions', () => {
         })).body;
         try {
             const before = (await models['study_session'].getAllByKey('studyId', study.id)).length;
-            const res = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds: [other.id]}, mentorsOnly);
-            expect(res.statusCode).toBe(404);
-            expect(res.body.message).toBe('errors.rest.userNotFound');
+            // A hidden user is named first whether or not the next id exists, so params.id does not tell
+            // which hidden ids exist.
+            for (const userIds of [[other.id], [other.id, 99999999], [other.id, other.id]]) {
+                const res = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds}, mentorsOnly);
+                expect({userIds, status: res.statusCode, body: res.body})
+                    .toEqual({userIds, status: 404, body: expect.objectContaining({message: 'errors.rest.userNotFound', params: {id: other.id}})});
+            }
+            // A missing id before the hidden one is named, in input order.
+            const missingFirst = await call('post', `/rest/v1/sessions/${source.id}/copy`, {userIds: [99999999, other.id]}, mentorsOnly);
+            expect(missingFirst.body).toMatchObject({message: 'errors.rest.userNotFound', params: {id: 99999999}});
             expect((await models['study_session'].getAllByKey('studyId', study.id)).length).toBe(before);
         } finally {
             await request(server.http).delete('/auth/api-tokens/' + mentorsOnly.token.id).set('Cookie', cookie);

@@ -1,3 +1,4 @@
+const http = require('http');
 const request = require('supertest');
 const {Op} = require('sequelize');
 const Server = require('../webserver/Server.js');
@@ -210,6 +211,61 @@ describe('REST API activity log', () => {
                 expect(text).not.toContain('bodymarker');
                 expect(text).not.toContain('querymarker');
             }
+        });
+
+        test('a request is recorded once, also when the client goes away before the answer (499)', async () => {
+            const token = await mint(admin.cookie, {name: 'activity aborted'});
+            // A normal request: 'close' follows 'finish', still one row.
+            expect((await bearer('get', '/rest/v1/roles', token.secret)).statusCode).toBe(200);
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            expect((await rowsFor(token.token.id)).map((row) => row.status)).toEqual([200]);
+
+            // GET /rest/v1/roles is held in its database read until the client has gone.
+            const roles = models['user_role'];
+            const original = roles.getAll;
+            const ownMethod = Object.prototype.hasOwnProperty.call(roles, 'getAll');
+            let entered;
+            const inHandler = new Promise((resolve) => { entered = resolve; });
+            let release;
+            const released = new Promise((resolve) => { release = resolve; });
+            let handlerRead = null;
+            roles.getAll = function (...args) {
+                const options = args[0] || {};
+                if (handlerRead || JSON.stringify(options.attributes) !== '["id","name"]') {
+                    return original.apply(this, args);
+                }
+                handlerRead = released.then(() => original.apply(this, args));
+                entered();
+                return handlerRead;
+            };
+            try {
+                const client = http.request({
+                    host: '127.0.0.1', port: PORT, path: '/rest/v1/roles', method: 'GET',
+                    headers: {Authorization: 'Bearer ' + token.secret},
+                });
+                client.on('error', () => {});
+                client.end();
+                await inHandler;
+                client.destroy();
+
+                let rows = [];
+                for (let i = 0; i < 100 && rows.length < 2; i++) {
+                    await new Promise((resolve) => setTimeout(resolve, 20));
+                    rows = await rowsFor(token.token.id);
+                }
+                expect(rows[0]).toMatchObject({status: 499, route: '/rest/v1/roles', errorKey: null, userId: admin.userId});
+            } finally {
+                release();
+                if (ownMethod) {
+                    roles.getAll = original;
+                } else {
+                    delete roles.getAll;
+                }
+            }
+            // The handler answers into the closed connection afterwards: still no second row for it.
+            await handlerRead;
+            await new Promise((resolve) => setTimeout(resolve, 50));
+            expect((await rowsFor(token.token.id)).map((row) => row.status)).toEqual([499, 200]);
         });
 
         test('a failing log write never changes the answer', async () => {

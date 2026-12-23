@@ -365,6 +365,9 @@ describe('REST setup resources', () => {
                 [{name: 'REST bad create', description: 'd', steps: []}, 'errors.rest.invalidWorkflowSteps'],
                 [{name: 'REST bad create', description: 'd', steps: [{name: 'x', stepType: 9}]}, 'errors.rest.invalidWorkflowSteps'],
                 [{name: 'REST bad create', description: 'd', steps: [{name: 'x', stepType: 'one'}]}, 'errors.rest.invalidWorkflowSteps'],
+                // A padded number is refused like any other non-number string (rest_api.rst).
+                [{name: 'REST bad create', description: 'd', steps: [{name: 'x', stepType: ' 1'}]}, 'errors.rest.invalidWorkflowSteps'],
+                [{name: 'REST bad create', description: 'd', steps: [steps[0], {name: 'y', stepType: 2, documentFromStep: '1 '}]}, 'errors.rest.invalidWorkflowSteps'],
                 [{name: 'REST bad create', description: 'd', steps: [{name: 'x', stepType: 1, documentFromStep: 1}]}, 'errors.rest.invalidWorkflowSteps'],
                 [{name: 'REST bad create', description: 'd', steps: [steps[0], {name: 'y', stepType: 2, documentFromStep: 3}]}, 'errors.rest.invalidWorkflowSteps'],
                 [{name: 'REST bad create', description: 'd', steps: [{name: 'x', stepType: 1, configuration: []}]}, 'errors.rest.invalidWorkflowSteps'],

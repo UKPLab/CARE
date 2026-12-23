@@ -25,6 +25,9 @@ describe('REST API token lifecycle', () => {
     let researcher;
     let researcherCookie;
     let adminCookie;
+    // Users and keys this suite makes, removed again in afterAll (as in rest.activity.test.js).
+    const userIds = [];
+    const tokenIds = [];
 
     beforeAll(async () => {
         server = new Server();
@@ -33,13 +36,24 @@ describe('REST API token lifecycle', () => {
         await enableRestForTests(server.db.models);
         await setWarnings('7', '1');
         researcher = await addResearcherUser(server.db.models);
+        userIds.push(researcher.user.id);
         researcherCookie = (await login(researcher.user.email, researcher.password)).cookie;
         adminCookie = (await login(process.env.ADMIN_EMAIL, process.env.ADMIN_PWD)).cookie;
     });
 
     afterAll(async () => {
-        await server.db.models['setting'].set(ENABLED, 'true');
+        const models = server.db.models;
+        await models['setting'].set(ENABLED, 'true');
         await setWarnings('7', '1');
+        // The log rows of the /rest/v1/me calls first: they point at the keys.
+        await server.restRequestLog?.flush();
+        await models['api_request_log'].destroy({where: {apiTokenId: tokenIds}}).catch(() => {});
+        for (const id of tokenIds) {
+            await models['api_token'].deleteById(id).catch(() => {});
+        }
+        for (const id of userIds) {
+            await models['user'].deleteById(id).catch(() => {});
+        }
         server.stop();
     });
 
@@ -61,13 +75,14 @@ describe('REST API token lifecycle', () => {
             .set('Cookie', cookie)
             .send({name: 'lifecycle', rights: await allTokenRights(server, cookie), ...body});
         expect(res.statusCode).toBe(201);
+        tokenIds.push(res.body.token.id);
         return res.body;
     }
 
     // A token row written directly, for expiry times the create route does not allow (past, exact).
     async function insertToken(userId, expiresAt, extra = {}) {
         const secret = generateSecret();
-        return server.db.models['api_token'].add({
+        const token = await server.db.models['api_token'].add({
             userId,
             name: 'expiry ' + Math.random().toString(36).slice(2, 8),
             keyHash: hashSecret(secret),
@@ -75,6 +90,8 @@ describe('REST API token lifecycle', () => {
             expiresAt,
             ...extra,
         });
+        tokenIds.push(token.id);
+        return token;
     }
 
     function me(secret) {
@@ -248,6 +265,7 @@ describe('REST API token lifecycle', () => {
             const never = await insertToken(researcher.user.id, null);
             // An owner without an email address (emails are unique, so null rather than '').
             const noMail = await addResearcherUser(server.db.models);
+            userIds.push(noMail.user.id);
             await server.db.models['user'].update({email: null}, {where: {id: noMail.user.id}});
             const noMailToken = await insertToken(noMail.user.id, new Date(now.getTime() + 6 * DAY_MS));
 

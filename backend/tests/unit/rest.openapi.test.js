@@ -1,15 +1,40 @@
+// No database and no server here: the route files are only registered on a bare express app.
 // The Swagger UI page is not under test here; a stand-in keeps this suite free of that package.
 jest.mock('swagger-ui-express', () => ({serveFiles: () => [], setup: () => (req, res, next) => next()}), {virtual: true});
+// sequelize and uuid are ESM-only under jest on Node 22 (CI); the route files need them only at load time.
+jest.mock('uuid', () => ({v4: () => '00000000-0000-4000-8000-000000000000'}));
+jest.mock('sequelize', () => ({Op: {}, Model: class {}}));
+// The right and heavy-limit middleware come back tagged with what they check, so the rights test
+// below can read them off each route's stack. They still behave as before when called.
+jest.mock('../../webserver/middleware/bearerAuth', () => {
+    const actual = jest.requireActual('../../webserver/middleware/bearerAuth');
+    const tag = (middleware, mode, rights) => Object.assign(middleware, {careRights: {mode, rights: [...rights]}});
+    return {
+        ...actual,
+        requireTokenRight: (server, right) => tag(actual.requireTokenRight(server, right), 'all', [right]),
+        requireAllTokenRights: (server, rights) => tag(actual.requireAllTokenRights(server, rights), 'all', rights),
+        requireAnyTokenRight: (server, rights) => tag(actual.requireAnyTokenRight(server, rights), 'any', rights),
+    };
+});
+jest.mock('../../webserver/middleware/restRateLimit', () => {
+    const actual = jest.requireActual('../../webserver/middleware/restRateLimit');
+    // A wrapper, not the shared limiter itself, so the tag stays on this route's middleware only.
+    const heavyRateLimit = (server) => {
+        const limiter = actual.heavyRateLimit(server);
+        return Object.assign((req, res, next) => limiter(req, res, next), {careHeavy: true});
+    };
+    return {...actual, heavyRateLimit};
+});
 
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const registerRestRoutes = require('../webserver/routes/rest');
-const {restRoutesOf} = require('../webserver/middleware/restRequestLog');
-const {bundleOpenApiSpec, readOpenApiParts} = require('../webserver/rest/openapi');
-const {bundleText, TARGET} = require('../scripts/openapi-bundle');
+const registerRestRoutes = require('../../webserver/routes/rest');
+const {restRoutesOf} = require('../../webserver/middleware/restRequestLog');
+const {bundleOpenApiSpec, readOpenApiParts} = require('../../webserver/rest/openapi');
+const {bundleText, TARGET} = require('../../scripts/openapi-bundle');
 
-const BACKEND = path.join(__dirname, '..');
+const BACKEND = path.join(__dirname, '../..');
 const ROUTES_DIR = path.join(BACKEND, 'webserver/routes/rest');
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 
@@ -47,6 +72,29 @@ function operationsOf(app) {
         }
     }
     return operations.sort();
+}
+
+/**
+ * What the middleware of each /rest/v1 route checks, read from the tags the mocked
+ * requireTokenRight / requireAllTokenRights / requireAnyTokenRight / heavyRateLimit leave on it.
+ *
+ * @param {Object} app the express app
+ * @returns {Map<string, Object>} "METHOD /rest/v1/path/{param}" to {checks: [{mode, rights}], heavy}
+ */
+function routeMiddlewareOf(app) {
+    const stack = (app.router && app.router.stack) || (app._router && app._router.stack) || [];
+    const found = new Map();
+    for (const {route} of stack.filter((layer) => layer.route && layer.route.path.startsWith('/rest/v1'))) {
+        for (const method of Object.keys(route.methods).filter((name) => name !== '_all')) {
+            // A layer without a method belongs to every method of the route (route.all).
+            const handles = route.stack.filter((layer) => !layer.method || layer.method === method).map((layer) => layer.handle);
+            found.set(`${method.toUpperCase()} ${route.path.replace(/:(\w+)/g, '{$1}')}`, {
+                checks: handles.filter((handle) => handle.careRights).map((handle) => handle.careRights),
+                heavy: handles.some((handle) => handle.careHeavy),
+            });
+        }
+    }
+    return found;
 }
 
 /**
@@ -281,6 +329,38 @@ describe('REST OpenAPI description', () => {
                 }
             }
         }
+        expect(problems).toEqual([]);
+    });
+
+    test('x-care-rights, x-care-rights-mode and x-care-heavy match the middleware each route uses', () => {
+        const middleware = routeMiddlewareOf(fullServer.app);
+        const sorted = (list) => [...list].sort();
+        const problems = [];
+        for (const {key, op} of eachOperation(spec)) {
+            const used = middleware.get(key);
+            if (!used) {
+                continue; // not a registered route: the test above reports it
+            }
+            if (used.checks.length > 1) {
+                // bearerAuth.js: one right middleware per route, since the body is checked right after it.
+                problems.push(`${key}: ${used.checks.length} right middlewares, use one`);
+                continue;
+            }
+            const check = used.checks[0] || {mode: 'all', rights: []};
+            // "Any of one right" is the same as "all of it"; only several rights make the mode matter.
+            const anyOf = check.mode === 'any' && check.rights.length > 1;
+            const documentedRights = Array.isArray(op['x-care-rights']) ? op['x-care-rights'] : [];
+            if (JSON.stringify(sorted(documentedRights)) !== JSON.stringify(sorted(check.rights))) {
+                problems.push(`${key}: x-care-rights [${documentedRights}] but the route checks [${check.rights}]`);
+            }
+            if ((op['x-care-rights-mode'] === 'any') !== anyOf) {
+                problems.push(`${key}: x-care-rights-mode ${op['x-care-rights-mode'] || '(none)'} but the route needs ${anyOf ? 'any' : 'all'}`);
+            }
+            if ((op['x-care-heavy'] === true) !== used.heavy) {
+                problems.push(`${key}: x-care-heavy ${op['x-care-heavy'] || '(none)'} but heavyRateLimit is ${used.heavy ? '' : 'not '}on the route`);
+            }
+        }
+        expect(middleware.size).toBe(routes.length);
         expect(problems).toEqual([]);
     });
 
