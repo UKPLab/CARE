@@ -167,6 +167,11 @@
         "description": {
           "label": "Submission Description",
           "placeholder": "Add a short description"
+        },
+        "sendNotificationEmails": {
+          "label": "Notify on Re-Upload",
+          "option": "Send email notifications",
+          "help": "If enabled, the usual re-upload emails are sent."
         }
       },
       "toasts": {

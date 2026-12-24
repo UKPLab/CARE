@@ -11,6 +11,97 @@ const NLP_HANDLER = "nlp_preprocess";
 const NLP_CLAIM_LOCK_ID = 73190421;
 
 /**
+ * Converts a Date or non-empty timestamp string to an ISO-8601 string, or null.
+ *
+ * @param {Date|string|null|undefined} value Raw timestamp value.
+ * @returns {string|null}
+ */
+function toIsoTimestamp(value) {
+    if (value instanceof Date) {
+        return Number.isNaN(value.getTime()) ? null : value.toISOString();
+    }
+    return typeof value === "string" && value ? value : null;
+}
+
+/**
+ * Returns a copy of a queue configuration with one attempt recorded in `attempts`.
+ *
+ * @param {Object|null|undefined} configuration Existing queue configuration JSONB.
+ * @param {Object} entry Attempt record ({ attempt, status, startedAt, completedAt, errorMessage }).
+ * @returns {Object}
+ */
+function recordAttemptHistory(configuration, entry) {
+    const base = configuration && typeof configuration === "object" ? configuration : {};
+    const existing = Array.isArray(base.attempts) ? base.attempts : [];
+    const attempt = Number(entry?.attempt);
+    if (!Number.isInteger(attempt) || attempt < 1) {
+        return { ...base, attempts: existing };
+    }
+
+    const normalized = {
+        attempt,
+        status: entry.status,
+        startedAt: toIsoTimestamp(entry.startedAt),
+        completedAt: toIsoTimestamp(entry.completedAt),
+        errorMessage: entry.errorMessage ?? null,
+    };
+    const filtered = existing.filter((item) => Number(item?.attempt) !== attempt);
+    filtered.push(normalized);
+    filtered.sort((a, b) => Number(a.attempt) - Number(b.attempt));
+    return {
+        ...base,
+        attempts: filtered,
+    };
+}
+
+/**
+ * Backfills the current attempt into `configuration.attempts` when it has not been recorded yet.
+ *
+ * @param {Object} item Trigger queue item row.
+ * @returns {Object|null} Updated configuration object, or null when no backfill is needed.
+ */
+function ensurePreviousAttemptRecorded(item) {
+    const previousAttempt = Number(item.attemptCount || 0);
+    const recordedAttempts = Array.isArray(item.configuration?.attempts)
+        ? item.configuration.attempts
+        : [];
+    if (
+        previousAttempt > 0
+        && !recordedAttempts.some((entry) => Number(entry?.attempt) === previousAttempt)
+    ) {
+        return recordAttemptHistory(item.configuration, {
+            attempt: previousAttempt,
+            status: item.status,
+            startedAt: item.startedAt,
+            completedAt: item.completedAt,
+            errorMessage: item.errorMessage ?? null,
+        });
+    }
+    return null;
+}
+
+/**
+ * Counts how many retries have been used since the most recent completed attempt.
+ *
+ * @param {Object} item Trigger queue item row.
+ * @returns {number}
+ */
+function countRetriesUsed(item) {
+    const attemptCount = Number(item.attemptCount || 0);
+    const recordedAttempts = Array.isArray(item.configuration?.attempts)
+        ? item.configuration.attempts
+        : [];
+    const lastCompletedAttempt = recordedAttempts.reduce((max, entry) => {
+        if (entry?.status === QUEUE_STATUS.COMPLETED) {
+            return Math.max(max, Number(entry.attempt || 0));
+        }
+        return max;
+    }, 0);
+    const attemptsSinceCompletion = Math.max(0, attemptCount - lastCompletedAttempt);
+    return Math.max(0, attemptsSinceCompletion - 1);
+}
+
+/**
  * Creates a pending queue item for one matched trigger.
  *
  * @param {Object} server CARE server.
@@ -28,6 +119,7 @@ async function createQueueItem(server, trigger, context, options = {}) {
             event: context,
             action: trigger.configuration?.action || {},
             handler: trigger.action?.configuration?.handler || null,
+            attempts: [],
         },
         errorMessage: null,
         attemptCount: 0,
@@ -161,7 +253,23 @@ async function claimQueueItem(server, item, trigger = null, handlerName = null) 
  * @returns {Promise<Object|undefined>} Latest queue item.
  */
 async function finishQueueItem(server, queueItemId, attemptCount, data) {
-    await server.db.models[QUEUE_TABLE].update(data, {
+    const current = await getQueueItem(server, queueItemId);
+    const updateData = { ...data };
+    if (
+        current
+        && current.status === QUEUE_STATUS.RUNNING
+        && Number(current.attemptCount) === Number(attemptCount)
+    ) {
+        updateData.configuration = recordAttemptHistory(current.configuration, {
+            attempt: Number(attemptCount),
+            status: data.status,
+            startedAt: current.startedAt,
+            completedAt: data.completedAt ?? null,
+            errorMessage: data.errorMessage ?? null,
+        });
+    }
+
+    await server.db.models[QUEUE_TABLE].update(updateData, {
         where: {
             id: queueItemId,
             status: QUEUE_STATUS.RUNNING,
@@ -185,11 +293,12 @@ async function isQueueItemCancelled(server, queueItemId) {
 }
 
 /**
- * Requeues a failed or cancelled job when retry limits allow it.
+ * Requeues a failed or cancelled job when retry limits allow it (or when overridden manually).
  *
  * @param {Object} server CARE server.
  * @param {number} queueItemId Queue item id.
- * @param {Object} options Runtime options.
+ * @param {Object} [options={}] Runtime options.
+ * @param {boolean} [options.ignoreMaxRetries=false] Allow manual admin retries past `trigger.maxRetries`.
  * @returns {Promise<Object>}
  * @throws {Error} If the item cannot be retried.
  */
@@ -209,17 +318,25 @@ async function retryQueueItem(server, queueItemId, options = {}) {
         throw new TranslatableError("errors.triggers.associatedRuleNotFound");
     }
 
-    const retriesUsed = Math.max(0, Number(item.attemptCount || 0) - 1);
-    if (retriesUsed >= Number(trigger.maxRetries || 0)) {
-        throw new TranslatableError("errors.triggers.maxRetriesReached");
+    if (!options.ignoreMaxRetries) {
+        const retriesUsed = countRetriesUsed(item);
+        if (retriesUsed >= Number(trigger.maxRetries || 0)) {
+            throw new TranslatableError("errors.triggers.maxRetriesReached");
+        }
     }
 
-    const [updatedCount] = await server.db.models[QUEUE_TABLE].update({
+    const updatePayload = {
         status: QUEUE_STATUS.PENDING,
         errorMessage: null,
         startedAt: null,
         completedAt: null,
-    }, {
+    };
+    const backfilledConfig = ensurePreviousAttemptRecorded(item);
+    if (backfilledConfig) {
+        updatePayload.configuration = backfilledConfig;
+    }
+
+    const [updatedCount] = await server.db.models[QUEUE_TABLE].update(updatePayload, {
         where: { id: item.id, status: { [Op.in]: retryableStatuses } },
         transaction: options.transaction,
     });
@@ -231,7 +348,7 @@ async function retryQueueItem(server, queueItemId, options = {}) {
 }
 
 /**
- * Creates a new job from a completed queue item.
+ * Requeues a completed queue item in place while preserving its attempt history.
  *
  * @param {Object} server CARE server.
  * @param {number} queueItemId Queue item id.
@@ -253,21 +370,30 @@ async function rerunQueueItem(server, queueItemId, options = {}) {
         throw new TranslatableError("errors.triggers.associatedRuleNotFound");
     }
 
-    const persistedConfig = item.configuration || {};
-    return await server.db.models[QUEUE_TABLE].add({
-        triggerId: trigger.id,
+    const updatePayload = {
         status: QUEUE_STATUS.PENDING,
-        userId: item.userId || trigger.userId,
-        configuration: {
-            event: persistedConfig.event || {},
-            action: persistedConfig.action || {},
-            handler: persistedConfig.handler || null,
-        },
         errorMessage: null,
-        attemptCount: 0,
         startedAt: null,
         completedAt: null,
-    }, { transaction: options.transaction });
+    };
+    const backfilledConfig = ensurePreviousAttemptRecorded(item);
+    if (backfilledConfig) {
+        updatePayload.configuration = backfilledConfig;
+    }
+
+    const [updatedCount] = await server.db.models[QUEUE_TABLE].update(updatePayload, {
+        where: {
+            id: item.id,
+            status: QUEUE_STATUS.COMPLETED,
+            deleted: false,
+        },
+        transaction: options.transaction,
+    });
+    if (!updatedCount) {
+        throw new TranslatableError("errors.triggers.rerunInvalidStatus");
+    }
+
+    return await getQueueItem(server, item.id, options);
 }
 
 /**
@@ -290,10 +416,22 @@ async function cancelQueueItem(server, queueItemId, options = {}) {
         throw new TranslatableError("errors.triggers.cancelInvalidStatus");
     }
 
-    const [updatedCount] = await server.db.models[QUEUE_TABLE].update({
+    const completedAt = new Date();
+    const updatePayload = {
         status: QUEUE_STATUS.CANCELLED,
-        completedAt: new Date(),
-    }, {
+        completedAt,
+    };
+    if (item.status === QUEUE_STATUS.RUNNING && Number(item.attemptCount || 0) > 0) {
+        updatePayload.configuration = recordAttemptHistory(item.configuration, {
+            attempt: Number(item.attemptCount),
+            status: QUEUE_STATUS.CANCELLED,
+            startedAt: item.startedAt,
+            completedAt,
+            errorMessage: item.errorMessage ?? null,
+        });
+    }
+
+    const [updatedCount] = await server.db.models[QUEUE_TABLE].update(updatePayload, {
         where: {
             id: queueItemId,
             status: { [Op.in]: cancellableStatuses },
@@ -309,6 +447,7 @@ async function cancelQueueItem(server, queueItemId, options = {}) {
 }
 
 module.exports = {
+    recordAttemptHistory,
     createQueueItem,
     getQueueItem,
     getPendingQueueItems,

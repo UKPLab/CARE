@@ -177,7 +177,7 @@ The resulting stats export structure is illustrated by the following example:
       {
         "id": 14,
         "action": "annotatorScrollActivity",
-        "data": "{\"documentId\":2,\"scrollTop\":510,\"scrollHeight\":2872}",
+        "data": "{\"documentId\":2,\"scrollTop\":510,\"scrollHeight\":2872,\"clientHeight\":780}",
         "userId": 1,
         "timestamp": "2023-02-23T15:57:51.141Z",
         "deleted": false,
@@ -221,7 +221,8 @@ The most important action types include:
     * ``pdfPageVisibilityChange``: indicating that a page particular page was rendered or underendered on the user's screen.
       This is accompanied with a page number and the vertical offset of the page start to contextualize the next following action type.
     * ``annotatorScrollActivity``: indicating that a user scrolled within the PDF (provided in 500ms resolution) with a relative
-      offset in the PDF.
+      offset in the PDF. This is accompanied with ``scrollTop``, the total ``scrollHeight`` and the visible
+      ``clientHeight``; the visible part runs from ``scrollTop`` to ``scrollTop + clientHeight``.
     * ``lookBackPanelVisibilityChange``: indicating that the annotations or the assessment of an earlier study step appeared in
       or disappeared from the sidebar. This is accompanied with the earlier step, the kind of content, whether it is now
       visible, and the step the user is on.

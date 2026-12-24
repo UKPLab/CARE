@@ -4,7 +4,7 @@
 
       <div v-if="started">
         <LoadingModal
-            v-if="step.stepType !== 4"
+            v-if="step.stepType !== 4 || hasAssessment"
             :study-step-id="step.id"
             :document-id="step.documentId"
             :config="step.configuration"
@@ -59,7 +59,21 @@
             :read-only="readOnly"
             @update:ready="$emit('ready', $event)"
             @update:data="$emit('update:data', {type: 'dialogue', data: $event})"
-        />
+        >
+          <template v-if="hasAssessment" #additionalSidebars>
+            <SidebarTemplate icon="list-check" :title="$t('assessment.title')">
+              <template #content>
+                <Assessment
+                    :config="step.configuration"
+                    :study-step-id="step.id"
+                    @assessment-ready-changed="$emit('assessment-ready-changed', $event)"
+                    @assessment-advance-past-end="$emit('assessment-advance-past-end', $event)"
+                    @update:data="$emit('update:data', {type: 'assessment', data: $event})"
+                />
+              </template>
+            </SidebarTemplate>
+          </template>
+        </Dialogue>
 
       </div>
     </div>
@@ -81,10 +95,12 @@ import StepModal from "@/components/stepmodal/StepModal.vue";
 import LoadingModal from "@/components/study/LoadingModal.vue";
 import AiChatSidebar from "@/components/aiAssistant/AiChatSidebar.vue";
 import Dialogue from "@/components/dialogue/Dialogue.vue";
+import SidebarTemplate from "@/basic/sidebar/SidebarTemplate.vue";
+import Assessment from "@/components/study/Assessment.vue";
 
 export default {
   name: "StudyStepContent",
-  components: {StepView, StepModal, LoadingModal, AiChatSidebar, Dialogue},
+  components: {StepView, StepModal, LoadingModal, AiChatSidebar, Dialogue, SidebarTemplate, Assessment},
   inject: {
     readOnly: {default: false},
     studySessionFinished: {default: false},
@@ -114,6 +130,10 @@ export default {
   computed: {
     aiChatService() {
       return (this.step.configuration?.services || []).find(service => service.type === "aiChat") || null;
+    },
+    // A Dialogue step with a rubric grades a copied Dialogue, so it loads its data like other steps
+    hasAssessment() {
+      return !!this.step.configuration?.settings?.configurationId;
     },
   },
 };
