@@ -20,7 +20,7 @@ Recording
 Starting a recording
 ~~~~~~~~~~~~~~~~~~~~
 
-The Socket Profiler page is located in the admin section of the dashboard. Recording is server-wide:
+The Socket Profiler page is opened from Settings > Admin Tools in the dashboard. Recording is server-wide:
 the recorder attaches catch-all listeners across sockets rather than to a single connection.
 
 To capture a session, the administrator opens the Socket Profiler page, starts a recording, names it
