@@ -105,6 +105,10 @@ class CommentSocket extends Socket {
         if (!(await this.checkDocumentAccess(comment.documentId))) {
             throw new TranslatableError("errors.permission.noCommentAccess");
         }
+        const readableRows = await this.filterReadableRows([comment], await this.getStudySessionReaders([comment]));
+        if (readableRows.length === 0) {
+            throw new TranslatableError("errors.permission.noCommentAccess");
+        }
         this.emit("commentRefresh", comment);
     }
 

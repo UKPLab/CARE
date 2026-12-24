@@ -506,7 +506,46 @@ module.exports = class Socket {
         if (updateCreatorName) {
             data = await this.updateCreatorName(data);
         }
+        // Most callers do not wait for this method, so an error here must not reach Node: it would stop the server
+        try {
+            data = await this.hideAnonymousAuthors(data, this.userId, this.rolesUpdatedAt);
+        } catch (err) {
+            this.logger.error("Could not send " + event + ": " + err);
+            return;
+        }
         this.socket.emit(event, data);
+    }
+
+    /**
+     * Prepare anonymous rows (comments, annotations) for the user who receives them.
+     * Authors get their own username on their own rows. Everyone else gets the row without the userId,
+     * so nobody can find out who wrote it or which rows have the same author.
+     * Users with full study access keep the userId, because the project export needs it.
+     * @param {Object|Object[]} data The rows to send
+     * @param {number} viewerId The user who receives the rows
+     * @param {Date} rolesUpdatedAt When the roles of this user last changed
+     * @return {Promise<Object|Object[]>} The rows as this user may see them
+     */
+    async hideAnonymousAuthors(data, viewerId, rolesUpdatedAt) {
+        const rows = Array.isArray(data) ? data : [data];
+        if (!rows.some((row) => row?.anonymous)) {
+            return data;
+        }
+        const hasFullAccess = await this.hasAccess("frontend.dashboard.studies.fullAccess", viewerId, rolesUpdatedAt);
+        const visibleRows = await Promise.all(rows.map(async (row) => {
+            if (!row?.anonymous) {
+                return row;
+            }
+            if (row.userId === viewerId) {
+                return {...row, creator_name: await this.getSocket("UserSocket").resolveUserName(viewerId)};
+            }
+            if (hasFullAccess) {
+                return row;
+            }
+            const {userId, ...rowWithoutAuthor} = row;
+            return rowWithoutAuthor;
+        }));
+        return Array.isArray(data) ? visibleRows : visibleRows[0];
     }
 
     /**
@@ -521,7 +560,67 @@ module.exports = class Socket {
         if (updateCreatorName) {
             data = await this.updateCreatorName(data);
         }
-        this.io.to("doc:" + documentId).emit(event, data);
+        const room = "doc:" + documentId;
+        const rows = Array.isArray(data) ? data : [data];
+        if (!rows.some((row) => row?.anonymous || row?.studySessionId)) {
+            this.io.to(room).emit(event, data);
+            return;
+        }
+        // Callers do not wait for this method, so an error here must not reach Node: it would stop the server
+        try {
+            const readers = await this.getStudySessionReaders(rows);
+            for (const socket of await this.io.in(room).fetchSockets()) {
+                const {id: userId, rolesUpdatedAt} = socket.user || {};
+                const visibleRows = await this.filterReadableRows(rows, readers, userId, rolesUpdatedAt);
+                if (visibleRows.length > 0) {
+                    socket.emit(event, await this.hideAnonymousAuthors(visibleRows, userId, rolesUpdatedAt));
+                }
+            }
+        } catch (err) {
+            this.logger.error("Could not send " + event + " for document " + documentId + ": " + err);
+        }
+    }
+
+    /**
+     * Keep the rows a user may read: rows without a study session, their own rows and rows of study sessions
+     * they may read. Users with full study access may read everything.
+     * @param {Object[]} rows Rows with a studySessionId, e.g. comments or annotations
+     * @param {Map<number, Set<number>>} readers Result of getStudySessionReaders for these rows
+     * @param {number} userId The user who wants to read the rows
+     * @param {Date} rolesUpdatedAt When the roles of this user last changed
+     * @return {Promise<Object[]>} The rows this user may read
+     */
+    async filterReadableRows(rows, readers, userId = this.userId, rolesUpdatedAt = this.rolesUpdatedAt) {
+        if (await this.hasAccess("frontend.dashboard.studies.fullAccess", userId, rolesUpdatedAt)) {
+            return rows;
+        }
+        return rows.filter((row) =>
+            !row?.studySessionId || row.userId === userId || readers.get(row.studySessionId)?.has(userId)
+        );
+    }
+
+    /**
+     * Find out who may read rows that belong to a study session:
+     * the participant of the session, the owner of the study and, in a collaborative study, all its participants.
+     * Users with full study access are not listed, because they may read every session.
+     * @param {Object[]} rows Rows with a studySessionId, e.g. comments or annotations
+     * @return {Promise<Map<number, Set<number>>>} The user ids that may read each study session, by session id
+     */
+    async getStudySessionReaders(rows) {
+        const sessionIds = [...new Set(rows.map((row) => row?.studySessionId).filter(Boolean))];
+        const readers = new Map();
+        for (const sessionId of sessionIds) {
+            const session = await this.models["study_session"].getById(sessionId);
+            const study = session && await this.models["study"].getById(session.studyId);
+            if (!study) {
+                continue;
+            }
+            const participants = study.collab
+                ? await this.models["study_session"].getAllByKey("studyId", study.id)
+                : [session];
+            readers.set(sessionId, new Set([study.userId, ...participants.map((participant) => participant.userId)]));
+        }
+        return readers;
     }
 
     /**
