@@ -410,7 +410,8 @@ module.exports = (sequelize, DataTypes) => {
             beforeCreate: async (studySession, options) => {
 
                 
-                if(studySession.parentStudySessionId === null){
+                // A new session has no parent id yet: the value is undefined, not null
+                if(studySession.parentStudySessionId == null){
                     // check for study session availability
                     await StudySession.checkSessionAvailability(studySession.studyId, studySession.userId, options);
                 }
