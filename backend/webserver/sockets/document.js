@@ -650,6 +650,42 @@ class DocumentSocket extends Socket {
 
 
     /**
+     * Remove the userId from rows of other users. Without it, no creator_name is added either.
+     * Users with full study access get the rows unchanged.
+     *
+     * @param {Object[]} rows Rows with a userId, e.g. study sessions
+     * @returns {Promise<Object[]>} The rows as the current user may see them
+     */
+    async hideOtherUsers(rows) {
+        if (await this.hasAccess("frontend.dashboard.studies.fullAccess")) {
+            return rows;
+        }
+        return rows.map((row) => {
+            if (row.userId === this.userId) {
+                return row;
+            }
+            const {userId, ...rowWithoutUser} = row;
+            return rowWithoutUser;
+        });
+    }
+
+    /**
+     * Hide who voted on anonymous comments. Votes on other comments stay unchanged.
+     *
+     * @param {Object[]} votes Comment votes
+     * @param {Object[]} comments The comments the votes belong to
+     * @returns {Promise<Object[]>} The votes as the current user may see them
+     */
+    async hideAnonymousVoters(votes, comments) {
+        const anonymousIds = new Set(comments.filter((comment) => comment.anonymous).map((comment) => comment.id));
+        const isAnonymous = (vote) => anonymousIds.has(vote.commentId);
+        return [
+            ...votes.filter((vote) => !isAnonymous(vote)),
+            ...await this.hideOtherUsers(votes.filter(isAnonymous)),
+        ];
+    }
+
+    /**
      *  Fetches and sends a comprehensive set of data related to a document, with behavior
      * that varies significantly based on the document type and user context.
      *
@@ -693,7 +729,9 @@ class DocumentSocket extends Socket {
 
                     // send studySessions
                     const studySessions = await this.models['study_session'].getAllByKey('studyId', study.id);
-                    this.emit("study_sessionRefresh", studySessions);
+                    this.emit("study_sessionRefresh", study.anonymize
+                        ? await this.hideOtherUsers(studySessions)
+                        : studySessions);
 
                     // send annotations - if showAllDocumentAnnotations is true, include document annotations in OR condition
                     let annotations;
@@ -736,7 +774,7 @@ class DocumentSocket extends Socket {
                     // send comment votes (get votes for all comments)
                     const commentIds = Array.isArray(comments) ? comments.map(c => c.id) : [];
                     const commentVotes = await this.models['comment_vote'].getAllByKeyValues('commentId', commentIds);
-                    this.emit("comment_voteRefresh", commentVotes);
+                    this.emit("comment_voteRefresh", await this.hideAnonymousVoters(commentVotes, comments));
 
                     const tagIds = new Set(Array.isArray(annotations) ? annotations.map(a => a.tagId) : []);
                     this.emit("tagRefresh", await this.models['tag'].getAllByKeyValues('id', Array.from(tagIds)));
@@ -775,7 +813,7 @@ class DocumentSocket extends Socket {
                     // send comment votes (get votes for all comments)
                     const commentIds = Array.isArray(comments) ? comments.map(c => c.id) : [];
                     const commentVotes = await this.models['comment_vote'].getAllByKeyValues('commentId', commentIds);
-                    this.emit("comment_voteRefresh", commentVotes);
+                    this.emit("comment_voteRefresh", await this.hideAnonymousVoters(commentVotes, comments));
 
                     const tagIds = new Set(Array.isArray(annotations) ? annotations.map(a => a.tagId) : []);
                     this.emit("tagRefresh", await this.models['tag'].getAllByKeyValues('id', Array.from(tagIds)));
@@ -788,7 +826,8 @@ class DocumentSocket extends Socket {
 
                 this.emit("annotationRefresh", closedAnnotations);
                 this.emit("commentRefresh", closedComments);
-                this.emit("comment_voteRefresh", await this.models['comment_vote'].getAllByKeyValues('commentId', allComments.map(c => c.id)), false);
+                const commentVotes = await this.models['comment_vote'].getAllByKeyValues('commentId', allComments.map(c => c.id));
+                this.emit("comment_voteRefresh", await this.hideAnonymousVoters(commentVotes, allComments), false);
 
                 const tagIds = new Set(closedAnnotations.flat(1).map(a => a.tagId));
                 this.emit("tagRefresh", await this.models['tag'].getAllByKeyValues('id', Array.from(tagIds)));

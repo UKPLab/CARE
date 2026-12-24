@@ -26,7 +26,7 @@ class CollabSocket extends Socket {
         if (data.collabId && data.collabId !== 0) {
             await this.assertWriteAccess("collab", data.collabId, options);
             const collabUpdate = await this.models["collab"].updateById(data.collabId, {timestamp: Date.now()}, {transaction: options.transaction});
-            this.emitDoc(collabUpdate.documentId, "collabRefresh", collabUpdate); //fixme, sent twice due to collab
+            this.emitCollab(collabUpdate); //fixme, sent twice due to collab
         } else {
             const newCollab = await this.models["collab"].add(
                 Object.assign(data, {
@@ -43,10 +43,22 @@ class CollabSocket extends Socket {
                 false
             );
 
-            this.emitDoc(newCollab.documentId, "collabRefresh", newCollab, false); //fixme, sent twice due to collab
+            this.emitCollab(newCollab); //fixme, sent twice due to collab
         }
     }
 
+
+    /**
+     * Tell everyone on the document that an entry is being edited, but not by whom.
+     * The frontend only shows a pencil icon, and in anonymous studies the editor must stay hidden.
+     *
+     * @param {Object} collab The collab entry
+     * @returns {void}
+     */
+    emitCollab(collab) {
+        const {userId, ...collabWithoutUser} = collab;
+        this.emitDoc(collab.documentId, "collabRefresh", collabWithoutUser, false);
+    }
 
     init() {
 

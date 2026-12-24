@@ -506,7 +506,39 @@ module.exports = class Socket {
         if (updateCreatorName) {
             data = await this.updateCreatorName(data);
         }
-        this.socket.emit(event, data);
+        this.socket.emit(event, await this.hideAnonymousAuthors(data, this.userId, this.rolesUpdatedAt));
+    }
+
+    /**
+     * Prepare anonymous rows (comments, annotations) for the user who receives them.
+     * Authors get their own username on their own rows. Everyone else gets the row without the userId,
+     * so nobody can find out who wrote it or which rows have the same author.
+     * Users with full study access keep the userId, because the project export needs it.
+     * @param {Object|Object[]} data The rows to send
+     * @param {number} viewerId The user who receives the rows
+     * @param {Date} rolesUpdatedAt When the roles of this user last changed
+     * @return {Promise<Object|Object[]>} The rows as this user may see them
+     */
+    async hideAnonymousAuthors(data, viewerId, rolesUpdatedAt) {
+        const rows = Array.isArray(data) ? data : [data];
+        if (!rows.some((row) => row?.anonymous)) {
+            return data;
+        }
+        const hasFullAccess = await this.hasAccess("frontend.dashboard.studies.fullAccess", viewerId, rolesUpdatedAt);
+        const visibleRows = await Promise.all(rows.map(async (row) => {
+            if (!row?.anonymous) {
+                return row;
+            }
+            if (row.userId === viewerId) {
+                return {...row, creator_name: await this.getSocket("UserSocket").resolveUserName(viewerId)};
+            }
+            if (hasFullAccess) {
+                return row;
+            }
+            const {userId, ...rowWithoutAuthor} = row;
+            return rowWithoutAuthor;
+        }));
+        return Array.isArray(data) ? visibleRows : visibleRows[0];
     }
 
     /**
@@ -521,7 +553,16 @@ module.exports = class Socket {
         if (updateCreatorName) {
             data = await this.updateCreatorName(data);
         }
-        this.io.to("doc:" + documentId).emit(event, data);
+        const room = "doc:" + documentId;
+        const rows = Array.isArray(data) ? data : [data];
+        if (!rows.some((row) => row?.anonymous)) {
+            this.io.to(room).emit(event, data);
+            return;
+        }
+        // Anonymous rows look different for the author and for the other users
+        for (const socket of await this.io.in(room).fetchSockets()) {
+            socket.emit(event, await this.hideAnonymousAuthors(data, socket.user?.id, socket.user?.rolesUpdatedAt));
+        }
     }
 
     /**
