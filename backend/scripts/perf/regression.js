@@ -38,7 +38,7 @@ async function runRegression(cfg, ctx) {
         ack = await ctx.emitWithAck('replayRun', {
             recordingIds,
             sessions,
-            timingMode: 'fast',
+            timingMode: cfg.timingMode,
             continueOnFailure: true,   // run all stories so we report every failure, not just the first
             maxIterations: 1,          // once — no scaling
             progressId: 'regression',

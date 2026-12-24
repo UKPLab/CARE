@@ -33,19 +33,31 @@ function percentile(sorted, p) {
  * requests only.
  * @param {Array<Object>} results - Session results from replayUserTraces ({total, passed, failed, noAck, latencies})
  * @param {number} durationMs - Wall-clock duration of the batch in ms
- * @returns {{sessions: number, sent: number, ok: number, failed: number, noAck: number, noAckPct: number, avg: number, p50: number, p95: number, max: number, perSec: number}} Counts, latency of answered requests in ms, and answered requests per second
+ * Sessions that needed handshake retries are counted too: connectRetried
+ * (connected after retrying), connectFailed (never connected, so every trace
+ * of the session is failed), connectRetries (total retries).
+ * @returns {{sessions: number, sent: number, ok: number, failed: number, noAck: number, noAckPct: number, avg: number, p50: number, p95: number, max: number, perSec: number, connectRetried: number, connectRetries: number, connectFailed: number}} Counts, latency of answered requests in ms, answered requests per second, and connect retries
  */
 function levelMetrics(results, durationMs) {
     let sent = 0;
     let ok = 0;
     let failed = 0;
     let noAck = 0;
+    let connectRetried = 0;
+    let connectRetries = 0;
+    let connectFailed = 0;
     const lats = [];
     for (const s of (results || [])) {
         sent += s.total || 0;
         ok += s.passed || 0;
         failed += s.failed || 0;
         noAck += s.noAck || 0;
+        connectRetries += s.connectRetries || 0;
+        if ((s.errors || []).some(e => e.action === 'connect')) {
+            connectFailed++;
+        } else if (s.connectRetries > 0) {
+            connectRetried++;
+        }
         for (const l of (s.latencies || [])) {
             lats.push(l.latency);
         }
@@ -65,7 +77,59 @@ function levelMetrics(results, durationMs) {
         p95: Math.round(percentile(lats, 95)),
         max: lats.length ? Math.round(lats[lats.length - 1]) : 0,
         perSec: durSec > 0 ? Math.round((ok + failed) / durSec) : 0,
+        connectRetried,
+        connectRetries,
+        connectFailed,
     };
+}
+
+/**
+ * Split a continuous run into time windows and summarise each one.
+ * Every replayed request carries the time it was sent (ts), so each request
+ * is counted in the window it was sent in, even when its session started in
+ * an earlier window or finished in a later one. "sessions" is how many
+ * sessions sent at least one request in that window. Requests without a
+ * timestamp (a session that never connected) are left out of the windows;
+ * the whole-run totals still count them.
+ * @param {Array<Object>} results - Session results from replayUserTraces
+ * @param {number} startMs - When the run started (same clock as the ts values)
+ * @param {number} endMs - Where the last window ends
+ * @param {number} windowMs - Length of one window in ms
+ * @returns {Array<Object>} One entry per window: {window, fromSec, toSec} plus levelMetrics for the window
+ */
+function windowMetrics(results, startMs, endMs, windowMs) {
+    const rows = [];
+    let window = 0;
+    for (let from = startMs; from < endMs; from += windowMs) {
+        window++;
+        const to = Math.min(from + windowMs, endMs);
+        const inWindow = (t) => t && t.ts >= from && t.ts < to;
+        const perSession = [];
+        for (const s of (results || [])) {
+            const latencies = (s.latencies || []).filter(inWindow);
+            const errors = (s.errors || []).filter(inWindow);
+            const noAckTraces = (s.noAckTraces || []).filter(inWindow);
+            const sent = latencies.length + errors.length + noAckTraces.length;
+            if (sent === 0) {
+                continue;
+            }
+            perSession.push({
+                total: sent,
+                passed: latencies.length,
+                failed: errors.length,
+                noAck: noAckTraces.length,
+                latencies,
+                errors,
+            });
+        }
+        rows.push({
+            window,
+            fromSec: Math.round((from - startMs) / 1000),
+            toSec: Math.round((to - startMs) / 1000),
+            ...levelMetrics(perSession, to - from),
+        });
+    }
+    return rows;
 }
 
 /**
@@ -138,6 +202,9 @@ function printRequestTotals(results) {
     console.log(`    failed:    ${m.failed}  (${pct(m.failed)}%)`);
     console.log(`    no reply:  ${m.noAck}  (${pct(m.noAck)}%)  — no answer within --ack-timeout`);
     console.log(`    latency of answered requests: p50 ${m.p50}ms, p95 ${m.p95}ms, max ${m.max}ms`);
+    console.log(`  Connections (whole run, ${m.sessions} sessions)`);
+    console.log(`    connected after retrying: ${m.connectRetried}  (${m.connectRetries} retries in all; a browser would retry too)`);
+    console.log(`    never connected:          ${m.connectFailed}  — all their requests count as failed`);
 }
 
 /**
@@ -221,6 +288,7 @@ function pad(v, w) {
 module.exports = {
     percentile,
     levelMetrics,
+    windowMetrics,
     stopConditionsMet,
     printLevelHeader,
     printLevelRow,

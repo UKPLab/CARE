@@ -92,6 +92,10 @@ async function replayUserTraces(server, user, traces, serverUrl, timingMode, ack
         // list is worth reading rather than ignoring.
         noAck: 0,
         noAckTraces: [],
+        // Handshake retries this session needed before it connected (or
+        // before it gave up). Browsers retry too, so a retry that then
+        // connects is not a failure, but it is shown so it isn't hidden.
+        connectRetries: 0,
         errors: [],
         latencies: [],
     };
@@ -99,7 +103,9 @@ async function replayUserTraces(server, user, traces, serverUrl, timingMode, ack
     let client;
     try {
         client = await createAuthenticatedClient(server, user, serverUrl);
+        results.connectRetries = client.connectRetries || 0;
     } catch (err) {
+        results.connectRetries = Math.max(0, (err.connectAttempts || 1) - 1);
         results.failed = traces.length;
         // No ts: the connection never opened, so there's nothing to timestamp.
         results.errors.push({ action: 'connect', message: err.message });

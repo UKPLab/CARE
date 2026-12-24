@@ -14,6 +14,13 @@
               icon="arrow-repeat"
               @click="openReplaceDocumentFileModal"
           />
+          <BasicButton
+              class="btn btn-outline-secondary"
+              :text="$t('socketProfiler.title')"
+              :title="$t('socketProfiler.title')"
+              icon="record-circle"
+              @click="$router.push('/dashboard/socket_profiler')"
+          />
         </div>
       </template>
     </Card>
@@ -34,7 +41,7 @@ import ReplaceDocumentFileModal from "@/components/dashboard/admin_tools/Replace
 /**
  * Admin Tools dashboard page.
  *
- * Extensible list of admin utilities; each tool opens its own modal.
+ * Extensible list of admin utilities; each tool opens its own modal or page.
  * Tool modals mount only while open so their table subscriptions stay idle.
  *
  * @author Mohammad Elwan
