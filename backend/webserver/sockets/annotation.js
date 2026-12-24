@@ -248,6 +248,11 @@ class AnnotationSocket extends Socket {
             throw new TranslatableError("errors.permission.noAnnotationChangePermission");
         }
 
+        const readableRows = await this.filterReadableRows([anno], await this.getStudySessionReaders([anno]));
+        if (readableRows.length === 0) {
+            throw new TranslatableError("errors.permission.noAnnotationChangePermission");
+        }
+
         await this.loadCommentsByAnnotation(anno.id);
         this.emit("annotationRefresh", anno);
     }

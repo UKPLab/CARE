@@ -710,6 +710,16 @@ class DocumentSocket extends Socket {
         
         const document = await this.validateDocument(data.documentId, 'id', true);
 
+        // Access to the document is not enough to read a study session on it
+        if (data.studySessionId) {
+            const session = {studySessionId: positiveInt(data.studySessionId)};
+            const readable = session.studySessionId !== null
+                && (await this.filterReadableRows([session], await this.getStudySessionReaders([session]))).length > 0;
+            if (!readable) {
+                throw new TranslatableError("errors.documents.noAccess");
+            }
+        }
+
         if (document.type === this.models['document'].docTypes.DOC_TYPE_HTML) {
             await this.getDocument({...data, "history": true}, options);
         } else {
