@@ -1,0 +1,17 @@
+{
+  "name": "care-orchestration",
+  "private": true,
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@babel/parser": "7.29.13",
+    "@vue/compiler-sfc": "3.5.46",
+    "js-yaml": "5.5.0",
+    "js-tiktoken": "1.0.21"
+  },
+  "version": "0.1.0",
+  "scripts": {
+    "test": "node --test */*.test.cjs"
+  }
+}

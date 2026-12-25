@@ -1,0 +1,55 @@
+name: CARE Orchestration checks
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: care-patch-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts --no-audit --no-fund && npm test
+        working-directory: tools/care-orchestration
+
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: trusted
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: tools/care-orchestration
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Analyze changes using the base branch
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          tool=trusted/tools/care-orchestration
+          if [[ ! -f "$tool/care.cjs" ]]; then
+            echo "Analyzer is absent on the base branch. Only the test job runs for this initial installation." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npm ci --prefix "$tool" --ignore-scripts --no-audit --no-fund
+          node "$tool/care.cjs" patch-check --root=source --base="$BASE" --head="$HEAD_SHA" --md >> "$GITHUB_STEP_SUMMARY"

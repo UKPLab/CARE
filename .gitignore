@@ -23,6 +23,7 @@ frontend/node_modules
 frontend/coverage
 node_modules
 package-lock.json
+!/tools/care-orchestration/package-lock.json
 version.json
 
 #modules
