@@ -5,7 +5,7 @@
         :for="input.id"
     >{{ label }}</label>
     <div class="col-md-6">
-      <div v-if="passwordHint" class="password-field">
+      <div v-if="passwordHint || input.type === 'password'" class="password-field">
         <input
             v-bind="input"
             v-model="currentValue"
@@ -32,7 +32,7 @@
           class="form-control"
           @blur="$emit('blur')"
       >
-      <div class="feedback-invalid" :class="{invalid}"><slot /></div>
+      <div class="feedback-invalid" :class="{invalid, invisible: !passwordHint && !invalid}"><slot /></div>
     </div>
   </div>
 </template>
