@@ -58,10 +58,12 @@ export default {
     { table: "workflow_step" }
   ],
   data() {
+    // Restore the saved choice here and not in mounted(): the selects are mounted first,
+    // and an empty select picks its first option, which would replace the saved template.
     return {
-      templateSelection: {},
-      assignmentTypeSelection: {},
-      enableEmailNotification: false,
+      templateSelection: { ...this.modalValue?.templateSelection },
+      assignmentTypeSelection: { ...this.modalValue?.assignmentTypeSelection },
+      enableEmailNotification: this.modalValue?.enableEmailNotification ?? false,
     };
   },
   computed: {
@@ -153,13 +155,7 @@ export default {
       this.$emit('update:isValid', val);
     },
   },
-  mounted() {
-    if (this.modalValue) {
-      if (this.modalValue.templateSelection) this.templateSelection = { ...this.modalValue.templateSelection };
-      if (this.modalValue.assignmentTypeSelection) this.assignmentTypeSelection = { ...this.modalValue.assignmentTypeSelection };
-      if (this.modalValue.enableEmailNotification !== undefined) this.enableEmailNotification = this.modalValue.enableEmailNotification;
-    }
-  },
+
   methods: {
     getStepTypeName(stepType) {
       if (stepType === 1) return this.$t("dashboard.study.annotator");
