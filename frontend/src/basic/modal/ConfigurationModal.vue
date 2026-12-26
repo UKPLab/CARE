@@ -24,6 +24,7 @@
       <template #step="{ step }">
         <StepTemplate
           v-if="step?.type === 'general'"
+          :key="'general-' + openCount"
           :title="$t('basic.configuration.stepTitles.general')"
         >
           <template #content>
@@ -36,6 +37,7 @@
         </StepTemplate>
         <StepTemplate
           v-else-if="step?.type === 'services'"
+          :key="'services-' + openCount"
           :title="$t('basic.configuration.stepTitles.services')"
         >
           <template #content>
@@ -49,6 +51,7 @@
         </StepTemplate>
         <StepTemplate
           v-else-if="step?.type === 'placeholders'"
+          :key="'placeholders-' + openCount"
           :title="$t('basic.configuration.stepTitles.placeholders')"
         >
           <template #content>
@@ -130,6 +133,7 @@ export default {
   data() {
     return {
       currentStepperStep: 0,
+      openCount: 0,
       stepConfig: this.modelValue,
       servicesFormData: {},
       selectedSkills: [],
@@ -203,6 +207,10 @@ export default {
         });
         return;
       }
+      // The workflow or the saved study can arrive after this component was created. So take the current value
+      // on every open, as a copy, and rebuild the steps, because they keep their own state.
+      this.stepConfig = JSON.parse(JSON.stringify(this.modelValue || {}));
+      this.openCount++;
       this.$refs.configurationStepper.open();
     },
     handleStepChange(step) {
