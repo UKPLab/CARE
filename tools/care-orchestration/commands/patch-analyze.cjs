@@ -217,137 +217,53 @@ function parseScriptBlock(code, lang, startLine) {
 }
 
 function checkSyntax(file, src) {
-  const errors = []
-  const asts = []
+  const errors = [], asts = []
+  function error(code, e, line = e.loc?.line || 1) {
+    errors.push({ severity: 'error', code, file, line, message: String(e.message || e).split('\n')[0] })
+  }
+  function script(code, lang, start = 1, rule = lang + '-syntax') {
+    try {
+      asts.push({ ast: parseScriptBlock(code, lang, start), code })
+    } catch (e) {
+      error(rule, e, e.loc?.line || start)
+    }
+  }
   if (file.endsWith('.json')) {
     try {
       JSON.parse(src)
     } catch (e) {
-      errors.push({
-        severity: 'error',
-        code: 'json-syntax',
-        file,
-        line: 1,
-        message: e.message.split('\n')[0],
-      })
+      error('json-syntax', e)
     }
-    return { errors, asts }
-  }
-  if (file.endsWith('.vue')) {
+  } else if (file.endsWith('.vue')) {
     try {
-      const { parse: parseSFC, compileTemplate } = require('@vue/compiler-sfc')
-      const { descriptor, errors: sfcErrs } = parseSFC(src, { filename: file })
-      for (const e of sfcErrs || []) {
-        errors.push({
-          severity: 'error',
-          code: 'vue-sfc-syntax',
-          file,
-          line: e.loc?.start?.line || 1,
-          message: String(e.message || e).split('\n')[0],
-        })
-      }
-      if (descriptor.template?.content) {
+      const { parse, compileTemplate } = require('@vue/compiler-sfc')
+      const { descriptor, errors: issues } = parse(src, { filename: file })
+      for (const e of issues) error('vue-sfc-syntax', e, e.loc?.start?.line || 1)
+      const template = descriptor.template
+      if (template?.content) {
+        const start = template.loc.start.line
         try {
-          const tpl = compileTemplate({
-            source: descriptor.template.content,
-            filename: file,
-            id: 'pc-' + path.posix.basename(file),
+          const result = compileTemplate({
+            source: template.content, filename: file, id: 'pc-' + path.posix.basename(file),
           })
-          for (const te of tpl.errors || []) {
-            const baseLine = (descriptor.template.loc?.start?.line || 1) - 1
-            const ln =
-              typeof te === 'object' && te.loc?.start?.line
-                ? baseLine + te.loc.start.line
-                : descriptor.template.loc?.start?.line || 1
-            errors.push({
-              severity: 'error',
-              code: 'vue-template-syntax',
-              file,
-              line: ln,
-              message: String(te.message || te).split('\n')[0],
-            })
-          }
+          for (const e of result.errors)
+            error('vue-template-syntax', e, start + (e.loc?.start?.line || 1) - 1)
         } catch (e) {
-          errors.push({
-            severity: 'error',
-            code: 'vue-template-syntax',
-            file,
-            line: descriptor.template.loc?.start?.line || 1,
-            message: e.message.split('\n')[0],
-          })
+          error('vue-template-syntax', e, start)
         }
       }
-      for (const blk of [descriptor.script, descriptor.scriptSetup].filter(Boolean)) {
-        if (!blk.content) continue
-        try {
-          asts.push({
-            ast: parseScriptBlock(blk.content, blk.lang, blk.loc?.start?.line || 1),
-            code: blk.content,
-          })
-        } catch (e) {
-          errors.push({
-            severity: 'error',
-            code: 'vue-script-syntax',
-            file,
-            line: e.loc?.line || blk.loc?.start?.line || 1,
-            message: e.message.split('\n')[0],
-          })
-        }
-      }
+      for (const block of [descriptor.script, descriptor.scriptSetup])
+        if (block?.content) script(block.content, block.lang, block.loc.start.line, 'vue-script-syntax')
     } catch (e) {
-      errors.push({
-        severity: 'error',
-        code: 'vue-parse-error',
-        file,
-        line: 1,
-        message: e.message.split('\n')[0],
-      })
+      error('vue-parse-error', e)
     }
-    return { errors, asts }
-  }
-  if (/\.[cm]?ts$/.test(file)) {
-    try {
-      asts.push({ ast: parseScriptBlock(src, 'ts', 1), code: src })
-    } catch (e) {
-      errors.push({
-        severity: 'error',
-        code: 'ts-syntax',
-        file,
-        line: e.loc?.line || 1,
-        message: e.message.split('\n')[0],
-      })
-    }
-    return { errors, asts }
-  }
-  if (/\.[cm]?js$/.test(file)) {
-    try {
-      asts.push({ ast: parseScriptBlock(src, 'js', 1), code: src })
-    } catch (e) {
-      errors.push({
-        severity: 'error',
-        code: 'js-syntax',
-        file,
-        line: e.loc?.line || 1,
-        message: e.message.split('\n')[0],
-      })
-    }
+  } else if (/\.[cm]?[jt]s$/.test(file)) {
+    script(src, file.slice(-2))
   }
   return { errors, asts }
 }
 
-function walkAst(node, fn, parent = null) {
-  if (!node || typeof node !== 'object') return
-  fn(node, parent)
-  for (const k of Object.keys(node)) {
-    if (k === 'loc' || k === 'start' || k === 'end' || k === 'tokens' || k === 'comments') continue
-    const v = node[k]
-    if (Array.isArray(v)) {
-      for (const child of v) if (child && typeof child.type === 'string') walkAst(child, fn, node)
-    } else if (v && typeof v.type === 'string') {
-      walkAst(v, fn, node)
-    }
-  }
-}
+const { walk: walkAst } = require('../extract.cjs')
 
 function astHasIdent(node, names) {
   let found = false
@@ -374,17 +290,19 @@ function auditRisks(file, src, entry, asts = []) {
   const isModel = /^backend\/db\/models\/.+\.js$/.test(file)
   const isVue = file.endsWith('.vue')
   const isProdSrc = /^(?:frontend\/src|backend\/webserver|backend\/db)\//.test(file)
-  const addedLines = new Set(entry.added.map((a) => a.line))
-  const seenKey = new Set()
-  const emit = (f) => {
-    const k = `${f.code}:${f.line}`
-    if (!seenKey.has(k)) {
-      seenKey.add(k)
-      findings.push(f)
-    }
+  const seen = new Set()
+  function emit(line, severity, code, message) {
+    const key = code + ':' + line
+    if (!seen.has(key)) findings.push({ severity, code, file, line, message })
+    seen.add(key)
   }
 
-  // AST-grounded checks (exact call arguments, assignment nodes, multiline templates, exact handler boundaries!)
+  function handler(node) {
+    if (!isSocket || node.type !== 'CallExpression' ||
+        node.callee.object?.type !== 'ThisExpression' || node.callee.property?.name !== 'createSocket') return
+    const arg = node.arguments[1]
+    if (arg?.object?.type === 'ThisExpression') return arg.property?.name
+  }
   const methodBodies = new Map()
   const nonTxHandlers = new Set()
   const WRITE_METHODS = new Set(['add', 'create', 'update', 'updateById', 'deleteById', 'destroy'])
@@ -395,42 +313,41 @@ function auditRisks(file, src, entry, asts = []) {
     'checkDocumentAccess',
     'checkAccess',
     'assertWriteAccess',
+    'hasManageStudiesPermission',
     'hasAccessByUserRoles',
     'isAdminInUserRoles',
     'sendTable',
     'checkProjectAccess',
   ])
+  const ACCESS_HELPER_RE =
+    /^(isAdmin|isAdminInUserRoles|(?:has|check|assert|validate|filter|ensure)\w*(?:Access|Permission|AccessMap|Right))$/
   const isMigration = file.startsWith('backend/db/migrations/')
   for (const { ast } of asts) {
     walkAst(ast, (n) => {
       if ((n.type === 'ClassMethod' || n.type === 'ObjectMethod') && n.key?.name) {
         methodBodies.set(n.key.name, n)
       }
-      if (
-        isSocket &&
-        n.type === 'CallExpression' &&
-        n.callee?.type === 'MemberExpression' &&
-        n.callee.object?.type === 'ThisExpression' &&
-        n.callee.property?.name === 'createSocket'
-      ) {
-        const hNode = n.arguments?.[1]
-        const hName =
-          hNode?.type === 'MemberExpression' && hNode.object?.type === 'ThisExpression'
-            ? hNode.property?.name
-            : null
-        const useTx = n.arguments?.[3]
-        if (hName && useTx?.type === 'BooleanLiteral' && useTx.value === false) nonTxHandlers.add(hName)
+      const name = handler(n)
+      if (name && n.arguments[3]?.type === 'BooleanLiteral' && !n.arguments[3].value) {
+        nonTxHandlers.add(name)
       }
     })
   }
   const hasAccessOrHelper = (methodNode, depth = 0) => {
     if (!methodNode) return false
     if (astHasIdent(methodNode, ACCESS_HELPERS)) return true
-    if (depth >= 1) return false
     let found = false
     walkAst(methodNode, (n) => {
       if (found) return
+      if (n.type === 'CallExpression') {
+        const fn = n.callee?.type === 'MemberExpression' ? n.callee.property?.name : n.callee?.name
+        if (fn && ACCESS_HELPER_RE.test(fn)) {
+          found = true
+          return
+        }
+      }
       if (
+        depth < 1 &&
         n.type === 'CallExpression' &&
         n.callee?.type === 'MemberExpression' &&
         n.callee.object?.type === 'ThisExpression'
@@ -443,10 +360,10 @@ function auditRisks(file, src, entry, asts = []) {
   }
   for (const { ast } of asts) {
     walkAst(ast, (n) => {
+      if (!/^(CallExpression|AssignmentExpression|MemberExpression|DebuggerStatement)$/.test(n.type)) return
       const ln = n.loc?.start?.line
       const endLn = n.loc?.end?.line || ln
-      const touchesAdded = ln && [...addedLines].some((al) => al >= ln && al <= endLn)
-      if (!touchesAdded) return
+      if (!ln || !entry.added.some(({ line }) => line >= ln && line <= endLn)) return
 
       // 1. Raw SQL template interpolation (supports multiline SQL templates; exempts migrations & uppercase-const DDL identifiers!)
       if (
@@ -462,13 +379,8 @@ function auditRisks(file, src, entry, asts = []) {
             /^\s*(?:DROP|CREATE|ALTER|REFRESH)\b/i.test(quasis) &&
             arg0.expressions.every((e) => e.type === 'Identifier' && /^[A-Z][A-Z0-9_]*$/.test(e.name))
           if (!isDdlConst) {
-            emit({
-              severity: 'high',
-              code: 'raw-sql-interpolation',
-              file,
-              line: ln,
-              message: 'Template interpolation inside SQL .query() — use bind replacements instead.',
-            })
+            emit(ln, 'high', 'raw-sql-interpolation',
+              'Template interpolation inside SQL .query() — use bind replacements instead.')
           }
         }
       }
@@ -480,13 +392,7 @@ function auditRisks(file, src, entry, asts = []) {
         !n.left.computed &&
         n.left.property?.name === 'innerHTML'
       ) {
-        emit({
-          severity: 'high',
-          code: 'unsafe-html-sink',
-          file,
-          line: ln,
-          message: 'Direct .innerHTML assignment — verify sanitization against XSS.',
-        })
+        emit(ln, 'high', 'unsafe-html-sink', 'Direct .innerHTML assignment — verify sanitization against XSS.')
       }
 
       // 3. CARE #551 regression guard: data['userid'] or data.userid
@@ -495,13 +401,8 @@ function auditRisks(file, src, entry, asts = []) {
           (!n.computed && n.property?.name === 'userid') ||
           (n.computed && n.property?.type === 'StringLiteral' && n.property.value === 'userid')
         if (isLower)
-          emit({
-            severity: 'high',
-            code: 'userid-case-typo',
-            file,
-            line: ln,
-            message: 'Lowercase `userid` on `data` — CARE payloads use camelCase `userId`.',
-          })
+          emit(ln, 'high', 'userid-case-typo',
+            'Lowercase `userid` on `data` — CARE payloads use camelCase `userId`.')
       }
 
       // 4. Socket model write missing transaction/options forwarding (skip non-tx handlers!)
@@ -530,55 +431,23 @@ function auditRisks(file, src, entry, asts = []) {
               astHasIdent(arg, new Set(['transaction', 'options', 'tx'])),
             )
             if (!hasTxArg) {
-              emit({
-                severity: 'high',
-                code: 'missing-transaction-opt',
-                file,
-                line: ln,
-                message:
-                  'Model write in socket handler without `{ transaction: options.transaction }` or `options` forwarding.',
-              })
+              emit(ln, 'high', 'missing-transaction-opt',
+                'Model write in socket handler without `{ transaction: options.transaction }` or `options` forwarding.')
             }
           }
         }
       }
 
-      // 5. New createSocket handler access-check advisory (checks handler + 1-hop same-file helpers!)
-      if (
-        isSocket &&
-        n.type === 'CallExpression' &&
-        n.callee?.type === 'MemberExpression' &&
-        n.callee.object?.type === 'ThisExpression' &&
-        n.callee.property?.name === 'createSocket'
-      ) {
-        const evt = n.arguments?.[0]?.type === 'StringLiteral' ? n.arguments[0].value : null
-        const hNode = n.arguments?.[1]
-        const hName =
-          hNode?.type === 'MemberExpression' && hNode.object?.type === 'ThisExpression'
-            ? hNode.property?.name
-            : null
-        if (evt && hName && methodBodies.has(hName)) {
-          if (!hasAccessOrHelper(methodBodies.get(hName))) {
-            emit({
-              severity: 'medium',
-              code: 'socket-access-advisory',
-              file,
-              line: ln,
-              message: `Socket event "${evt}" -> ${hName}() has no explicit access-check helper — verify authorization.`,
-            })
-          }
-        }
+      const name = handler(n)
+      if (name && n.arguments[0]?.type === 'StringLiteral' && methodBodies.has(name) &&
+          !hasAccessOrHelper(methodBodies.get(name))) {
+        emit(ln, 'medium', 'socket-access-advisory',
+          'Socket event "' + n.arguments[0].value + '" -> ' + name + '() has no explicit access-check helper. Verify authorization.')
       }
 
       // 6. Leftover debug statements
       if (isProdSrc && n.type === 'DebuggerStatement') {
-        emit({
-          severity: 'low',
-          code: 'debug-statement',
-          file,
-          line: ln,
-          message: 'Leftover `debugger` statement in production code.',
-        })
+        emit(ln, 'low', 'debug-statement', 'Leftover `debugger` statement in production code.')
       }
       if (
         isProdSrc &&
@@ -587,13 +456,7 @@ function auditRisks(file, src, entry, asts = []) {
         n.callee.object?.name === 'console' &&
         n.callee.property?.name === 'log'
       ) {
-        emit({
-          severity: 'low',
-          code: 'debug-statement',
-          file,
-          line: ln,
-          message: 'Leftover `console.log()` in production code.',
-        })
+        emit(ln, 'low', 'debug-statement', 'Leftover `console.log()` in production code.')
       }
     })
   }
@@ -603,46 +466,26 @@ function auditRisks(file, src, entry, asts = []) {
     const trimmed = text.trim()
     if (!trimmed || trimmed.startsWith('//') || trimmed.startsWith('*')) continue
     if (isVue && /\bv-html\s*=/.test(text)) {
-      emit({
-        severity: 'high',
-        code: 'unsafe-html-sink',
-        file,
-        line,
-        message: 'Direct `v-html` directive — verify sanitization against XSS.',
-      })
+      emit(line, 'high', 'unsafe-html-sink', 'Direct `v-html` directive — verify sanitization against XSS.')
     }
     if (isModel && /\bpublicTable\s*=\s*(?:true|\{)/.test(text)) {
-      emit({
-        severity: 'medium',
-        code: 'public-table-exposed',
-        file,
-        line,
-        message: 'Model sets `publicTable` — verify no private or PII columns are exposed.',
-      })
+      emit(line, 'medium', 'public-table-exposed',
+        'Model sets `publicTable` — verify no private or PII columns are exposed.')
     }
-    if (isVue && /\b(window|document)\.addEventListener\s*\(\s*['"]([^'"]+)['"]/.test(text)) {
-      const m = text.match(/\b(window|document)\.addEventListener\s*\(\s*['"]([^'"]+)['"]/)
+    const m = isVue && text.match(/\b(window|document)\.addEventListener\s*\(\s*['"]([^'"]+)['"]/)
+    if (m) {
       const evtName = m[2]
       const isDragEvt = /^(?:mousemove|mouseup|pointermove|pointerup)$/.test(evtName)
-      const remRe = new RegExp(`\\b${m[1]}\\.removeEventListener\\s*\\(\\s*['"]${evtName}['"]`)
-      if (!remRe.test(src) && !isDragEvt) {
-        emit({
-          severity: 'medium',
-          code: 'listener-without-cleanup',
-          file,
-          line,
-          message: `${m[1]}.addEventListener("${evtName}") without matching removeEventListener cleanup.`,
-        })
+      const cleanup = /\b(window|document)\.removeEventListener\s*\(\s*['"]([^'"]+)['"]/g
+      const removed = Array.from(src.matchAll(cleanup)).some((r) => r[1] === m[1] && r[2] === evtName)
+      if (!removed && !isDragEvt) {
+        emit(line, 'medium', 'listener-without-cleanup',
+          `${m[1]}.addEventListener("${evtName}") without matching removeEventListener cleanup.`)
       }
     }
     if (isVue && /\bsetInterval\s*\(/.test(text) && !/\bclearInterval\s*\(/.test(src)) {
-      emit({
-        severity: 'medium',
-        code: 'interval-without-cleanup',
-        file,
-        line,
-        message: 'setInterval in Vue component without clearInterval cleanup.',
-      })
+      emit(line, 'medium', 'interval-without-cleanup',
+        'setInterval in Vue component without clearInterval cleanup.')
     }
   }
   return findings
@@ -687,10 +530,6 @@ function blastRadius(db, changedFiles, changedSymbols) {
   const factRefStmt = db.prepare(
     "select distinct file from fact where ref=? and file not like 'patterns/%' order by file",
   )
-  const allPats = db
-    .prepare("select distinct file, txt from fact where file like 'patterns/%' and ref like 'pattern:%'")
-    .all()
-
   const addConsumer = (f) => {
     if (changedSet.has(f) || f.startsWith('backend/db/migrations/') || f.includes('/regression_stories/'))
       return
@@ -710,20 +549,9 @@ function blastRadius(db, changedFiles, changedSymbols) {
         .all('%' + base + '%', '%' + base + '%')
       for (const d of docHits) docs.add(d.file)
     }
-    for (const p of allPats) {
-      if (p.file.includes('patterns/general/') || p.file.includes('patterns/process/')) continue
-      for (const gm of p.txt.matchAll(/-\s*"([^"]+)"/g)) {
-        const rule = gm[1].trim()
-        if (rule === '**') continue
-        try {
-          if (
-            path.posix.matchesGlob ? path.posix.matchesGlob(file, rule) : file.startsWith(rule.split('*')[0])
-          ) {
-            patterns.add(p.file)
-            break
-          }
-        } catch {}
-      }
+    if (patterns.size < 5 && /^(backend\/webserver\/sockets|frontend\/src|backend\/db\/models)\//.test(file)) {
+      const sample = require('../graph.cjs').graph(db, 'pattern', file, { lines: 1, chars: 220 })
+      if (sample.startsWith(file + ':')) patterns.add(sample)
     }
   }
 
