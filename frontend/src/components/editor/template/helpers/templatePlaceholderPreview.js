@@ -87,12 +87,8 @@ export const templatePlaceholderPreviewMethods = {
       const range = quill.getSelection();
       if (range) {
         const placeholderDelta = new Delta().retain(range.index).insert(text);
-        quill.updateContents(placeholderDelta);
-        this.deltaBuffer.push(placeholderDelta);
-        this.debouncedProcessDelta();
+        quill.updateContents(placeholderDelta, "user");
         quill.setSelection(range.index + text.length);
-
-        this.emitContentForPlaceholders();
       } else {
         this.eventBus.emit("toast", {
           title: this.$t("templates.editor.toasts.noCursorPosition.title"),

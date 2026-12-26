@@ -79,6 +79,8 @@ export const templateLanguageSwitchingMethods = {
   },
 
   loadContentForLanguage(language) {
+    this.templateLoaded = false;
+    this.saveStatus = "";
     this.$socket.emit("templateGetContent",
       {
         templateId: this.templateId,
@@ -152,63 +154,37 @@ export const templateLanguageSwitchingMethods = {
     if (value) this.addLanguageAndSwitch(value, true);
   },
 
-  addLanguageAndSwitch(newLang, copyContent) {
-    // Save current language first; only add language if save succeeded
-    this.$socket.emit("templateClose",
-      { templateId: this.templateId, language: this.selectedLanguage },
-      (closeRes) => {
-        if (!closeRes.success) {
+  async addLanguageAndSwitch(newLang, copyContent) {
+    if (!(await this.saveCurrentLanguage())?.success) return;
+    const content = (copyContent && this.editor) ? this.editor.getEditor().getContents() : undefined;
+    this.$socket.emit("templateAddLanguageContent",
+      {
+        templateId: this.templateId,
+        language: newLang,
+        content: (content && content.ops) ? { ops: content.ops } : undefined
+      },
+      (res) => {
+        if (res.success) {
+          this.availableLanguages = [...new Set([...this.availableLanguages, newLang])].sort();
+          this.selectedLanguage = newLang;
+          this.loadContentForLanguage(newLang);
+          this.$nextTick(() => this.updateLanguageSelectorLabel());
+        } else {
           this.eventBus.emit("toast", {
-            title: this.$t("templates.editor.toasts.templateSaveFailed"),
-            message: resolveApiMessage(closeRes),
+            title: this.$t("templates.editor.toasts.failedToAddLanguage"),
+            message: resolveApiMessage(res),
             variant: "danger"
           });
-          return;
         }
-        const content = (copyContent && this.editor) ? this.editor.getEditor().getContents() : undefined;
-        this.$socket.emit("templateAddLanguageContent",
-          {
-            templateId: this.templateId,
-            language: newLang,
-            content: (content && content.ops) ? { ops: content.ops } : undefined
-          },
-          (res) => {
-            if (res.success) {
-              this.availableLanguages = [...new Set([...this.availableLanguages, newLang])].sort();
-              this.selectedLanguage = newLang;
-              this.loadContentForLanguage(newLang);
-              this.$nextTick(() => this.updateLanguageSelectorLabel());
-            } else {
-              this.eventBus.emit("toast", {
-                title: this.$t("templates.editor.toasts.failedToAddLanguage"),
-                message: resolveApiMessage(res),
-                variant: "danger"
-              });
-            }
-          }
-        );
       }
     );
   },
 
-  saveCurrentAndSwitchTo(newLang) {
-    // Save current language, then switch only if save succeeded
-    this.$socket.emit("templateClose",
-      { templateId: this.templateId, language: this.selectedLanguage },
-      (res) => {
-        if (!res.success) {
-          this.eventBus.emit("toast", {
-            title: this.$t("templates.editor.toasts.templateSaveFailed"),
-            message: resolveApiMessage(res),
-            variant: "danger"
-          });
-          return;
-        }
-        this.selectedLanguage = newLang;
-        this.loadContentForLanguage(newLang);
-        this.$nextTick(() => this.updateLanguageSelectorLabel());
-      }
-    );
+  async saveCurrentAndSwitchTo(newLang) {
+    if (!(await this.saveCurrentLanguage())?.success) return;
+    this.selectedLanguage = newLang;
+    this.loadContentForLanguage(newLang);
+    this.$nextTick(() => this.updateLanguageSelectorLabel());
   },
 
   handleTemplateError(error) {

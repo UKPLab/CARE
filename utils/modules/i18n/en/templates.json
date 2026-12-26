@@ -181,6 +181,9 @@
     "prompt": "Prompt"
   },
   "editor": {
+    "unsaved": "Unsaved changes",
+    "saving": "Saving…",
+    "saved": "Saved",
     "newLanguage": "New language",
     "createEmpty": "Create Empty",
     "copyContent": "Copy Content",

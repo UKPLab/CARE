@@ -13,6 +13,20 @@
             class="col border mh-100 justify-content-center p-3 template-viewer-column"
           >
             <div
+              v-if="templateLoaded && !readOnly"
+              class="d-flex justify-content-end align-items-center gap-2 mb-2"
+            >
+              <span role="status">
+                {{ saving ? $t("templates.editor.saving") : saveStatus ? $t(saveStatus) : "" }}
+              </span>
+              <BasicButton
+                class="btn-primary btn-sm"
+                :text="$t('common.save')"
+                :disabled="saving"
+                @click="saveCurrentLanguage()"
+              />
+            </div>
+            <div
               class="template-viewport"
               :class="{ 'template-viewport--preview': previewMode && templateSupportsPlaceholderPreview }"
             >
@@ -57,6 +71,7 @@
   import TemplateQuillSurface from "@/components/editor/template/TemplateQuillSurface.vue";
   import TemplateExamplePreview from "@/components/editor/template/TemplateExamplePreview.vue";
   import TemplateLanguageChoiceModal from "@/components/editor/template/TemplateLanguageChoiceModal.vue";
+  import BasicButton from "@/basic/Button.vue";
   import { quillTemplateToolbarData, quillTemplateToolbarComputed, quillTemplateToolbarMethods } from "@/components/editor/template/helpers/quillTemplateToolbar.js";
   import { templateLanguageSwitchingData, templateLanguageSwitchingComputed, templateLanguageSwitchingMethods } from "@/components/editor/template/helpers/templateLanguageSwitching.js";
   import { templateContentSyncData, templateContentSyncComputed, templateContentSyncMethods } from "@/components/editor/template/helpers/templateContentSync.js";
@@ -64,7 +79,7 @@
 
   export default {
     name: "TemplateEditor",
-    components: { Loader, TemplateQuillSurface, TemplateExamplePreview, TemplateLanguageChoiceModal },
+    components: { BasicButton, Loader, TemplateQuillSurface, TemplateExamplePreview, TemplateLanguageChoiceModal },
     inject: {
       currentStudyStep: {type: Object, required: false, default: null},
       studySessionId: {type: Number, required: false, default: null},
@@ -236,7 +251,7 @@
         }, 500);
       }
       
-      this.debouncedProcessDelta = debounce(this.processDelta, this.debounceTimeForEdits);
+      this.debouncedProcessDelta = debounce(this.flushPendingEdits, this.debounceTimeForEdits);
 
       // Warn before full-page unload (forced URL / tab close) when edits are unsaved,
       // since the route guard does not run in those cases.
