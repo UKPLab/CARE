@@ -7,6 +7,10 @@ const emailTemplateTypes = Object.freeze([1, 2, 3, 6, 7]);
 const otherTemplateTypes = Object.freeze([4, 5, 8]);
 const allTemplateTypes = Object.freeze([...emailTemplateTypes, ...otherTemplateTypes]);
 
+function hasTemplateName(name) {
+    return typeof name === "string" && name.trim().length > 0;
+}
+
 module.exports = (sequelize, DataTypes) => {
     /**
    * Template model
@@ -121,7 +125,7 @@ module.exports = (sequelize, DataTypes) => {
          * @throws {TranslatableError} if name or description is missing, the type is unknown, or a non-admin creates an email template
          */
         static assertCreateAllowed(payload, isAdmin) {
-            if (!payload?.name || !payload.description || payload.type == null) {
+            if (!hasTemplateName(payload?.name) || !payload.description || payload.type == null) {
                 throw new TranslatableError("errors.templates.missingCreateFields");
             }
             const type = Number(payload.type);
@@ -240,7 +244,8 @@ module.exports = (sequelize, DataTypes) => {
         static fields = [
             {
                 key: "name",
-                label: "common.name", 
+                label: "common.name",
+                pattern: "\\S",
                 type: "text",
                 required: true,
             },
@@ -594,6 +599,10 @@ module.exports = (sequelize, DataTypes) => {
             tableName: "template",
             hooks: {
                 beforeUpdate: async (template, options) => {
+                    if (template.changed("name") && !hasTemplateName(template.name)) {
+                        throw new TranslatableError("errors.templates.missingCreateFields");
+                    }
+
                     // Prevent unpublishing: if template was public, cannot be set to false
                     if (
                         template._previousDataValues &&
