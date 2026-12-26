@@ -137,6 +137,10 @@ module.exports = (sequelize, DataTypes) => {
             },
             beforeUpdate: async (aiModel, options) => {
                 AiModel.validateOwner(aiModel, options);
+                // Deleting a credential also deletes its models, so a deleted model needs no valid credential
+                if (aiModel.deleted) {
+                    return;
+                }
                 await AiModel.validateCredentialOwnership(aiModel, options);
             },
         },
