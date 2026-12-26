@@ -72,6 +72,9 @@ export default {
   },
   watch: {
     currentData() {
+      if (this.options.pattern && this.$refs.formElement?.invalidField) {
+        this.validate();
+      }
       this.$emit("update:modelValue", this.currentData);
     },
     modelValue() {
