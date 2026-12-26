@@ -86,12 +86,12 @@ module.exports = (sequelize, DataTypes) => {
                 },
             );
 
+            // No context: hooks of other users can use a shared model, and their links must be deleted too
             await db.ai_hook_models.update(
                 {deleted: true, deletedAt: new Date()},
                 {
                     where: {aiModelId: {[Op.in]: modelIds}, deleted: false},
                     transaction,
-                    context: options.context,
                     individualHooks: true,
                 },
             );
