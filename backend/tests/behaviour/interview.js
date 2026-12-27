@@ -2,301 +2,346 @@
 /**
  * Interview: you say what CARE should do. After each batch you see what it really does.
  *
- *   npm run behaviour:ask -- study_session            all open questions
- *   npm run behaviour:ask -- study_session --unsure   only the questions that you answered with "not sure"
- *   npm run behaviour:ask -- study_session --second   a second person answers the risky questions
- *
- * Answers are saved after each batch, so you can stop at any time and continue later.
+ *   make behaviour-ask MAP=study_session                     answer the open questions, you can stop at any time
+ *   make behaviour-ask MAP=study_session ARGS=--second       a second person answers the risky questions
  *
  * For an agent that asks the developer in a chat (nothing here waits for input):
- *   ... study_session --list                                  next open batch, without any result
- *   ... study_session --batch 1 --set 1=no 2=yes              save a full batch in one call, then compare
- *   ... study_session --set other-student=no copy/who=anna=no the same, with the name of a question or a part
- *   ... study_session --keep other-student                    the question got a new wording, the answer stays
- *   ... study_session --confirm copy/limit=zero=no            is the change that CARE made correct?
- *   ... study_session --summary                               all actions together
+ *   ARGS=--missing                                           what the map forgot (can show results, only for the agent)
+ *   ARGS=--check                                             is the test data of the map correct? (only for the agent)
+ *   ARGS=--list                                              next open batch, without any result
+ *   ARGS="--by Anna --batch 1 --set 1=no 2=yes 2b=no"        save a full batch in one call, then compare
+ *   ARGS="--by Anna --set copy/who=anna=no"                  the same, with the name of a part
+ *   ARGS="--by Anna --set copy/who=tom+study=closed=yes"     an answer for exactly this combination
+ *   ARGS="--by Ben --second --list" and "--second --set ..." the second person
+ *   ARGS="--by Anna --confirm copy/limit=zero=no"            is the change that CARE made correct?
+ *   ARGS=--reasons and "--by Ben --approve all"              a second person checks why something is not tested
+ *   ARGS=--summary                                           all actions together
  */
 const readline = require("node:readline");
 const {startWorld} = require("./lib/world.js");
-const {runMap, changedFields, checkQuestions, answersByDeviation, expected} = require("./lib/engine.js");
-const {fieldGaps, checkMap} = require("./lib/gaps.js");
-const {loadMap, loadAnswers, saveAnswers, isReworded, currentAnswers} = require("./lib/files.js");
+const {runMap, checkQuestions, expected, questionsOf, runName, isBase} = require("./lib/engine.js");
+const A = require("./lib/answers.js");
+const {batchesOf, questionText, parseAnswer, label, VALUES} = require("./lib/batches.js");
+const {checkMap, situationTable} = require("./lib/gaps.js");
+const {startWatching, takeCalls, stopCoverage, findMissing} = require("./lib/missing.js");
+const {diagram} = require("./lib/diagram.js");
+const {loadMap, loadAnswers, writeAnswers, saveDiagram} = require("./lib/files.js");
 
 process.stdout.on("error", () => process.exit(0)); // the reader closed the pipe, for example "| head"
-
-const WORDS = {y: "yes", yes: "yes", n: "no", no: "no", "?": "unsure", s: "split"};
 const say = (text = "") => process.stdout.write(text + "\n");
-const show = (v) => (v === null || v === undefined ? "empty" : String(v));
+
+// ── What a run looks like ──
+
+function example(map, r) {
+    const situation = Object.entries(r.situation).map(([k, v]) => `${k}: ${v}`).join(", ");
+    const lines = [`      Action:   ${map.actions[r.action].title}  [${situation}]`];
+    const answer = {
+        refused: `refused, "${r.reply?.message}"`, crashed: "an unexpected error, not a rule of CARE",
+        ignored: map.actions[r.action].reads ? "OK, but without the data" : "OK, but nothing changed", silent: "no answer within 5 seconds",
+    }[r.outcome];
+    if (answer) lines.push(`      CARE:     ${answer}`);
+    else if (map.actions[r.action].reads) lines.push("      CARE:     the person received the data");
+    r.lines.forEach((l) => lines.push(`      Database: ${l}`));
+    if (r.allowed && r.reply?.ok === false) lines.push("      Note:     CARE said \"refused\", but it changed the database.");
+    return lines.join("\n");
+}
+
+/** Shows the answers of some questions next to the real runs. "Not sure" stays hidden. */
+function reveal(map, saved, results, touched) {
+    const by = A.firstAnswers(map, saved);
+    const items = touched.flatMap((t) => (typeof t === "string"
+        ? results.filter((r) => runName({...r, action: r.rule}) === t || r.deviations.join("+") === t).map((run) => ({cover: t, answer: by[t], run}))
+        : A.compare(map, saved, results, t)));
+    for (const {cover, answer, run} of items) {
+        const name = label(map, cover) + (run.action !== run.rule ? ` [${map.actions[run.action].title}]` : "");
+        if (answer === "unsure") {
+            const contradicts = touched.some((t) => saved.questions[t.id]?.parts[cover] === "yes");
+            say(`\n   ?  ${name}: ${contradicts ? `you said yes, but also that nobody may do this action. Which one is right? For "only in this case": --set ${cover.replace("/", "/always+")}=yes`
+                : "not sure"}. The result stays hidden.`);
+            continue;
+        }
+        const agrees = run.allowed === (answer === "yes");
+        say(`\n   ${agrees ? "✓" : "✗"}  ${name}: you said ${answer}, CARE ${agrees ? "agrees" : "does the opposite"}`);
+        if (!agrees || run.outcome === "crashed" || (run.outcome === "ignored" && !map.actions[run.action].reads)) say(example(map, run));
+    }
+    touched.filter((t) => typeof t !== "string").forEach((q) =>
+        A.markShown(saved, q, items.filter((i) => i.answer !== "unsure" && A.compare(map, saved, results, q).some((c) => c.cover === i.cover)).map((i) => i.cover)));
+    A.rememberRuns(map, saved, results);
+    return new Set(items.map((i) => i.run.rule));
+}
+
+function summary(map, results, saved) {
+    const by = A.firstAnswers(map, saved);
+    say("\n══ All actions together ══");
+    results.filter((r) => r.deviations.length === 0 && !r.allowed).forEach((r) => say(`\n   ✗  The normal case does not work:\n${example(map, r)}`));
+    const judged = results.map((r) => ({r, wanted: expected(map, r, by)}));
+    const decided = judged.filter((x) => x.wanted !== null);
+    const wrong = decided.filter((x) => x.r.allowed !== x.wanted);
+    const alone = new Set(wrong.filter((x) => x.r.single).flatMap((x) => x.r.deviations.filter((d) => !isBase(d) || x.r.deviations.length === 1)));
+    const conflicts = wrong.filter((x) => !x.r.single && !x.r.deviations.some((d) => alone.has(d)));
+    say(`\n   Situations run: ${results.length}. Decided by your answers: ${decided.length}. Not decided, so not shown: ${results.length - decided.length}.`);
+    say(`   Conflicts that only appear in a combination: ${conflicts.length}`);
+    conflicts.slice(0, 5).forEach(({r, wanted}) => say(`\n${example(map, r)}\n      You expected: ${wanted ? "allowed" : "blocked"}`));
+    if (conflicts.length > 5) say(`\n   … and ${conflicts.length - 5} more`);
+    const changed = Object.entries(saved.questions).flatMap(([id, q]) => (q.changedAfterResult?.length ? [id] : []));
+    if (changed.length) say(`\n   Answers that changed after the result was shown: ${changed.join(", ")}`);
+    say(`\n   State diagram: ${saveDiagram(map.name, diagram(map, results, saved, situationTable(map)))}`);
+}
+
+// ── What is still open ──
+
+const answeredBy = (saved, q) => saved.questions[q.id];
+const isOpen = (saved, q, second) => {
+    const entry = answeredBy(saved, q);
+    const complete = entry && !A.isReworded(q, entry) && q.parts.every((p) => (entry.parts[p.cover] ?? "unsure") !== "unsure");
+    if (!second) return !complete;
+    return q.risky && entry && !A.isReworded(q, entry) && q.parts.some((p) => !(p.cover in (entry.second?.parts ?? {})));
+};
+/** Parts without an answer. Parts that have one are not asked again, because the person already saw the result. */
+const openParts = (saved, q, second) => {
+    const entry = answeredBy(saved, q);
+    if (second || !entry || A.isReworded(q, entry)) return q;
+    return {...q, parts: q.parts.filter((p) => (entry.parts[p.cover] ?? "unsure") === "unsure")};
+};
+const openBatches = (map, saved, second) => batchesOf(map)
+    .map((b) => ({...b, questions: b.questions.filter((q) => isOpen(saved, q, second)).map((q) => openParts(saved, q, second))}))
+    .filter((b) => b.questions.length);
+
+/** The next batch with open questions. Needs no database and shows no result. */
+function listNext(map, saved, second) {
+    const notSure = (q) => Object.values(answeredBy(saved, q)?.parts ?? {}).includes("unsure") && !A.isReworded(q, answeredBy(saved, q));
+    const batches = openBatches(map, saved, second);
+    const batch = batches.find((b) => b.questions.some((q) => second || !notSure(q))) ?? batches[0];
+    if (!batch) return second ? say("The second person has no open questions.") : listCombinations(map, saved);
+    say(`Batch ${batch.number}: ${batch.title}${batch.risky ? " (risky, a second person answers these too)" : ""}\n`);
+    batch.questions.forEach((q) => say(questionText(q)));
+    say(`\nOnly for the agent. Save with: --by <name>${second ? " --second" : ""} --batch ${batch.number} --set ${batch.questions.map((q) => `${q.number}=...`).join(" ")}`);
+    for (const q of batch.questions) {
+        const old = answeredBy(saved, q);
+        say(`${q.number}. ${q.id}${!second && A.isReworded(q, old) ? `   NEW WORDING. Earlier, for "${old.question}": ${JSON.stringify(old.parts)}` : !second && notSure(q) ? "   was \"not sure\"" : ""}`);
+        q.parts.forEach((p) => say(`   ${q.parts.length > 1 ? `${q.number}${p.letter} = ` : ""}${p.cover}`));
+    }
+}
+
+/** Combinations that the answers do not decide, for example: Tom may do it, Anna may not do it after closing. And Tom? */
+function listCombinations(map, saved) {
+    const list = A.undecidedCombinations(map, A.firstAnswers(map, saved));
+    if (!list.length) return say("No open questions.");
+    say(`All questions have an answer. ${list.length} combinations are not decided by them. Ask about these in plain words:\n`);
+    list.slice(0, 5).forEach((n) => say(`   ${label(map, n)}\n      --set ${n}=...`));
+}
+
+// ── Agent mode ──
+
+const after = (args, flag) => {
+    const start = args.indexOf(flag) + 1;
+    const end = args.findIndex((a, i) => i >= start && a.startsWith("--"));
+    return start ? args.slice(start, end < 0 ? undefined : end) : [];
+};
+
+/** "copy/who=anna=no" -> ["copy/who=anna", "no"]. The value is after the last "=", because a part has its own "=". */
+function pairs(args, flag) {
+    return after(args, flag).map((p) => {
+        const i = p.lastIndexOf("=");
+        const value = p.slice(i + 1);
+        if (i < 1 || !["yes", "no", "unsure"].includes(value)) throw new Error(`"${p}" must be <name>=yes, <name>=no or <name>=unsure. Nothing was saved.`);
+        return [p.slice(0, i), value];
+    });
+}
+
+/** "1" or "1b" (with --batch), the name of a question, or the name of a part -> [[part, value]] */
+function namedParts(map, args) {
+    const batches = batchesOf(map);
+    const batch = batches[Number(after(args, "--batch")[0]) - 1];
+    return pairs(args, "--set").flatMap(([name, value]) => {
+        const [, number, letter] = name.match(/^(\d+)([a-f]?)$/) ?? [];
+        if (number && !batch) throw new Error(`"${name}" is a number, so add --batch <number of the batch>. Nothing was saved.`);
+        const q = number ? batch.questions[number - 1] : batches.flatMap((b) => b.questions).find((x) => x.id === name);
+        if (!q) return [[name, value]];
+        const parts = q.parts.filter((p) => !letter || p.letter === letter);
+        if (!parts.length) throw new Error(`Question ${number} has no part ${letter}. Nothing was saved.`);
+        return parts.map((p) => [p.cover, value]);
+    });
+}
+
+function sayChanges(map, saved, results, rules) {
+    const open = A.changesToJudge(map, saved, results, rules);
+    if (!open.length) return;
+    say("\nCARE made these changes. Ask the developer if each one is correct, then use --confirm:");
+    open.forEach((r) => say(`\n   ${runName(r)}${A.judgement(saved, r) === "changed" ? "   (IT WAS DIFFERENT BEFORE)" : ""}\n${example(map, r)}`));
+}
+
+function agentMode(args, map, results, saved, by) {
+    if (args.includes("--set")) {
+        const second = args.includes("--second");
+        const touched = A.saveAnswers(map, saved, namedParts(map, args), {by, second});
+        if (second) {
+            sayDifferences(map, saved, touched);
+        } else {
+            const rules = reveal(map, saved, results, touched);
+            sayChanges(map, saved, results, rules);
+        }
+        writeAnswers(map.name, saved);
+    }
+    if (args.includes("--confirm")) {
+        if (!by) throw new Error("Who confirms? Add --by <name>. Nothing was saved.");
+        const open = A.changesToJudge(map, saved, results);
+        const known = (name) => results.find((r) => runName(r) === name && r.single && r.allowed && !map.actions[r.action].reads
+            && (open.includes(r) || ["right", "wrong"].includes(A.judgement(saved, r))));
+        const list = pairs(args, "--confirm");
+        list.forEach(([name]) => { if (!known(name)) throw new Error(`"${name}" has no change to confirm. Nothing was saved.`); });
+        list.filter(([, v]) => v !== "unsure").forEach(([name, v]) => A.judge(map, saved, results, known(name), v === "yes" ? "right" : "wrong", by));
+        writeAnswers(map.name, saved);
+        say("Saved.");
+        sayChanges(map, saved, results);
+    }
+    if (args.includes("--summary")) summary(map, results, saved);
+}
+
+function sayDifferences(map, saved, touched) {
+    for (const t of touched) {
+        const [first, second] = typeof t === "string"
+            ? [{[t]: saved.combinations[t].answer}, {[t]: saved.combinations[t].second.answer}]
+            : [saved.questions[t.id].parts, saved.questions[t.id].second.parts];
+        for (const [part, value] of Object.entries(second)) {
+            say(`   ${value === first[part] ? "same      " : "different "} ${label(map, part)}${value === first[part] ? "" : ". Discuss it. Until then it does not count."}`);
+        }
+    }
+}
+
+/** Why something is not tested. A reason describes the code, so it waits until all questions have an answer. */
+function reasons(map, saved, args, by) {
+    const list = A.openReasons(map, saved);
+    const open = openBatches(map, saved, false).flatMap((b) => b.questions).filter((q) => !answeredBy(saved, q)).length;
+    if (open) return say(`${open} questions have no answer yet. The reasons describe the code, so they come after the questions.`);
+    if (args.includes("--approve")) {
+        const names = after(args, "--approve");
+        A.approveReasons(map, saved, names[0] === "all" ? list.map((r) => r.name) : names.map((n) => (/^\d+$/.test(n) ? list[n - 1]?.name : n)), by);
+        writeAnswers(map.name, saved);
+        return say(`Saved. ${A.openReasons(map, saved).length} reasons are open.`);
+    }
+    say(`Not tested here. A second person checks each reason (${list.length} open):\n`);
+    list.forEach((r, i) => say(`${i + 1}. ${r.name}\n      ${r.reason}`));
+}
+
+// ── Interview in the terminal ──
 
 function prompter() {
     const lines = readline.createInterface({input: process.stdin})[Symbol.asyncIterator]();
     return async (text) => {
         process.stdout.write(text);
         const {value, done} = await lines.next();
-        return done ? "q" : value.trim().toLowerCase();
+        return done ? "q" : value.trim();
     };
 }
 
-async function choose(ask, text, allowed) {
-    for (;;) {
-        const input = await ask(text);
-        if (input === "q") return "stop";
-        if (allowed.includes(WORDS[input])) return WORDS[input];
-        say(`   Type ${allowed.map((a) => ({yes: "y", no: "n", unsure: "?", split: "s"}[a])).join(", ")} or q (save and stop).`);
-    }
-}
-
-/** "copy/who=ben" -> "Copy a session for another student (who = ben)" */
-function label(map, d) {
-    const [action, rest] = d.split("/");
-    return `${map.actions[action].title}${rest === "always" ? "" : ` (${rest.replace("=", " = ")})`}`;
-}
-
-/** The run where only this one thing is not normal. */
-function singleRun(results, d) {
-    return results.find((r) => r.deviations.includes(d)
-        && r.deviations.filter((x) => x !== d && !x.endsWith("/always")).length === 0);
-}
-
-function example(map, r) {
-    const lines = [`      Action:  ${map.actions[r.action].title}  [${Object.entries(r.situation).map(([k, v]) => `${k}: ${v}`).join(", ")}]`];
-    if (map.actions[r.action].reads) return [...lines, `      Result:  ${r.allowed ? "the person received the data" : "the person did not receive the data"}`].join("\n");
-    if (!r.changes.length) lines.push("      Database: nothing changed");
-    for (const c of r.changes) lines.push(`      ${c.table}.${c.field}:  before ${show(c.before)}  →  after ${show(c.after)}`);
-    if (r.replyDisagrees) lines.push(`      Note: the reply said ${r.reply.ok ? "OK" : `"${r.reply.message}"`}, but the database shows something different.`);
-    return lines.join("\n");
-}
-
-async function answerQuestion(ask, map, q, number) {
-    say(`\n${number}. ${q.text}`);
-    const canSplit = q.covers.length > 1;
-    const options = ["yes", "no", "unsure", ...(canSplit ? ["split"] : [])];
-    const a = await choose(ask, `   y = yes, n = no, ? = not sure${canSplit ? ", s = it depends (ask one by one)" : ""}  > `, options);
-    if (a === "stop") return null;
-    if (a !== "split") return {answer: a};
-    const split = {};
-    for (const d of q.covers) {
-        const one = await choose(ask, `     - ${label(map, d)}  > `, ["yes", "no", "unsure"]);
-        if (one === "stop") return null;
-        split[d] = one;
-    }
-    return {answer: "split", split};
-}
-
-/** Save the judgement about a change that CARE made. */
-function confirmChange(a, d, run, fine) {
-    a.effects = {...a.effects, [d]: {yes: changedFields(run), no: {wrong: changedFields(run)}, unsure: "unsure"}[fine]};
-}
-
-/** Show each answer next to the real run. For a correct "yes", also check what was changed. */
-async function reveal(ask, map, results, batch, answers) {
-    say("\n   ── What CARE really does ──");
-    for (const q of batch.questions) {
-        const a = answers[q.id];
-        if (!a) continue;
-        for (const d of q.covers) {
-            const mine = a.split?.[d] ?? a.answer;
-            const run = singleRun(results, d);
-            if (mine === "unsure") {
-                say(`\n   ?  ${label(map, d)}: saved as "not sure"`);
-            } else if (run.allowed === (mine === "yes")) {
-                say(`\n   ✓  ${label(map, d)}: CARE agrees (${mine})`);
-                if (mine === "yes" && !map.actions[run.action].reads) {
-                    say(example(map, run));
-                    const fine = await choose(ask, "      Is this change correct? y / n / ?  > ", ["yes", "no", "unsure"]);
-                    if (fine === "stop") return false;
-                    confirmChange(a, d, run, fine);
-                }
-            } else {
-                say(`\n   ✗  ${label(map, d)}: you said ${mine}, CARE does the opposite  ← possible bug`);
-                say(example(map, run));
+async function interview(map, results, saved, {second, by}) {
+    const ask = prompter();
+    const name = by ?? await ask("Your name: ");
+    if (!name || name === "q") return;
+    const batches = openBatches(map, saved, second);
+    const count = (list) => list.reduce((n, b) => n + b.questions.length, 0);
+    say(batches.length ? `\n${count(batches)} questions, ${count(batches.filter((b) => b.risky))} of them are about private data or other people. Those come first.`
+        : "\nNo open questions.");
+    say("Answer with y (yes), n (no) or ? (not sure). \"Not sure\" is a good answer. q saves and stops.");
+    say("For a question with parts: \"n\" is no for all, \"n b=y\" is no for all except b.");
+    for (const [i, batch] of batches.entries()) {
+        say(`\n${"■ ".repeat(i)}${"□ ".repeat(batches.length - i)}  ${batch.title}`);
+        const touched = [];
+        let stopped = false;
+        for (const q of batch.questions) {
+            say(`\n${questionText(q)}`);
+            let list = null;
+            while (!list) {
+                const text = await ask("   > ");
+                if (text === "q") { stopped = true; break; }
+                list = parseAnswer(q, text);
+                if (!list) say("   Type y, n, ? or q. For parts, for example: n b=y");
+            }
+            if (stopped) break;
+            touched.push(...A.saveAnswers(map, saved, list, {by: name, second}));
+        }
+        if (second) {
+            sayDifferences(map, saved, touched);
+        } else if (touched.length) {
+            say("\n   ── What CARE really does ──");
+            const rules = reveal(map, saved, results, touched);
+            writeAnswers(map.name, saved);
+            for (const run of A.changesToJudge(map, saved, results, rules)) {
+                say(`\n${example(map, run)}`);
+                const value = VALUES[(await ask("      Is this change correct? y / n / ?  > ")).toLowerCase()];
+                if (value === "yes" || value === "no") A.judge(map, saved, results, run, value === "yes" ? "right" : "wrong", name);
             }
         }
+        writeAnswers(map.name, saved);
+        if (stopped) return say("\nSaved. Start the same command again to continue.");
+        say("\n   Batch done and saved.");
     }
-    return true;
+    if (!second) summary(map, results, saved);
 }
 
-function summary(map, results, answers, models) {
-    const by = answersByDeviation(map, currentAnswers(map, answers));
-    say("\n══ All actions together ══");
-    for (const r of results.filter((x) => x.deviations.length === 0 && !x.allowed)) {
-        say(`\n   ✗  The normal case does not work:\n${example(map, r)}`);
+/** "copy/study=closed" and "copy/study=ended" -> "copy/study=closed,ended", ready to use as the name of a reason. */
+function grouped(list) {
+    const groups = new Map();
+    for (const key of list) {
+        const [, factor, value] = key.match(/^(\w+\/\w+)=(\w+)$/) ?? [null, key, null];
+        groups.set(factor, [...(groups.get(factor) ?? []), ...(value ? [value] : [])]);
     }
-    const wrongAlone = new Set(Object.keys(by).filter((d) => {
-        const run = singleRun(results, d);
-        return by[d] !== "unsure" && run && run.allowed !== (by[d] === "yes");
-    }));
-    const decided = results.filter((r) => expected(r, by) !== null);
-    const conflicts = decided.filter((r) => r.allowed !== expected(r, by) && !r.deviations.some((d) => wrongAlone.has(d)));
-    say(`\n   Situations run: ${results.length}. Decided by your answers: ${decided.length}.`);
-    say(`   Conflicts that only appear in a combination: ${conflicts.length}`);
-    conflicts.slice(0, 5).forEach((r) => say(`\n${example(map, r)}\n      You expected: ${expected(r, by) ? "allowed" : "blocked"}`));
-    if (conflicts.length > 5) say(`\n   … and ${conflicts.length - 5} more`);
-    const notBlind = Object.keys(answers).filter((id) => answers[id].blind === false);
-    if (notBlind.length) say(`\n   Answers that changed after the result was shown: ${notBlind.join(", ")}`);
-    const skipped = Object.entries(map.skip ?? {});
-    if (skipped.length) say(`\n   Not tested here, with the reason. Is one of them wrong?\n${skipped.map(([k, why]) => `      ${k}: ${why}`).join("\n")}`);
-    const gaps = fieldGaps(map, models);
-    if (gaps.length) say(`\n   Fields that the code uses, but the map does not vary (possible missing situations):\n      ${gaps.join(", ")}`);
+    return [...groups].map(([factor, values]) => (values.length ? `${factor}=${values.join(",")}` : factor));
 }
 
-/** "a=no" pairs after a flag. The value is after the last "=", because a part has its own "=". */
-function pairs(args, flag) {
-    const start = args.indexOf(flag) + 1;
-    const end = args.findIndex((a, i) => i >= start && a.startsWith("--"));
-    return args.slice(start, end < 0 ? undefined : end).map((p) => {
-        const i = p.lastIndexOf("=");
-        const value = p.slice(i + 1);
-        if (i < 1 || !["yes", "no", "unsure"].includes(value)) throw new Error(`"${p}" must be <id>=yes, <id>=no or <id>=unsure`);
-        return [p.slice(0, i), value];
-    });
-}
-
-/** The next batch with open questions. Needs no database and shows no result. */
-function listNext(map, answers) {
-    const batches = map.batches.map((b, i) => ({
-        ...b, number: i + 1,
-        questions: b.questions.map((q, n) => ({...q, number: n + 1})).filter((q) => !answers[q.id] || isReworded(q, answers[q.id])),
-    }));
-    const batch = batches.find((b) => b.questions.length);
-    if (!batch) return say("No open questions.");
-    say(`Batch ${batch.number} of ${batches.length}: ${batch.title}\n`);
-    batch.questions.forEach((q) => say(`${q.number}. ${q.text}`));
-    say(`\nOnly for the agent, do not show this to the developer. Save with: --batch ${batch.number} --set ${batch.questions.map((q) => `${q.number}=...`).join(" ")}`);
-    for (const q of batch.questions) {
-        say(`${q.number}. ${q.id}${isReworded(q, answers[q.id]) ? `   NEW WORDING. The answer was for: "${answers[q.id].question}"` : ""}`);
-        if (q.covers.length > 1) q.covers.forEach((d) => say(`   ${d}: ${label(map, d)}`));
+/**
+ * Is the test data of the map correct? For the agent, before the interview. It shows normal cases, and why CARE
+ * refuses other cases, but not which ones: the agent must not know more than it needs.
+ */
+function checkSetup(map, results) {
+    say("\nNormal cases:");
+    for (const r of results.filter((x) => !x.deviations.length)) say(`   ${r.allowed ? "works         " : "DOES NOT WORK "} ${r.action}${r.allowed ? "" : `\n${example(map, r)}`}`);
+    say("\nOther cases. A reason such as \"not found\" can mean that test data is missing:");
+    for (const id of Object.keys(map.actions)) {
+        const reasons = results.filter((r) => r.action === id && r.deviations.length && !r.allowed)
+            .map((r) => (r.outcome === "refused" ? r.reply.key : `${r.outcome}${r.reply?.message ? ` (${r.reply.message})` : ""}`));
+        if (reasons.length) say(`   ${id}: ${[...new Set(reasons)].sort().join(", ")}`);
     }
 }
 
-/** True if the answer changes after the person saw the result. A result is hidden while the answer is "unsure". */
-const changesAfterResult = (old, parts, value) =>
-    Boolean(old) && parts.some((d) => !["unsure", value].includes(old.split?.[d] ?? old.answer));
-
-/** Check and save answers. A part that the developer did not answer becomes "unsure". */
-function setAnswers(map, answers, list, batchNumber) {
-    const questions = map.batches.flatMap((b) => b.questions);
-    const touched = new Set();
-    for (const [name, value] of list) {
-        const isNumber = /^\d+$/.test(name);
-        if (isNumber && !map.batches[batchNumber - 1]) throw new Error(`"${name}" is a number, so add --batch <number of the batch>. Nothing was saved.`);
-        const key = isNumber ? map.batches[batchNumber - 1].questions[name - 1]?.id ?? name : name;
-        const whole = questions.find((q) => q.id === key);
-        const q = whole ?? questions.find((x) => x.covers.includes(key));
-        if (!q) throw new Error(`No question or part "${key}". Nothing was saved.`);
-        const old = answers[q.id];
-        const blind = old?.blind === false || changesAfterResult(old, whole ? q.covers : [key], value) ? {blind: false} : {};
-        if (whole) {
-            answers[q.id] = {question: q.text, answer: value, ...blind};
-        } else {
-            const split = Object.fromEntries(q.covers.map((d) => [d, old?.split?.[d] ?? old?.answer ?? "unsure"]));
-            const effects = {...old?.effects};
-            delete effects[key];
-            answers[q.id] = {question: q.text, answer: "split", split: {...split, [key]: value}, effects, ...blind};
-        }
-        touched.add(q);
-    }
-    return [...touched];
-}
-
-/** The person confirmed that an old answer is also right for the new wording. */
-function keepAnswers(map, answers, ids) {
-    const questions = map.batches.flatMap((b) => b.questions);
-    for (const id of ids) {
-        const q = questions.find((x) => x.id === id);
-        if (!q || !answers[id]) throw new Error(`No saved answer for "${id}". Nothing was saved.`);
-        answers[id] = {...answers[id], question: q.text};
-    }
-    saveAnswers(map.name, answers);
-    say(`Kept: ${ids.join(", ")}`);
-}
-
-/** Everything an agent needs, without waiting for input. */
-function agentMode(args, map, results, answers, models) {
-    if (args.includes("--set")) {
-        const questions = setAnswers(map, answers, pairs(args, "--set"), Number(args[args.indexOf("--batch") + 1]));
-        saveAnswers(map.name, answers);
-        const open = [];
-        for (const q of questions) {
-            const a = answers[q.id];
-            say(`\n${q.id}`);
-            for (const d of q.covers) {
-                const mine = a.split?.[d] ?? a.answer;
-                const run = singleRun(results, d);
-                if (mine === "unsure") { say(`   ?  ${d}: not sure. The result stays hidden.`); continue; }
-                const agrees = run.allowed === (mine === "yes");
-                say(`   ${agrees ? "✓" : "✗"}  ${d}: developer said ${mine}, CARE ${agrees ? "agrees" : "does the opposite"}`);
-                if (!agrees || (mine === "yes" && !map.actions[run.action].reads)) say(example(map, run));
-                if (agrees && mine === "yes" && !map.actions[run.action].reads) open.push(d);
-            }
-        }
-        if (open.length) say(`\nAsk the developer if these changes are correct, then use --confirm:\n   ${open.join("\n   ")}`);
-    }
-    if (args.includes("--confirm")) {
-        for (const [d, fine] of pairs(args, "--confirm")) {
-            const q = map.batches.flatMap((b) => b.questions).find((x) => x.covers.includes(d));
-            const a = answers[q?.id];
-            const run = singleRun(results, d);
-            if (!a || (a.split?.[d] ?? a.answer) !== "yes" || !run.allowed || map.actions[run.action].reads) throw new Error(`"${d}" has no change to confirm`);
-            confirmChange(a, d, run, fine);
-        }
-        saveAnswers(map.name, answers);
-        say("Saved.");
-    }
-    if (args.includes("--summary")) summary(map, results, answers, models);
+/** What the map forgot. Only for the person or agent who writes the map, because it can show results. */
+function showMissing({open, outdated, elsewhere}) {
+    say(open.length ? "\nEach line needs a situation in the map, or a reason in \"notTried\":" : "\nNothing is missing, or each part has a reason.");
+    for (const {title, list} of open) say(`\n${title}:\n${grouped(list).map((k) => `   ${k}`).join("\n")}`);
+    if (outdated.length) say(`\nRemove these reasons, they do not fit any more:\n${outdated.map((k) => `   ${k}`).join("\n")}`);
+    say(`\nOther files, only to look for ideas. No reason needed:\n${elsewhere.map((k) => `   ${k}`).join("\n")}`);
 }
 
 async function main() {
     const args = process.argv.slice(2);
     const second = args.includes("--second");
+    const by = after(args, "--by").join(" ") || undefined;
     const map = loadMap(args.find((a) => !a.startsWith("--")));
     checkQuestions(map);
     checkMap(map);
-    if (args.includes("--list")) return listNext(map, loadAnswers(map.name));
-    if (args.includes("--keep")) return keepAnswers(map, loadAnswers(map.name), args.slice(args.indexOf("--keep") + 1));
+    const saved = loadAnswers(map.name);
+    if (args.includes("--list")) return listNext(map, saved, second);
+    if (args.includes("--reasons") || args.includes("--approve")) return reasons(map, saved, args, by);
+    if (args.includes("--set") && !by) throw new Error("Who answers? Add --by <name>. Nothing was saved.");
 
-    say(`Running every action of ${map.file} in every situation. This takes a few seconds …`);
+    say(`Running every action of ${map.file} in every situation. This takes about a minute …`);
     const log = console.log;
     console.log = () => {}; // CARE prints every refused request; that would show the results before you answer
+    if (args.includes("--missing")) startWatching();
     const world = await startWorld();
+    takeCalls();
     const results = await runMap(map, world);
     console.log = log;
-
-    const answers = loadAnswers(map.name);
-    if (["--set", "--confirm", "--summary"].some((f) => args.includes(f))) {
-        agentMode(args, map, results, answers, world.models);
-        await world.stop();
-        process.exit(0);
+    if (args.includes("--missing")) {
+        showMissing(findMissing(map, {models: world.models, unreached: stopCoverage(), calls: takeCalls(), results, sent: world.sent}));
+    } else if (args.includes("--check")) {
+        checkSetup(map, results);
+    } else if (["--set", "--confirm", "--summary"].some((f) => args.includes(f))) {
+        agentMode(args, map, results, saved, by);
+    } else {
+        await interview(map, results, saved, {second, by});
     }
-    const ask = prompter();
-    const unsure = (q) => answers[q.id]?.answer === "unsure" || Object.values(answers[q.id]?.split ?? {}).includes("unsure");
-    const open = (q) => (args.includes("--unsure") ? unsure(q) : second ? q.risky && answers[q.id] && !answers[q.id].second : !answers[q.id] || isReworded(q, answers[q.id]));
-    const batches = map.batches.map((b) => ({...b, questions: b.questions.filter(open)})).filter((b) => b.questions.length);
-    say(batches.length ? `${batches.reduce((n, b) => n + b.questions.length, 0)} questions in ${batches.length} batches. The results stay hidden until you answer.` : "No open questions.");
-
-    let number = 0;
-    let stopped = false;
-    for (const [i, batch] of batches.entries()) {
-        say(`\n${"■ ".repeat(i)}${"□ ".repeat(batches.length - i)}  BATCH ${i + 1} of ${batches.length}: ${batch.title}`);
-        for (const q of batch.questions) {
-            const a = await answerQuestion(ask, map, q, ++number);
-            if (!a) { stopped = true; break; }
-            if (second) {
-                const first = answers[q.id];
-                const same = q.covers.every((d) => (a.split?.[d] ?? a.answer) === (first.split?.[d] ?? first.answer));
-                first.second = same ? "agrees" : "differs";
-                say(same ? "   Same as the first person." : "   Different from the first person. Discuss it. Until then it counts as \"not sure\".");
-            } else {
-                answers[q.id] = {question: q.text, ...a};
-            }
-        }
-        if (!second && !(await reveal(ask, map, results, batch, answers))) stopped = true;
-        saveAnswers(map.name, answers);
-        if (stopped) break;
-        say(`\n   BATCH ${i + 1} done and saved.`);
-    }
-    if (stopped) say("\nSaved. Start the same command again to continue.");
-    else if (!second) summary(map, results, answers, world.models);
     await world.stop();
     process.exit(0);
 }

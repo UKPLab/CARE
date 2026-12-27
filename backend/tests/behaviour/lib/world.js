@@ -1,11 +1,12 @@
 "use strict";
 /**
  * Shared test data for behaviour checks: a running CARE server on the TEST database,
- * three people, and small functions that create a document, a study, a session or a comment.
+ * four people, and small functions that create a document, a study, a session or a comment.
  * Every map in ../maps uses this file, so test data is written only once.
  */
 const {once} = require("node:events");
 const {randomUUID} = require("node:crypto");
+const {startAudit} = require("./audit.js");
 
 const PORT = Number(process.env.BEHAVIOUR_PORT || 3190);
 const DAY = 24 * 60 * 60 * 1000;
@@ -13,6 +14,7 @@ const PEOPLE = {
     anna: {role: "student"},
     ben: {role: "student"},
     tom: {role: "teacher"}, // owns every study that createStudy makes
+    ada: {role: "admin"},
 };
 
 /** Date that is `days` away from now (negative = in the past). */
@@ -48,14 +50,27 @@ async function startWorld() {
         await transaction.commit();
         const socket = await getSocketClient(server, PORT, userName, password);
         await once(socket, "ready", {signal: AbortSignal.timeout(10000)});
-        people[name] = {id: user.id, socket};
+        people[name] = {id: user.id, socket, email: `${userName}@example.org`};
     }
 
     const workflow = await models.workflow.create({name: `behaviour-${run}`}, {hooks: false});
     const workflowStep = await models.workflow_step.create({workflowId: workflow.id, stepType: 1}, {hooks: false});
 
-    return {
-        models, people,
+    const audit = await startAudit(sequelize);
+    // CARE must not send real e-mails from a test. The checks see them as a result: [{to, subject}]
+    const mails = [];
+    server.sendMail = async (to, subject) => { mails.push({to, subject}); };
+    // A stand-in for Moodle: it only records which message CARE sends. [{method, data}]
+    const moodle = [];
+    server.rpcs["MoodleRPC"] = new Proxy(server.rpcs["MoodleRPC"], {
+        get: (real, name) => (/^(publish\w+|get\w+From\w+)$/.test(String(name))
+            ? async (data) => { moodle.push({method: name, data}); return name.startsWith("get") ? [] : {success: true}; }
+            : Reflect.get(real, name)),
+    });
+    const sent = new Set(); // every event that a map really sent
+
+    const world = {
+        models, people, audit, mails, moodle, sent, lastReply: null, patient: true,
 
         /** Document of one person. Only the database row, there is no file. */
         async createDocument(who, fields = {}) {
@@ -94,42 +109,58 @@ async function startWorld() {
             return session.id;
         },
 
-        /** Send a socket message as one person and wait for the reply. */
+        /** Send a socket message as one person and wait for the reply: {ok, key, message, data} */
         async send(who, event, data) {
-            try {
-                const reply = await people[who].socket.timeout(5000).emitWithAck(event, data);
-                return {ok: reply?.success === true, message: reply?.message};
-            } catch {
-                return {ok: null, message: "no reply within 5 s"};
-            }
+            return ask(who, event, data);
         },
 
         /**
-         * Send a message and return what `replyEvent` delivers, or null if nothing arrives.
-         * Another action can send the same event a little later. With `accept`, only a matching
-         * message counts, for example: (rows) => rows.some((r) => r.id === commentId)
+         * Send a message and return what `replyEvent` delivers, or null if the data does not come.
+         * `accept` says which message counts, for example: (rows) => rows.some((r) => r.id === commentId).
+         * CARE sends the data and the reply separately. So this waits for the reply first, and then for data
+         * that comes late. Without that, a slow answer would look like "blocked".
          */
-        async sendAndListen(who, event, data, replyEvent, {ms = 300, accept = () => true} = {}) {
+        async sendAndListen(who, event, data, replyEvent, {accept = () => true} = {}) {
             const {socket} = people[who];
-            return new Promise((resolve) => {
-                const done = (result) => {
-                    clearTimeout(timer);
-                    socket.off(replyEvent, listen);
-                    resolve(result);
-                };
-                const listen = (payload) => { if (accept(payload)) done(payload); };
-                const timer = setTimeout(() => done(null), ms);
-                socket.on(replyEvent, listen);
-                socket.emit(event, data);
-            });
+            let found = null;
+            let other = false;
+            const listen = (payload) => {
+                if (accept(payload)) found ??= {payload};
+                else other = true;
+            };
+            socket.on(replyEvent, listen);
+            const reply = await ask(who, event, data);
+            // Refused, or the data came without the wanted row: only a leak could still come.
+            const patience = () => (this.patient === false ? 20 : reply.ok === true && !other ? 2000 : 500);
+            for (const start = Date.now(); !found && Date.now() - start < patience();) await new Promise((r) => { setTimeout(r, 10); });
+            socket.off(replyEvent, listen);
+            return found ? found.payload : null;
         },
 
         async stop() {
             Object.values(people).forEach((p) => p.socket.disconnect());
             await server.stop();
+            await audit.stop();
             await sequelize.close();
         },
     };
+
+    async function ask(who, event, data) {
+        sent.add(event);
+        let reply;
+        let content;
+        try {
+            const answer = await people[who].socket.timeout(5000).emitWithAck(event, data);
+            content = answer?.data;
+            reply = {ok: answer?.success === true, key: answer?.key, message: answer?.message};
+        } catch {
+            reply = {ok: null, message: "no reply within 5 s"};
+        }
+        world.lastReply ??= reply; // an action can send more than one message, the first one counts
+        return {...reply, data: content};
+    }
+
+    return world;
 }
 
 module.exports = {startWorld, day};

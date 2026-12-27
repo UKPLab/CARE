@@ -66,44 +66,53 @@ Behaviour checks for socket files
 ---------------------------------
 
 Behaviour checks answer one question: does a socket file do what we want, in every
-situation? A script runs each action in each situation on the test database and
-compares the rows before and after. A developer says what *should* happen. Each answer
-becomes a test. The checks need PostgreSQL and **reset the test database**, so they are
-not part of ``make test-unit``.
+situation? You say what *should* happen. A script runs every situation on the test database
+and compares. Each answer becomes a test.
+
+**You need two commands** (they need PostgreSQL and **reset the test database**):
 
 .. code-block:: bash
 
-   make behaviour-ask MAP=study_session                 # answer the open questions
-   make behaviour-ask MAP=study_session ARGS=--unsure   # only the "not sure" answers
-   make behaviour-ask MAP=study_session ARGS=--second   # a second person answers the risky questions
-   make behaviour-test                                  # run the saved answers as tests
+   make behaviour-ask MAP=study_session    # answer the questions, "q" saves and stops
+   make behaviour-test                     # run all saved answers as tests
 
-Rules for the interview:
-
-- Answer what CARE *should* do. Do not read the code first. The real behaviour is shown
-  after each batch.
-- "Not sure" is a good answer. It becomes a visible ``todo``, not a failure.
-- Answers are saved after each batch in ``backend/tests/behaviour/answers/``. Commit them
-  with the code. If a rule changes, change the answer in the same pull request. Exception:
+- The first questions are about private data and other people. You can stop after them.
+- Answer with ``y``, ``n`` or ``?``. "Not sure" is a good answer. For a question with parts,
+  ``n b=y`` means no for all parts except b.
+- Do not read the code first. After each batch you see what CARE really does. If CARE makes a
+  change that you allowed, the script asks if the change is correct.
+- A second person answers the questions about private data too:
+  ``make behaviour-ask MAP=study_session ARGS=--second``. Until both agree, the rule does not count.
+- A good run of ``behaviour-test`` ends with ``fail 0`` and ``cancelled 0``. Everything that nobody
+  decided is a ``todo``.
+- Answers are saved in ``backend/tests/behaviour/answers/``. Commit them with the code. Exception:
   if an access rule fails, report it to the maintainer first, because this repository is public.
-- If CARE does the opposite of a rule, the test fails until the code or the rule changes.
-- An answer belongs to the wording of its question. If the wording changes, the question is
-  open again. If the answer is still right, keep it with ``ARGS="--keep <question>"``.
-- A good run ends with ``fail 0`` and ``cancelled 0``. Without a database, all checks are
-  cancelled.
 
-To add a socket file, run ``npm run behaviour:scan -- <file>`` in ``backend/``. It lists the
-events, the tables, and every other place in the backend that writes to the same tables.
-Then add one map in ``backend/tests/behaviour/maps/``. A map lists the situations, the
-actions and the questions. Test data comes from ``lib/world.js``. The carexllm skill
-``care-intent-interview`` guides an agent through these steps and asks the questions in the
-chat.
+Add a socket file
+^^^^^^^^^^^^^^^^^
 
-The check stops when the map forgets something: a situation without a question, an event, or
-another place that writes to the same tables. Each place needs an action that names it in
-``via``, or a reason in ``skip``.
+The carexllm skill ``care-intent-interview`` guides an agent through this and asks the questions
+in the chat. By hand: run ``npm run behaviour:scan -- <file>`` in ``backend/``, then write a map in
+``backend/tests/behaviour/maps/``. A map lists the situations, the actions, and the questions.
 
-Limits: a map only finds problems in situations that it lists. The search for other writers
-reads the code as text and does not find raw SQL. The interview prints
-database fields that the code uses and the map does not vary. Use
-``npm run behaviour:coverage`` to find code that never ran.
+``make behaviour-ask MAP=<file> ARGS=--missing`` lists what the map forgot: events that were never
+sent, tables that were never written, code that never ran, and conditions in the code that never
+had one of their answers or never met. Each line needs a situation, or a reason in ``notTried``. A
+second person checks the reasons with ``ARGS=--reasons``.
+
+What a test compares
+^^^^^^^^^^^^^^^^^^^^
+
+- every changed value in every table, also up to 250 ms after the reply, and e-mails (they are not sent)
+- the reply: refused with a message of CARE, an unexpected error, or no answer
+- the same rule for each way to do an action, for example the general message of ``sockets/app.js``
+
+Limits
+^^^^^^
+
+- Files, other services (PDF, NLP, and the answers of Moodle), data in memory, and two actions at the same moment are
+  not checked. ``behaviour:scan`` says when a file does not fit.
+- The script finds forgotten pairs of conditions inside one function. It does not find pairs that
+  are split over two functions, or every group of three.
+- It cannot know a rule that is neither in the code, nor in the settings, nor in the map.
+- The search for other writers reads the code as text. It does not find raw SQL outside the models.

@@ -1,6 +1,7 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
+const {emptyAnswers} = require("./answers.js");
 const DIR = path.join(__dirname, "..");
 
 const names = () => fs.readdirSync(path.join(DIR, "maps")).filter((f) => f.endsWith(".js")).map((f) => f.slice(0, -3));
@@ -12,21 +13,20 @@ function loadMap(name) {
 }
 
 function loadAnswers(name) {
-    return fs.existsSync(answersPath(name)) ? JSON.parse(fs.readFileSync(answersPath(name), "utf8")) : {};
+    const file = answersPath(name);
+    return {...emptyAnswers(), ...(fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {})};
 }
 
-function saveAnswers(name, answers) {
+function writeAnswers(name, answers) {
     fs.mkdirSync(path.dirname(answersPath(name)), {recursive: true});
     fs.writeFileSync(answersPath(name), JSON.stringify(answers, null, 2) + "\n");
 }
 
-/** An answer counts only for the wording that the person read. After a new wording it must be asked or kept again. */
-const isReworded = (q, answer) => Boolean(answer?.question) && answer.question !== q.text;
-
-/** The answers without those whose question has a new wording. */
-function currentAnswers(map, answers) {
-    const questions = map.batches.flatMap((b) => b.questions);
-    return Object.fromEntries(questions.filter((q) => answers[q.id] && !isReworded(q, answers[q.id])).map((q) => [q.id, answers[q.id]]));
+function saveDiagram(name, text) {
+    const file = path.join(DIR, "answers", `${name}.diagram.md`);
+    fs.mkdirSync(path.dirname(file), {recursive: true});
+    fs.writeFileSync(file, text);
+    return path.relative(path.join(DIR, "../../.."), file);
 }
 
-module.exports = {names, loadMap, loadAnswers, saveAnswers, isReworded, currentAnswers};
+module.exports = {names, loadMap, loadAnswers, writeAnswers, saveDiagram};

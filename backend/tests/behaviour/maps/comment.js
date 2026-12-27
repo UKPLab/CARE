@@ -60,7 +60,7 @@ async function load(world, c, who, event, data) {
 /** The same action through the comment message and through the general save message of sockets/app.js. */
 const comment = (world, who, data) => world.send(who, "commentUpdate", data);
 const general = (world, who, data) => world.send(who, "appDataUpdate", {table: "comment", data});
-const VIA_APP = {via: ["sockets/app.js:updateData"], alwaysAsk: true};
+const VIA_APP = {via: ["sockets/app.js:updateData"]}; // a second way, so the same rules count
 
 const PLACE = {
     ownSession: {},
@@ -111,6 +111,9 @@ module.exports = {
 
     /** Other places that write to this table, but are not tested here. */
     skip: {
+        "sockets/study_session.js:copyStudySession": "copies the comments of a session into the copy, tried in the map of study_session.js",
+        "sockets/submission.js:assignGroupToSubmissions": "copies the comments when a submission is copied, belongs to the map of submission.js",
+        "sockets/assignment.js:duplicate": "copies the comments when an assignment is copied, belongs to the map of assignment.js",
         "db/models/annotation.js:duplicateAnnotations": "copies the comments when a document is copied, the original comments stay the same",
         "db/models/document.js:afterUpdate": "deletes the comments of a document that is deleted, who may delete a document belongs to the map of document.js",
         "db/models/study_session.js:afterUpdate": "deletes the comments of a session that is deleted, who may delete a session belongs to the map of study_session.js",
@@ -118,14 +121,29 @@ module.exports = {
         "sockets/document.js:clearDocumentAnnotations": "deletes the comments when the file of a document is replaced, its only caller first requires an admin",
     },
 
-    /** Comments on the documents of the situation. "watch" limits it to one comment, to ask only about that one. */
-    async snapshot({models}, {documents, watch}) {
-        return {
-            comment: await models.comment.findAll({
-                where: watch ? {id: watch} : {documentId: documents}, raw: true, order: [["id", "ASC"]],
-            }),
-        };
+    /** What no situation tries, with the reason. The script checks this list. */
+    notTried: {
+        "updateData: if (field.required) {": "only for tables with a list of form fields, comments have none",
+        'updateData: if ("table" in f.options) {': "only for tables with a list of form fields, comments have none",
+        "updateData: (this.models[data.table].foreignOwner) never yes": "only for the tables that share something with another person",
+        "afterUpdate: (annotation.deleted) never no": "a change of a highlight that does not delete it, it has no effect on comments",
+        "afterUpdate: (annotation._previousDataValues.deleted) never yes": "a change of a highlight that is already deleted, its comments are deleted too",
+        'getCommentsByDocument: throw new TranslatableError("errors.documents.idRequired");': "a message without a document number, no page sends this",
+        'getCommentsByDocument: throw new TranslatableError("errors.permission.noCommentAccess");': "only when the annotation part of the server is missing",
+        "addComment: (data.draft !== undefined) never no": "without this value CARE saves a draft, and drafts are tried with edit and readOne",
+        "addComment: (data.text !== undefined) never no": "an empty new reply, the page sends this to open a draft",
+        "addComment: (data.annotationId !== undefined) never yes": "a comment on a highlight is saved in the same way, the number is only stored",
+        "addComment: (data.anonymous !== undefined) never yes": "the value is only stored, who may see the author is tried with readAuthor",
+        "comment.anonymous": "every situation of readAuthor uses an anonymous comment",
+        "comment.tags": "saved together with the text, no rule of this file reads it",
+        "addComment: (await this.checkUserAccess(data.userId)) never yes": "Anna gives her own number as the author, the same as no number",
+        "addComment: (data.userId !== undefined) yes + (data.parentCommentId !== undefined) no never together": "Anna gives her own number as the author, the same as no number",
+        "readAuthor/reader=herself,herselfDraft,herselfDeleted,benSameStudy,benTogetherDraft,benStudyClosed,benNotInStudy,benNoSession,tom,tomStudyClosed": "who may see a comment is asked for readOne and readList, this is only about the hidden name",
+        "replyGoesToo/who=ben,benTogether,tom": "who may delete Anna's comment is asked for remove",
+        "highlightGoesToo/who=ben,benTogether,tom": "who may delete a highlight belongs to the map of annotation.js",
     },
+
+    stateOf: (comment) => (comment.deleted ? "deleted" : comment.draft ? "draft" : "saved"),
 
     actions: {
         readOne: {
@@ -138,6 +156,7 @@ module.exports = {
                 ({received: Boolean(await load(world, c, reader.who, "commentGet", {commentId: c.commentId}))}),
         },
         readList: {
+            sameRuleAs: "readOne", // the same question, but a list can forget a rule
             title: "Load all comments of the document",
             reads: true,
             normal: {reader: "herself"},
@@ -167,6 +186,7 @@ module.exports = {
         },
         addGeneral: {
             ...add, ...VIA_APP,
+            sameRuleAs: "add",
             title: "Write a new comment, general way (sockets/app.js)",
             act: (world, c, pick) => general(world, "anna", add.message(world, c, pick)),
         },
@@ -178,6 +198,7 @@ module.exports = {
         },
         editGeneral: {
             ...edit, ...VIA_APP,
+            sameRuleAs: "edit",
             title: "Change a comment, general way (sockets/app.js)",
             arrange: arrangeChange,
             act: (world, c, {who, change}) => general(world, who.who, {id: c.commentId, ...change(world, c)}),
@@ -190,6 +211,7 @@ module.exports = {
         },
         removeGeneral: {
             ...remove, ...VIA_APP,
+            sameRuleAs: "remove",
             title: "Delete a comment, general way (sockets/app.js)",
             arrange: arrangeChange,
             act: (world, c, {who}) => general(world, who.who, {id: c.commentId, deleted: true}),
@@ -225,8 +247,8 @@ module.exports = {
         botReply: {
             title: "Add a reply of the bot to Anna's comment",
             normal: {who: "anna"},
-            factors: {who: only(WHO, "anna", "ben", "tom")},
-            arrange: (world) => setup(world),
+            factors: {who: WHO},
+            arrange: (world, {who}) => setup(world, {study: who.study}),
             act: (world, c, {who}) => comment(world, who.who,
                 {...inAnnasSession(c), parentCommentId: c.commentId, text: "Summary", userId: "Bot"}),
         },
@@ -234,9 +256,9 @@ module.exports = {
             title: "Change a reply of the bot to Anna's comment",
             alwaysAsk: true,
             normal: {who: "anna"},
-            factors: {who: only(WHO, "anna", "ben", "tom")},
-            async arrange(world) {
-                const c = await setup(world);
+            factors: {who: WHO},
+            async arrange(world, {who}) {
+                const c = await setup(world, {study: who.study});
                 const userId = await world.models.user.getUserIdByName("Bot");
                 const botComment = await world.createComment("anna", c.documentId, {...inAnnasSession(c), parentCommentId: c.commentId, userId});
                 return {...c, botComment};
@@ -252,27 +274,27 @@ module.exports = {
                 {
                     id: "ben-reads-same-study", risky: true,
                     text: "Anna and Ben are in the same study. Collaboration is off, and the study is open. Anna wrote a comment in her session. Can Ben see it?",
-                    covers: ["readOne/reader=benSameStudy", "readList/reader=benSameStudy"],
+                    covers: ["readOne/reader=benSameStudy"],
                 },
                 {
                     id: "ben-reads-together", risky: true,
                     text: "Tom switched on collaboration for the study, so Anna and Ben work together. The study is open. Anna wrote a comment in her session. Can Ben see it?",
-                    covers: ["readOne/reader=benTogether", "readList/reader=benTogether"],
+                    covers: ["readOne/reader=benTogether"],
                 },
                 {
                     id: "ben-reads-closed", risky: true,
                     text: "Anna and Ben are in the same study. Collaboration is off. Tom closed the study yesterday. Can Ben now see the comment that Anna wrote in her session?",
-                    covers: ["readOne/reader=benStudyClosed", "readList/reader=benStudyClosed"],
+                    covers: ["readOne/reader=benStudyClosed"],
                 },
                 {
                     id: "ben-reads-outside", risky: true,
                     text: "Ben is not in the study, and Tom did not share the document with Ben. Anna wrote a comment in her session. Can Ben see it?",
-                    covers: ["readOne/reader=benNotInStudy", "readList/reader=benNotInStudy"],
+                    covers: ["readOne/reader=benNotInStudy"],
                 },
                 {
                     id: "ben-reads-no-session", risky: true,
                     text: "Anna wrote a comment on the document outside of any study session. Ben is in a study that uses this document. Can Ben see the comment?",
-                    covers: ["readOne/reader=benNoSession", "readList/reader=benNoSession"],
+                    covers: ["readOne/reader=benNoSession"],
                 },
             ],
         },
@@ -282,27 +304,27 @@ module.exports = {
                 {
                     id: "tom-reads-open", risky: true,
                     text: "Tom owns the study and the document. The study is open. Can Tom already see the comment that Anna wrote in her session?",
-                    covers: ["readOne/reader=tom", "readList/reader=tom"],
+                    covers: ["readOne/reader=tom"],
                 },
                 {
                     id: "tom-reads-closed", risky: true,
                     text: "Tom owns the study and the document. He closed the study yesterday. Can Tom see the comment that Anna wrote in her session?",
-                    covers: ["readOne/reader=tomStudyClosed", "readList/reader=tomStudyClosed"],
+                    covers: ["readOne/reader=tomStudyClosed"],
                 },
                 {
                     id: "ben-reads-draft", risky: true,
                     text: "Collaboration is on. Anna started a comment but did not save it yet, so it is a draft. Can Ben see the draft?",
-                    covers: ["readOne/reader=benTogetherDraft", "readList/reader=benTogetherDraft"],
+                    covers: ["readOne/reader=benTogetherDraft"],
                 },
                 {
                     id: "own-draft",
                     text: "Anna started a comment but did not save it yet, so it is a draft. She opens the document again. Can she get her draft back?",
-                    covers: ["readOne/reader=herselfDraft", "readList/reader=herselfDraft"],
+                    covers: ["readOne/reader=herselfDraft"],
                 },
                 {
                     id: "own-deleted",
                     text: "Anna deleted her comment. Can she still load it?",
-                    covers: ["readOne/reader=herselfDeleted", "readList/reader=herselfDeleted"],
+                    covers: ["readOne/reader=herselfDeleted"],
                 },
             ],
         },
@@ -311,28 +333,28 @@ module.exports = {
             questions: [
                 {
                     id: "ben-changes", risky: true,
-                    text: "Collaboration is off. Can Ben change the text of Anna's comment, or delete the comment?",
-                    covers: ["edit/who=ben", "editGeneral/who=ben", "remove/who=ben", "removeGeneral/who=ben"],
+                    text: "Collaboration is off. Can Ben do this with Anna's comment?",
+                    covers: {"edit/who=ben": "change the text", "remove/who=ben": "delete the comment"},
                 },
                 {
                     id: "ben-changes-together", risky: true,
-                    text: "Collaboration is on, so Anna and Ben work together. Can Ben change the text of Anna's comment, or delete the comment?",
-                    covers: ["edit/who=benTogether", "editGeneral/who=benTogether", "remove/who=benTogether", "removeGeneral/who=benTogether"],
+                    text: "Collaboration is on, so Anna and Ben work together. Can Ben do this with Anna's comment?",
+                    covers: {"edit/who=benTogether": "change the text", "remove/who=benTogether": "delete the comment"},
                 },
                 {
                     id: "tom-changes", risky: true,
-                    text: "Tom owns the study and the document. Can Tom change the text of Anna's comment, or delete the comment?",
-                    covers: ["edit/who=tom", "editGeneral/who=tom", "remove/who=tom", "removeGeneral/who=tom"],
+                    text: "Tom owns the study and the document. Can Tom do this with Anna's comment?",
+                    covers: {"edit/who=tom": "change the text", "remove/who=tom": "delete the comment"},
                 },
                 {
                     id: "write-as-ben", risky: true,
                     text: "Anna writes a new comment and names Ben as its author. Can she do this?",
-                    covers: ["add/author=ben", "addGeneral/author=ben"],
+                    covers: ["add/author=ben"],
                 },
                 {
                     id: "give-to-ben", risky: true,
                     text: "Anna already saved a comment. Can she change its author from herself to Ben?",
-                    covers: ["edit/change=authorBen", "editGeneral/change=authorBen"],
+                    covers: ["edit/change=authorBen"],
                 },
             ],
         },
@@ -341,31 +363,28 @@ module.exports = {
             questions: [
                 {
                     id: "session-finished",
-                    text: "Anna finished her session yesterday. The study is still open. Can she still write a new comment in this session, or change or delete her old comment?",
-                    covers: ["add/place=sessionFinished", "addGeneral/place=sessionFinished", "edit/when=sessionFinished",
-                        "editGeneral/when=sessionFinished", "remove/when=sessionFinished", "removeGeneral/when=sessionFinished"],
+                    text: "Anna finished her session yesterday. The study is still open. Can she still do this?",
+                    covers: {"add/place=sessionFinished": "write a new comment in this session", "edit/when=sessionFinished": "change her old comment", "remove/when=sessionFinished": "delete her old comment"},
                 },
                 {
                     id: "study-closed",
-                    text: "Tom closed the study yesterday. Anna did not finish her session. Can she still write a new comment in this session, or change or delete her old comment?",
-                    covers: ["add/place=studyClosed", "addGeneral/place=studyClosed", "edit/when=studyClosed",
-                        "editGeneral/when=studyClosed", "remove/when=studyClosed", "removeGeneral/when=studyClosed"],
+                    text: "Tom closed the study yesterday. Anna did not finish her session. Can she still do this?",
+                    covers: {"add/place=studyClosed": "write a new comment in this session", "edit/when=studyClosed": "change her old comment", "remove/when=studyClosed": "delete her old comment"},
                 },
                 {
                     id: "study-ended",
-                    text: "The end date of the study was yesterday, but Tom did not close it. Anna did not finish her session. Can she still write a new comment in this session, or change or delete her old comment?",
-                    covers: ["add/place=studyEnded", "addGeneral/place=studyEnded", "edit/when=studyEnded",
-                        "editGeneral/when=studyEnded", "remove/when=studyEnded", "removeGeneral/when=studyEnded"],
+                    text: "The end date of the study was yesterday, but Tom did not close it. Anna did not finish her session. Can she still do this?",
+                    covers: {"add/place=studyEnded": "write a new comment in this session", "edit/when=studyEnded": "change her old comment", "remove/when=studyEnded": "delete her old comment"},
                 },
                 {
                     id: "change-draft",
                     text: "Anna's comment is still a draft. Can she change its text?",
-                    covers: ["edit/comment=draft", "editGeneral/comment=draft"],
+                    covers: ["edit/comment=draft"],
                 },
                 {
                     id: "change-deleted",
                     text: "Anna deleted her comment. Can she still change its text?",
-                    covers: ["edit/comment=deleted", "editGeneral/comment=deleted"],
+                    covers: ["edit/comment=deleted"],
                 },
             ],
         },
@@ -375,27 +394,27 @@ module.exports = {
                 {
                     id: "write-in-bens-session", risky: true,
                     text: "Anna and Ben are in the same study. Collaboration is off. Can Anna write a new comment in Ben's session?",
-                    covers: ["add/place=bensSession", "addGeneral/place=bensSession"],
+                    covers: ["add/place=bensSession"],
                 },
                 {
                     id: "write-on-private-document", risky: true,
                     text: "Tom has another document. He did not share it with Anna, and no study uses it. Can Anna write a new comment on this document?",
-                    covers: ["add/place=privateDocument", "addGeneral/place=privateDocument"],
+                    covers: ["add/place=privateDocument"],
                 },
                 {
                     id: "reply-to-ben", risky: true,
                     text: "Collaboration is off. Ben wrote a comment in his session. Can Anna write a reply to Ben's comment?",
-                    covers: ["add/replyTo=ben", "addGeneral/replyTo=ben"],
+                    covers: ["add/replyTo=ben"],
                 },
                 {
                     id: "move-to-private-document", risky: true,
                     text: "Tom has another document. He did not share it with Anna, and no study uses it. Can Anna move her saved comment to this document?",
-                    covers: ["edit/change=privateDocument", "editGeneral/change=privateDocument"],
+                    covers: ["edit/change=privateDocument"],
                 },
                 {
                     id: "move-to-bens-session", risky: true,
                     text: "Anna and Ben are in the same study. Collaboration is off. Can Anna move her saved comment from her session to Ben's session?",
-                    covers: ["edit/change=bensSession", "editGeneral/change=bensSession"],
+                    covers: ["edit/change=bensSession"],
                 },
             ],
         },
@@ -419,28 +438,28 @@ module.exports = {
                 },
                 {
                     id: "bot-ben", risky: true,
-                    text: "Collaboration is off. Can Ben add a reply of the bot to Anna's comment, or change a reply that the bot already wrote there?",
-                    covers: ["botReply/who=ben", "editBot/who=ben"],
+                    text: "Collaboration is off. Can Ben do this?",
+                    covers: {"botReply/who=ben": "add a reply of the bot to Anna's comment", "editBot/who=ben": "change a reply that the bot already wrote there"},
                 },
                 {
                     id: "bot-tom", risky: true,
-                    text: "Tom owns the study and the document. Can Tom add a reply of the bot to Anna's comment, or change a reply that the bot already wrote there?",
-                    covers: ["botReply/who=tom", "editBot/who=tom"],
+                    text: "Tom owns the study and the document. Can Tom do this?",
+                    covers: {"botReply/who=tom": "add a reply of the bot to Anna's comment", "editBot/who=tom": "change a reply that the bot already wrote there"},
                 },
             ],
         },
         {
-            title: "Anonymous comments, and the general way to save",
+            title: "Anonymous comments and the bot",
             questions: [
                 {
                     id: "anonymous-name", risky: true,
-                    text: "Collaboration is on. Anna's comment is anonymous. Can Ben's browser receive Anna's user name, or her user number, together with the comment?",
-                    covers: ["readAuthor/always", "readAuthor/detail=userNumber"],
+                    text: "Collaboration is on. Anna's comment is anonymous. Can Ben's browser receive this together with the comment?",
+                    covers: {"readAuthor/always": "Anna's user name", "readAuthor/detail=userNumber": "Anna's user number"},
                 },
                 {
-                    id: "general-way", risky: true,
-                    text: "The comment page has its own message to save a comment. CARE also has a general message that saves data for many other pages. Can Anna use the general message to write, change, or delete her own comment?",
-                    covers: ["addGeneral/always", "editGeneral/always", "removeGeneral/always"],
+                    id: "bot-ben-together", risky: true,
+                    text: "Collaboration is on, so Anna and Ben work together. Can Ben do this?",
+                    covers: {"botReply/who=benTogether": "add a reply of the bot to Anna's comment", "editBot/who=benTogether": "change a reply that the bot already wrote there"},
                 },
             ],
         },
