@@ -68,7 +68,8 @@ export default {
       formData: computed(() => this.currentData),
       formButtonClick: (payload) => this.$emit("button-click", payload),
       originalFormData: computed(() => this.originalData),
-      validateDateValue: (options) => this.validateDateValue(options),
+      validateDateValue: (options) =>
+        this.validateDateValue(options) && !(this.wrongOrder && options.key === this.laterField.key),
     };
   },
   props: {
@@ -101,11 +102,36 @@ export default {
         return acc;
       }, {});
     },
+    /** The date field with an `after` option: it must be later than the field named there. */
+    laterField() {
+      return this.fields.find((field) => field.after);
+    },
+    // The two dates are separate computed values, so that changes in other fields
+    // do not run the date check or build the field list again.
+    earlierDate() {
+      return this.laterField ? this.currentData?.[this.laterField.after] : null;
+    },
+    laterDate() {
+      return this.laterField ? this.currentData?.[this.laterField.key] : null;
+    },
+    /** A later date in the past does not count here, so that its own message is shown. */
+    wrongOrder() {
+      return !!this.earlierDate && !!this.laterDate
+        && new Date(this.laterDate) <= new Date(this.earlierDate)
+        && this.validateDateValue({...this.laterField, value: this.laterDate});
+    },
+    /** Fields with the earliest day and the message for the later date. */
+    shownFields() {
+      if (!this.earlierDate) return this.fields;
+      const later = {...this.laterField, min: new Date(this.earlierDate).toLocaleDateString("sv")};
+      if (this.wrongOrder) later.invalidText = later.afterInvalidText;
+      return this.fields.map((field) => field === this.laterField ? later : field);
+    },
     regularFields() {
-      return this.fields.filter(field => !field.advanced);
+      return this.shownFields.filter(field => !field.advanced);
     },
     advancedFields() {
-      return this.fields.filter(field => field.advanced === true);
+      return this.shownFields.filter(field => field.advanced === true);
     },
   },
   watch: {
@@ -126,6 +152,13 @@ export default {
         this.currentData = this.getValues(this.modelValue);
       },
       deep: true,
+    },
+    /** Show or clear the message at once, also when the user changes the earlier date. */
+    async wrongOrder() {
+      await this.$nextTick();
+      const ref = `ref_${this.laterField?.key}`;
+      const picker = this.$refs.regularGrid?.$refs[ref] ?? this.$refs.advancedGrid?.$refs[ref];
+      picker?.[0]?.validate();
     },
   },
   mounted() {
@@ -214,7 +247,8 @@ export default {
      * @returns {Object[]} Field definitions whose dates are invalid.
      */
     getInvalidDateFields() {
-      return this.fields.filter((field) => {
+      return this.shownFields.filter((field) => {
+        if (this.wrongOrder && field.key === this.laterField.key) return true;
         return field.type === "datetime" && !this.validateDateValue({
           key: field.key,
           value: this.currentData?.[field.key],

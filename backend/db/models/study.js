@@ -180,6 +180,8 @@ module.exports = (sequelize, DataTypes) => {
             advanced: true,
             disablePast: true,
             invalidText: "errors.element.pastDate",
+            after: "start",
+            afterInvalidText: "errors.studies.startAfterEnd",
         }, {
             key: "collab",
             label: "studies.fields.collab.label",
