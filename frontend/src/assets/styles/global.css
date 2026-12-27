@@ -428,6 +428,11 @@ html .input-group:has(.drag-drop-area) > * {
   border-color: var(--bs-border-color);
   background: var(--bs-tertiary-bg);
 }
+/* The dialog took the file (it sets fileName). A file with an error stays grey. */
+.drag-drop-area.is-accepted {
+  border-color: var(--bs-success);
+  background: var(--bs-success-bg-subtle);
+}
 
 .drag-drop-area.is-disabled {
   cursor: not-allowed;
@@ -438,6 +443,10 @@ html .input-group:has(.drag-drop-area) > * {
 .drag-drop-area .drag-drop-icon {
   color: var(--care-primary);
   opacity: .75;
+}
+.drag-drop-area.is-accepted .drag-drop-icon {
+  color: var(--bs-success);
+  opacity: 1;
 }
 
 .drag-drop-area .drag-drop-title {

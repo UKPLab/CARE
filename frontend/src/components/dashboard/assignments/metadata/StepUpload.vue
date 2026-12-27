@@ -6,7 +6,7 @@
     <FileDropzone
       ref="metadataFileInput"
       accept=".json,.csv,application/json,text/csv"
-      :file-name="fileName"
+      :file-name="parseError ? '' : fileName"
       @change="handleFileChange"
     />
     <div v-if="parseError" class="mt-2 text-danger small">
