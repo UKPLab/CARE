@@ -92,7 +92,7 @@ async function paginateJoinSort({
     const fetchDir = travelBack ? reverseDir(displayDir) : displayDir;
     const seekOffset = (!after && !before && !fromEnd && offset > 0) ? Math.floor(offset) : 0;
 
-    const db = model.noCache();
+    const db = typeof model.noCache === "function" ? model.noCache() : model;
 
     const include = [dashboardSortInclude(sortModel, [viewField])];
 
