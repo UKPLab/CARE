@@ -4,6 +4,7 @@
     :class="{
       'is-dragover': dragover,
       'has-file': !!displayName,
+      'is-accepted': !!fileName,
       'is-disabled': disabled,
     }"
     @dragenter.prevent="onDragEnter"
@@ -21,7 +22,7 @@
     />
     <BasicIcon
       class="drag-drop-icon"
-      :icon-name="displayName ? 'file-earmark' : 'cloud-arrow-up'"
+      :icon-name="fileName ? 'file-earmark-check' : displayName ? 'file-earmark' : 'cloud-arrow-up'"
       :size="40"
     />
     <span
