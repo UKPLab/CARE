@@ -38,8 +38,8 @@
         >
           <span
             class="care-select__label"
-            :class="{ 'text-muted': !hasListSelection }"
-          >{{ listSelectedLabel }}</span>
+            :class="{ 'text-muted': !hasListSelection && !(listOpen && typed) }"
+          >{{ (listOpen && typed) || listSelectedLabel }}</span>
         </button>
 
         <!-- Inside a modal the menu goes into the .modal element, otherwise Bootstrap's focus
@@ -60,7 +60,7 @@
               @focusout="onMenuFocusout(blur, $event)"
             >
               <li
-                v-for="(item, index) in listItems"
+                v-for="(item, index) in shownItems"
                 :id="optionDomId(index)"
                 :key="String(item.value) + '_' + index"
                 role="option"
@@ -85,7 +85,7 @@
                 />
               </li>
               <li
-                v-if="listItems.length === 0"
+                v-if="shownItems.length === 0"
                 class="care-select__option is-disabled"
                 aria-disabled="true"
               >
@@ -155,6 +155,7 @@ export default {
       // Custom listbox (non-search mode)
       listOpen: false,
       activeIndex: -1,
+      typed: "", // letters typed while the list is open: shown in the field, filter the list
       menuStyle: {},
       teleportTarget: "body",
       uid: uniqueId(),
@@ -296,6 +297,12 @@ export default {
         disabled: !!option.disabled,
       }));
     },
+    /** Options that contain the typed text. */
+    shownItems() {
+      const text = this.typed.trim().toLowerCase();
+      if (!text) return this.listItems;
+      return this.listItems.filter((item) => String(item.label).toLowerCase().includes(text));
+    },
     listSelectedIndex() {
       return this.listItems.findIndex((item) => item.value === this.currentData);
     },
@@ -386,6 +393,7 @@ export default {
       if (this.listOpen || this.isDisabled) return;
       const enabled = this.listItems.findIndex((item) => !item.disabled);
       this.activeIndex = this.listSelectedIndex >= 0 ? this.listSelectedIndex : enabled;
+      this.typed = "";
       this.listOpen = true;
       this.updateMenuPosition();
       this.unbindList = bindPopupListeners({
@@ -461,21 +469,42 @@ export default {
       }
     },
     /**
+     * Add a letter to the typed text (Backspace removes one) and highlight the best match:
+     * the first option that starts with the text, else the first one in the list.
+     * @param {KeyboardEvent} event
+     * @returns {boolean} Whether the key was used.
+     */
+    typeToFilter(event) {
+      const {key} = event;
+      const isBackspace = key === "Backspace";
+      // Space is a letter only after another letter. Alone it picks the highlighted option.
+      const isLetter = key.length === 1 && (key !== " " || this.typed !== "");
+      if (event.ctrlKey || event.metaKey || event.altKey || !(isLetter || isBackspace)) return false;
+      event.preventDefault();
+      this.typed = isBackspace ? this.typed.slice(0, -1) : this.typed + key;
+      const text = this.typed.trim().toLowerCase();
+      const enabled = this.shownItems.findIndex((item) => !item.disabled);
+      const best = this.shownItems.findIndex((item) =>
+        !item.disabled && String(item.label).trim().toLowerCase().startsWith(text));
+      this.setActive(best >= 0 ? best : enabled);
+      return true;
+    },
+    /**
      * Keys while the menu is open.
      * @param {KeyboardEvent} event
      * @returns {void}
      */
     onListMenuKeydown(event) {
+      if (this.typeToFilter(event)) return;
       handleListboxKeydown(event, {
-        items: this.listItems,
+        items: this.shownItems,
         activeIndex: this.activeIndex,
         setActive: this.setActive,
         pick: (index) => {
-          this.currentData = this.listItems[index].value;
+          this.currentData = this.shownItems[index].value;
           this.closeList();
         },
         close: this.closeList,
-        typeahead: this.typeahead,
       });
     },
   },
