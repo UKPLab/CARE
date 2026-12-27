@@ -31,6 +31,21 @@ module.exports = {
     file: "webserver/sockets/study_session.js",
     tables: ["study_session", "study"],
 
+    /** Other places that write to these tables, but are not tested here. */
+    skip: {
+        "db/models/document.js:afterUpdate": "deletes the studies of a document that is deleted",
+        "db/models/document.js:cascadeDeletionByDocument": "deletes the studies of a document that is deleted",
+        "db/models/project.js:afterUpdate": "deletes the studies of a project that is deleted",
+        "db/models/study.js:deleteStudySessions": "deletes the sessions of a study that is deleted",
+        "sockets/assignment.js:createAssignment": "creates a new study, belongs to the map of assignment.js",
+        "sockets/assignment.js:addReviewer": "a teacher assigns sessions, belongs to the map of assignment.js",
+        "sockets/study.js:closeStudy": "changes only the study, belongs to the map of study.js",
+        "sockets/study.js:closeBulk": "changes only the study, belongs to the map of study.js",
+        "sockets/study.js:openBulk": "changes only the study, belongs to the map of study.js",
+        "sockets/study.js:deleteBulk": "changes only the study, belongs to the map of study.js",
+        "sockets/study.js:saveStudyAsTemplate": "creates a new study or template, belongs to the map of study.js",
+    },
+
     /** All rows that an action could change, also when another socket file changes them. */
     async snapshot({models}, {study}) {
         const all = {raw: true, order: [["id", "ASC"]]};
@@ -80,6 +95,7 @@ module.exports = {
         },
         changeEnd: {
             title: "Change the end time directly (sockets/app.js)",
+            via: ["sockets/app.js:updateData"],
             alwaysAsk: true, // this way does not use the Finish action, so even the base case is a question
             normal: {who: "anna", session: "running", study: "open"},
             factors: {who: WHO, session: SESSION, study: STUDY},

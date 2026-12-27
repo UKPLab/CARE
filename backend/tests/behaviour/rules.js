@@ -7,9 +7,9 @@
 const {test, describe, before, after} = require("node:test");
 const assert = require("node:assert/strict");
 const {startWorld} = require("./lib/world.js");
-const {runMap, checkQuestions, answersByDeviation, expected} = require("./lib/engine.js");
-const {eventGaps} = require("./lib/gaps.js");
-const {names, loadMap, loadAnswers} = require("./lib/files.js");
+const {runMap, changedFields, checkQuestions, answersByDeviation, expected} = require("./lib/engine.js");
+const {checkMap} = require("./lib/gaps.js");
+const {names, loadMap, loadAnswers, currentAnswers} = require("./lib/files.js");
 
 console.log = () => {}; // CARE prints every refused request
 
@@ -23,7 +23,7 @@ describe("behaviour rules", () => {
 
     for (const name of names()) {
         const map = loadMap(name);
-        const answers = loadAnswers(name);
+        const answers = currentAnswers(map, loadAnswers(name)); // a reworded question is open again
         const undecided = (q) => !answers[q.id] || answers[q.id].second === "differs";
         const decidedAnswers = Object.fromEntries(Object.entries(answers).filter(([, a]) => a.second !== "differs"));
         const by = answersByDeviation(map, decidedAnswers);
@@ -34,7 +34,12 @@ describe("behaviour rules", () => {
 
             test("every situation has a question", () => checkQuestions(map));
 
-            test("every event of the socket file is in the map", () => assert.deepEqual(eventGaps(map), []));
+            test("every event and every other writer is in the map", () => checkMap(map));
+
+            test("CARE replies to every message", () => {
+                const silent = results.filter((r) => r.reply.ok === null);
+                assert.deepEqual(silent.map((r) => `${r.action} ${JSON.stringify(r.situation)}`), []);
+            });
 
             test("the normal cases work", () => {
                 const broken = results.filter((r) => r.deviations.length === 0 && !r.allowed);
@@ -52,8 +57,8 @@ describe("behaviour rules", () => {
                         const run = results.find((r) => r.deviations.includes(d)
                             && r.deviations.filter((x) => x !== d && !x.endsWith("/always")).length === 0);
                         assert.equal(run.allowed, answer === "yes", JSON.stringify({situation: run.situation, changes: run.changes}));
-                        const effect = answers[q.id].effects?.[d];
-                        const changed = [...new Set(run.changes.map((c) => `${c.table}.${c.field}`))].sort();
+                        const effect = answer === "yes" ? answers[q.id].effects?.[d] : null;
+                        const changed = changedFields(run);
                         if (Array.isArray(effect)) assert.deepEqual(changed, effect);
                         if (effect?.wrong) assert.notDeepEqual(changed, effect.wrong, "allowed, but it changes the wrong fields");
                     });

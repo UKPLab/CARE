@@ -20,4 +20,13 @@ function saveAnswers(name, answers) {
     fs.writeFileSync(answersPath(name), JSON.stringify(answers, null, 2) + "\n");
 }
 
-module.exports = {names, loadMap, loadAnswers, saveAnswers};
+/** An answer counts only for the wording that the person read. After a new wording it must be asked or kept again. */
+const isReworded = (q, answer) => Boolean(answer?.question) && answer.question !== q.text;
+
+/** The answers without those whose question has a new wording. */
+function currentAnswers(map, answers) {
+    const questions = map.batches.flatMap((b) => b.questions);
+    return Object.fromEntries(questions.filter((q) => answers[q.id] && !isReworded(q, answers[q.id])).map((q) => [q.id, answers[q.id]]));
+}
+
+module.exports = {names, loadMap, loadAnswers, saveAnswers, isReworded, currentAnswers};

@@ -37,6 +37,13 @@ function diff(before, after) {
     return changes;
 }
 
+/** What changed, with the number of rows: ["comment.deleted (2)"]. So one deleted row and two are not the same. */
+function changedFields(run) {
+    const count = {};
+    for (const c of run.changes) count[`${c.table}.${c.field}`] = (count[`${c.table}.${c.field}`] ?? 0) + 1;
+    return Object.entries(count).map(([field, rows]) => `${field} (${rows})`).sort();
+}
+
 /** Everything in this situation that is not the normal case, as "action/factor=value". */
 function deviations(actionId, action, situation) {
     const list = Object.entries(situation)
@@ -80,7 +87,10 @@ function checkQuestions(map) {
     if (problems.length) throw new Error(`The map is not complete:\n  ${problems.join("\n  ")}`);
 }
 
-/** Answer per deviation: "yes" (must work), "no" (must never work) or "unsure". */
+/**
+ * Answer per deviation: "yes" (must work), "no" (must never work) or "unsure".
+ * If an action must never work at all ("<action>/always" is "no"), this wins over every other answer.
+ */
 function answersByDeviation(map, answers) {
     const out = {};
     for (const q of map.batches.flatMap((b) => b.questions)) {
@@ -88,6 +98,7 @@ function answersByDeviation(map, answers) {
         if (!a) continue;
         for (const d of q.covers) out[d] = a.split?.[d] ?? a.answer;
     }
+    for (const d of Object.keys(out)) if (out[`${d.split("/")[0]}/always`] === "no") out[d] = "no";
     return out;
 }
 
@@ -105,4 +116,4 @@ function expected(result, byDeviation) {
     return a.every((x) => x === "yes") ? true : null;
 }
 
-module.exports = {runMap, checkQuestions, combinations, diff, answersByDeviation, expected};
+module.exports = {runMap, changedFields, checkQuestions, combinations, diff, answersByDeviation, expected};

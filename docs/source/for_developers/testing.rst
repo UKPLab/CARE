@@ -84,17 +84,26 @@ Rules for the interview:
   after each batch.
 - "Not sure" is a good answer. It becomes a visible ``todo``, not a failure.
 - Answers are saved after each batch in ``backend/tests/behaviour/answers/``. Commit them
-  with the code. If a rule changes, change the answer in the same pull request.
+  with the code. If a rule changes, change the answer in the same pull request. Exception:
+  if an access rule fails, report it to the maintainer first, because this repository is public.
 - If CARE does the opposite of a rule, the test fails until the code or the rule changes.
+- An answer belongs to the wording of its question. If the wording changes, the question is
+  open again. If the answer is still right, keep it with ``ARGS="--keep <question>"``.
+- A good run ends with ``fail 0`` and ``cancelled 0``. Without a database, all checks are
+  cancelled.
 
 To add a socket file, run ``npm run behaviour:scan -- <file>`` in ``backend/``. It lists the
-events, the tables and the other socket files that write to them. Then add one map in
-``backend/tests/behaviour/maps/``. The carexllm skill ``care-intent-interview`` guides an
-agent through these steps and asks the questions in the chat. A map lists the
-situations, the actions and the questions. Include actions from other socket files that
-write to the same tables. Users, studies and sessions come from ``lib/world.js``. The
-check fails if a situation has no question, or if an event is not in the map.
+events, the tables, and every other place in the backend that writes to the same tables.
+Then add one map in ``backend/tests/behaviour/maps/``. A map lists the situations, the
+actions and the questions. Test data comes from ``lib/world.js``. The carexllm skill
+``care-intent-interview`` guides an agent through these steps and asks the questions in the
+chat.
 
-Limits: a map only finds problems in situations that it lists. The interview prints
+The check stops when the map forgets something: a situation without a question, an event, or
+another place that writes to the same tables. Each place needs an action that names it in
+``via``, or a reason in ``skip``.
+
+Limits: a map only finds problems in situations that it lists. The search for other writers
+reads the code as text and does not find raw SQL. The interview prints
 database fields that the code uses and the map does not vary. Use
 ``npm run behaviour:coverage`` to find code that never ran.

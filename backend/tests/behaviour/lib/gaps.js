@@ -2,6 +2,7 @@
 /** Database fields that the code names, but that no situation in the map changes. A gap can be a missing situation. */
 const fs = require("node:fs");
 const path = require("node:path");
+const {otherWriters, ownTables} = require("./writers.js");
 
 const BACKEND = path.join(__dirname, "../../..");
 const SOCKETS = path.join(BACKEND, "webserver/sockets");
@@ -31,4 +32,28 @@ function eventGaps(map) {
         .filter((e) => !map.skip?.[e] && !new RegExp(`["']${e}["']`).test(mapSource));
 }
 
-module.exports = {fieldGaps, eventGaps, events, SOCKETS};
+/** Other places that write to the tables of the map, but have no action ("via") and no reason in "skip". */
+function writerGaps(map) {
+    const via = new Set(Object.values(map.actions).flatMap((a) => a.via ?? []));
+    const writers = otherWriters(map.file, map.tables).map((w) => w.key);
+    return {
+        missing: writers.filter((w) => !via.has(w) && !map.skip?.[w]),
+        // A name that no longer exists means that the code moved and the map is old.
+        outdated: [...via, ...Object.keys(map.skip ?? {})].filter((w) => w.includes(":") && !writers.includes(w)),
+        tables: ownTables(map.file).filter((t) => t !== "*" && !map.tables.includes(t)),
+    };
+}
+
+/** Stops with a list of everything that the map forgot. */
+function checkMap(map) {
+    const w = writerGaps(map);
+    const problems = [
+        ...eventGaps(map).map((e) => `event ${e}: add an action, or a reason in "skip"`),
+        ...w.tables.map((t) => `table ${t}: ${map.file} writes it, so add it to "tables" and to the snapshot`),
+        ...w.missing.map((k) => `${k} writes to the same table: add an action with "via", or a reason in "skip"`),
+        ...w.outdated.map((k) => `${k} is in the map, but the code does not write there any more`),
+    ];
+    if (problems.length) throw new Error(`The map ${map.name} is not complete:\n  ${problems.join("\n  ")}`);
+}
+
+module.exports = {fieldGaps, checkMap, events, SOCKETS};
