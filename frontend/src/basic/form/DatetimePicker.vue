@@ -6,7 +6,7 @@
         class="form-control"
         type="date"
         :lang="localeCode"
-        :min="options.disablePast ? today : undefined"
+        :min="minDate"
         @blur="validate"
       >
       <input
@@ -73,6 +73,12 @@ export default {
     },
     today() {
       return this.formatLocalDate(this.now);
+    },
+    /** `options.disablePast` blocks days before today on top of `options.min`. */
+    minDate() {
+      const min = this.options.min;
+      if (!this.options.disablePast) return min;
+      return min > this.today ? min : this.today;
     },
     currentTime() {
       return this.formatLocalTime(this.now);

@@ -64,6 +64,8 @@ module.exports = (sequelize, DataTypes) => {
 				required: false,
 				disablePast: true,
 				invalidText: "errors.element.pastDate",
+				after: "start",
+				afterInvalidText: "errors.assignment.startAfterEnd",
 			},
 			{
 				key: "validationConfigurationId",
