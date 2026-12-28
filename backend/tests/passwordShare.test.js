@@ -299,7 +299,7 @@ describe("UserSocket.shareLoginMoodle", () => {
         const [, data] = server.calls.find((c) => c[0] === "moodle");
         expect(data.feedback.map((f) => f.extId)).toEqual(["101", "103"]);
         expect(data.feedback[0].text).toContain(`http://care.test/reset-password?token=${tokens[0]}`);
-        expect(data.feedback[0].text).toContain("(link valid for 2 days)");
+        expect(data.feedback[0].text).toContain("\nThis link is valid for 2 days.");
         expect(data.feedback[0].text).not.toContain("pw-one");
         expect(decodeToken(tokens[0]).isValid).toBe(true);
     });

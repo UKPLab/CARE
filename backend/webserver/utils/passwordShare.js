@@ -195,7 +195,7 @@ async function buildMoodleLoginFeedback(server, userIds, users, { mode, expiry }
                 const { link } = await issuePasswordLink(server, user, expiry.hours);
                 feedback.push({
                     extId: user.extId,
-                    text: `Username: ${user.userName}\nSet your password here (link valid ${expiry.validity}): ${link}`,
+                    text: `Username: ${user.userName}\nSet your password here: ${link}\nThis link is valid ${expiry.validity}.`,
                 });
                 sent.push(userId);
             } catch (error) {
