@@ -27,8 +27,9 @@ export default {
   emits: ['update:modelValue', 'update:pdfDarkMode'],
   data() { return {originalScale: null,
 DEFAULT_SCALE: 1.0,
-MIN_SCALE: 0.25,
-MAX_SCALE: 10.0,
+// Same range as the zoom dropdown in PDFToolbar.vue
+MIN_SCALE: 0.5,
+MAX_SCALE: 2.0,
 DEFAULT_SCALE_DELTA: 1.1,
 toolbarVisible: false,
 zoomFormData: {

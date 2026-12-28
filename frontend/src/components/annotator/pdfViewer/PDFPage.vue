@@ -194,6 +194,8 @@ destroyPage() { this.$refs.canvas?.destroyPage(); }
 <style>
 .pageContainer {
   position: relative;
+  /* Centers a page zoomed out below the column width; a wider page still starts at the left edge. */
+  margin-inline: auto;
   border-bottom: 1px solid var(--bs-border-color);
 }
 </style>
