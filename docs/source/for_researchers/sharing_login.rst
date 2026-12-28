@@ -58,7 +58,7 @@ Share Login
    The table only lists users that can be reached that way.
 2. Select the users. Use the column filters to narrow the list, for example:
 
-   - ``External ID``: whether the user comes from Moodle (Moodle only)
+   - ``External ID``: whether the user comes from Moodle (E-Mail only)
    - ``Verified``: whether the user confirmed their e-mail address
    - ``Last Login``: choose ``Never`` to find users who have not logged in yet
 

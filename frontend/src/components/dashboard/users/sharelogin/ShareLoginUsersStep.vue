@@ -82,6 +82,8 @@ export default {
       const never = this.$t('users.shareLogin.neverLoggedIn');
       return [
         { name: this.$t('common.id'), key: "id", sortable: true },
+        // Users without an external ID show "-", so sort on the number
+        { name: this.$t('dashboard.projects.extId'), key: "extId", sortable: true, sortKey: "extIdNumber" },
         { name: this.$t('users.columns.firstName'), key: "firstName" },
         { name: this.$t('users.columns.lastName'), key: "lastName" },
         { name: this.$t('users.columns.userName'), key: "userName" },
@@ -107,6 +109,9 @@ export default {
         .filter((user) => (this.method === "moodle" ? this.hasValue(user.extId) : this.hasValue(user.email)))
         .map((user) => ({
           id: user.id,
+          extId: this.hasValue(user.extId) ? user.extId : "-",
+          // No external ID counts as lowest
+          extIdNumber: this.hasValue(user.extId) ? Number(user.extId) : -1,
           firstName: user.firstName,
           lastName: user.lastName,
           userName: user.userName,
