@@ -194,6 +194,8 @@ export default {
       };
       this.$refs.modal.waiting = true;
       this.$socket.emit("userUpdateDetails", { userId, userData }, (response) => {
+        // Admins who removed their own admin role have already left this page
+        if (!this.$refs.modal) return;
         if (response.success) {
           this.$refs.modal.waiting = false;
           this.$refs.modal.close();
