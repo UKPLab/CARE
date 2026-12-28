@@ -1,7 +1,6 @@
 <template>
   <div
     id="wrapper"
-    ref="topbar"
     class="nav-container"
   >
     <nav class="navbar fixed-top navbar-expand-lg bg-body border-bottom">
@@ -75,6 +74,7 @@
           </li>
           <li v-if="!isProjectButtonHidden && isInDashboard" class="nav-item me-3">
             <div
+              ref="projectMenu"
               style="
                 position: relative;
                 display: flex;
@@ -92,7 +92,7 @@
               <div
                 v-if="showProjectDropdown"
                 class="dropdown-menu show"
-                style="position:absolute; min-width:180px; z-index:1000; right:0; top:100%; margin-top:8px;"
+                style="position:absolute; min-width:100%; z-index:1000; right:0; top:100%; margin-top:8px;"
               >
                 <a
                   v-for="project in allProjects"
@@ -226,7 +226,8 @@ export default {
     },
   },
   mounted() {
-    this.$refs.topbar.addEventListener('click', this.handleClickOutside);
+    // Capture phase: many elements stop their click before it reaches the document
+    document.addEventListener('click', this.handleClickOutside, true);
     // Tick once a second so the recording-elapsed display next to the
     // recording icon stays current. Cheap because it just updates a number.
     // Only tick while this tab is actually being recorded — the topbar is on
@@ -248,7 +249,7 @@ export default {
     );
   },
   beforeUnmount() {
-    this.$refs.topbar.removeEventListener('click', this.handleClickOutside);
+    document.removeEventListener('click', this.handleClickOutside, true);
     if (this.tickHandle) {
       clearInterval(this.tickHandle);
       this.tickHandle = null;
@@ -260,7 +261,7 @@ export default {
       this.showProjectDropdown = false;
     },
     handleClickOutside(event) {
-        if (!this.$el.contains(event.target)) {
+        if (!this.$refs.projectMenu?.contains(event.target)) {
           this.showProjectDropdown = false;
         }
     },

@@ -737,7 +737,7 @@
         "yourSessions": "Your sessions",
         "started": "Started {when} ago",
         "noOpenSessions": "No open sessions",
-        "submissionsOpen": "{count} open for submission",
+        "submissionsOpen": "{count} open for submissions",
         "submissionsClosed": "{count} closed",
         "nothingToResume": "Nothing to resume yet",
         "openSessionsCount": "{count} open sessions",
