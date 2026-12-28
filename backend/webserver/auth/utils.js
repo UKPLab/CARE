@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { SECRET_COLUMNS } = require('../../utils/helper/sensitiveColumns.js');
 
 /**
  * Creates a password hash from a password and a salt.
@@ -62,15 +63,13 @@ async function genPwdHash(password, salt) {
 }
 
 /**
- * Remove sensitive fields from a user object.
- * @param {dict} user user object
+ * Remove credential and token fields from a user object.
+ * @param {Object} user plain user row (a Sequelize instance would not be filtered)
  * @return {{[p: string]: any}}
  */
 function relevantFields(user) {
-    const exclude = ["passwordHash", "salt"]
-
     const entries = Object.entries(user);
-    const filtered = entries.filter(([k, v]) => exclude.indexOf(k) === -1);
+    const filtered = entries.filter(([k, v]) => !SECRET_COLUMNS.includes(k));
 
     return Object.fromEntries(filtered);
 }

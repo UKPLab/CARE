@@ -213,8 +213,10 @@ export default {
           this.successMessage = this.$t("auth.twoFactor.verifyEmail.success.verificationSuccessful");
 
           // Redirect to dashboard
-          setTimeout(() => {
-            this.$router.push(this.$route.query.redirectedFrom || "/dashboard");
+          setTimeout(async () => {
+            await this.$router.push(this.$route.query.redirectedFrom || "/dashboard");
+            // Logout keeps the old socket and store alive, so reload to start as the new user
+            this.$router.go(0);
           }, 1000);
         } else {
           this.showError = true;

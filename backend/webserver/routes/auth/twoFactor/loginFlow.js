@@ -1,6 +1,7 @@
 'use strict';
 
 const { TOTP } = require('otpauth');
+const { relevantFields } = require('../../../auth/utils');
 
 /**
  * Register login-time 2FA routes: method selection, verification, cooldown state,
@@ -87,6 +88,7 @@ function registerTwoFactorLoginFlowRoutes(server, helpers) {
             const pending = req.session.twoFactorPending;
             const user = await server.db.models['user'].findOne({
                 where: { id: pending.userId },
+                raw: true,
             });
 
             if (!user) {
@@ -118,7 +120,7 @@ function registerTwoFactorLoginFlowRoutes(server, helpers) {
             );
 
             shared.addLoginMethod(user, pending.loginMethod);
-            return shared.finalizeLogin(req, res, user, { mode: 'json' });
+            return shared.finalizeLogin(req, res, relevantFields(user), { mode: 'json' });
         } catch (error) {
             server.logger.error('Failed to verify OTP: ' + error);
             return res.status(500).json({ message: 'auth.twoFactor.api.internalServerError' });
@@ -186,7 +188,7 @@ function registerTwoFactorLoginFlowRoutes(server, helpers) {
             }
 
             shared.addLoginMethod(user, pending.loginMethod);
-            return shared.finalizeLogin(req, res, user, { mode: 'json' });
+            return shared.finalizeLogin(req, res, relevantFields(user), { mode: 'json' });
         } catch (err) {
             return next(err);
         }
