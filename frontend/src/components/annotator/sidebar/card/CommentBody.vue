@@ -15,6 +15,7 @@
         @copy="onCopy"
         @paste="onPaste"
         @input="$emit('update:textError', false)"
+        @vue:mounted="growText"
       />
       <div
         v-if="textError"
@@ -110,8 +111,9 @@ export default {
       return this.$store.getters["settings/getValue"]("annotator.nlp.sentiment_analysis.activated") === "true";
     },
     nlp_active() {
-      const conf = this.$store.getters["service/get"]("NLPService", "skillUpdate");
-      return this.$store.getters["settings/getValue"]("annotator.nlp.activated") === "true" && conf && "sentiment_classification" in conf;
+      const skill = this.$store.getters["service/get"]("NLPService", "skillUpdate")?.sentiment_classification;
+      return this.$store.getters["settings/getValue"]("annotator.nlp.activated") === "true"
+        && !!skill && !skill.fallback; // Fallback skills only return example data
     },
     nlp_result() {
       const res = this.$store.getters["service/get"]("NLPService", "skillResults");
@@ -129,6 +131,8 @@ export default {
     },
   },
   watch: {
+    // Typed text and text replaced from outside
+    "comment.text": "growText",
     nlp_result(newV) {
       if (this.nlp_active) {
         this.awaitingNlpResult = newV === null;
@@ -149,6 +153,20 @@ export default {
     /** Focuses the textarea once it is shown. */
     focusText() {
       this.$nextTick(() => this.$refs.textarea?.focus());
+    },
+    /** Makes the textarea as tall as its text, once v-model has filled it in. */
+    growText() {
+      this.$nextTick(() => {
+        const textarea = this.$refs.textarea;
+        if (!textarea) return;
+        // The margin holds the old height while measuring, or a scrolled sidebar would jump up
+        textarea.style.marginBottom = `${textarea.offsetHeight}px`;
+        textarea.style.height = "auto";
+        // scrollHeight leaves out the border; +1 because the sizes are rounded at some browser zoom levels
+        const border = textarea.offsetHeight - textarea.clientHeight;
+        textarea.style.height = textarea.scrollHeight ? `${textarea.scrollHeight + border + 1}px` : "";
+        textarea.style.marginBottom = "";
+      });
     },
     /** Asks for the sentiment of saved text (regardless of the server response on the update). */
     analyzeSentiment() {

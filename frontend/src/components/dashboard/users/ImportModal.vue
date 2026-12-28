@@ -22,18 +22,18 @@
         @clear="clearImportedUsers"
       />
 
-      <RoleMappingStep
-        v-if="step.key === 'roleMapping'"
-        v-model="roleMappings"
-        :users="users"
-        :system-roles="systemRoles"
-        :source-label="importSourceLabel"
-      />
-
       <ImportPreviewStep
         v-if="step.key === 'preview'"
         v-model="selectedUsers"
         :users="users"
+      />
+
+      <RoleMappingStep
+        v-if="step.key === 'roleMapping'"
+        v-model="roleMappings"
+        :users="selectedUsers"
+        :system-roles="systemRoles"
+        :source-label="importSourceLabel"
       />
 
       <ImportConfirmStep
@@ -92,6 +92,8 @@ export default {
       moodleOptions: {},
       users: [],
       selectedUsers: [],
+      // sourceKey the previewed users were loaded from, null while they still have to be loaded
+      loadedSource: null,
       updatedUserCount: null,
       createdUsers: [],
       createdErrors: [],
@@ -105,8 +107,16 @@ export default {
     importSourceLabel() {
       return this.importType === "csv" ? "CSV" : "Moodle";
     },
+    /**
+     * Identifies the import source, to notice changed Moodle options. A new CSV file resets loadedSource instead.
+     * @returns {string}
+     */
+    sourceKey() {
+      const { courseID, apiUrl, apiKey } = this.moodleOptions;
+      return this.importType === "csv" ? "csv" : JSON.stringify([courseID, apiUrl, apiKey].map(String));
+    },
     roleRows() {
-      return getRoleRows(this.users);
+      return getRoleRows(this.selectedUsers);
     },
     careRoleMap() {
       return Object.fromEntries(
@@ -121,27 +131,25 @@ export default {
     },
     steps() {
       const sourceStep = this.importType === "csv" ? { key: "source", title: this.$t('common.upload') } : { key: "source", title: this.$t('dashboard.users.moodle') };
-      const commonSteps = [
+      return [
+        sourceStep,
         { key: "preview", title: this.$t('dashboard.users.preview') },
+        { key: "roleMapping", title: this.$t("dashboard.users.roleMappingStep") },
         { key: "confirm", title: this.$t('common.confirm') },
         { key: "result", title: this.$t('dashboard.users.result') },
       ];
-      return [sourceStep, { key: "roleMapping", title: this.$t("dashboard.users.roleMappingStep") }, ...commonSteps];
     },
     stepValid() {
       const sourceIsValid = this.importType === "csv"
         ? this.file.name !== "" && this.file.errors.length < 1
         : this.hasRequiredMoodleOptions(this.moodleOptions);
       const hasRoleMappings = this.roleRows.every((role) => Object.prototype.hasOwnProperty.call(this.roleMappings, role.raw));
-      return [sourceIsValid, hasRoleMappings, this.selectedUsers.length > 0, true, true];
+      return [sourceIsValid, this.selectedUsers.length > 0, hasRoleMappings, true, true];
     },
   },
   methods: {
     hasRequiredMoodleOptions({ courseID, apiUrl, apiKey } = {}) {
       return [courseID, apiUrl, apiKey].every((value) => String(value ?? "").trim() !== "");
-    },
-    initializeRoleMappings() {
-      this.roleMappings = buildInitialRoleMappings(this.users, this.roleMappings);
     },
     downloadFileAsCSV() {
       const filename = `users_${Date.now()}`;
@@ -188,6 +196,7 @@ export default {
       };
       this.users = [];
       this.selectedUsers = [];
+      this.loadedSource = null;
       this.roleMappings = {};
       if (this.updatedUserCount) {
         this.updatedUserCount = null;
@@ -198,9 +207,14 @@ export default {
         this.eventBus.emit("resetFormField");
       }
     },
+    /**
+     * Takes over the users of a new file or Moodle course, dropping the previous users and selection.
+     * @param {Object[]} users Users as read from the source
+     */
     handleUsersLoaded(users) {
       this.users = normalizeImportUsers(users);
       this.selectedUsers = [];
+      this.loadedSource = null;
       this.roleMappings = buildInitialRoleMappings(this.users, this.roleMappings);
     },
     clearImportedUsers() {
@@ -208,24 +222,22 @@ export default {
       this.selectedUsers = [];
       this.roleMappings = {};
     },
+    /**
+     * Runs what the entered step needs. The users are only loaded if the source changed,
+     * so going back to the preview keeps the selection.
+     * @param {number} step Index of the entered step
+     */
     handleStepChange(step) {
       const stepKey = this.steps[step]?.key;
       switch (stepKey) {
-        case "roleMapping":
-          if (this.importType === "moodle") {
-            this.prepareUserImport();
-          } else {
-            this.initializeRoleMappings();
-            this.$refs.importStepper?.setWaiting(false);
-          }
-          break;
         case "preview":
-          if (this.importType === "csv") {
+          if (this.loadedSource !== this.sourceKey) {
             this.prepareUserImport();
           } else {
             this.$refs.importStepper?.setWaiting(false);
           }
           break;
+        case "roleMapping":
         case "confirm":
           this.$refs.importStepper?.setWaiting(false);
           break;
@@ -234,16 +246,20 @@ export default {
           break;
       }
     },
+    /**
+     * Loads the users for the preview: from Moodle, or for a CSV file which of its users already exist.
+     */
     prepareUserImport() {
+      this.selectedUsers = [];
       if (this.importType === "moodle") {
+        this.users = [];
         if (!this.hasRequiredMoodleOptions(this.moodleOptions) || (this.$refs.importSourceStep && !this.$refs.importSourceStep.validate())) return;
         this.$refs.importStepper?.setWaiting(true);
         this.$socket.emit("userMoodleUserGetAll", this.moodleOptions, (res) => {
           this.$refs.importStepper?.setWaiting(false);
           if (res.success) {
-            this.users = normalizeImportUsers(res["data"]);
-            this.selectedUsers = [];
-            this.initializeRoleMappings();
+            this.handleUsersLoaded(res["data"]);
+            this.loadedSource = this.sourceKey;
           } else {
             this.eventBus.emit("toast", {
               title: this.$t('errors.users.failedToGetUsersFromMoodle'),
@@ -258,7 +274,12 @@ export default {
         this.checkDuplicateUsers();
       }
     },
+    /**
+     * Imports the selected users with the mapped roles.
+     */
     executeUserImport() {
+      // The import creates users, so the duplicate info of the preview is outdated afterwards
+      this.loadedSource = null;
       const userData = {
         users: this.selectedUsers,
         roleMap: this.careRoleMap,
@@ -266,7 +287,8 @@ export default {
       };
       this.$refs.importStepper.startProgress();
       this.$socket.emit("userBulkCreate", userData, (res) => {
-        this.$refs.importStepper.stopProgress();
+        // The dialog is gone if it was closed or the admin role was removed meanwhile; the CSV is still needed
+        this.$refs.importStepper?.stopProgress();
         if (res.success) {
           const { createdUsers, errors } = res.data;
           this.createdUsers = createdUsers;
@@ -286,12 +308,15 @@ export default {
         }
       });
     },
+    /**
+     * Marks which users of the CSV file already exist in CARE.
+     */
     checkDuplicateUsers() {
-      this.selectedUsers = [];
       this.$socket.emit("userCheckExistsByMail", this.users, (res) => {
         this.$refs.importStepper?.setWaiting(false);
         if (res.success) {
           this.users = normalizeImportUsers(res.data);
+          this.loadedSource = this.sourceKey;
         } else {
           this.eventBus.emit("toast", {
             title: this.$t('errors.users.failedToCheckDuplicateUsers'),

@@ -149,8 +149,10 @@ export default {
           this.showSuccess = true;
           this.successMessage = this.$t("auth.twoFactor.verifyTotp.success.verificationSuccessful");
 
-          setTimeout(() => {
-            this.$router.push(this.$route.query.redirectedFrom || "/dashboard");
+          setTimeout(async () => {
+            await this.$router.push(this.$route.query.redirectedFrom || "/dashboard");
+            // Logout keeps the old socket and store alive, so reload to start as the new user
+            this.$router.go(0);
           }, 1000);
         } else {
           this.showError = true;

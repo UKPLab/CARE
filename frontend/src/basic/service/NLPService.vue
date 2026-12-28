@@ -97,23 +97,22 @@ export default {
       const min = 300000; // 5 minutes
       return Math.max(Number.isFinite(v) && v > 0 ? v : min, min);
     },
-    nlpSkills() {
-      return this.$store.getters["service/getSkills"]("NLPService");
-    },
     nlpResults() {
       return this.$store.getters["service/getResults"]("NLPService");
     },
     nlpEnabled() {
-      return this.$store.getters["settings/getValue"]("service.nlp.enabled") === "true" || this.nlpFallback;
-    },
-    nlpFallback() {
-      return this.$store.getters["settings/getValue"]("service.nlp.test.fallback") === "true";
+      return this.$store.getters["settings/getValue"]("service.nlp.enabled") === "true";
     },
     nlpActivated() {
       return this.$store.getters["settings/getValue"]("annotator.nlp.activated") === "true";
     },
+    /**
+     * Whether a connected NLP server offers the skill. Fallback skills only return example data.
+     * @returns {boolean}
+     */
     nlpAvailable() {
-      return this.nlpEnabled && this.nlpActivated && this.nlpSkills.includes(this.skill);
+      const skill = this.$store.getters["service/get"]("NLPService", "skillUpdate")?.[this.skill];
+      return this.nlpEnabled && this.nlpActivated && !!skill && !skill.fallback;
     },
   },
   watch: {

@@ -128,7 +128,7 @@ export default {
         const response = await axios.post(
           `${getServerURL()}/auth/login/ldap`,
           {
-            username: this.formData.username,
+            username: this.formData.username.trim(),
             password: this.formData.password,
             redirectedFrom,
           },

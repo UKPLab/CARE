@@ -39,7 +39,7 @@ const SAML_ATTRIBUTE_KEYS = {
 async function setupLocalStrategy(server) {
     passport.use('local-login', new LocalStrategy(async (username, password, cb) => {
         try {
-            const user = await server.db.models['user'].find(username);
+            const user = await server.db.models['user'].find(username.trim());
             if (!user) return cb(null, false, { message: 'auth.api.incorrectUsernameOrPassword' });
 
             crypto.pbkdf2(password, user.salt, 310000, 32, 'sha256', (err, hashedPassword) => {

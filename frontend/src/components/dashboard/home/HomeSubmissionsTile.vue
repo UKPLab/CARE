@@ -1,6 +1,6 @@
 <template>
   <router-link class="card home-tile" to="/dashboard/submissions">
-    <span>{{ $t('sidebar.nav.submissions') }}</span>
+    <span>{{ $t('sidebar.nav.assignments') }}</span>
     <b>{{ submissions.assignmentsTotal }}</b>
     <span v-if="statusNote">{{ statusNote }}</span>
     <HomeActivityGraph :series="activity" />

@@ -7,6 +7,8 @@ const {Op} = require("sequelize");
 const { genPwdHash, genSalt } = require("../auth/utils.js");
 
 const MONITOR_USERS_ROOM = "room:monitor:users";
+// Joined at connect by admins, see Server.js
+const ADMINS_ROOM = "admins";
 const ADMIN_ROLE_NAME = "admin";
 
 /**
@@ -117,7 +119,44 @@ class UserSocket extends Socket {
         if (!(await this.isAdmin())) {
             throw new TranslatableError("errors.users.userRightsArgumentMismatch");
         }
-        return await this.models["user"].updateUserDetails(data, options);
+        await this.models["user"].updateUserDetails(data, options);
+        // Registered after the model call: the model clears the user cache in its own afterCommit, and hooks
+        // run in order, so the refresh reads the new roles.
+        options.transaction.afterCommit(() => this.refreshUserSockets([Number(data.userId)]));
+    }
+
+    /**
+     * Sends the current roles and rights to all open tabs of the given users and puts their sockets
+     * in or out of the admin-only rooms. Call it only after the role changes are committed.
+     * Never throws: the changes are already saved, so a failed refresh must not fail the request.
+     *
+     * @param {Iterable<number>} userIds IDs of the users whose roles or rights changed
+     * @returns {Promise<void>}
+     */
+    async refreshUserSockets(userIds) {
+        const affectedIds = new Set(userIds);
+        const refresh = async (app) => {
+            try {
+                if (await app.isAdmin()) {
+                    app.socket.join(ADMINS_ROOM);
+                } else {
+                    app.socket.leave(ADMINS_ROOM);
+                    app.socket.leave(MONITOR_USERS_ROOM);
+                }
+                await app.sendUser();
+            } catch (e) {
+                this.logger.warn("Failed to refresh user " + app.userId + " on an open socket: " + e);
+            }
+        };
+
+        const refreshes = [];
+        for (const socketId of this.io.sockets.sockets.keys()) {
+            const app = this.server.availSockets[socketId]?.AppSocket;
+            if (app && affectedIds.has(app.userId)) {
+                refreshes.push(refresh(app));
+            }
+        }
+        await Promise.all(refreshes);
     }
 
     /**
@@ -367,6 +406,9 @@ class UserSocket extends Socket {
             } catch (e) {
                 this.logger.error("Failed to broadcast bulk-created users: " + e.message);
             }
+            // A re-import replaces the roles of existing users. Not refreshed for the importing admin: losing
+            // the admin role here would close the import dialog before it shows the result and the passwords.
+            await this.refreshUserSockets(userIds.filter((id) => id !== this.userId));
         }
 
         return {createdUsers, errors};
@@ -589,16 +631,7 @@ class UserSocket extends Socket {
             const userIds = new Set(members.map(member => member.userId));
             if (userIds.size) {
                 await this.models.user.touchRolesUpdatedAt([...userIds], {transaction});
-                transaction.afterCommit(async () => {
-                    const refreshes = [];
-                    for (const socketId of this.io.sockets.sockets.keys()) {
-                        const app = this.server.availSockets[socketId]?.AppSocket;
-                        if (app && userIds.has(app.userId)) {
-                            refreshes.push(app.sendUser());
-                        }
-                    }
-                    await Promise.all(refreshes);
-                });
+                transaction.afterCommit(() => this.refreshUserSockets(userIds));
             }
         }
         return { newRights, deletedRights };

@@ -75,6 +75,16 @@ export default {
   transform: translate(-8px, -8px);
 }
 
+/* The button slides away from the window corner. This keeps the area it left (up to the
+   window edges) part of the button, otherwise a pointer there toggles the hover endlessly.
+   The radii follow the button's path; only the corner itself is square. */
+#problemReportButton:hover::after {
+  content: "";
+  position: absolute;
+  inset: 0 -8px -8px 0;
+  border-radius: 50% 35% 0;
+}
+
 #problemReportButton:active {
   filter: brightness(0.85);
 }

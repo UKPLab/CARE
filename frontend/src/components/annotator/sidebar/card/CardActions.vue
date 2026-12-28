@@ -50,6 +50,11 @@ export default {
   justify-content: flex-end;
 }
 
+/* No entry for this user (e.g. read-only): the slot content stays mounted while the menu is closed. */
+.anno-actions:not(:has(.anno-actions-menu button)) {
+  display: none;
+}
+
 /* The trigger and the menu are rendered by BasicPopupMenu, so these rules need :deep. */
 .anno-actions :deep(.anno-actions-trigger) {
   border: 0;
