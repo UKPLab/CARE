@@ -141,6 +141,15 @@ export default {
     nlpEnabled() {
       return this.$store.getters["settings/getValue"]('service.nlp.enabled') === "true";
     },
+    /**
+     * Whether an NLP server offers a skill. Without a server the backend may send example skills
+     * from files, marked as fallback. Skills by name; null until the first update arrives.
+     * @returns {boolean}
+     */
+    nlpConnected() {
+      const skills = this.$store.getters["service/get"]("NLPService", "skillUpdate");
+      return Object.values(skills || {}).some(skill => !skill.fallback);
+    },
     numStudyComments() {
       return this.comments.filter(c => c.studySessionId).length;
     },
@@ -204,7 +213,7 @@ export default {
       }
 
       // NLP Toggle Button
-      if (this.nlpEnabled) {
+      if (this.nlpEnabled && this.nlpConnected) {
         buttons.push({
           id: 'toggle-nlp',
           icon: 'robot',
