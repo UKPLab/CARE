@@ -1,0 +1,13 @@
+CARE - Set up your password
+
+Hello {{userName}},
+
+An account has been created for you in CARE.
+
+To choose your password, please click the link below:
+{{link}}
+
+This link is valid {{validity}}. If it has expired, ask your administrator to send you a new one.
+
+Thanks,
+The CARE Team

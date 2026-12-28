@@ -143,7 +143,8 @@ At resolution time, only the placeholder keys listed in the following table are 
      - ``username``, ``firstName``, ``lastName``, ``link``\*
      - Auth/system emails: settings ``email.template.passwordReset``,
        ``email.template.verification``, ``email.template.registration``,
-       ``email.template.twoFactorOtp``, ``email.template.passwordResetSuccess``.
+       ``email.template.twoFactorOtp``, ``email.template.passwordResetSuccess``,
+       ``email.template.accountSetup``.
    * - Email - Study Session
      - 2
      - ``username``, ``link``\*

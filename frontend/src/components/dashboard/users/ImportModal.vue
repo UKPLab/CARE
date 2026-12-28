@@ -44,11 +44,10 @@
 
       <ImportResultStep
         v-if="step.key === 'result'"
-        v-model:moodle-options="moodleOptions"
         :import-type="importType"
         :updated-user-count="updatedUserCount"
         :created-errors="createdErrors"
-        @upload-to-moodle="uploadToMoodle"
+        @share-login="shareLogin"
         @download-csv="downloadFileAsCSV"
       />
     </template>
@@ -79,7 +78,7 @@ export default {
     RoleMappingStep,
     StepperModal,
   },
-  emits: ["updateUser"],
+  emits: ["updateUser", "share-login"],
   data() {
     return {
       importType: "csv",
@@ -156,23 +155,16 @@ export default {
       }));
       downloadObjectsAs(users, filename, "csv");
     },
-    uploadToMoodle() {
-      const users = this.createdUsers.map(({ extId, userName, initialPassword }) => ({ extId, userName, password: initialPassword }));
-      this.$socket.emit("userPublishMoodle", { options: this.moodleOptions, users }, (res) => {
-        if (res.success) {
-          this.eventBus.emit("toast", {
-            title: this.$t('dashboard.users.uploadingCompleted'),
-            message: this.$t('dashboard.users.uploadingCompletedMessage'),
-            variant: "success",
-          });
-        } else {
-          this.eventBus.emit("toast", {
-            title: this.$t('errors.documents.uploadingFailed'),
-            message: resolveApiMessage(res),
-            type: "error",
-          });
-        }
+    /**
+     * Hand the newly created users and the Moodle details used for the import over to Share Login,
+     * then close this dialog. The parent opens Share Login once this dialog is hidden.
+     */
+    shareLogin() {
+      this.$emit("share-login", {
+        users: this.createdUsers.filter((user) => !user.exists),
+        moodleOptions: { ...this.moodleOptions },
       });
+      this.$refs.importStepper.close();
     },
     open(type) {
       this.importType = type;

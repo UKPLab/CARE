@@ -185,7 +185,7 @@ export default {
       if (!key) return null;
       if (["email.template.passwordReset", "email.template.verification",
            "email.template.registration", "email.template.twoFactorOtp",
-           "email.template.passwordResetSuccess"].includes(key)) return 1;
+           "email.template.passwordResetSuccess", "email.template.accountSetup"].includes(key)) return 1;
       if (["email.template.sessionStart", "email.template.sessionFinish"].includes(key)) return 2;
       if (key === "email.template.assignment") return 3;
       if (key === "email.template.studyClosed") return 6;

@@ -126,7 +126,6 @@
     "documentOpenError": "Fehler beim Öffnen des Dokuments",
     "documentCloseError": "Fehler beim Schließen des Dokuments",
     "documentError": "Dokumentfehler",
-    "uploadingFailed": "Hochladen fehlgeschlagen",
     "noDocumentSelected": "Sie müssen ein Dokument auswählen.",
     "withIdNotFound": "Dokument mit ID {documentId} nicht gefunden",
     "byIdNotFound": "Dokument {documentId} nicht gefunden",
@@ -311,7 +310,17 @@
     "adminAccessRequired": "Administratorzugriff erforderlich",
     "userWithMailNotFound": "Nutzer mit E-Mail {email} wurde nicht gefunden",
     "duplicateEmail": "Doppelte E-Mail",
-    "bulkCreateValidationFailed": "{message}"
+    "bulkCreateValidationFailed": "{message}",
+    "mailServiceDisabled": "Der Mail-Dienst ist nicht eingerichtet, daher können keine E-Mails gesendet werden.",
+    "invalidLinkValidity": "Bitte wählen Sie eine Gültigkeit des Links zwischen 1 Stunde und 6 Monaten (180 Tagen).",
+    "invalidUserSelection": "Bitte wählen Sie mindestens eine Person aus.",
+    "userHasNoEmail": "Diese Person hat keine E-Mail-Adresse.",
+    "failedToSendPasswordMail": "Die E-Mail zum Einrichten des Passworts konnte nicht gesendet werden.",
+    "userHasNoExternalId": "Diese Person hat keine externe ID und ist daher nicht mit Moodle verknüpft.",
+    "userHasNoInitialPassword": "Für diese Person ist kein Initialpasswort gespeichert.",
+    "failedToCreatePasswordLink": "Der Link zum Einrichten des Passworts konnte nicht erstellt werden.",
+    "invalidShareMode": "Bitte wählen Sie, ob das Passwort oder ein Link zum Einrichten des Passworts geteilt werden soll.",
+    "passwordLinkExpired": "Dieser Link ist abgelaufen oder wurde ersetzt. Bitte erzeugen Sie einen neuen."
   },
   "submission": {
     "notFound": "Einreichung mit ID {submissionId} nicht gefunden",

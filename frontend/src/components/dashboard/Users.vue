@@ -13,7 +13,7 @@
           @live-sessions="openSessionDetailsModal()"
           @rights-management="openRightsManagementModal"
           @role-management="$refs.roleManagementModal.open()"
-          @upload-passwords="openUploadModal"
+          @share-login="$refs.shareLoginModal.open()"
           @import="openImportModal"
           @add-user="openUserAddModal"
       />
@@ -33,13 +33,14 @@
   <RoleManagementModal
     ref="roleManagementModal"
   />
-  <PasswordModal ref="passwordModal" />
+  <ResetPasswordModal ref="resetPasswordModal" />
   <ImportModal
       v-if="modals.import"
       ref="importModal"
-      @hide="modals.import = false"
+      @share-login="pendingShareLogin = $event"
+      @hide="onImportHidden"
   />
-  <UploadModal v-if="modals.upload" ref="uploadModal" @hide="modals.upload = false"/>
+  <ShareLoginModal ref="shareLoginModal"/>
   <UserAddModal
       v-if="modals.userAdd"
       ref="userAddModal"
@@ -63,10 +64,10 @@ import RightsModal from "./users/RightsModal.vue";
 import RightsManagementModal from "./users/RightsManagementModal.vue";
 import RoleManagementModal from "./users/RoleManagementModal.vue";
 import ImportModal from "./users/ImportModal.vue";
-import UploadModal from "./users/UploadModal.vue";
+import ShareLoginModal from "./users/sharelogin/ShareLoginModal.vue";
 import UserAddModal from "./users/UserCreateModal.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
-import PasswordModal from "@/basic/modal/PasswordModal.vue";
+import ResetPasswordModal from "./users/ResetPasswordModal.vue";
 import {formatLocalizedDate, resolveApiMessage} from "@/assets/utils";
 import ActiveSessionsModal from "./users/ActiveSessionsModal.vue";
 import DashboardListPage from "@/basic/dashboard/ListPage.vue";
@@ -84,12 +85,12 @@ export default {
   components: {
     DashboardListPage,
     DetailsModal,
-    PasswordModal,
+    ResetPasswordModal,
     RightsModal,
     RightsManagementModal,
     UsersToolbar,
     ImportModal,
-    UploadModal,
+    ShareLoginModal,
     UserAddModal,
     ConfirmModal,
     RoleManagementModal,
@@ -108,13 +109,13 @@ export default {
         details: false,
         rights: false,
         rightsManagement: false,
-        password: false,
         import: false,
-        upload: false,
         userAdd: false,
         confirm: false,
         activeSessions: false,
       },
+      // Data from "Share Login" in the import dialog, opened once that dialog is hidden
+      pendingShareLogin: null,
       options: withSearch({
         sort: {
           column: "id",
@@ -209,17 +210,16 @@ export default {
       this.modals.rightsManagement = true;
       this.$nextTick(() => this.$refs.rightsManagementModal?.open());
     },
-    openPasswordModal(userId) {
-      this.modals.password = true;
-      this.$nextTick(() => this.$refs.passwordModal?.open(userId));
+    onImportHidden() {
+      this.modals.import = false;
+      if (this.pendingShareLogin) {
+        this.$refs.shareLoginModal.openForMoodleImport(this.pendingShareLogin);
+        this.pendingShareLogin = null;
+      }
     },
     openImportModal(type) {
       this.modals.import = true;
       this.$nextTick(() => this.$refs.importModal?.open(type));
-    },
-    openUploadModal() {
-      this.modals.upload = true;
-      this.$nextTick(() => this.$refs.uploadModal?.open());
     },
     openUserAddModal() {
       this.modals.userAdd = true;
@@ -246,7 +246,7 @@ export default {
           this.openRightsModal(data.params.id);
           break;
         case "resetPassword":
-          this.openPasswordModal(data.params.id);
+          this.$refs.resetPasswordModal.open(data.params);
           break;
         case "viewSessions":
           this.openSessionDetailsModal(data.params);

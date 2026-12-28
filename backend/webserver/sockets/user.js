@@ -4,7 +4,11 @@ const {v4: uuidv4} = require("uuid");
 const {inject} = require("../../utils/helper/generic");
 const _ = require("lodash");
 const {Op} = require("sequelize");
-const { genPwdHash, genSalt } = require("../auth/utils.js");
+const { decodeToken, genPwdHash, genSalt, issuePasswordLink, passwordLink } = require("../auth/utils.js");
+const {
+    SHARE_MODES, buildMoodleLoginFeedback, formatExpiryDate, mailPasswordLink, normalizeUserIds, resolveLinkExpiry,
+    sendInitialPasswordMail, sendPasswordLinkMail,
+} = require("../utils/passwordShare.js");
 
 const MONITOR_USERS_ROOM = "room:monitor:users";
 const ADMIN_ROLE_NAME = "admin";
@@ -192,31 +196,208 @@ class UserSocket extends Socket {
     }
 
     /**
-     * Uploads login data to a Moodle assignment as feedback comments through Moodle RPC.
-     * 
-     * @socketEvent userPublishMoodle
-     * @param {Object} data The data required for uploading login data.
-     * @param {Object} data.options The options object containing the API key and URL of the Moodle instance.
-     * @param {number} data.options.courseID The ID of the course to fetch users from.
-     * @param {number} data.options.assignmentID The ID of the Moodle assignment.
-     * @param {string} data.options.apiKey The API token for the Moodle instance
-     * @param {string} data.options.apiUrl The URL of the Moodle instance.
-     * @param {Array<Object>} data.users An array of objects containing the uploaded users.
-     * @returns {Promise<Object>} A promise that resolves when the passwords have been uploaded.
+     * Emails users a link to set their own password, as an alternative to sharing credentials via Moodle.
+     * Each user gets a new token, so an earlier link of theirs stops working.
+     * Users are processed one by one; one failed mail doesn't stop the others.
+     *
+     * @socketEvent userSendPasswordMail
+     * @param {Object} data
+     * @param {number[]} data.userIds Users to email
+     * @param {number} [data.expiryHours] Preset link validity in hours (mode "link")
+     * @param {string} [data.expiresAt] Exact link expiry date, ISO string (mode "link"); used instead of expiryHours
+     * @param {string} [data.progressId] Id used for progressUpdate events
+     * @param {Object} options
+     * @returns {Promise<{sent: number[], failed: Array<{userId: number, message: string}>}>} Ids that got a mail, and the reason for each that didn't
+     * @throws {TranslatableError} If the requester is not an admin, the input is invalid, or no mail service is configured
      */
-    async userPublishMoodle(data) {
+    async sendPasswordMail(data, options) {
         if (!(await this.isAdmin())) {
             throw new TranslatableError("errors.users.adminAccessRequired");
         }
-        const feedback = data['users'].map((user) => ({
-            extId: user.extId,
-            text: "Username: " + user.userName + "\nPassword: " + user.password,
-        }));
+        const userIds = normalizeUserIds(data?.userIds);
+        if (userIds.length === 0) {
+            throw new TranslatableError("errors.users.invalidUserSelection");
+        }
+        if (!SHARE_MODES.includes(data.mode)) {
+            throw new TranslatableError("errors.users.invalidShareMode");
+        }
+        // Validity must be 1 hour to 180 days from now, whether given as a preset or an exact date
+        const expiry = data.mode === "link" ? resolveLinkExpiry(data) : null;
+        if (data.mode === "link" && !expiry) {
+            throw new TranslatableError("errors.users.invalidLinkValidity");
+        }
+        // sendMail only logs a warning without a mailer; fail loudly so admins don't think mails went out
+        if (!this.server.mailer) {
+            throw new TranslatableError("errors.users.mailServiceDisabled");
+        }
 
-        return await this.server.rpcs["MoodleRPC"].publishAssignmentTextFeedback({
-            options: data.options,
-            feedback: feedback,
+        const users = await this.models["user"].getAllByKeyValues("id", userIds) || [];
+        const usersById = new Map(users.map((user) => [user.id, user]));
+        const sent = [];
+        const failed = [];
+
+        for (const [index, userId] of userIds.entries()) {
+            const user = usersById.get(userId);
+            if (!user) {
+                failed.push({userId, message: "errors.users.userNotFound"});
+            } else if (!user.email) {
+                failed.push({userId, message: "errors.users.userHasNoEmail"});
+            } else if (data.mode === "password" && !user.initialPassword) {
+                failed.push({userId, message: "errors.users.userHasNoInitialPassword"});
+            } else {
+                try {
+                    if (data.mode === "password") {
+                        await sendInitialPasswordMail(this.server, user);
+                    } else {
+                        await sendPasswordLinkMail(this.server, user, {
+                            expiryHours: expiry.hours,
+                            settingKey: "email.template.accountSetup",
+                            fallbackKey: "accountSetup",
+                            context: {validity: expiry.validity},
+                        });
+                    }
+                    sent.push(userId);
+                } catch (error) {
+                    this.logger.error(`Failed to send login mail to user ${userId}: ${error.message}`);
+                    failed.push({userId, message: "errors.users.failedToSendPasswordMail"});
+                }
+            }
+
+            this.socket.emit("progressUpdate", {
+                id: data.progressId, current: index + 1, total: userIds.length,
+            });
+        }
+
+        return {sent, failed};
+    }
+
+    /**
+     * Creates a link for one user to set a new password, as an alternative to the admin typing a password.
+     * The admin can copy it or email it with userSendPasswordLink.
+     * Replaces any earlier link; the user's current password keeps working until they use the link.
+     *
+     * @socketEvent userCreatePasswordLink
+     * @param {Object} data
+     * @param {number} data.userId User the link is for
+     * @param {number} [data.expiryHours] Preset link validity in hours
+     * @param {string} [data.expiresAt] Exact link expiry date, ISO string; used instead of expiryHours
+     * @param {Object} options
+     * @returns {Promise<{link: string, validity: string}>} The link and its validity as text
+     * @throws {TranslatableError} If the requester is not an admin, the validity is invalid or the user is not found
+     */
+    async createPasswordLink(data, options) {
+        if (!(await this.isAdmin())) {
+            throw new TranslatableError("errors.users.adminAccessRequired");
+        }
+        const expiry = resolveLinkExpiry(data);
+        if (!expiry) {
+            throw new TranslatableError("errors.users.invalidLinkValidity");
+        }
+        const user = await this.getLinkUser(data);
+        const { link } = await issuePasswordLink(this.server, user, expiry.hours);
+        return { link, validity: expiry.validity };
+    }
+
+    /**
+     * Emails a user the link to set a password that was last created for them, without replacing it.
+     *
+     * @socketEvent userSendPasswordLink
+     * @param {Object} data
+     * @param {number} data.userId User to email
+     * @param {Object} options
+     * @returns {Promise<{validity: string}>} The link's validity as text, "until yyyy/mm/dd HH:mm (zone)"
+     * @throws {TranslatableError} If the requester is not an admin, the user is not found, has no email address
+     *   or no unexpired link, or no mail service is configured
+     */
+    async sendPasswordLink(data, options) {
+        if (!(await this.isAdmin())) {
+            throw new TranslatableError("errors.users.adminAccessRequired");
+        }
+        const user = await this.getLinkUser(data);
+        if (!user.email) {
+            throw new TranslatableError("errors.users.userHasNoEmail");
+        }
+        // sendMail only logs a warning without a mailer; fail loudly so admins don't think a mail went out
+        if (!this.server.mailer) {
+            throw new TranslatableError("errors.users.mailServiceDisabled");
+        }
+        const token = user.resetToken ? decodeToken(user.resetToken) : null;
+        if (!token?.isValid || token.expired) {
+            throw new TranslatableError("errors.users.passwordLinkExpired");
+        }
+
+        const validity = `until ${formatExpiryDate(token.expiryTime)}`;
+        const { link, baseUrl } = await passwordLink(this.server, user.resetToken);
+        await mailPasswordLink(this.server, user, {
+            link,
+            baseUrl,
+            expiryHours: (token.expiryTime - Date.now()) / 3600000,
+            settingKey: "email.template.passwordReset",
+            fallbackKey: "adminPasswordReset",
+            context: { validity },
         });
+        return { validity };
+    }
+
+    /**
+     * @param {{userId: number}} data
+     * @returns {Promise<Object>} The user a password link is for
+     * @throws {TranslatableError} If the user is not found
+     */
+    async getLinkUser(data) {
+        const user = Number.isInteger(data?.userId) ? await this.models["user"].getById(data.userId) : null;
+        if (!user) {
+            throw new TranslatableError("errors.users.userNotFound");
+        }
+        return user;
+    }
+
+    /**
+     * Shares login details of selected users through Moodle assignment feedback: either their stored
+     * initial password or a new link to set their own password (any earlier link stops working).
+     * Users without an external ID or, for passwords, without a stored initial password are reported, not posted.
+     *
+     * @socketEvent userShareLoginMoodle
+     * @param {Object} data
+     * @param {number[]} data.userIds Users to share with
+     * @param {'password'|'link'} data.mode What to post
+     * @param {number} [data.expiryHours] Preset link validity in hours (mode "link")
+     * @param {string} [data.expiresAt] Exact link expiry date, ISO string (mode "link"); used instead of expiryHours
+     * @param {Object} data.options Moodle options: courseID, assignmentID, apiKey, apiUrl
+     * @param {Object} options
+     * @returns {Promise<{sent: number[], failed: Array<{userId: number, message: string}>}>} Ids posted to Moodle, and the reason for each that wasn't
+     * @throws {TranslatableError} If the requester is not an admin or the input is invalid
+     */
+    async shareLoginMoodle(data, options) {
+        if (!(await this.isAdmin())) {
+            throw new TranslatableError("errors.users.adminAccessRequired");
+        }
+        const userIds = normalizeUserIds(data?.userIds);
+        if (userIds.length === 0) {
+            throw new TranslatableError("errors.users.invalidUserSelection");
+        }
+        if (!SHARE_MODES.includes(data.mode)) {
+            throw new TranslatableError("errors.users.invalidShareMode");
+        }
+        // Validity must be 1 hour to 180 days from now, whether given as a preset or an exact date
+        const expiry = data.mode === "link" ? resolveLinkExpiry(data) : null;
+        if (data.mode === "link" && !expiry) {
+            throw new TranslatableError("errors.users.invalidLinkValidity");
+        }
+
+        const users = await this.models["user"].getAllByKeyValues("id", userIds) || [];
+        const {feedback, sent, failed} = await buildMoodleLoginFeedback(this.server, userIds, users, {
+            mode: data.mode,
+            expiry,
+        });
+
+        if (feedback.length > 0) {
+            await this.server.rpcs["MoodleRPC"].publishAssignmentTextFeedback({
+                options: data.options,
+                feedback,
+            });
+        }
+        return {sent, failed};
     }
 
     /**
@@ -660,7 +841,10 @@ class UserSocket extends Socket {
         this.createSocket("userMoodleUserGetAll", this.getUsersFromCourse, {}, false);
         this.createSocket("userCheckExistsByMail", this.checkUsersExists, {}, false);
         this.createSocket("userCreate", this.createUser, {}, true);
-        this.createSocket("userPublishMoodle", this.userPublishMoodle, {}, false);
+        this.createSocket("userSendPasswordMail", this.sendPasswordMail, {}, false);
+        this.createSocket("userShareLoginMoodle", this.shareLoginMoodle, {}, false);
+        this.createSocket("userCreatePasswordLink", this.createPasswordLink, {}, false);
+        this.createSocket("userSendPasswordLink", this.sendPasswordLink, {}, false);
         this.createSocket("userGetRoleBasedRights", this.getRoleRights, {}, false);
         this.createSocket("userGetAllRights", this.getAllRights, {}, false);
         this.createSocket("userAssignRoleRights", this.assignRoleRights, {}, true);
