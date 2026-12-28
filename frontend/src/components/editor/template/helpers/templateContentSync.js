@@ -21,6 +21,9 @@ const Delta = Quill.import('delta');
 export function templateContentSyncData() {
   return {
     deltaBuffer: [],
+    pendingEdit: null,
+    saving: false,
+    saveStatus: "",
     firstVersion: null,
     beforeUnloadHandler: null,
   };
@@ -82,96 +85,81 @@ export const templateContentSyncMethods = {
       );
     });
   },
-  /**
-   * Persist any pending debounced edits before close/discard checks.
-   *
-   * The debounce timer may not have fired yet when the user leaves (topbar back,
-   * route navigation). This cancels the timer and sends buffered ops via
-   * templateEditContent, waiting for the socket callback before templateClose runs.
-   *
-   * @returns {Promise<void>}
-   */
-  flushPendingEdits() {
-    if (this.debouncedProcessDelta) {
-      this.debouncedProcessDelta.cancel();
-    }
-    if (!this.editor || this.deltaBuffer.length === 0) {
-      return Promise.resolve();
-    }
-    const quill = this.editor.getEditor();
-    const combinedDelta = this.deltaBuffer.reduce((acc, delta) => acc.compose(delta), new Delta());
-    const dbOps = deltaToDb(combinedDelta.ops);
-    if (dbOps.length === 0) {
-      this.deltaBuffer = [];
-      return Promise.resolve();
-    }
-    const backup = quill.getContents();
-    return new Promise((resolve) => {
-      this.$socket.emit(
-        "templateEditContent",
-        {
-          templateId: this.templateId,
-          language: this.selectedLanguage,
-          ops: dbOps,
-        },
-        (res) => {
-          if (!res.success) {
-            quill.setContents(backup);
-            this.eventBus.emit("toast", {
-              title: this.$t("templates.editor.toasts.previousEditFailed"),
-              message: resolveApiMessage(res),
-              variant: "danger",
-            });
-          }
-          const currentVersion = this.editor.getEditor().root.innerHTML;
-          this.$emit("update:data", {
-            firstVersion: this.firstVersion,
-            currentVersion: currentVersion,
+  async saveCurrentLanguage(leaving = false) {
+    if (this.saving) return null;
+    this.saving = true;
+    try {
+      if (!await this.flushPendingEdits()) return null;
+      const version = this.editor.getEditor().root.innerHTML;
+      const res = await this.requestClose();
+      if (res.success) {
+        this.firstVersion = version;
+        this.$emit("update:data", { firstVersion: version, currentVersion: this.editor.getEditor().root.innerHTML });
+        this.saveStatus = this.deltaBuffer.length ? "templates.editor.unsaved" : "templates.editor.saved";
+      } else {
+        this.saveStatus = "templates.editor.toasts.templateSaveFailed";
+        if (!leaving) {
+          this.eventBus.emit("toast", {
+            title: this.$t(this.saveStatus),
+            message: resolveApiMessage(res),
+            variant: "danger",
           });
-          this.deltaBuffer = [];
-          resolve();
         }
-      );
-    });
-  },
-  handleTextChange(delta, oldContents, source) {
-    if (source === "user") {
-      this.deltaBuffer.push(delta);
-      this.debouncedProcessDelta();
-      this.emitContentForPlaceholders();
+      }
+      // Keep the editor open if the user typed during validation.
+      return this.deltaBuffer.length ? null : res;
+    } finally {
+      this.saving = false;
+      if (this.deltaBuffer.length && this.saveStatus === "templates.editor.unsaved") this.debouncedProcessDelta();
     }
   },
-  processDelta() {
-    const quill = this.editor.getEditor();
-    if (this.deltaBuffer.length > 0) {
-      let combinedDelta = this.deltaBuffer.reduce((acc, delta) => acc.compose(delta), new Delta());
-      let dbOps = deltaToDb(combinedDelta.ops);
-      if (dbOps.length > 0) {
-        const backup = quill.getContents();
 
+  async flushPendingEdits() {
+    this.debouncedProcessDelta?.cancel();
+    while (this.pendingEdit || this.deltaBuffer.length) {
+      if (this.pendingEdit) {
+        if (!await this.pendingEdit) return false;
+        continue;
+      }
+      const batch = this.deltaBuffer.splice(0);
+      const combined = batch.reduce((acc, delta) => acc.compose(delta), new Delta());
+      const ops = deltaToDb(combined.ops);
+      if (!ops.length) continue;
+      this.pendingEdit = new Promise((resolve) => {
         this.$socket.emit("templateEditContent", {
           templateId: this.templateId,
           language: this.selectedLanguage,
-          ops: dbOps
-        }, (res) => {
-          if (!res.success) {
-            quill.setContents(backup);
-            this.eventBus.emit("toast", {
-              title: this.$t("templates.editor.toasts.previousEditFailed"),
-              message: resolveApiMessage(res),
-              variant: "danger",
-            });
-          }
+          ops,
+        }, resolve);
+      }).then((res) => {
+        this.pendingEdit = null;
+        if (!res?.success) {
+          this.deltaBuffer.unshift(...batch);
+          this.saveStatus = "templates.editor.toasts.templateSaveFailed";
+          this.eventBus.emit("toast", {
+            title: this.$t("templates.editor.toasts.previousEditFailed"),
+            message: resolveApiMessage(res),
+            variant: "danger",
+          });
+          return false;
+        }
+        this.$emit("update:data", {
+          firstVersion: this.firstVersion,
+          currentVersion: this.editor.getEditor().root.innerHTML,
         });
-      }
+        return true;
+      });
+      if (!await this.pendingEdit) return false;
+    }
+    return true;
+  },
 
-      let currentVersion = this.editor.getEditor().root.innerHTML;
-      let studyData = {
-        firstVersion: this.firstVersion,
-        currentVersion: currentVersion,
-      };
-      this.$emit("update:data", studyData);
-      this.deltaBuffer = [];
+  handleTextChange(delta, oldContents, source) {
+    if (source === "user") {
+      this.saveStatus = "templates.editor.unsaved";
+      this.deltaBuffer.push(delta);
+      if (!this.saving) this.debouncedProcessDelta();
+      this.emitContentForPlaceholders();
     }
   },
 };

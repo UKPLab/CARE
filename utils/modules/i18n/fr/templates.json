@@ -177,6 +177,9 @@
         "prompt": "Prompt"
     },
     "editor": {
+        "unsaved": "Modifications non enregistrées",
+        "saving": "Enregistrement…",
+        "saved": "Enregistré",
         "newLanguage": "Nouvelle langue",
         "createEmpty": "Créer vide",
         "copyContent": "Copier le contenu",

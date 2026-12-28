@@ -36,16 +36,15 @@
         const templateEditor = this.$refs.editor?.$refs?.templateEditor;
         if (
           !templateEditor
-          || typeof templateEditor.flushPendingEdits !== "function"
-          || typeof templateEditor.requestClose !== "function"
+          || typeof templateEditor.saveCurrentLanguage !== "function"
           || typeof templateEditor.requestDiscard !== "function"
         ) {
           next(false);
           return;
         }
         try {
-          await templateEditor.flushPendingEdits();
-          const res = await templateEditor.requestClose();
+          const res = await templateEditor.saveCurrentLanguage(true);
+          if (!res) return next(false);
           if (res && res.success) {
             next();
             return;

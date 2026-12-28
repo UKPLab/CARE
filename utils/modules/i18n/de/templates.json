@@ -181,6 +181,9 @@
     "prompt": "Prompt"
   },
   "editor": {
+    "unsaved": "Ungespeicherte Änderungen",
+    "saving": "Wird gespeichert…",
+    "saved": "Gespeichert",
     "newLanguage": "Neue Sprache",
     "createEmpty": "Leer erstellen",
     "copyContent": "Inhalt kopieren",
