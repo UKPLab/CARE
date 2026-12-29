@@ -48,12 +48,12 @@ describe("Test Websockets - Assessment", () => {
         const {rubric, criterion, criterion_scoring_option, rubric_criterion} = db.models;
         const row = await db.sequelize.transaction(async (transaction) => {
             const r = await rubric.create(
-                {versionNumber: "1", name: next(), description: "", minPoints: -2, maxPoints: 4}, {transaction});
+                {versionNumber: 1, name: {en: next()}, description: {}, minPoints: -2, maxPoints: 4}, {transaction});
             if (withCriterion) {
                 const c = await criterion.create(
-                    {versionNumber: "1", name: next(), description: ""}, {transaction});
+                    {versionNumber: 1, name: {en: next()}, description: {}}, {transaction});
                 created.criterion.push(c.id);
-                await criterion_scoring_option.create({criterionId: c.id, points: -1, description: "opt", position: 1}, {transaction});
+                await criterion_scoring_option.create({criterionId: c.id, points: -1, description: {en: "opt"}}, {transaction});
                 await rubric_criterion.create({rubricId: r.id, criterionId: c.id, criterionPositionInRubric: 1}, {transaction});
             }
             return r;
@@ -192,7 +192,7 @@ describe("Test Websockets - Assessment", () => {
 
             expect(Number.isInteger(data.id)).toBe(true);
             expect(Number.isInteger(data.assessmentGroupId)).toBe(true);
-            expect(data).toMatchObject({versionNumber: "1", description: "An assessment"});
+            expect(data).toMatchObject({versionNumber: 1, description: {en: "An assessment"}});
             expect(data.createdAt).toBeDefined();
             // array order is kept (not sorted by id), positions start at 1
             expect(data.rubrics.map((l) => [l.rubricId, l.rubricPositionInAssessment])).toEqual([[c.id, 1], [a.id, 2], [b.id, 3]]);
@@ -217,7 +217,7 @@ describe("Test Websockets - Assessment", () => {
             const second = await create({name, rubricIds: [String(a.id)]});
             expect(rubricIdsOf(second)).toEqual([a.id]);
             expect((await create({rubricIds: undefined})).rubrics).toEqual([]);
-            expect((await create({description: ""})).description).toBe("");
+            expect((await create({description: ""})).description).toEqual({});
         });
     });
 
@@ -231,7 +231,7 @@ describe("Test Websockets - Assessment", () => {
             expect(rubric.criteria).toHaveLength(1);
             expect(Number.isInteger(rubric.criteria[0].id)).toBe(true);          // criterion association id
             expect(rubric.criteria[0].criterion.scoringOptions).toEqual([
-                expect.objectContaining({points: -1, description: "opt", position: 1}),
+                expect.objectContaining({points: -1, description: {en: "opt"}}),
             ]);
             expect(typeof rubric.minPoints).toBe("number");
             expect(typeof rubric.criteria[0].criterion.scoringOptions[0].points).toBe("number");
@@ -286,11 +286,11 @@ describe("Test Websockets - Assessment", () => {
             const v1 = await create({rubricIds: [a.id, b.id]});
 
             const same = await addVersion({copyFromId: v1.id});
-            expect(same.data).toMatchObject({name: v1.name, description: v1.description, versionNumber: "2", assessmentGroupId: v1.assessmentGroupId});
+            expect(same.data).toMatchObject({name: v1.name, description: v1.description, versionNumber: 2, assessmentGroupId: v1.assessmentGroupId});
             expect(rubricIdsOf(same.data)).toEqual([a.id, b.id]);
 
             const changed = await addVersion({copyFromId: v1.id, name: "renamed", rubricIds: [c.id, b.id, a.id]});
-            expect(changed.data.name).toBe("renamed");
+            expect(changed.data.name).toEqual({en: "renamed"});
             expect(rubricIdsOf(changed.data)).toEqual([c.id, b.id, a.id]);
 
             expect(rubricIdsOf((await addVersion({copyFromId: v1.id, rubricIds: [b.id]})).data)).toEqual([b.id]);
@@ -303,7 +303,7 @@ describe("Test Websockets - Assessment", () => {
             const first = await create({rubricIds: [old.id]});
             // a newer version of the rubric appears; the copy still points at the old one
             const {rubric} = db.models;
-            const newer = await rubric.create({rubricGroupId: old.rubricGroupId, versionNumber: "2", name: old.name, description: "", minPoints: 0, maxPoints: 1});
+            const newer = await rubric.create({rubricGroupId: old.rubricGroupId, versionNumber: 2, name: old.name, description: {}, minPoints: 0, maxPoints: 1});
             created.rubric.push(newer.id);
             const copy = await addVersion({copyFromId: first.id});
             expect(rubricIdsOf(copy.data)).toEqual([old.id]);
@@ -325,7 +325,7 @@ describe("Test Websockets - Assessment", () => {
             const v1 = await create({rubricIds: [a.id, b.id]});
             const v2 = (await addVersion({copyFromId: v1.id})).data;
             const v3 = (await addVersion({copyFromId: v2.id, rubricIds: [b.id]})).data;
-            expect([v1.versionNumber, v2.versionNumber, v3.versionNumber]).toEqual(["1", "2", "3"]);
+            expect([v1.versionNumber, v2.versionNumber, v3.versionNumber]).toEqual([1, 2, 3]);
             expect(await db.models.assessment_rubric.count({where: {assessmentId: [v1.id, v2.id, v3.id]}})).toBe(5);
         });
 
@@ -333,7 +333,7 @@ describe("Test Websockets - Assessment", () => {
             const a = await create({});
             const b = await create({});
             expect(a.assessmentGroupId).not.toBe(b.assessmentGroupId);
-            expect([a.versionNumber, b.versionNumber]).toEqual(["1", "1"]);
+            expect([a.versionNumber, b.versionNumber]).toEqual([1, 1]);
         });
 
         test("unknown or invalid group and source ids are rejected", async () => {
@@ -438,17 +438,29 @@ describe("Test Websockets - Assessment", () => {
     });
 
     describe("deletion is blocked by references in JSON", () => {
-        /** the delete is refused, names the dependency, and leaves the assessment intact */
-        const expectBlocked = async (row, expectedParams) => {
+        /**
+         * The delete is refused, names the dependency, and leaves the assessment intact. `lists` gives the expected
+         * entries per kind of holder; only those kinds are sent (in a fixed order), no empty category and no "-".
+         */
+        const KINDS = ["studySteps", "templateSteps", "triggers", "triggerActions", "queuedRuns"];
+        const expectBlocked = async (row, {count, lists}) => {
             const response = await call(admin, "assessmentDelete", {assessmentId: row.id});
             expect(response).toMatchObject({
                 success: false,
                 key: "errors.assessment.assessment.inUse",
-                params: expect.objectContaining({name: row.name, version: row.versionNumber, ...expectedParams}),
+                params: expect.objectContaining({name: row.name.en, version: String(row.versionNumber), count}),
             });
-            // the message names the version by name and number, never by database id
-            expect(response.message).toContain(`'${row.name}' (version ${row.versionNumber})`);
-            expect(response.message).not.toContain(String(row.id));
+            const references = response.params.references;
+            expect(references.length).toBeGreaterThan(0);
+            expect(references.every((part) => part.params.list && part.params.list !== "-")).toBe(true);
+            if (lists) {
+                expect(references).toEqual(KINDS.filter((kind) => kind in lists)
+                    .map((kind) => ({key: `errors.assessment.assessment.referenceCategories.${kind}`, params: {list: lists[kind]}})));
+            }
+            // the message names the version by name and number, never by database id, and lists only used categories
+            expect(response.message).toContain(`"${row.name.en}" (version ${row.versionNumber}) because it is still used. `);
+            expect(response.message).not.toMatch(/: -|\[object/);
+            expect(response.message.replace(/"[^"]*"/g, "")).not.toMatch(new RegExp(`\b${row.id}\b`));
             expect((await call(admin, "assessmentGet", {assessmentId: row.id})).data).toEqual(row);
         };
 
@@ -459,7 +471,7 @@ describe("Test Websockets - Assessment", () => {
             const {study, step} = (await query(
                 `SELECT st.name AS study, ws.name AS step FROM study_step ss JOIN study st ON st.id = ss."studyId"
                  JOIN workflow_step ws ON ws.id = ss."workflowStepId" WHERE ss.id = :stepId`, {stepId}))[0];
-            await expectBlocked(row, {count: 1, studySteps: `'${study}' / '${step}'`, templateSteps: "-", triggers: "-"});
+            await expectBlocked(row, {count: 1, lists: {studySteps: `"${study}" / "${step}"`}});
         });
 
         test("a string id, a deeper path, or a soft-deleted step still block", async () => {
@@ -484,9 +496,9 @@ describe("Test Websockets - Assessment", () => {
                 const [r] = await query(
                     `SELECT st.name AS study, ws.name AS step FROM study_step ss JOIN study st ON st.id = ss."studyId"
                      JOIN workflow_step ws ON ws.id = ss."workflowStepId" WHERE ss.id = :stepId`, {stepId});
-                return `'${r.study}' / '${r.step}'`;
+                return `"${r.study}" / "${r.step}"`;
             };
-            await expectBlocked(row, {count: 2, studySteps: await names(studyStep), templateSteps: await names(templateStep)});
+            await expectBlocked(row, {count: 2, lists: {studySteps: await names(studyStep), templateSteps: await names(templateStep)}});
         });
 
         test("legacy configurationId is another id space and does not block", async () => {
@@ -501,18 +513,18 @@ describe("Test Websockets - Assessment", () => {
             const byTrigger = await create();
             const triggerId = await addTrigger(mapping(byTrigger.id));
             const triggerName = (await query('SELECT name FROM "trigger" WHERE id = :triggerId', {triggerId}))[0].name;
-            await expectBlocked(byTrigger, {count: 1, triggers: `'${triggerName}'`, triggerActions: "-"});
+            await expectBlocked(byTrigger, {count: 1, lists: {triggers: `"${triggerName}"`}});
 
             const byAction = await create();
             const actionId = await addTriggerAction({data: mapping(String(byAction.id))});
             const actionName = (await query("SELECT name FROM trigger_action WHERE id = :actionId", {actionId}))[0].name;
-            await expectBlocked(byAction, {count: 1, triggerActions: `'${actionName}'`});
+            await expectBlocked(byAction, {count: 1, lists: {triggerActions: `"${actionName}"`}});
 
             const byRun = await create();
             const pending = await addQueueRun({trigger: mapping(byRun.id)}, 0);
             const running = await addQueueRun({trigger: mapping(byRun.id)}, 1);
-            const runNames = (await query('SELECT t.name FROM trigger_queue q JOIN "trigger" t ON t.id = q."triggerId" WHERE q.id IN (:ids) ORDER BY q.id', {ids: [pending, running]})).map((r) => `'${r.name}'`);
-            await expectBlocked(byRun, {count: 2, queuedRuns: runNames.join(", ")});
+            const runNames = (await query('SELECT t.name FROM trigger_queue q JOIN "trigger" t ON t.id = q."triggerId" WHERE q.id IN (:ids) ORDER BY q.id', {ids: [pending, running]})).map((r) => `"${r.name}"`);
+            await expectBlocked(byRun, {count: 2, lists: {queuedRuns: runNames.join(", ")}});
         });
 
         test("an AI hook input of type assessment blocks", async () => {
@@ -828,8 +840,9 @@ describe("Test Websockets - Assessment", () => {
             ["name blank", {name: " "}, "errors.assessment.fieldRequired", {field: "name"}],
             ["name not a string", {name: 5}, "errors.assessment.fieldInvalid", {field: "name"}],
             ["name too long", {name: "x".repeat(256)}, "errors.assessment.fieldInvalid", {field: "name"}],
-            ["description missing", {description: undefined}, "errors.assessment.fieldRequired", {field: "description"}],
-            ["description not a string", {description: 3}, "errors.assessment.fieldInvalid", {field: "description"}],
+            ["name without text in any language", {name: {en: " ", de: ""}}, "errors.assessment.fieldRequired", {field: "name"}],
+            ["English name too long", {name: {en: "x".repeat(256)}}, "errors.assessment.fieldInvalid", {field: "name"}],
+            ["description not text", {description: 3}, "errors.assessment.fieldInvalid", {field: "description"}],
         ])("create rejects: %s and stores nothing", async (_label, override, key, params) => {
             const name = next();
             const response = await call(admin, "assessmentCreate", base({name, ...override}));
@@ -902,22 +915,17 @@ describe("Test Websockets - Assessment", () => {
         test("numbers are never reused: after the newest version is deleted the next one continues the sequence", async () => {
             const v1 = await create({});
             const v2 = (await addVersion({copyFromId: v1.id})).data;
-            expect(v2.versionNumber).toBe("2");
+            expect(v2.versionNumber).toBe(2);
             expect((await call(admin, "assessmentDelete", {assessmentId: v2.id})).success).toBe(true);
             const v3 = (await addVersion({copyFromId: v1.id})).data;
-            expect(v3.versionNumber).toBe("3");
+            expect(v3.versionNumber).toBe(3);
             expect(v3.previousAssessmentVersionId).toBe(v1.id);
         });
 
-        test("a stored label of another form stays readable, listed and copyable; the copy gets the next number", async () => {
-            const old = await db.models.assessment.create({versionNumber: "v1-beta", name: next(), description: ""});
-            created.assessment.push(old.id);
-            expect((await call(admin, "assessmentGet", {assessmentId: old.id})).data.versionNumber).toBe("v1-beta");
-            expect((await call(admin, "assessmentGetAll")).data.find((r) => r.id === old.id).versionNumber).toBe("v1-beta");
-            const copy = await addVersion({copyFromId: old.id});
-            // "v1-beta" has no leading number and counts as 0, so the first automatic number of its group is 1
-            expect(copy).toMatchObject({success: true, data: {assessmentGroupId: old.assessmentGroupId, versionNumber: "1"}});
-            expect((await call(admin, "assessmentGet", {assessmentId: old.id})).data.versionNumber).toBe("v1-beta");
+        test("names and descriptions are multilingual and a new version keeps every translation", async () => {
+            const v1 = await create({name: {en: next(), de: "Bewertung", fr: "Évaluation"}, description: {en: "Essay", fr: "Rédaction"}});
+            const v2 = (await addVersion({copyFromId: v1.id})).data;
+            expect([v2.versionNumber, v2.name, v2.description]).toEqual([2, v1.name, v1.description]);
         });
     });
 
@@ -929,7 +937,7 @@ describe("Test Websockets - Assessment", () => {
                 sleep(300).then(() => "no handler"),
             ]);
             expect(ack).toBe("no handler");
-            expect((await call(admin, "assessmentGet", {assessmentId: row.id})).data.name).toBe(row.name);
+            expect((await call(admin, "assessmentGet", {assessmentId: row.id})).data.name).toEqual(row.name);
         });
 
         test("a committed version rejects updates, late associations and single association deletes (triggers)", async () => {

@@ -3,10 +3,11 @@
 const {UniqueConstraintError, ForeignKeyConstraintError} = require("sequelize");
 const Socket = require("../Socket.js");
 const TranslatableError = require("../../utils/TranslatableError");
+const {latestRowsWithStatus, versionRowsWithStatus} = require("../../utils/helper/assessmentUsage.js");
 const {inUseParams, inUseUnknownParams} = require("../../utils/helper/assessmentReferenceLabels.js");
 const {positiveInt} = require("../../utils/helper/positiveInt.js");
 const {
-    DASHBOARD_RIGHT, has, isObject, rejectClientVersionNumber, readText, readOptionalText, readNumber,
+    DASHBOARD_RIGHT, has, isObject, rejectClientVersionNumber, readMultilingual, readOptionalText, readNumber,
     assertPointsRange, readSettings, lockVersionGroup, nextVersionNumber, latestLiveVersionId,
     queryLatestVersions, queryVersionHistory, toNumber, loadRubrics,
 } = require("../../utils/helper/assessmentVersions.js");
@@ -54,8 +55,8 @@ class RubricSocket extends Socket {
      */
     validateRubric(source) {
         const fields = {
-            name: readText(source, "name"),
-            description: readText(source, "description", {allowEmpty: true, maxLength: Infinity}),
+            name: readMultilingual(source, "name", {required: true}),
+            description: readMultilingual(source, "description", {maxLength: Infinity}),
             // an inactive bound is stored as NULL
             minPoints: readNumber(source, "minPoints"),
             maxPoints: readNumber(source, "maxPoints"),
@@ -119,7 +120,7 @@ class RubricSocket extends Socket {
             await lockVersionGroup(sequelize, "rubric", rubricGroupId, transaction);
         }
         const versionNumber = rubricGroupId === null
-            ? "1" : await nextVersionNumber(sequelize, "rubric", rubricGroupId, transaction);
+            ? 1 : await nextVersionNumber(sequelize, "rubric", rubricGroupId, transaction);
 
         let row;
         try {
@@ -180,7 +181,7 @@ class RubricSocket extends Socket {
      */
     async getLatestRubrics(data, options) {
         await this.assertDashboardAccess();
-        const rows = await queryLatestVersions(this.server.db.sequelize, "rubric");
+        const rows = await latestRowsWithStatus(this.server.db.sequelize, "rubric", await queryLatestVersions(this.server.db.sequelize, "rubric"));
         return rows.map((row) => ({
             ...row,
             minPoints: toNumber(row.minPoints),
@@ -201,7 +202,7 @@ class RubricSocket extends Socket {
     async getRubricVersions(data, options) {
         await this.assertDashboardAccess();
         const groupId = positiveInt(isObject(data) ? data.rubricGroupId : null);
-        const rows = groupId ? await queryVersionHistory(this.server.db.sequelize, "rubric", groupId) : [];
+        const rows = groupId ? await versionRowsWithStatus(this.server.db.sequelize, "rubric", await queryVersionHistory(this.server.db.sequelize, "rubric", groupId)) : [];
         if (!rows.length) {
             throw new TranslatableError("errors.assessment.rubric.groupNotFound");
         }

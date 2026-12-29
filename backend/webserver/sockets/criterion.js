@@ -3,10 +3,11 @@
 const {UniqueConstraintError, ForeignKeyConstraintError} = require("sequelize");
 const Socket = require("../Socket.js");
 const TranslatableError = require("../../utils/TranslatableError");
+const {latestRowsWithStatus, versionRowsWithStatus} = require("../../utils/helper/assessmentUsage.js");
 const {inUseParams, inUseUnknownParams} = require("../../utils/helper/assessmentReferenceLabels.js");
 const {positiveInt} = require("../../utils/helper/positiveInt.js");
 const {
-    DASHBOARD_RIGHT, has, isObject, isNumeric, rejectClientVersionNumber, readText, readNumber, assertPointsRange,
+    DASHBOARD_RIGHT, has, isObject, isNumeric, rejectClientVersionNumber, readMultilingual, readNumber, assertPointsRange,
     readCriterionSettings, criterionFields, lockVersionGroup, nextVersionNumber,
     latestLiveVersionId, queryLatestVersions, queryVersionHistory, loadCriteria,
 } = require("../../utils/helper/assessmentVersions.js");
@@ -16,12 +17,13 @@ const {
  *
  * Criterion versions are immutable: there is no update event. A version and all its scoring options
  * are inserted in one transaction (database triggers reject rows added later); changes are made by
- * creating a new version, numbered automatically ("1", "2", ...). Deleting is a soft delete (the row and its
+ * creating a new version, numbered automatically (1, 2, ...). Deleting is a soft delete (the row and its
  * scoring options stay, flagged `deleted`), refused while a live rubric version uses the version. Everyone with
  * the dashboard right may use every event, whoever created the criterion. The six assessment models are not
  * autoTable, so nothing is broadcast; clients re-request.
  *
- * `settings` holds free key/value pairs without any special key.
+ * `name` and `description` (also of the scoring options) are multilingual objects keyed by language code; scoring
+ * options are stored without an order and read in ascending order of points. `settings` holds free key/value pairs.
  *
  * Every request payload must be an object (send `{}` when there is nothing to send).
  *
@@ -39,7 +41,7 @@ class CriterionSocket extends Socket {
     }
 
     /**
-     * Criterion versions with their scoring options ordered by position, API shape (plain numbers).
+     * Criterion versions with their scoring options in ascending order of points, API shape (plain numbers).
      * @param {Object} where Sequelize where for `criterion`
      * @param {Object} [options] Sequelize options (transaction)
      * @returns {Promise<Object[]>}
@@ -58,8 +60,8 @@ class CriterionSocket extends Socket {
      */
     validateCriterion(source, baseSettings = {}) {
         const fields = {
-            name: readText(source, "name"),
-            description: readText(source, "description", {allowEmpty: true, maxLength: Infinity}),
+            name: readMultilingual(source, "name", {required: true}),
+            description: readMultilingual(source, "description", {maxLength: Infinity}),
             minPoints: readNumber(source, "minPoints"),
             maxPoints: readNumber(source, "maxPoints"),
             settings: readCriterionSettings(source, baseSettings),
@@ -70,8 +72,7 @@ class CriterionSocket extends Socket {
         if (!Array.isArray(rawOptions)) {
             throw new TranslatableError("errors.assessment.fieldInvalid", {field: "scoringOptions"});
         }
-        // The order of the array is the order of the options; positions are 1-based like the data
-        // imported from the configurations.
+        // Options have no order of their own (they are read by points); errors name the option by its place in the request.
         const scoringOptions = rawOptions.map((option, index) => {
             const optionError = (field) =>
                 new TranslatableError("errors.assessment.optionInvalid", {position: index + 1, field});
@@ -81,17 +82,20 @@ class CriterionSocket extends Socket {
             if (option.points === undefined || option.points === null || !isNumeric(option.points)) {
                 throw optionError("points");
             }
-            if (typeof option.description !== "string") {
+            let description;
+            try {
+                description = readMultilingual(option, "description", {maxLength: Infinity});
+            } catch (_error) {
                 throw optionError("description");
             }
             return {
                 points: typeof option.points === "string" ? option.points.trim() : option.points,
-                description: option.description,
-                position: index + 1,
+                description,
             };
         });
 
         this.assertOptionsInRange(scoringOptions, fields.minPoints, fields.maxPoints);
+        this.assertUniquePoints(scoringOptions);
 
         return {fields, scoringOptions};
     }
@@ -120,8 +124,24 @@ class CriterionSocket extends Socket {
     }
 
     /**
+     * No two options of one criterion version have the same points (compared as numbers, so "1" and "1.0" match).
+     * @param {{points: number|string}[]} scoringOptions options in request order
+     * @throws {TranslatableError} optionDuplicate with the 1-based position of the repeating option
+     */
+    assertUniquePoints(scoringOptions) {
+        const seen = new Set();
+        scoringOptions.forEach(({points}, index) => {
+            const value = Number(points);
+            if (seen.has(value)) {
+                throw new TranslatableError("errors.assessment.optionDuplicate", {position: index + 1});
+            }
+            seen.add(value);
+        });
+    }
+
+    /**
      * Inserts a criterion version and its scoring options in the caller's transaction. The version number is
-     * assigned here (under the group lock): "1" for a new criterion, one above the highest number of the group otherwise.
+     * assigned here (under the group lock): 1 for a new criterion, one above the highest number of the group otherwise.
      * @param {Object} source request fields (see validateCriterion)
      * @param {number|null} criterionGroupId existing group for a new version, null to start a new group
      * @param {Object} options socket options with the open transaction
@@ -138,7 +158,7 @@ class CriterionSocket extends Socket {
             await lockVersionGroup(sequelize, "criterion", criterionGroupId, transaction);
         }
         const versionNumber = criterionGroupId === null
-            ? "1" : await nextVersionNumber(sequelize, "criterion", criterionGroupId, transaction);
+            ? 1 : await nextVersionNumber(sequelize, "criterion", criterionGroupId, transaction);
 
         let row;
         try {
@@ -170,7 +190,7 @@ class CriterionSocket extends Socket {
      * @socketEvent criterionGetAll
      * @param {Object} data {} (no filters)
      * @param {Object} options
-     * @returns {Promise<Object[]>} criteria, each with `scoringOptions` ordered by `position`
+     * @returns {Promise<Object[]>} criteria, each with `scoringOptions` in ascending order of points
      */
     async getAllCriteria(data, options) {
         await this.assertDashboardAccess();
@@ -188,7 +208,7 @@ class CriterionSocket extends Socket {
      */
     async getLatestCriteria(data, options) {
         await this.assertDashboardAccess();
-        const rows = await queryLatestVersions(this.server.db.sequelize, "criterion");
+        const rows = await latestRowsWithStatus(this.server.db.sequelize, "criterion", await queryLatestVersions(this.server.db.sequelize, "criterion"));
         return rows.map((row) => ({...row, ...criterionFields(row)}));
     }
 
@@ -204,7 +224,7 @@ class CriterionSocket extends Socket {
     async getCriterionVersions(data, options) {
         await this.assertDashboardAccess();
         const groupId = positiveInt(isObject(data) ? data.criterionGroupId : null);
-        const rows = groupId ? await queryVersionHistory(this.server.db.sequelize, "criterion", groupId) : [];
+        const rows = groupId ? await versionRowsWithStatus(this.server.db.sequelize, "criterion", await queryVersionHistory(this.server.db.sequelize, "criterion", groupId)) : [];
         if (!rows.length) {
             throw new TranslatableError("errors.assessment.criterion.groupNotFound");
         }

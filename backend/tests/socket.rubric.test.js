@@ -29,8 +29,8 @@ describe("Test Websockets - Rubric", () => {
         const {criterion, criterion_scoring_option} = db.models;
         const row = await db.sequelize.transaction(async (transaction) => {
             const c = await criterion.create(
-                {versionNumber: "1", name: next(), description: "", ...data}, {transaction});
-            await criterion_scoring_option.create({criterionId: c.id, points: -1, description: "opt", position: 1}, {transaction});
+                {versionNumber: 1, name: {en: next()}, description: {}, ...data}, {transaction});
+            await criterion_scoring_option.create({criterionId: c.id, points: -1, description: {en: "opt"}}, {transaction});
             return c;
         });
         created.criterion.push(row.id);
@@ -60,7 +60,7 @@ describe("Test Websockets - Rubric", () => {
         }
         return response;
     };
-    const countByName = (name) => db.models.rubric.count({where: {name}});
+    const countByName = (name) => db.models.rubric.count({where: {name: {en: name}}});
     const links = (rubricId) => db.models.rubric_criterion.findAll({where: {rubricId}, order: [["criterionPositionInRubric", "ASC"]], raw: true});
     const criterionIdsOf = (rubric) => rubric.criteria.map((link) => link.criterionId);
 
@@ -68,7 +68,7 @@ describe("Test Websockets - Rubric", () => {
     const referenceFromAssessment = async (rubricId, fields = {}) => {
         const {assessment, assessment_rubric} = db.models;
         return db.sequelize.transaction(async (transaction) => {
-            const row = await assessment.create({versionNumber: "1", name: next(), description: "", ...fields}, {transaction});
+            const row = await assessment.create({versionNumber: 1, name: {en: next()}, description: {}, ...fields}, {transaction});
             created.assessment.push(row.id);
             await assessment_rubric.create({assessmentId: row.id, rubricId, rubricPositionInAssessment: 1}, {transaction});
             return row;
@@ -130,7 +130,7 @@ describe("Test Websockets - Rubric", () => {
 
             expect(Number.isInteger(data.id)).toBe(true);
             expect(Number.isInteger(data.rubricGroupId)).toBe(true);
-            expect(data).toMatchObject({versionNumber: "1", minPoints: 0, maxPoints: 4, calculation: "sum", defaultPoints: null, isBonus: false});
+            expect(data).toMatchObject({versionNumber: 1, minPoints: 0, maxPoints: 4, calculation: "sum", defaultPoints: null, isBonus: false});
             // array order is kept (not sorted by id), positions start at 1
             expect(data.criteria.map((l) => [l.criterionId, l.criterionPositionInRubric])).toEqual([[c.id, 1], [a.id, 2], [b.id, 3]]);
             // each occurrence has its own association id, the same as the database row
@@ -141,7 +141,7 @@ describe("Test Websockets - Rubric", () => {
             // the full criterion version, with its ordered options and plain numbers, is embedded
             expect(data.criteria[0].criterion).toMatchObject({id: c.id, name: c.name});
             expect(data.criteria[0].criterion.scoringOptions).toEqual([
-                expect.objectContaining({points: -1, description: "opt", position: 1}),
+                expect.objectContaining({points: -1, description: {en: "opt"}}),
             ]);
         });
 
@@ -226,12 +226,12 @@ describe("Test Websockets - Rubric", () => {
             const same = await addVersion({copyFromId: v1.id});
             const {id, versionNumber, criteria: copiedCriteria, createdAt, ...rest} = same.data;
             const {id: _i, versionNumber: _v, criteria: _c, createdAt: _t, ...sourceRest} = v1;
-            expect(versionNumber).toBe("2");
+            expect(versionNumber).toBe(2);
             expect(rest).toEqual({...sourceRest, updatedAt: rest.updatedAt});
             expect(copiedCriteria.map((l) => [l.criterionId, l.criterionPositionInRubric])).toEqual([[a.id, 1], [b.id, 2]]);
 
             const changed = await addVersion({copyFromId: v1.id, name: "renamed", criterionIds: [c.id, b.id, a.id]});
-            expect(changed.data.name).toBe("renamed");
+            expect(changed.data.name).toEqual({en: "renamed"});
             expect(criterionIdsOf(changed.data)).toEqual([c.id, b.id, a.id]);
 
             const fewer = await addVersion({copyFromId: v1.id, criterionIds: [b.id]});
@@ -265,7 +265,7 @@ describe("Test Websockets - Rubric", () => {
             const v1 = await create({criterionIds: [a.id, b.id]});
             const v2 = (await addVersion({copyFromId: v1.id})).data;
             const v3 = (await addVersion({copyFromId: v2.id, criterionIds: [b.id]})).data;
-            expect([v1.versionNumber, v2.versionNumber, v3.versionNumber]).toEqual(["1", "2", "3"]);
+            expect([v1.versionNumber, v2.versionNumber, v3.versionNumber]).toEqual([1, 2, 3]);
             expect(await db.models.rubric_criterion.count({where: {rubricId: [v1.id, v2.id, v3.id]}})).toBe(5);
         });
 
@@ -273,7 +273,7 @@ describe("Test Websockets - Rubric", () => {
             const a = await create({});
             const b = await create({});
             expect(a.rubricGroupId).not.toBe(b.rubricGroupId);
-            expect([a.versionNumber, b.versionNumber]).toEqual(["1", "1"]);
+            expect([a.versionNumber, b.versionNumber]).toEqual([1, 1]);
         });
 
         test("unknown or invalid group and source ids are rejected", async () => {
@@ -381,9 +381,9 @@ describe("Test Websockets - Rubric", () => {
             expect(response).toMatchObject({
                 success: false,
                 key: "errors.assessment.rubric.inUse",
-                params: {name: v1.name, version: "1", count: 1, references: `'${assessment.name}' (v1)`},
+                params: {name: v1.name.en, version: "1", count: 1, references: `"${assessment.name.en}" (v1)`},
             });
-            expect(response.message).toBe(`Cannot delete '${v1.name}' (version 1) because it is used by 1 assessment version(s): '${assessment.name}' (v1).`);
+            expect(response.message).toBe(`Cannot delete "${v1.name.en}" (version 1) because it is used by 1 assessment version(s): "${assessment.name.en}" (v1).`);
             expect(response.message).not.toMatch(new RegExp(`\\b(${v1.id}|${assessment.id})\\b`));
             // rubric and associations are intact
             expect((await call(admin, "rubricGet", {rubricId: v1.id})).data).toEqual(v1);
@@ -392,15 +392,15 @@ describe("Test Websockets - Rubric", () => {
         test("several assessments are named with their version numbers; equal names are told apart by group", async () => {
             const [a] = await criteria(1);
             const v1 = await create({criterionIds: [a.id]});
-            await referenceFromAssessment(v1.id, {name: "Assessment 1"});
-            await referenceFromAssessment(v1.id, {name: "Assessment A1", versionNumber: "3"});
+            await referenceFromAssessment(v1.id, {name: {en: "Assessment 1"}});
+            await referenceFromAssessment(v1.id, {name: {en: "Assessment A1"}, versionNumber: 3});
             let response = await call(admin, "rubricDelete", {rubricId: v1.id});
-            expect(response.params).toMatchObject({count: 2, references: "'Assessment 1' (v1), 'Assessment A1' (v3)"});
+            expect(response.params).toMatchObject({count: 2, references: '"Assessment 1" (v1), "Assessment A1" (v3)'});
 
-            const one = await referenceFromAssessment(v1.id, {name: "Twin"});
-            const two = await referenceFromAssessment(v1.id, {name: "Twin"});
+            const one = await referenceFromAssessment(v1.id, {name: {en: "Twin"}});
+            const two = await referenceFromAssessment(v1.id, {name: {en: "Twin"}});
             response = await call(admin, "rubricDelete", {rubricId: v1.id});
-            expect(response.params.references).toContain(`'Twin' (v1, #${one.assessmentGroupId}), 'Twin' (v1, #${two.assessmentGroupId})`);
+            expect(response.params.references).toContain(`"Twin" (v1, #${one.assessmentGroupId}), "Twin" (v1, #${two.assessmentGroupId})`);
         });
 
         test("another version of the same group can be deleted while one is referenced", async () => {
@@ -455,7 +455,8 @@ describe("Test Websockets - Rubric", () => {
             ["name missing", {name: undefined}, "errors.assessment.fieldRequired", {field: "name"}],
             ["name blank", {name: " "}, "errors.assessment.fieldRequired", {field: "name"}],
             ["name not a string", {name: 5}, "errors.assessment.fieldInvalid", {field: "name"}],
-            ["description missing", {description: undefined}, "errors.assessment.fieldRequired", {field: "description"}],
+            ["name without text in any language", {name: {fr: ""}}, "errors.assessment.fieldRequired", {field: "name"}],
+            ["description in an unknown language", {description: {xx: "?"}}, "errors.assessment.fieldInvalid", {field: "description"}],
             ["minPoints not numeric", {minPoints: "abc"}, "errors.assessment.fieldInvalid", {field: "minPoints"}],
             ["maxPoints not finite", {maxPoints: "Infinity"}, "errors.assessment.fieldInvalid", {field: "maxPoints"}],
             ["min greater than max", {minPoints: 3, maxPoints: 2}, "errors.assessment.pointsRange", undefined],
@@ -538,20 +539,16 @@ describe("Test Websockets - Rubric", () => {
         test("numbers are never reused: after the newest version is deleted the next one continues the sequence", async () => {
             const v1 = await create({});
             const v2 = (await addVersion({copyFromId: v1.id})).data;
-            expect(v2.versionNumber).toBe("2");
+            expect(v2.versionNumber).toBe(2);
             expect((await call(admin, "rubricDelete", {rubricId: v2.id})).success).toBe(true);
-            expect((await addVersion({copyFromId: v1.id})).data.versionNumber).toBe("3");
+            expect((await addVersion({copyFromId: v1.id})).data.versionNumber).toBe(3);
         });
 
-        test("a stored label of another form stays readable, listed and copyable; the copy gets the next number", async () => {
-            const old = await db.models.rubric.create({versionNumber: "v1-beta", name: next(), description: "", minPoints: 0, maxPoints: 4});
-            created.rubric.push(old.id);
-            expect((await call(admin, "rubricGet", {rubricId: old.id})).data.versionNumber).toBe("v1-beta");
-            expect((await call(admin, "rubricGetAll")).data.find((r) => r.id === old.id).versionNumber).toBe("v1-beta");
-            const copy = await addVersion({copyFromId: old.id});
-            // "v1-beta" has no leading number and counts as 0, so the first automatic number of its group is 1
-            expect(copy).toMatchObject({success: true, data: {rubricGroupId: old.rubricGroupId, versionNumber: "1"}});
-            expect((await call(admin, "rubricGet", {rubricId: old.id})).data.versionNumber).toBe("v1-beta");
+        test("names and descriptions are multilingual and a new version keeps every translation", async () => {
+            const v1 = await create({name: {en: next(), de: "Raster", fr: "Grille"}, description: {de: "nur deutsch"}});
+            expect(v1.description).toEqual({de: "nur deutsch"});
+            const v2 = (await addVersion({copyFromId: v1.id, isBonus: true})).data;
+            expect([v2.versionNumber, v2.name, v2.description]).toEqual([2, v1.name, v1.description]);
         });
     });
 
@@ -563,7 +560,7 @@ describe("Test Websockets - Rubric", () => {
                 new Promise((resolve) => setTimeout(() => resolve("no handler"), 300)),
             ]);
             expect(ack).toBe("no handler");
-            expect((await call(admin, "rubricGet", {rubricId: row.id})).data.name).toBe(row.name);
+            expect((await call(admin, "rubricGet", {rubricId: row.id})).data.name).toEqual(row.name);
         });
 
         test("a committed version rejects updates, late associations and single association deletes (triggers)", async () => {

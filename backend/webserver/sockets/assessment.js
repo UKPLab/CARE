@@ -3,11 +3,15 @@
 const {UniqueConstraintError, ForeignKeyConstraintError} = require("sequelize");
 const Socket = require("../Socket.js");
 const TranslatableError = require("../../utils/TranslatableError");
+const {latestRowsWithStatus, versionRowsWithStatus} = require("../../utils/helper/assessmentUsage.js");
 const {positiveInt} = require("../../utils/helper/positiveInt.js");
 const {softDeleteAssessmentVersion} = require("../../utils/helper/assessmentLifecycle.js");
 const {
-    DASHBOARD_RIGHT, has, isObject, rejectClientVersionNumber, readText, lockVersionGroup, nextVersionNumber,
-    latestLiveVersionId, queryLatestVersions, queryVersionHistory, loadRubrics,
+    exportAssessmentDefinition, validateAssessmentDefinition, createAssessmentDefinition,
+} = require("../../utils/helper/assessmentDefinition.js");
+const {
+    DASHBOARD_RIGHT, has, isObject, rejectClientVersionNumber, readMultilingual, lockVersionGroup, nextVersionNumber,
+    latestLiveVersionId, queryLatestVersions, queryVersionHistory, loadAssessments,
 } = require("../../utils/helper/assessmentVersions.js");
 
 /**
@@ -50,27 +54,7 @@ class AssessmentSocket extends Socket {
      * @returns {Promise<Object[]>}
      */
     async loadAssessments(where, options = {}) {
-        const {assessment, assessment_rubric: assessmentRubric} = this.models;
-        const rows = await assessment.findAll({
-            where: {...where, deleted: false},
-            include: [{model: assessmentRubric, as: "assessmentRubrics", where: {deleted: false}, required: false}],
-            order: [
-                ["assessmentGroupId", "ASC"],
-                ["id", "ASC"],
-                [{model: assessmentRubric, as: "assessmentRubrics"}, "rubricPositionInAssessment", "ASC"],
-            ],
-            transaction: options.transaction,
-        });
-        const plainRows = rows.map((row) => row.get({plain: true}));
-
-        const rubricIds = [...new Set(plainRows.flatMap((row) => row.assessmentRubrics.map((link) => link.rubricId)))];
-        const rubrics = rubricIds.length ? await loadRubrics(this.models, {id: rubricIds}, options) : [];
-        const rubricById = new Map(rubrics.map((rubric) => [rubric.id, rubric]));
-
-        return plainRows.map(({assessmentRubrics, ...plain}) => ({
-            ...plain,
-            rubrics: assessmentRubrics.map((link) => ({...link, rubric: rubricById.get(link.rubricId)})),
-        }));
+        return await loadAssessments(this.models, where, options);
     }
 
     /**
@@ -81,8 +65,8 @@ class AssessmentSocket extends Socket {
      */
     validateAssessment(source) {
         const fields = {
-            name: readText(source, "name"),
-            description: readText(source, "description", {allowEmpty: true, maxLength: Infinity}),
+            name: readMultilingual(source, "name", {required: true}),
+            description: readMultilingual(source, "description", {maxLength: Infinity}),
         };
 
         const rawIds = source.rubricIds === undefined ? [] : source.rubricIds;
@@ -135,7 +119,7 @@ class AssessmentSocket extends Socket {
             previousAssessmentVersionId = await latestLiveVersionId(sequelize, "assessment", assessmentGroupId, transaction);
         }
         const versionNumber = assessmentGroupId === null
-            ? "1" : await nextVersionNumber(sequelize, "assessment", assessmentGroupId, transaction);
+            ? 1 : await nextVersionNumber(sequelize, "assessment", assessmentGroupId, transaction);
 
         let row;
         try {
@@ -197,7 +181,7 @@ class AssessmentSocket extends Socket {
      */
     async getLatestAssessments(data, options) {
         await this.assertDashboardAccess();
-        return await queryLatestVersions(this.server.db.sequelize, "assessment");
+        return await latestRowsWithStatus(this.server.db.sequelize, "assessment", await queryLatestVersions(this.server.db.sequelize, "assessment"));
     }
 
     /**
@@ -212,7 +196,7 @@ class AssessmentSocket extends Socket {
     async getAssessmentVersions(data, options) {
         await this.assertDashboardAccess();
         const groupId = positiveInt(isObject(data) ? data.assessmentGroupId : null);
-        const rows = groupId ? await queryVersionHistory(this.server.db.sequelize, "assessment", groupId) : [];
+        const rows = groupId ? await versionRowsWithStatus(this.server.db.sequelize, "assessment", await queryVersionHistory(this.server.db.sequelize, "assessment", groupId)) : [];
         if (!rows.length) {
             throw new TranslatableError("errors.assessment.assessment.groupNotFound");
         }
@@ -341,7 +325,91 @@ class AssessmentSocket extends Socket {
         return await softDeleteAssessmentVersion(this.server.db.sequelize, assessmentId, options.transaction);
     }
 
+    /**
+     * The portable JSON definition of one assessment version (format in utils/helper/assessmentDefinition.js): the
+     * assessment, its rubric versions and their criterion versions with scoring options, in order, all languages,
+     * without database ids, users or results.
+     *
+     * @socketEvent assessmentExport
+     * @param {Object} data
+     * @param {number} data.assessmentId id of the assessment version
+     * @param {Object} options
+     * @returns {Promise<Object>} the definition document
+     */
+    async exportAssessment(data, options) {
+        await this.assertDashboardAccess();
+        const assessmentId = positiveInt(isObject(data) ? data.assessmentId : null);
+        const document = assessmentId ? await exportAssessmentDefinition(this.models, assessmentId) : null;
+        if (!document) {
+            throw new TranslatableError("errors.assessment.assessment.notFound");
+        }
+        return document;
+    }
+
+    /**
+     * Imports an assessment definition: the whole document is validated first, then every criterion, rubric and the
+     * assessment are created as NEW groups (version 1) in this transaction; shared references in the file stay shared.
+     * Nothing existing is matched or changed. An invalid file creates nothing.
+     *
+     * @socketEvent assessmentImport
+     * @param {Object} data
+     * @param {Object} data.document the parsed definition document
+     * @param {Object} options socket options with the transaction
+     * @returns {Promise<Object>} the new assessment with its rubrics
+     */
+    async importAssessment(data, options) {
+        await this.assertDashboardAccess();
+        const definition = validateAssessmentDefinition(isObject(data) ? data.document : null);
+        const assessmentId = await createAssessmentDefinition(this.models, definition, options.transaction);
+        const [stored] = await this.loadAssessments({id: assessmentId}, {transaction: options.transaction});
+        return stored;
+    }
+
+    /**
+     * Assessment versions a study step can pin, for the study configuration (no dashboard right needed: whoever
+     * configures a study must see what can be chosen). Newest version of each assessment first; `isLatest` marks the
+     * latest live version, which the picker offers first.
+     *
+     * @socketEvent assessmentGetSelectable
+     * @param {Object} data {}
+     * @param {Object} options
+     * @returns {Promise<{id: number, assessmentGroupId: number, versionNumber: number, name: Object, createdAt: Date, isLatest: boolean}[]>}
+     */
+    async getSelectableAssessments(data, options) {
+        const {sequelize} = this.server.db;
+        return await sequelize.query(
+            `SELECT a.id, a."assessmentGroupId", a."versionNumber", a.name, a."createdAt",
+                    a.id = MAX(a.id) OVER (PARTITION BY a."assessmentGroupId") AS "isLatest"
+             FROM assessment a WHERE a.deleted = false
+             ORDER BY a."assessmentGroupId", a.id DESC`,
+            {type: sequelize.QueryTypes.SELECT});
+    }
+
+    /**
+     * The full definition of one assessment version (rubrics, criteria and scoring options in order, with the
+     * association ids that identify each criterion occurrence), for the study grading view. Readable by every user:
+     * participants see the criteria they are assessed with.
+     *
+     * @socketEvent assessmentGetDefinition
+     * @param {Object} data
+     * @param {number} data.assessmentId id of the assessment version pinned by the study step
+     * @param {Object} options
+     * @returns {Promise<Object>}
+     */
+    async getAssessmentDefinition(data, options) {
+        const assessmentId = positiveInt(isObject(data) ? data.assessmentId : null);
+        const [row] = assessmentId ? await this.loadAssessments({id: assessmentId}) : [];
+        if (!row) {
+            throw new TranslatableError("errors.assessment.assessment.notFound");
+        }
+        return row;
+    }
+
     init() {
+        this.createSocket("assessmentGetSelectable", this.getSelectableAssessments, {}, false);
+        this.createSocket("assessmentGetDefinition", this.getAssessmentDefinition, {}, false);
+        this.createSocket("assessmentExport", this.exportAssessment, {}, false);
+        this.createSocket("assessmentImport", this.importAssessment, {}, true);
         this.createSocket("assessmentGetAll", this.getAllAssessments, {}, false);
         this.createSocket("assessmentGetLatest", this.getLatestAssessments, {}, false);
         this.createSocket("assessmentGetVersions", this.getAssessmentVersions, {}, false);

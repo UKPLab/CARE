@@ -26,9 +26,9 @@ describe("Test Websockets - Versioning (Phase B)", () => {
 
     /** the three entities with their events, group key and a minimal valid payload */
     const ENTITIES = {
-        criterion: {group: "criterionGroupId", id: "criterionId", payload: () => ({name: next(), description: ""})},
-        rubric: {group: "rubricGroupId", id: "rubricId", payload: () => ({name: next(), description: "", minPoints: 0, maxPoints: 4})},
-        assessment: {group: "assessmentGroupId", id: "assessmentId", payload: () => ({name: next(), description: ""})},
+        criterion: {group: "criterionGroupId", id: "criterionId", payload: () => ({name: {en: next()}, description: {}})},
+        rubric: {group: "rubricGroupId", id: "rubricId", payload: () => ({name: {en: next()}, description: {}, minPoints: 0, maxPoints: 4})},
+        assessment: {group: "assessmentGroupId", id: "assessmentId", payload: () => ({name: {en: next()}, description: {}})},
     };
     const create = async (kind, data = {}) => {
         const response = await call(admin, `${kind}Create`, {...ENTITIES[kind].payload(), ...data});
@@ -105,10 +105,10 @@ describe("Test Websockets - Versioning (Phase B)", () => {
 
         test("a new entity starts at version 1, every new version counts on by one", async () => {
             const v1 = await create(kind);
-            expect(v1.versionNumber).toBe("1");
+            expect(v1.versionNumber).toBe(1);
             const v2 = await newVersion(kind, v1);
             const v3 = await newVersion(kind, v2);
-            expect(numbers([v2, v3])).toEqual(["2", "3"]);
+            expect(numbers([v2, v3])).toEqual([2, 3]);
             expect([v2[group], v3[group]]).toEqual([v1[group], v1[group]]);
         });
 
@@ -118,35 +118,23 @@ describe("Test Websockets - Versioning (Phase B)", () => {
             const v3 = await newVersion(kind, v2);
             await remove(kind, v3.id);
             const v4 = await newVersion(kind, v2);
-            expect(v4.versionNumber).toBe("4");
+            expect(v4.versionNumber).toBe(4);
 
             await remove(kind, v2.id);       // a number in the middle
             await remove(kind, v4.id);       // the newest again
             const v5 = await newVersion(kind, v1);
-            expect(v5.versionNumber).toBe("5");
-            expect(numbers(await versionsOf(kind, v1[group]))).toEqual(["5", "1"]);
+            expect(v5.versionNumber).toBe(5);
+            expect(numbers(await versionsOf(kind, v1[group]))).toEqual([5, 1]);
         });
 
-        test("older version labels stay as they are and count by their leading integer", async () => {
+        test("a gap in the numbers is never filled: the next number is one above the highest stored one", async () => {
             const model = db.models[kind];
-            const base = {name: next(), description: "", ...(kind === "rubric" ? {minPoints: 0, maxPoints: 1} : {})};
-            const first = await model.create({...base, versionNumber: "1.2"});
-            const second = await model.create({...base, versionNumber: "1.1", [group]: first[group], ...(kind === "assessment" ? {previousAssessmentVersionId: first.id} : {})});
-            const odd = await model.create({...base, versionNumber: "v1-beta", [group]: first[group], ...(kind === "assessment" ? {previousAssessmentVersionId: second.id} : {})});
-            created[kind].push(first.id, second.id, odd.id);
-
-            // they are readable and listed as written
-            expect(numbers(await versionsOf(kind, first[group]))).toEqual(["v1-beta", "1.1", "1.2"]);
-            const added = await newVersion(kind, odd);
-            expect(added.versionNumber).toBe("2");
-            const again = await newVersion(kind, added);
-            expect(again.versionNumber).toBe("3");
-            expect((await model.getById(first.id)).versionNumber).toBe("1.2");   // nothing was renumbered
-
-            // a high older label moves the counter past it
-            const high = await model.create({...base, versionNumber: "7.3.1", [group]: first[group], ...(kind === "assessment" ? {previousAssessmentVersionId: again.id} : {})});
-            created[kind].push(high.id);
-            expect((await newVersion(kind, high)).versionNumber).toBe("8");
+            const base = {name: {en: next()}, description: {}, ...(kind === "rubric" ? {minPoints: 0, maxPoints: 1} : {})};
+            const first = await model.create({...base, versionNumber: 1});
+            const high = await model.create({...base, versionNumber: 7, [group]: first[group], ...(kind === "assessment" ? {previousAssessmentVersionId: first.id} : {})});
+            created[kind].push(first.id, high.id);
+            expect(numbers(await versionsOf(kind, first[group]))).toEqual([7, 1]);
+            expect((await newVersion(kind, high)).versionNumber).toBe(8);
         });
 
         test("simultaneous requests never produce a duplicate or a gap", async () => {
@@ -162,16 +150,16 @@ describe("Test Websockets - Versioning (Phase B)", () => {
         test("a version number sent by a client is always refused and nothing is stored; without it everything works", async () => {
             const first = await create(kind);
             const name = next();
-            expect(await call(admin, `${kind}Create`, {...ENTITIES[kind].payload(), name, versionNumber: "1"}))
+            expect(await call(admin, `${kind}Create`, {...ENTITIES[kind].payload(), name, versionNumber: 1}))
                 .toMatchObject({success: false, key: "errors.assessment.versionNumberNotAllowed"});
-            expect(await call(admin, `${kind}CreateVersion`, {copyFromId: first.id, versionNumber: "9"}))
+            expect(await call(admin, `${kind}CreateVersion`, {copyFromId: first.id, versionNumber: 9}))
                 .toMatchObject({success: false, key: "errors.assessment.versionNumberNotAllowed"});
             expect(await call(admin, `${kind}Create`, {...ENTITIES[kind].payload(), versionNumber: null}))
                 .toMatchObject({success: false, key: "errors.assessment.versionNumberNotAllowed"});
             expect(await db.models[kind].count({where: {name}})).toBe(0);
             const second = await addVersion(kind, {copyFromId: first.id});
             expect(second.success).toBe(true);
-            expect(second.data.versionNumber).toBe("2");
+            expect(second.data.versionNumber).toBe(2);
         });
 
     });
@@ -187,7 +175,7 @@ describe("Test Websockets - Versioning (Phase B)", () => {
 
             const rows = await latest(kind);
             const entry = rows.find((row) => row[group] === v1[group]);
-            expect(entry).toMatchObject({id: v3.id, versionNumber: "3", versionCount: 3, name: v1.name});
+            expect(entry).toMatchObject({id: v3.id, versionNumber: 3, versionCount: 3, name: v1.name});
             expect(rows.filter((row) => row[group] === v1[group])).toHaveLength(1);
             expect(rows.find((row) => row[group] === other[group])).toMatchObject({id: other.id, versionCount: 1});
             for (const nested of ["scoringOptions", "criteria", "rubrics"]) {
@@ -202,7 +190,7 @@ describe("Test Websockets - Versioning (Phase B)", () => {
             const v3 = await newVersion(kind, v2);
 
             expect((await remove(kind, v3.id)).latestVersionId).toBe(v2.id);
-            expect(await latestOf(kind, v1[group])).toMatchObject({id: v2.id, versionNumber: "2", versionCount: 2});
+            expect(await latestOf(kind, v1[group])).toMatchObject({id: v2.id, versionNumber: 2, versionCount: 2});
 
             expect((await remove(kind, v1.id)).latestVersionId).toBe(v2.id);        // an older one: the latest stays
             expect(await latestOf(kind, v1[group])).toMatchObject({id: v2.id, versionCount: 1});
@@ -221,7 +209,7 @@ describe("Test Websockets - Versioning (Phase B)", () => {
 
             const history = await versionsOf(kind, v1[group]);
             expect(history.map((row) => row.id)).toEqual([v3.id, v1.id]);
-            expect(history[0]).toEqual({id: v3.id, [group]: v1[group], versionNumber: "3", name: "A different name", createdAt: expect.any(String)});
+            expect(history[0]).toEqual({id: v3.id, [group]: v1[group], versionNumber: 3, name: {en: "A different name"}, createdAt: expect.any(String), status: "notInUse"});
             expect(history.some((row) => row.id === stranger.id)).toBe(false);
         });
 
@@ -278,12 +266,12 @@ describe("Test Websockets - Versioning (Phase B)", () => {
             // intermediate: the successor is re-linked, the latest stays the same
             expect(await remove("assessment", v2.id)).toEqual({id: v2.id, assessmentGroupId: group, latestVersionId: v4.id});
             expect((await db.models.assessment.getById(v3.id)).previousAssessmentVersionId).toBe(v1.id);
-            expect(numbers(await versionsOf("assessment", group))).toEqual(["4", "3", "1"]);
+            expect(numbers(await versionsOf("assessment", group))).toEqual([4, 3, 1]);
             expect(await latestOf("assessment", group)).toMatchObject({id: v4.id, versionCount: 3});
 
             // newest: the latest moves back, the count follows
             expect(await remove("assessment", v4.id)).toMatchObject({latestVersionId: v3.id});
-            expect(await latestOf("assessment", group)).toMatchObject({id: v3.id, versionNumber: "3", versionCount: 2});
+            expect(await latestOf("assessment", group)).toMatchObject({id: v3.id, versionNumber: 3, versionCount: 2});
 
             // oldest: the next one becomes the start of the chain
             expect(await remove("assessment", v1.id)).toMatchObject({latestVersionId: v3.id});
@@ -307,7 +295,7 @@ describe("Test Websockets - Versioning (Phase B)", () => {
             expect(await call(admin, "assessmentDelete", {assessmentId: v2.id})).toMatchObject({success: false, key: "errors.assessment.assessment.notFound"});
             expect((await call(admin, "assessmentGet", {assessmentId: v1.id})).data).toEqual(before);
             // the group continues with the next free number, not with the deleted one
-            expect((await newVersion("assessment", v1)).versionNumber).toBe("3");
+            expect((await newVersion("assessment", v1)).versionNumber).toBe(3);
         });
 
         test("the version-chain deletion re-links, reports the latest and respects references", async () => {
@@ -330,7 +318,7 @@ describe("Test Websockets - Versioning (Phase B)", () => {
                  VALUES (:study, :workflowStep, 1, CAST(:configuration AS jsonb), now(), now()) RETURNING id`,
                 {replacements: {study: study.id, workflowStep: workflowStep.id, configuration: JSON.stringify({settings: {assessmentId: v4.id}})}}))[0];
             try {
-                await expect(deleteVersion(v4.id)).rejects.toMatchObject({key: "errors.assessment.assessment.inUse", params: expect.objectContaining({name: v4.name, version: "4", count: 1, studySteps: `Study step #${step.id}`})});
+                await expect(deleteVersion(v4.id)).rejects.toMatchObject({key: "errors.assessment.assessment.inUse", params: expect.objectContaining({name: v4.name.en, version: "4", count: 1, references: [{key: "errors.assessment.assessment.referenceCategories.studySteps", params: {list: `Study step #${step.id}`}}]})});
                 expect((await db.models.assessment.getById(v4.id)).deleted).toBe(false);
                 await expect(deleteVersion(999999999)).rejects.toMatchObject({key: "errors.assessment.assessment.notFound"});
                 await expect(deleteVersion(v2.id)).rejects.toMatchObject({key: "errors.assessment.assessment.notFound"});   // already deleted
@@ -481,18 +469,18 @@ describe("Test Websockets - Versioning (Phase B)", () => {
     describe("existing data stays readable", () => {
         test("a criterion written before this change is listed, found by id, in the history and the latest list", async () => {
             const {old, option} = await db.sequelize.transaction(async (transaction) => {
-                const row = await db.models.criterion.create({versionNumber: "1.2", name: next(), description: "legacy", minPoints: 1, maxPoints: 3, settings: {function: "manual_grading", subjective: false, expertLevel: 1}}, {transaction});
-                const created_option = await db.models.criterion_scoring_option.create({criterionId: row.id, points: 3, description: "top", position: 1}, {transaction});
+                const row = await db.models.criterion.create({versionNumber: 12, name: {en: next()}, description: {en: "legacy"}, minPoints: 1, maxPoints: 3, settings: {function: "manual_grading", subjective: false, expertLevel: 1}}, {transaction});
+                const created_option = await db.models.criterion_scoring_option.create({criterionId: row.id, points: 3, description: {en: "top"}}, {transaction});
                 return {old: row, option: created_option};
             });
             created.criterion.push(old.id);
             expect(option.deleted).toBe(false);
 
             const fetched = (await call(admin, "criterionGet", {criterionId: old.id})).data;
-            expect(fetched).toMatchObject({versionNumber: "1.2", minPoints: 1, maxPoints: 3, settings: {function: "manual_grading", subjective: false, expertLevel: 1}});
-            expect(fetched.scoringOptions).toEqual([expect.objectContaining({points: 3, description: "top", position: 1, deleted: false})]);
-            expect(await latestOf("criterion", old.criterionGroupId)).toMatchObject({id: old.id, versionNumber: "1.2", versionCount: 1});
-            expect(numbers(await versionsOf("criterion", old.criterionGroupId))).toEqual(["1.2"]);
+            expect(fetched).toMatchObject({versionNumber: 12, minPoints: 1, maxPoints: 3, settings: {function: "manual_grading", subjective: false, expertLevel: 1}});
+            expect(fetched.scoringOptions).toEqual([expect.objectContaining({points: 3, description: {en: "top"}, deleted: false})]);
+            expect(await latestOf("criterion", old.criterionGroupId)).toMatchObject({id: old.id, versionNumber: 12, versionCount: 1});
+            expect(numbers(await versionsOf("criterion", old.criterionGroupId))).toEqual([12]);
         });
     });
 });

@@ -51,7 +51,7 @@ describe("Test Websockets - Criterion", () => {
         }
         return response;
     };
-    const countByName = (name) => db.models.criterion.count({where: {name}});
+    const countByName = (name) => db.models.criterion.count({where: {name: {en: name}}});
 
     /** local-login user with a known password, email verified, no roles */
     const registerUser = async (userName) => {
@@ -107,7 +107,7 @@ describe("Test Websockets - Criterion", () => {
         const {rubric, rubric_criterion} = db.models;
         return db.sequelize.transaction(async (transaction) => {
             const row = await rubric.create(
-                {versionNumber: "1", name: next(), description: "", minPoints: 0, maxPoints: 4, ...fields}, {transaction});
+                {versionNumber: 1, name: {en: next()}, description: {}, minPoints: 0, maxPoints: 4, ...fields}, {transaction});
             created.rubric.push(row.id);
             await rubric_criterion.create({rubricId: row.id, criterionId, criterionPositionInRubric: 1}, {transaction});
             return row;
@@ -115,7 +115,7 @@ describe("Test Websockets - Criterion", () => {
     };
 
     describe("create criterion", () => {
-        test("creates the criterion with a generated id, a generated group id and ordered options", async () => {
+        test("creates the criterion with a generated id, a generated group id and options in ascending order of points", async () => {
             const data = await create({
                 minPoints: -1, maxPoints: 3, settings: {function: "auto_grading", subjective: true, expertLevel: 2},
                 scoringOptions: [{points: 3, description: "third"}, {points: -1, description: "first"}, {points: 0.5, description: "mid"}],
@@ -123,10 +123,11 @@ describe("Test Websockets - Criterion", () => {
 
             expect(Number.isInteger(data.id)).toBe(true);
             expect(Number.isInteger(data.criterionGroupId)).toBe(true);
-            expect(data).toMatchObject({versionNumber: "1", settings: {function: "auto_grading", subjective: true, expertLevel: 2}, minPoints: -1, maxPoints: 3});
-            // array order is kept, not sorted by points
-            expect(data.scoringOptions.map((o) => [o.position, o.points, o.description]))
-                .toEqual([[1, 3, "third"], [2, -1, "first"], [3, 0.5, "mid"]]);
+            expect(data).toMatchObject({versionNumber: 1, settings: {function: "auto_grading", subjective: true, expertLevel: 2}, minPoints: -1, maxPoints: 3});
+            // options have no stored order: they come back sorted by points; a plain string description is the English text
+            expect(data.scoringOptions.map((o) => [o.points, o.description]))
+                .toEqual([[-1, {en: "first"}], [0.5, {en: "mid"}], [3, {en: "third"}]]);
+            expect(data.scoringOptions.some((o) => "position" in o)).toBe(false);
         });
 
         test("a second criterion gets its own group", async () => {
@@ -141,6 +142,20 @@ describe("Test Websockets - Criterion", () => {
             const b = await create({name, minPoints: undefined, maxPoints: undefined, scoringOptions: undefined});
             expect(a.criterionGroupId).not.toBe(b.criterionGroupId);
             expect(b).toMatchObject({minPoints: null, maxPoints: null, settings: {}, scoringOptions: []});
+        });
+
+        test("names and descriptions are multilingual: translations are kept, blank ones dropped, a copy keeps them all", async () => {
+            const name = {en: next(), de: "Sprachqualität", fr: "Qualité linguistique"};
+            const data = await create({
+                name, description: {en: "How well it reads", de: " ", fr: "Lisibilité"},
+                scoringOptions: [{points: 1, description: {en: "fine", de: "gut"}}, {points: 0, description: {}}],
+            });
+            expect(data.name).toEqual(name);
+            expect(data.description).toEqual({en: "How well it reads", fr: "Lisibilité"});
+            expect(data.scoringOptions.map((o) => o.description)).toEqual([{}, {en: "fine", de: "gut"}]);
+            const copy = (await addVersion({copyFromId: data.id, maxPoints: 5})).data;
+            expect([copy.name, copy.description, copy.scoringOptions.map((o) => o.description)])
+                .toEqual([data.name, data.description, data.scoringOptions.map((o) => o.description)]);
         });
 
         test("negative points and numeric strings are supported", async () => {
@@ -160,7 +175,7 @@ describe("Test Websockets - Criterion", () => {
             const ids = response.data.map((c) => c.id);
             expect(ids).toEqual(expect.arrayContaining([first.id, second.id]));
             const row = response.data.find((c) => c.id === first.id);
-            expect(row.scoringOptions.map((o) => o.position)).toEqual([1, 2, 3]);
+            expect(row.scoringOptions.map((o) => o.points)).toEqual([0, 1, 2]);
             expect(typeof row.minPoints).toBe("number");
             expect(typeof row.scoringOptions[0].points).toBe("number");
             // historical versions are not hidden: both versions of the group are listed
@@ -171,7 +186,7 @@ describe("Test Websockets - Criterion", () => {
             const row = await create({});
             const response = await call(admin, "criterionGet", {criterionId: row.id});
             expect(response.success).toBe(true);
-            expect(response.data).toMatchObject({id: row.id, versionNumber: "1"});
+            expect(response.data).toMatchObject({id: row.id, versionNumber: 1});
             expect(response.data.scoringOptions).toHaveLength(3);
         });
 
@@ -190,7 +205,7 @@ describe("Test Websockets - Criterion", () => {
             });
             expect(response.success).toBe(true);
             expect(response.data.id).not.toBe(v1.id);
-            expect(response.data).toMatchObject({criterionGroupId: v1.criterionGroupId, versionNumber: "2", name: "renamed"});
+            expect(response.data).toMatchObject({criterionGroupId: v1.criterionGroupId, versionNumber: 2, name: {en: "renamed"}});
             expect(response.data.scoringOptions.map((o) => o.points)).toEqual([9]);
 
             const after = (await call(admin, "criterionGet", {criterionId: v1.id})).data;
@@ -203,10 +218,10 @@ describe("Test Websockets - Criterion", () => {
             expect(response.success).toBe(true);
             const {id, versionNumber, scoringOptions, ...rest} = response.data;
             const {id: _id, versionNumber: _v, scoringOptions: sourceOptions, ...sourceRest} = v1;
-            expect(versionNumber).toBe("2");
+            expect(versionNumber).toBe(2);
             expect(rest).toEqual({...sourceRest, createdAt: rest.createdAt, updatedAt: rest.updatedAt});
-            expect(scoringOptions.map(({points, description, position}) => [points, description, position]))
-                .toEqual(sourceOptions.map(({points, description, position}) => [points, description, position]));
+            expect(scoringOptions.map(({points, description}) => [points, description]))
+                .toEqual(sourceOptions.map(({points, description}) => [points, description]));
             // new option rows, not the source's
             expect(scoringOptions.map((o) => o.id)).not.toEqual(expect.arrayContaining(sourceOptions.map((o) => o.id)));
         });
@@ -233,14 +248,14 @@ describe("Test Websockets - Criterion", () => {
                 expect((await addVersion({copyFromId: v1.id})).success).toBe(true);
             }
             const all = (await call(admin, "criterionGetAll")).data.filter((c) => c.criterionGroupId === v1.criterionGroupId);
-            expect(all.map((c) => c.versionNumber)).toEqual(["1", "2", "3", "4"]);
+            expect(all.map((c) => c.versionNumber)).toEqual([1, 2, 3, 4]);
         });
 
         test("every criterion starts at version 1 in its own group", async () => {
             const a = await create({});
             const b = await create({});
             expect(a.criterionGroupId).not.toBe(b.criterionGroupId);
-            expect([a.versionNumber, b.versionNumber]).toEqual(["1", "1"]);
+            expect([a.versionNumber, b.versionNumber]).toEqual([1, 1]);
         });
 
         test("unknown or invalid group and source ids are rejected", async () => {
@@ -296,10 +311,10 @@ describe("Test Websockets - Criterion", () => {
             expect(response).toMatchObject({
                 success: false,
                 key: "errors.assessment.criterion.inUse",
-                params: {name: v1.name, version: "1", count: 1, references: `'${rubric.name}' (v1)`},
+                params: {name: v1.name.en, version: "1", count: 1, references: `"${rubric.name.en}" (v1)`},
             });
             // names and version numbers, never database ids
-            expect(response.message).toBe(`Cannot delete '${v1.name}' (version 1) because it is used by 1 rubric version(s): '${rubric.name}' (v1).`);
+            expect(response.message).toBe(`Cannot delete "${v1.name.en}" (version 1) because it is used by 1 rubric version(s): "${rubric.name.en}" (v1).`);
             expect(response.message).not.toMatch(new RegExp(`\\b(${v1.id}|${rubric.id})\\b`));
             // criterion and options are intact
             expect((await call(admin, "criterionGet", {criterionId: v1.id})).data).toEqual(v1);
@@ -307,26 +322,26 @@ describe("Test Websockets - Criterion", () => {
 
         test("the message uses the stored version numbers of the rubrics, not their ids, and lists several of them", async () => {
             const v1 = await create();
-            const first = await referenceFromRubric(v1.id, {name: "Rubric 1"});
-            const second = await referenceFromRubric(v1.id, {name: "Rubric R1", versionNumber: "2"});
+            const first = await referenceFromRubric(v1.id, {name: {en: "Rubric 1"}});
+            const second = await referenceFromRubric(v1.id, {name: {en: "Rubric R1", de: "Raster R1"}, versionNumber: 2});
             const response = await call(admin, "criterionDelete", {criterionId: v1.id});
-            expect(response.params).toMatchObject({count: 2, references: "'Rubric 1' (v1), 'Rubric R1' (v2)"});
+            expect(response.params).toMatchObject({count: 2, references: '"Rubric 1" (v1), "Rubric R1" (v2)'});
             expect(response.params.references).not.toContain(String(first.id));
             expect(response.params.references).not.toContain(String(second.id));
         });
 
         test("rubrics with the same name in different groups are told apart by their group", async () => {
             const v1 = await create();
-            const one = await referenceFromRubric(v1.id, {name: "Same name"});
-            const two = await referenceFromRubric(v1.id, {name: "Same name"});
+            const one = await referenceFromRubric(v1.id, {name: {en: "Same name"}});
+            const two = await referenceFromRubric(v1.id, {name: {en: "Same name"}});
             const response = await call(admin, "criterionDelete", {criterionId: v1.id});
-            expect(response.params.references).toBe(`'Same name' (v1, #${one.rubricGroupId}), 'Same name' (v1, #${two.rubricGroupId})`);
+            expect(response.params.references).toBe(`"Same name" (v1, #${one.rubricGroupId}), "Same name" (v1, #${two.rubricGroupId})`);
         });
 
         test("a long list is cut after five entries and user-made names cannot break the message", async () => {
             const v1 = await create({name: "Quote ' and \"double\" <b>tag</b> {version} \u0001"});
             for (let i = 1; i <= 7; i++) {
-                await referenceFromRubric(v1.id, {name: i === 1 ? `line\nbreak\u2028and tab\t${"x".repeat(100)}` : `R${i}`});
+                await referenceFromRubric(v1.id, {name: {en: i === 1 ? `line\nbreak\u2028and tab\t${"x".repeat(100)}` : `R${i}`}});
             }
             const response = await call(admin, "criterionDelete", {criterionId: v1.id});
             expect(response).toMatchObject({success: false, key: "errors.assessment.criterion.inUse"});
@@ -337,7 +352,7 @@ describe("Test Websockets - Criterion", () => {
             // control characters are removed, nothing else is altered
             expect(response.params.name).toBe("Quote ' and \"double\" <b>tag</b> {version}");
             // the {version} inside the name is data: it is not interpolated a second time
-            expect(response.message).toContain("{version}' (version 1)");
+            expect(response.message).toContain("{version}\" (version 1)");
         });
 
         test("another version of the same group can still be deleted while one is referenced", async () => {
@@ -392,15 +407,20 @@ describe("Test Websockets - Criterion", () => {
             ["name missing", {name: undefined}, "errors.assessment.fieldRequired", {field: "name"}],
             ["name blank", {name: " "}, "errors.assessment.fieldRequired", {field: "name"}],
             ["name not a string", {name: 5}, "errors.assessment.fieldInvalid", {field: "name"}],
-            ["description missing", {description: undefined}, "errors.assessment.fieldRequired", {field: "description"}],
+            ["name without text in any language", {name: {de: " "}}, "errors.assessment.fieldRequired", {field: "name"}],
+            ["name in an unknown language", {name: {en: "x", es: "y"}}, "errors.assessment.fieldInvalid", {field: "name"}],
+            ["name translation not text", {name: {en: "x", de: 5}}, "errors.assessment.fieldInvalid", {field: "name"}],
+            ["description not text", {description: 5}, "errors.assessment.fieldInvalid", {field: "description"}],
             ["minPoints not numeric", {minPoints: "abc"}, "errors.assessment.fieldInvalid", {field: "minPoints"}],
             ["maxPoints not finite", {maxPoints: "Infinity"}, "errors.assessment.fieldInvalid", {field: "maxPoints"}],
             ["min greater than max", {minPoints: 3, maxPoints: 2}, "errors.assessment.pointsRange", undefined],
             ["scoringOptions not an array", {scoringOptions: {}}, "errors.assessment.fieldInvalid", {field: "scoringOptions"}],
+            ["two options with the same points", {scoringOptions: [{points: 1, description: ""}, {points: "1.0", description: ""}]}, "errors.assessment.optionDuplicate", {position: 2}],
             ["option not an object", {scoringOptions: ["x"]}, "errors.assessment.optionInvalid", {position: 1, field: "option"}],
             ["option points missing", {scoringOptions: [{points: 1, description: ""}, {description: ""}]}, "errors.assessment.optionInvalid", {position: 2, field: "points"}],
             ["option points not numeric", {scoringOptions: [{points: "x", description: ""}]}, "errors.assessment.optionInvalid", {position: 1, field: "points"}],
-            ["option description missing", {scoringOptions: [{points: 1}]}, "errors.assessment.optionInvalid", {position: 1, field: "description"}],
+            ["option description not text", {scoringOptions: [{points: 1, description: 7}]}, "errors.assessment.optionInvalid", {position: 1, field: "description"}],
+            ["option description in an unknown language", {scoringOptions: [{points: 1, description: {it: "x"}}]}, "errors.assessment.optionInvalid", {position: 1, field: "description"}],
         ])("create rejects: %s and stores nothing", async (_label, override, key, params) => {
             const name = next();
             const response = await call(admin, "criterionCreate", base({name, ...override}));
@@ -462,21 +482,16 @@ describe("Test Websockets - Criterion", () => {
         test("numbers are never reused: after the newest version is deleted the next one continues the sequence", async () => {
             const v1 = await create({});
             const v2 = (await addVersion({copyFromId: v1.id})).data;
-            expect(v2.versionNumber).toBe("2");
+            expect(v2.versionNumber).toBe(2);
             expect((await call(admin, "criterionDelete", {criterionId: v2.id})).success).toBe(true);
-            expect((await addVersion({copyFromId: v1.id})).data.versionNumber).toBe("3");
+            expect((await addVersion({copyFromId: v1.id})).data.versionNumber).toBe(3);
         });
 
-        test("a stored label of another form stays readable, listed and copyable; the copy gets the next number", async () => {
-            // e.g. imported data: written straight to the table, never through the API
-            const old = await db.models.criterion.create({versionNumber: "v1-beta", name: next(), description: "", minPoints: 0, maxPoints: 2});
-            created.criterion.push(old.id);
-            expect((await call(admin, "criterionGet", {criterionId: old.id})).data.versionNumber).toBe("v1-beta");
-            expect((await call(admin, "criterionGetAll")).data.find((c) => c.id === old.id).versionNumber).toBe("v1-beta");
-            const copy = await addVersion({copyFromId: old.id});
-            // "v1-beta" has no leading number and counts as 0, so the first automatic number of its group is 1
-            expect(copy).toMatchObject({success: true, data: {criterionGroupId: old.criterionGroupId, versionNumber: "1"}});
-            expect((await call(admin, "criterionGet", {criterionId: old.id})).data.versionNumber).toBe("v1-beta");
+        test("version numbers are positive integers: the database refuses anything else", async () => {
+            await expect(db.models.criterion.create({versionNumber: "v1-beta", name: {en: next()}, description: {}})).rejects.toThrow();
+            await expect(db.models.criterion.create({versionNumber: 0, name: {en: next()}, description: {}})).rejects.toThrow();
+            const v1 = await create({});
+            expect(typeof v1.versionNumber).toBe("number");
         });
     });
 
@@ -529,8 +544,8 @@ describe("Test Websockets - Criterion", () => {
 
         test("a stored version whose options lie outside its bounds stays readable", async () => {
             const old = await db.sequelize.transaction(async (transaction) => {
-                const row = await db.models.criterion.create({versionNumber: "1", name: next(), description: "", minPoints: 0, maxPoints: 2}, {transaction});
-                await db.models.criterion_scoring_option.create({criterionId: row.id, points: 9, description: "legacy", position: 1}, {transaction});
+                const row = await db.models.criterion.create({versionNumber: 1, name: {en: next()}, description: {}, minPoints: 0, maxPoints: 2}, {transaction});
+                await db.models.criterion_scoring_option.create({criterionId: row.id, points: 9, description: {en: "legacy"}}, {transaction});
                 return row;
             });
             created.criterion.push(old.id);
@@ -549,14 +564,14 @@ describe("Test Websockets - Criterion", () => {
                 new Promise((resolve) => setTimeout(() => resolve("no handler"), 300)),
             ]);
             expect(ack).toBe("no handler");
-            expect((await call(admin, "criterionGet", {criterionId: row.id})).data.name).toBe(row.name);
+            expect((await call(admin, "criterionGet", {criterionId: row.id})).data.name).toEqual(row.name);
         });
 
         test("a committed version rejects updates and extra options (database triggers still apply)", async () => {
             const row = await create();
-            await expect(db.models.criterion.update({name: "changed"}, {where: {id: row.id}})).rejects.toThrow();
-            await expect(db.models.criterion_scoring_option.create({criterionId: row.id, points: 5, description: "late", position: 9})).rejects.toThrow();
-            await expect(db.models.criterion_scoring_option.destroy({where: {criterionId: row.id, position: 1}})).rejects.toThrow();
+            await expect(db.models.criterion.update({name: {en: "changed"}}, {where: {id: row.id}})).rejects.toThrow();
+            await expect(db.models.criterion_scoring_option.create({criterionId: row.id, points: 5, description: {en: "late"}})).rejects.toThrow();
+            await expect(db.models.criterion_scoring_option.destroy({where: {criterionId: row.id, points: 0}})).rejects.toThrow();
             expect((await call(admin, "criterionGet", {criterionId: row.id})).data).toEqual(row);
         });
 
