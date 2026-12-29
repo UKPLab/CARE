@@ -12,7 +12,9 @@
         "view": "Ansehen",
         "newVersion": "Neue Version erstellen",
         "versions": "Versionen",
-        "retry": "Erneut versuchen"
+        "retry": "Erneut versuchen",
+        "export": "Exportieren",
+        "import": "Importieren"
     },
     "kinds": {
         "criterion": "Kriterium",
@@ -24,7 +26,8 @@
         "empty": "Keine Versionen."
     },
     "bounds": {
-        "inactive": "Nicht gesetzt: Es gilt keine Grenze"
+        "inactive": "Nicht gesetzt: Es gilt keine Grenze",
+        "noLimit": "keine Grenze"
     },
     "settings": {
         "title": "Erweiterte Einstellungen",
@@ -51,10 +54,10 @@
         "defaultPoints": "Standardpunkte",
         "defaultPointsHelp": "Startwert; die Kriterienpunkte werden dazu addiert.",
         "isBonus": "Bonus-Rubrik",
-        "scoringDescription": "Beschreibung der Punktevergabe",
         "latestVersion": "Neueste Version",
         "versions": "Versionen",
-        "createdAt": "Erstellt am"
+        "createdAt": "Erstellt am",
+        "status": "Status"
     },
     "calculation": {
         "sum": "Summierung",
@@ -62,6 +65,7 @@
         "max": "Basis + Anpassungen"
     },
     "assessment": {
+        "overviewTitle": "Bewertungsübersicht",
         "listTitle": "Bewertungsdefinitionen",
         "add": "Bewertung hinzufügen",
         "addTitle": "Bewertung hinzufügen",
@@ -70,14 +74,23 @@
         "create": "Bewertung erstellen",
         "createVersion": "Neue Version erstellen",
         "stepDetails": "Details der Bewertung",
-        "stepRubrics": "Rubriken auswählen & ordnen",
+        "stepRubrics": "Rubrikauswahl",
         "detailsTitle": "Details der Bewertung",
-        "rubricsTitle": "Rubriken auswählen & ordnen",
-        "rubricsHelp": "Wählen Sie Rubrikversionen in der Tabelle aus und ordnen Sie sie in der gewünschten Reihenfolge.",
+        "rubricsTitle": "Rubrikauswahl",
+        "rubricsHelp": "Wählen Sie die Rubrikversionen, die diese Bewertung verwendet.",
         "noRubricsSelected": "Noch keine Rubriken ausgewählt.",
-        "empty": "Noch keine Bewertungen. Fügen Sie die erste hinzu."
+        "empty": "Noch keine Bewertungen. Fügen Sie die erste hinzu.",
+        "stepOrder": "Reihenfolge der Rubriken",
+        "orderTitle": "Reihenfolge der Rubriken",
+        "orderHelp": "Ziehen Sie die Rubriken in die gewünschte Reihenfolge, oder wählen Sie eine Karte aus und verschieben Sie sie mit den Pfeiltasten Auf und Ab.",
+        "importTitle": "Bewertung importieren",
+        "importStepTitle": "Auswahl der Bewertungen",
+        "importSelectPrompt": "Wählen Sie aus, welche Bewertungen aus {file} importiert werden sollen:",
+        "importConfirm": "Möchten Sie die folgenden Bewertungen wirklich importieren?"
     },
     "rubric": {
+        "overviewTitle": "Rubrikübersicht",
+        "infoLabel": "Infos:",
         "listTitle": "Rubrikenbibliothek",
         "add": "Rubrik hinzufügen",
         "addTitle": "Rubrik hinzufügen",
@@ -86,15 +99,21 @@
         "create": "Rubrik erstellen",
         "createVersion": "Neue Version erstellen",
         "stepDetails": "Details der Rubrik",
-        "stepCriteria": "Kriterien auswählen & ordnen",
+        "stepCriteria": "Kriterienauswahl",
         "detailsTitle": "Details der Rubrik",
-        "criteriaTitle": "Kriterien auswählen & ordnen",
-        "criteriaHelp": "Wählen Sie Kriteriumsversionen in der Tabelle aus und ordnen Sie sie in der gewünschten Reihenfolge.",
+        "criteriaTitle": "Kriterienauswahl",
+        "criteriaHelp": "Wählen Sie die Kriteriumsversionen, die diese Rubrik verwendet.",
         "noCriteriaSelected": "Noch keine Kriterien ausgewählt.",
         "bonusHelp": "Eine Bonus-Rubrik addiert ihre Punkte als Zusatzpunkte zur erreichten Punktzahl, erhöht aber nicht die Maximalpunktzahl der Bewertung. Die Endpunktzahl kann 100 % nicht überschreiten.",
-        "empty": "Noch keine Rubriken. Fügen Sie die erste hinzu."
+        "empty": "Noch keine Rubriken. Fügen Sie die erste hinzu.",
+        "stepOrder": "Reihenfolge der Kriterien",
+        "orderTitle": "Reihenfolge der Kriterien",
+        "orderHelp": "Ziehen Sie die Kriterien in die gewünschte Reihenfolge, oder wählen Sie eine Karte aus und verschieben Sie sie mit den Pfeiltasten Auf und Ab."
     },
     "criterion": {
+        "overviewTitle": "Kriteriumsübersicht",
+        "maxOptionsReached": "Maximale Anzahl möglicher Punkteoptionen erreicht.",
+        "options": "Punkte:",
         "listTitle": "Kriterienbibliothek",
         "add": "Kriterium hinzufügen",
         "addTitle": "Kriterium hinzufügen",
@@ -102,27 +121,23 @@
         "stepScoring": "Punkteoptionen",
         "detailsTitle": "Details des Kriteriums",
         "scoringTitle": "Punkteoptionen",
-        "scoringHelp": "Legen Sie fest, wie die einzelnen Punktwerte für {name} vergeben werden.",
-        "optionCount": "{count} Optionen",
-        "optionNumber": "Punkteoption {number}",
+        "scoringHelp": "Legen Sie fest, wie jeder Punktwert für {name} vergeben wird. Die Optionen sind nach Punkten sortiert.",
         "addOption": "Punkteoption hinzufügen",
-        "removeOption": "Punkteoption entfernen",
+        "removeOption": "Punkteoption löschen",
         "viewTitle": "Kriterium ansehen — v{version}",
         "versionTitle": "Neue Kriteriumsversion erstellen",
         "create": "Kriterium erstellen",
         "createVersion": "Neue Version erstellen",
         "noOptions": "Keine Bewertungsoptionen.",
-        "empty": "Noch keine Kriterien. Fügen Sie das erste hinzu."
+        "empty": "Noch keine Kriterien. Fügen Sie das erste hinzu.",
+        "editOption": "Option mit {points} Punkten"
     },
     "selection": {
-        "selectedOrder": "Ausgewählte Reihenfolge",
-        "selectedCount": "{count} ausgewählt",
-        "reorderHint": "Reihenfolge unten ändern",
-        "moveUp": "Nach oben",
-        "moveDown": "Nach unten",
-        "remove": "Aus der Liste entfernen"
+        "dragHint": "Zum Ändern der Reihenfolge ziehen oder die Pfeiltasten verwenden",
+        "dragLabel": "{name} (Position {position}) mit den Pfeiltasten verschieben"
     },
     "errors": {
+        "duplicatePoints": "Eine Punkteoption mit diesem Punktwert existiert bereits.",
         "required": "Dieses Feld ist erforderlich.",
         "maxBelowMin": "Die maximale Punktzahl muss größer oder gleich der minimalen sein.",
         "selectRubric": "Wählen Sie mindestens eine Rubrik aus.",
@@ -137,7 +152,8 @@
         "settingsKeyUnsafe": "Dieser Schlüsselname ist nicht erlaubt.",
         "settingsKeyDuplicate": "Dieser Schlüssel wird mehrfach verwendet.",
         "settingsValueTooLong": "Ein Wert darf höchstens 10000 Zeichen haben.",
-        "settingsTooMany": "Es sind höchstens {max} Einstellungen erlaubt."
+        "settingsTooMany": "Es sind höchstens {max} Einstellungen erlaubt.",
+        "requiredName": "Ein Name ist in mindestens einer Sprache erforderlich."
     },
     "confirm": {
         "title": "Version löschen",
@@ -147,17 +163,74 @@
         "saved": "Gespeichert",
         "deleted": "Gelöscht",
         "assessmentCreated": "Bewertung „{name}“ (Version {version}) wurde erstellt.",
-        "assessmentVersionCreated": "Version {version} der Bewertung „{name}“ wurde erstellt.",
         "rubricCreated": "Rubrik „{name}“ (Version {version}) wurde erstellt.",
-        "rubricVersionCreated": "Version {version} der Rubrik „{name}“ wurde erstellt.",
         "loading": "Wird geladen…",
         "error": "Fehler",
         "deleteFailed": "Löschen fehlgeschlagen",
         "notConnected": "Keine Verbindung zum Server. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
         "timeout": "Der Server hat nicht rechtzeitig geantwortet. Versuchen Sie es erneut.",
         "criterionCreated": "Kriterium „{name}“ (Version {version}) wurde erstellt.",
-        "criterionVersionCreated": "Version {version} des Kriteriums „{name}“ wurde erstellt.",
         "versionDeleted": "Version {version} von „{name}“ ({kind}) wurde gelöscht.",
-        "requestFailed": "Die Anfrage ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+        "requestFailed": "Die Anfrage ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "imported": "Die Bewertung „{name}“ wurde als neue Bewertung importiert.",
+        "importFailed": "Import fehlgeschlagen",
+        "exportFailed": "Export fehlgeschlagen"
+    },
+    "overview": {
+        "expandAll": "Alle aufklappen",
+        "collapseAll": "Alle zuklappen",
+        "assessmentDetails": "Details der Bewertung",
+        "rubricDetails": "Details der Rubrik",
+        "criterionDetails": "Details des Kriteriums",
+        "scoringOptions": "Punkteoptionen",
+        "readOnly": "Schreibgeschützte Übersicht",
+        "range": "{min}–{max} Punkte",
+        "rangeSpaced": "{min} – {max} Punkte",
+        "atLeast": "Mindestens {points}",
+        "atMost": "Höchstens {points}",
+        "point": "{points} Punkt",
+        "points": "{points} Punkte",
+        "yes": "Ja",
+        "no": "Nein",
+        "notSet": "Nicht gesetzt (keine Grenze)",
+        "notProvided": "Nicht angegeben",
+        "empty": "Leer",
+        "unnamed": "Ohne Namen",
+        "noRubrics": "Keine Rubriken.",
+        "noCriteria": "Keine Kriterien.",
+        "unavailable": {
+            "rubric": "Rubrik nicht verfügbar",
+            "criterion": "Kriterium nicht verfügbar"
+        },
+        "label": "{label}:"
+    },
+    "language": {
+        "translate": "Übersetzen",
+        "label": "Inhaltssprache",
+        "translated": "Hat Text",
+        "fieldLabel": "{field}: Inhaltssprache",
+        "placeholder": "{field} auf {language}",
+        "help": "Wählen Sie die Sprache, die dieses Feld anzeigt und bearbeitet. Jede Sprache wird getrennt gespeichert; ✓ kennzeichnet Sprachen mit Text.",
+        "names": {
+            "en": "Englisch",
+            "de": "Deutsch",
+            "fr": "Französisch"
+        }
+    },
+    "calculationHint": {
+        "sum": "Die Punktzahl der Rubrik ergibt sich aus der Summe der Punktzahlen aller ihrer Kriterien.",
+        "max": "Die Rubrik beginnt mit einer festgelegten Punktzahl. Positive und negative Kriterienpunkte werden anschließend als Anpassungen angewendet."
+    },
+    "status": {
+        "inUse": "In Verwendung",
+        "referenced": "Referenziert",
+        "notInUse": "Nicht verwendet"
+    },
+    "study": {
+        "assessmentLabel": "Bewertungsversion",
+        "assessmentHelp": "Die genaue Bewertungsversion, mit der dieser Schritt bewertet. Neuere Versionen der Bewertung werden nicht automatisch übernommen.",
+        "latest": "neueste",
+        "olderVersion": "ältere Version, bereits gewählt",
+        "none": "Keine Bewertungsversion"
     }
 }

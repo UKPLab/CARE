@@ -1,11 +1,19 @@
 <template>
   <div class="mb-3">
-    <label
-      :for="fieldId"
-      class="form-label mb-1"
-    >
-      {{ label }}<span v-if="required"> *</span>
-    </label>
+    <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-1">
+      <label
+        :for="fieldId"
+        class="form-label mb-0"
+      >
+        {{ label }}<span v-if="required"> *</span>
+      </label>
+      <div
+        v-if="$slots['label-actions']"
+        class="d-flex align-items-center gap-2 ms-auto field-label-actions"
+      >
+        <slot name="label-actions" />
+      </div>
+    </div>
     <slot />
     <div
       v-if="error"
