@@ -1,5 +1,5 @@
 
-<template>  
+<template>
   <BasicForm
     :model-value="formData"
     :fields="fields"
@@ -13,8 +13,14 @@
  * 
  * A component that uses StepTemplate to display general configuration
  * forms and settings in a consistent wrapper.
+ *
+ * Fields of a workflow step can name a dynamic option source instead of a store table:
+ * `options: {source: "assessmentVersions"}` lists the latest live version of each assessment for a new choice; a
+ * step that already pins an older version keeps it listed and selected. The step stores the exact version id
+ * (`settings.assessmentId`), and a newer version never replaces it automatically.
  */
 import BasicForm from "@/basic/Form.vue";
+import { studyAssessmentOptions } from "@/basic/modal/settingSources.js";
 
 export default {
   name: "GeneralStep",
@@ -48,15 +54,34 @@ export default {
   emits: ['update:formData', 'validation-change'],
   data() {
     return {
-      formData: this.modelValue?.settings || {}
+      formData: this.modelValue?.settings || {},
+      /** Live assessment versions for fields with the option source "assessmentVersions" */
+      assessmentVersions: [],
+      /** Values the step stored when the settings were opened (an older pinned version stays selectable) */
+      storedSettings: { ...(this.modelValue?.settings || {}) },
     };
   },
   computed: {
     settings() {
       return this.workflowSteps.find(s => s.id === this.studyStepId)?.configuration?.settings || [];
     },
+    /** Fields of the workflow step; a dynamic option source is replaced by its options */
     fields() {
-      return this.settings.fields || [];
+      return (this.settings.fields || []).map((field) => {
+        if (field?.options?.source !== "assessmentVersions") {
+          return field;
+        }
+        return {
+          ...field,
+          options: studyAssessmentOptions(
+            this.assessmentVersions,
+            [this.storedSettings[field.key], this.formData?.[field.key]],
+            this.$i18n.locale,
+            this.$t("assessmentManagement.study.olderVersion"),
+            this.$t("assessmentManagement.study.none")
+          ),
+        };
+      });
     },
     isValid() {
       const fieldsValid = this.fields.every((field) => {
@@ -86,6 +111,13 @@ export default {
       },
       immediate: true
     },
+  },
+  mounted() {
+    if ((this.settings.fields || []).some((field) => field?.options?.source === "assessmentVersions")) {
+      this.$socket.emit("assessmentGetSelectable", {}, (response) => {
+        this.assessmentVersions = response?.success ? response.data : [];
+      });
+    }
   },
   methods: {
     updateData(newData) {
