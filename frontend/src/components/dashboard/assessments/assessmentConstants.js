@@ -53,3 +53,37 @@ export function calculationOptions(current) {
   }
   return options;
 }
+
+/**
+ * Usage status of a version or group (from the backend: `inUse`, `referenced`, `notInUse`) and its badge colour. The
+ * same three words are used for a group in the dashboard tables and for one version in the Versions modal; what
+ * they are about is decided by the backend. Bootstrap's `text-bg-*` classes keep the text readable in light and
+ * dark mode, like the status badges of the Studies table.
+ */
+export const USAGE_STATUS_BADGES = Object.freeze({
+  inUse: "text-bg-success",
+  referenced: "text-bg-warning",
+  notInUse: "text-bg-secondary",
+});
+
+/**
+ * BasicTable column showing the usage status as a coloured badge (column type `badge` with key and class mappings,
+ * as in StudyTable). Rows keep the backend value in `status`; rows without a status show an empty, uncoloured badge.
+ *
+ * @param {string} name - Translated column title
+ * @param {function(string): string} $t - vue-i18n translate function
+ * @returns {Object} column definition
+ */
+export function usageStatusColumn(name, $t) {
+  const statuses = Object.keys(USAGE_STATUS_BADGES);
+  return {
+    name,
+    key: "status",
+    sortable: true,
+    type: "badge",
+    typeOptions: {
+      keyMapping: { ...Object.fromEntries(statuses.map((status) => [status, $t(`assessmentManagement.status.${status}`)])), default: "" },
+      classMapping: { ...USAGE_STATUS_BADGES, default: "d-none" },
+    },
+  };
+}

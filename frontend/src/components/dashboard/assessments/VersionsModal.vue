@@ -75,11 +75,13 @@ import BasicLoading from "@/basic/Loading.vue";
 import BasicModal from "@/basic/Modal.vue";
 import BasicTable from "@/basic/Table.vue";
 import ConfirmModal from "@/basic/modal/ConfirmModal.vue";
-import { dashboardRowAction } from "@/basic/dashboard/actions.js";
+import { dashboardRowAction, dashboardRowButton } from "@/basic/dashboard/actions.js";
 import { withSearch } from "@/basic/dashboard/constants.js";
 import { failureText } from "@/components/dashboard/assessments/failureMessage.js";
 import { requestAssessment } from "@/components/dashboard/assessments/assessmentSocket.js";
 import { escapeHtml } from "@/components/dashboard/assessments/criterionForm.js";
+import { localized } from "@/components/dashboard/assessments/multilingual.js";
+import { usageStatusColumn } from "@/components/dashboard/assessments/assessmentConstants.js";
 
 const messageOf = (error, vm) => failureText(error, vm);
 
@@ -91,8 +93,12 @@ export default {
     kind: { type: String, required: true },
     /** i18n key of the singular noun used in the messages, e.g. "assessmentManagement.kinds.criterion" */
     kindLabel: { type: String, required: true },
+    /** Offer an Export action per version (assessment definitions) */
+    exportable: { type: Boolean, default: false },
+    /** Offer the read-only overview per version */
+    overviewable: { type: Boolean, default: false },
   },
-  emits: ["view", "changed", "closed"],
+  emits: ["view", "changed", "closed", "export", "overview"],
   data() {
     return {
       groupId: null,
@@ -109,17 +115,21 @@ export default {
       return [
         { name: this.$t("assessmentManagement.fields.version"), key: "versionNumber", sortable: true },
         { name: this.$t("assessmentManagement.fields.name"), key: "name", sortable: true },
+        // usage of this exact version as a coloured badge (shown only; the delete checks again)
+        usageStatusColumn(this.$t("assessmentManagement.fields.status"), this.$t),
         { name: this.$t("assessmentManagement.fields.createdAt"), key: "createdAt", type: "datetime", sortable: true },
       ];
     },
     buttons() {
       return [
         dashboardRowAction("view", { title: this.$t("assessmentManagement.actions.view"), action: "view" }),
+        ...(this.overviewable ? [dashboardRowButton("info-circle", { title: this.$t(`assessmentManagement.${this.kind}.overviewTitle`), action: "overview" })] : []),
         dashboardRowAction("delete", {
           title: this.$t("assessmentManagement.actions.delete"),
           action: "delete",
           options: { iconOnly: true, specifiers: { "btn-outline-danger": true } },
         }),
+        ...(this.exportable ? [dashboardRowButton("download", { title: this.$t("assessmentManagement.actions.export"), action: "export" })] : []),
       ];
     },
     /** Same table settings as the dashboard tables, with the search box (names and version numbers) */
@@ -154,7 +164,11 @@ export default {
       try {
         const versions = await requestAssessment(this.$socket, `${this.kind}GetVersions`, { [this.groupKey]: this.groupId });
         if (seq === this.loadSeq) {
-          this.versions = versions;
+          // the multilingual name as text in the interface language, so the table can show, search and sort it
+          this.versions = versions.map((version) => ({
+            ...version,
+            name: localized(version.name, this.$i18n.locale),
+          }));
           this.error = "";
         }
       } catch (error) {
@@ -170,6 +184,10 @@ export default {
     onAction({ action, params }) {
       if (action === "view") {
         this.$emit("view", params);
+      } else if (action === "export") {
+        this.$emit("export", params);
+      } else if (action === "overview") {
+        this.$emit("overview", params);
       } else if (action === "delete") {
         this.confirmDelete(params);
       }

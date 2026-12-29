@@ -28,6 +28,8 @@ Object.assign(globalThis, {
     Element: window.Element,
     HTMLElement: window.HTMLElement,
     SVGElement: window.SVGElement,
+    Document: window.Document,
+    ShadowRoot: window.ShadowRoot,
     Node: window.Node,
     Event: window.Event,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -44,6 +46,10 @@ const boundsLib = await import(`${DIR}pointBounds.js`)
 const socketLib = await import(`${DIR}assessmentSocket.js`)
 const failureLib = await import(`${DIR}failureMessage.js`)
 const validation = await import(`${DIR}assessmentValidation.js`)
+const multilingualLib = await import(`${DIR}multilingual.js`)
+const scoringLib = await import(`${DIR}scoringOptions.js`)
+const orderLib = await import(`${DIR}orderList.js`)
+const LOCALES = [{code: 'de', name: 'Deutsch', flag: '🇩🇪'}, {code: 'en', name: 'English', flag: '🇬🇧'}, {code: 'fr', name: 'Français', flag: '🇫🇷'}]
 
 const en = JSON.parse(readFileSync(new URL('../../utils/modules/i18n/en/assessmentManagement.json', import.meta.url), 'utf8'))
 const MESSAGES = {
@@ -72,35 +78,62 @@ const translate = key => key.split('.').reduce((node, part) => node?.[part], MES
 const BasicButton = {
     props: ['text', 'title', 'icon', 'disabled'],
     render() {
-        return h('button', {disabled: this.disabled, 'data-icon': this.icon, title: this.title}, this.text || this.title || '')
+        return h('button', {disabled: this.disabled, 'data-icon': this.icon, title: this.title}, this.$slots.default ? this.$slots.default() : (this.text ?? this.title ?? ''))
     },
 }
-const BasicModal = loadComponent('basic/Modal.vue', {Modal: BootstrapModal, uuid: () => 'uuid'})
+const ModalContent = loadComponent('basic/ModalContent.vue')
+const BasicModal = loadComponent('basic/Modal.vue', {Modal: BootstrapModal, ModalContent, uuid: () => 'uuid'})
 const StepperModal = loadComponent('basic/modal/StepperModal.vue', {BasicModal, BasicButton})
 const AssessmentFormField = loadComponent('components/dashboard/assessments/AssessmentFormField.vue')
 const FormHelp = {props: ['help'], render() { return h('span', {class: 'form-help'}, this.help) }}
 const FormCollapsible = loadComponent('basic/form/Collapsible.vue', {LoadIcon: {render: () => null}})
+// FormElement only frames the slider: render the element slot
+const FormElement = {props: ['options'], render() { return h('div', {'data-test': 'form-element'}, this.$slots.element?.({id: this.options.key, blur: () => {}})) }}
+const rangeSliderLib = await import('../src/basic/form/rangeSlider.js')
+const FormRangeSlider = loadComponent('basic/form/RangeSlider.vue', {translateMaybeKey: text => text, ...rangeSliderLib})
+const FormSlider = loadComponent('basic/form/Slider.vue', {FormElement, FormRangeSlider, translateMaybeKey: text => text})
+const LanguageFlag = loadComponent('components/dashboard/assessments/LanguageFlag.vue', {flagGb: '/flags/gb.svg', flagDe: '/flags/de.svg', flagFr: '/flags/fr.svg'})
+const ContentLanguageSelect = loadComponent('components/dashboard/assessments/ContentLanguageSelect.vue', {
+    BasicButton: BasicButton, LanguageFlag, SUPPORTED_LOCALES: LOCALES, CONTENT_LANGUAGES: multilingualLib.CONTENT_LANGUAGES,
+})
+const MultilingualInput = loadComponent('components/dashboard/assessments/MultilingualInput.vue', {
+    ContentLanguageSelect, FormHelp, translatedLanguages: multilingualLib.translatedLanguages,
+    AssessmentFormField, DEFAULT_CONTENT_LANGUAGE: multilingualLib.DEFAULT_CONTENT_LANGUAGE, localized: multilingualLib.localized,
+})
 const PointBoundField = loadComponent('components/dashboard/assessments/PointBoundField.vue', {
-    FormHelp, parsePoints: validation.parsePoints, sliderRange: boundsLib.sliderRange, sliderStep: boundsLib.sliderStep,
+    FormSlider, parsePoints: validation.parsePoints, sliderRange: boundsLib.sliderRange, sliderStep: boundsLib.sliderStep,
 })
 const SettingsEditor = loadComponent('components/dashboard/assessments/SettingsEditor.vue', {
     BasicButton, FormCollapsible, SETTINGS_LIMITS: settingsLib.SETTINGS_LIMITS,
     emptySettingsRow: settingsLib.emptySettingsRow, validateSettingsRows: settingsLib.validateSettingsRows,
 })
 const CriterionDetailsStep = loadComponent('components/dashboard/assessments/CriterionDetailsStep.vue', {
-    AssessmentFormField, PointBoundField, SettingsEditor, activeBounds: form.activeBounds,
+    ContentLanguageSelect, MultilingualInput, PointBoundField, SettingsEditor, translatedLanguages: multilingualLib.translatedLanguages,
 })
+const chainSlide = await import(`${DIR}chainSlide.js`)
 const ScoringOptionsStep = loadComponent('components/dashboard/assessments/ScoringOptionsStep.vue', {
-    BasicButton, AssessmentFormField, parsePoints: validation.parsePoints, pointBounds: form.pointBounds,
+    ...chainSlide,
+    BasicButton, AssessmentFormField, ContentLanguageSelect, MultilingualInput, parsePoints: validation.parsePoints,
+    pointBounds: form.pointBounds, translatedLanguages: multilingualLib.translatedLanguages, ...scoringLib,
 })
+// The mixin of the scoring list, evaluated like the script of a component
+const scoringListMixin = (() => {
+    const source = readFileSync(new URL('../src/components/dashboard/assessments/scoringListMixin.js', import.meta.url), 'utf8')
+    const stubs = {...form, ...multilingualLib, ...scoringLib}
+    const body = source.replace(/^import[^\n]*\n/gm, '').replace('export default', 'return')
+    return new Function(...Object.keys(stubs), body)(...Object.values(stubs))
+})()
 const CriterionModal = loadComponent('components/dashboard/assessments/CriterionModal.vue', {
+    scoringListMixin,
     StepperModal,
     CriterionDetailsStep,
     ScoringOptionsStep,
     failureText: failureLib.failureText,
     requestAssessment: socketLib.requestAssessment,
-    visibleErrors: validation.visibleErrors,
+    shownFieldErrors: validation.shownFieldErrors,
     ...form,
+    ...scoringLib,
+    ...multilingualLib,
 })
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -123,7 +156,8 @@ function makeBackend(seed = []) {
         const row = {
             ...clone(fields), id, criterionGroupId: group, versionNumber: nextNumber(group), deleted: false,
             createdAt: '2026-11-10T10:00:00.000Z',
-            scoringOptions: (fields.scoringOptions ?? []).map((option, i) => ({id: id * 10 + i, criterionId: id, ...option, position: i + 1})),
+            scoringOptions: (fields.scoringOptions ?? []).map((option, i) => ({id: id * 10 + i, criterionId: id, ...option}))
+                .sort((a, b) => a.points - b.points || a.id - b.id),
         }
         delete row.copyFromId
         rows.push(row)
@@ -184,8 +218,9 @@ const criterion = (id, group, version, extra = {}) => ({
     minPoints: -2, maxPoints: 3.5, settings: {tag: 'x', weight: 5, strict: true},
     createdAt: `2026-11-0${id % 9 + 1}T08:00:00.000Z`,
     scoringOptions: [
-        {id: id * 10 + 2, criterionId: id, points: 3.5, description: 'best', position: 2},
-        {id: id * 10 + 1, criterionId: id, points: -2, description: 'worst', position: 1},
+        // as the backend answers: sorted by points, multilingual descriptions, no stored order
+        {id: id * 10 + 1, criterionId: id, points: -2, description: {en: 'worst'}},
+        {id: id * 10 + 2, criterionId: id, points: 3.5, description: {en: 'best'}},
     ],
     ...extra,
 })
@@ -259,7 +294,8 @@ const flush = async () => {
 const text = element => element.textContent.replace(/\s+/g, ' ').trim()
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
-const buttonByText = label => $$('button').find(b => text(b) === label)
+// a button by its visible text, or an icon-only button by its tooltip / accessible name
+const buttonByText = label => $$('button').find(b => text(b) === label || (text(b) === '' && (b.title === label || b.getAttribute('aria-label') === label)))
 const fire = (element, type) => element.dispatchEvent(new window.Event(type, {bubbles: true}))
 
 /** Sets an input like a user: one event, then Vue renders before the next field changes. */
@@ -297,7 +333,26 @@ function mountModal({criteria = [], backend = makeBackend(criteria), socket = fa
 }
 
 const isOpen = modal => modal.$refs.stepper.$refs.stepperModal.isShown
-const optionPoints = () => $$('[id^="option-points-"]').map(input => input.value)
+const optionPoints = () => $$('[data-option]').map(box => text(box))
+const selectedBox = () => text($('[data-option].btn-primary'))
+const editorPoints = () => $('[id^="option-points-"]')
+const editorDescription = () => $('textarea[id^="option-description-"]')
+async function addOption(points, description) {
+    await click('Add Scoring Option')
+    await setValue(`#${editorPoints().id}`, points)
+    if (description !== undefined) await setValue(`#${editorDescription().id}`, description)
+}
+async function chooseLanguage(code, field) {
+    // every field has its own dropdown: with a field only that one, else the user switches each field shown
+    const items = field
+        ? [$(`#${field}-language ~ .dropdown-menu [data-language="${code}"]`)]
+        : $$(`.dropdown-menu [data-language="${code}"]`)
+    for (const item of items) {
+        fire(item, 'click')
+        await nextTick()
+    }
+    await flush()
+}
 const openSettings = async () => {
     fire($('.collapsible-header'), 'click')
     await flush()
@@ -393,12 +448,12 @@ test('bounds: min above max is the only pair error; equal values and one missing
 
 test('payload: inactive bounds are null (never 0), no version number, settings as stored/typed, options in order without ids', () => {
     const base = form.emptyCriterionForm()
-    base.name = 'Clarity'
-    const payload = form.toCriterionPayload(base, [{uid: 1, points: -1.5, description: 'deduct'}, {uid: 2, points: '3', description: undefined}])
+    base.name = {en: 'Clarity', de: 'Klarheit', fr: ''}
+    const payload = form.toCriterionPayload(base, [{uid: 1, points: -1.5, description: {en: 'deduct', de: '', fr: 'retirer'}}, {uid: 2, points: '3', description: undefined}])
     assert.deepEqual(payload, {
-        name: 'Clarity', description: '', minPoints: null, maxPoints: null, settings: {},
-        scoringOptions: [{points: -1.5, description: 'deduct'}, {points: 3, description: ''}],
-    })
+        name: {en: 'Clarity', de: 'Klarheit'}, description: {}, minPoints: null, maxPoints: null, settings: {},
+        scoringOptions: [{points: -1.5, description: {en: 'deduct', fr: 'retirer'}}, {points: 3, description: {}}],
+    }, 'only the languages with text are sent')
     for (const gone of ['versionNumber', 'function', 'expertLevel', 'subjective']) assert.equal(gone in payload, false)
 
     const bounded = {...base, minActive: true, minPoints: -2.5, maxActive: true, maxPoints: 0}
@@ -413,7 +468,8 @@ test('form from a stored version: null bounds are switched off, settings keep th
     const f = form.formFromCriterion(stored)
     assert.deepEqual([f.minActive, f.maxActive, f.maxPoints], [false, true, -1])
     assert.deepEqual(settingsLib.settingsFromRows(f.settingsRows), {tag: 'x', weight: 5, strict: true})
-    assert.deepEqual(form.optionsFromCriterion(stored), [{points: -2, description: 'worst'}, {points: 3.5, description: 'best'}])
+    assert.deepEqual(f.name, {en: 'Criterion 3', de: '', fr: ''}, 'one text per language in the form')
+    assert.deepEqual(form.optionsFromCriterion(stored), [{points: -2, description: {en: 'worst', de: '', fr: ''}}, {points: 3.5, description: {en: 'best', de: '', fr: ''}}])
     assert.deepEqual(form.versionSource(stored), {id: 7, criterionGroupId: 3, versionNumber: '4', name: 'Criterion 3'})
     assert.equal(form.versionSource(null), null)
 })
@@ -429,19 +485,24 @@ test('version request: group, source and the full edited content, no version num
     assert.deepEqual(request.scoringOptions.map(o => o.points), [-2, 3.5])
 })
 
-test('validation: a name is required, names need not be unique, an active bound needs a number, min must not exceed max', () => {
-    const base = form.emptyCriterionForm()
-    assert.deepEqual(form.validateCriterionForm({...base, name: 'A'}), {})
-    assert.equal(form.validateCriterionForm(base).name, 'required')
-    assert.equal(form.validateCriterionForm({...base, name: 'x'.repeat(256)}).name, 'tooLong')
-    assert.equal(form.validateCriterionForm({...base, name: 'A', minActive: true, minPoints: ''}).minPoints, 'number')
-    assert.equal(form.validateCriterionForm({...base, name: 'A', maxActive: true, maxPoints: ''}).maxPoints, 'number')
-    assert.deepEqual(form.validateCriterionForm({...base, name: 'A', minActive: false, minPoints: ''}), {}, 'an inactive bound is never checked')
-    assert.equal(form.validateCriterionForm({...base, name: 'A', minActive: true, minPoints: 3, maxActive: true, maxPoints: 2}).maxPoints, 'maxBelowMin')
-    assert.deepEqual(form.validateCriterionForm({...base, name: 'A', minActive: true, minPoints: -4, maxActive: true, maxPoints: -4}), {})
-    assert.deepEqual(form.validateCriterionForm({...base, name: 'A', minActive: true, minPoints: 3, maxActive: false, maxPoints: 2}), {}, 'only active bounds are compared')
+test('validation: an English name is required, names need not be unique, an active bound needs a number, min must not exceed max', () => {
+    const base = {...form.emptyCriterionForm()}
+    const named = text => ({en: text, de: '', fr: ''})
+    assert.deepEqual(form.validateCriterionForm({...base, name: named('A')}), {})
+    assert.equal(form.validateCriterionForm(base).name, 'requiredName')
+    assert.equal(form.validateCriterionForm({...base, name: {en: '', de: 'nur deutsch', fr: ''}}).name, undefined, 'a name in one language is enough')
+    assert.equal(form.validateCriterionForm({...base, name: {en: ' ', de: '', fr: ''}}).name, 'requiredName')
+    assert.equal(form.validateCriterionForm({...base, name: named('x'.repeat(256))}).name, 'tooLong')
+    assert.equal(form.validateCriterionForm({...base, name: {en: 'A', de: 'x'.repeat(256), fr: ''}}).name, 'tooLong', 'every translation fits the column')
+    base.name = named('A')
+    assert.equal(form.validateCriterionForm({...base, minActive: true, minPoints: ''}).minPoints, 'number')
+    assert.equal(form.validateCriterionForm({...base, maxActive: true, maxPoints: ''}).maxPoints, 'number')
+    assert.deepEqual(form.validateCriterionForm({...base, minActive: false, minPoints: ''}), {}, 'an inactive bound is never checked')
+    assert.equal(form.validateCriterionForm({...base, minActive: true, minPoints: 3, maxActive: true, maxPoints: 2}).maxPoints, 'maxBelowMin')
+    assert.deepEqual(form.validateCriterionForm({...base, minActive: true, minPoints: -4, maxActive: true, maxPoints: -4}), {})
+    assert.deepEqual(form.validateCriterionForm({...base, minActive: true, minPoints: 3, maxActive: false, maxPoints: 2}), {}, 'only active bounds are compared')
     const duplicate = [{...settingsLib.emptySettingsRow(), key: 'a'}, {...settingsLib.emptySettingsRow(), key: 'a'}]
-    assert.ok(form.validateCriterionForm({...base, name: 'A', settingsRows: duplicate}).settings, 'settings problems block the step')
+    assert.ok(form.validateCriterionForm({...base, settingsRows: duplicate}).settings, 'settings problems block the step')
 })
 
 test('validation of options: any number without bounds, negative and decimal values, active bounds only', () => {
@@ -487,91 +548,202 @@ test('requestAssessment resolves with the data of a successful answer and reject
 // ---------------------------------------------------------------------------------------------------------------
 // 4. PointBoundField
 
-/** Holds the state of one bound like the details step does. */
+/** Holds the state of both bounds like the details step does. */
 const BoundHost = {
-    props: ['startActive', 'startValue', 'other', 'readonly', 'error'],
+    props: ['start', 'readonly', 'minError', 'maxError'],
     data() {
-        return {active: this.startActive ?? false, value: this.startValue ?? 0, touched: 0}
+        return {minActive: false, minPoints: 0, maxActive: false, maxPoints: 0, ...(this.start ?? {}), touched: []}
     },
     render() {
         return h(PointBoundField, {
-            fieldId: 'bound', label: 'Minimum points', active: this.active, modelValue: this.value, other: this.other ?? null,
-            readonly: this.readonly, error: this.error ?? '',
-            'onUpdate:active': v => { this.active = v }, 'onUpdate:modelValue': v => { this.value = v }, onTouch: () => { this.touched++ },
+            fieldId: 'bound', minActive: this.minActive, minPoints: this.minPoints, maxActive: this.maxActive, maxPoints: this.maxPoints,
+            readonly: this.readonly, minError: this.minError ?? '', maxError: this.maxError ?? '',
+            onUpdate: changes => Object.assign(this, changes), onTouch: field => { this.touched.push(field) },
         })
     },
 }
 const mountBound = props => mount(BoundHost, props, {})
+const thumbs = () => $$('.care-range-slider__input')
+const slider = () => $('.care-range-slider')
+/** Value of each thumb (in DOM order) */
+const thumbValues = () => thumbs().map(t => Number(t.value))
+const trackShown = () => Boolean(slider()?.querySelector('.care-range-slider__track'))
+const fillShown = () => Boolean(slider()?.querySelector('.care-range-slider__fill'))
 
-test('bound field: off by default, slider and number input are disabled and the hint says no limit applies', async () => {
+test('bound field: both bounds off by default: inputs disabled, the track is shown without thumbs and says no limit applies', async () => {
     const host = mountBound({})
     await flush()
-    assert.equal($('#bound-active').checked, false)
-    assert.equal($('#bound').disabled, true)
-    assert.equal($('#bound-slider').disabled, true)
+    assert.deepEqual([$('#bound-min-active').checked, $('#bound-max-active').checked], [false, false])
+    assert.deepEqual([$('#bound-min').disabled, $('#bound-max').disabled], [true, true])
+    assert.equal(trackShown(), true, 'the track stays visible')
+    assert.equal(thumbs().length, 0, 'no thumb without an active bound')
+    assert.equal(fillShown(), false, 'nothing selected')
+    assert.equal(slider().dataset.ends, 'none')
     assert.match(text($('.point-bound')), /Not set: no limit applies/)
-    assert.equal(host.active, false)
+    assert.deepEqual([host.minActive, host.maxActive], [false, false])
 })
 
-test('bound field: the checkbox label and the label text toggle it, and the inputs follow', async () => {
+test('bound field: checkboxes side by side with their inputs below; one slider shows one or two thumbs; the track never disappears', async () => {
     const host = mountBound({})
     await flush()
-    await setChecked('#bound-active', true)
-    assert.equal(host.active, true)
-    assert.equal($('#bound').disabled, false)
-    assert.equal($('#bound-slider').disabled, false)
-    assert.equal($('.point-bound label').getAttribute('for'), 'bound-active')
-    await setChecked('#bound-active', false)
-    assert.equal($('#bound').disabled, true)
+    const columns = $$('.point-bound .col-6')
+    assert.equal(columns.length, 2)
+    assert.ok(columns[0].querySelector('#bound-min-active') && columns[0].querySelector('#bound-min'), 'minimum on the left')
+    assert.ok(columns[1].querySelector('#bound-max-active') && columns[1].querySelector('#bound-max'), 'maximum on the right')
+    assert.equal($('label[for="bound-min-active"]').textContent.trim(), 'Minimum points')
+    const parts = [...$('.point-bound').children]
+    assert.ok(parts.indexOf($('.point-bound .row')) < parts.indexOf($('.point-bound-slider')), 'the slider is below the inputs')
+    assert.ok(parts.indexOf($('.point-bound-slider')) < parts.indexOf($('.point-bound-range')), 'the scale ends are below the slider')
+    assert.match(text($('.point-bound-range')), /^-10.*10$/, 'the scale ends -10 and 10')
+
+    await setChecked('#bound-min-active', true)
+    await flush()
+    assert.equal(host.minActive, true)
+    assert.equal($('#bound-min').disabled, false)
+    assert.deepEqual([thumbs().length, slider().dataset.ends, trackShown(), fillShown()], [1, 'low', true, true], 'minimum only: one thumb, coloured to the right end')
+    assert.equal(slider().classList.contains('is-open-end'), true)
+    assert.equal(thumbs()[0].getAttribute('aria-label'), 'Minimum points')
+
+    await setChecked('#bound-max-active', true)
+    await flush()
+    assert.deepEqual([thumbs().length, slider().dataset.ends, trackShown()], [2, 'lowhigh', true], 'two thumbs for a range')
+    assert.deepEqual(thumbs().map(t => t.getAttribute('aria-label')), ['Minimum points', 'Maximum points'])
+
+    await setChecked('#bound-min-active', false)
+    await flush()
+    assert.deepEqual([thumbs().length, slider().dataset.ends, trackShown(), fillShown()], [1, 'high', true, true], 'maximum only: one thumb, the track is still there')
+    assert.equal(thumbs()[0].getAttribute('aria-label'), 'Maximum points')
+    assert.equal(slider().classList.contains('is-open-start'), true, 'coloured from the left end to the thumb')
+
+    await setChecked('#bound-max-active', false)
+    await flush()
+    assert.deepEqual([thumbs().length, trackShown(), fillShown()], [0, true, false], 'neither: the track only')
 })
 
-test('bound field: slider and number input stay in sync, negative and decimal values are kept, nothing is clamped', async () => {
-    const host = mountBound({startActive: true, startValue: 2})
+test('bound field: a maximum of 50 typed with only the maximum active keeps the track and its thumb (expanded range)', async () => {
+    const host = mountBound({start: {maxActive: true, maxPoints: 4}})
     await flush()
-    assert.equal($('#bound-slider').value, '2')
-    assert.equal($('#bound').value, '2')
-
-    await setValue('#bound-slider', '-7')
-    assert.equal(host.value, -7)
-    assert.equal($('#bound').value, '-7')
-
-    await setValue('#bound', '-2.75')
-    assert.equal(host.value, -2.75, 'decimals are kept exactly')
+    await setValue('#bound-max', '50')
     await flush()
-    assert.equal(Number($('#bound-slider').value), -2.75, 'the slider follows the number input')
-
-    await setValue('#bound', '12345.5')
-    assert.equal(host.value, 12345.5, 'no clamping to the slider range')
-    await flush()
-    assert.equal($('#bound-slider').max, '12350', 'the slider range grew to hold the value')
-    assert.equal($('#bound-slider').min, '-10')
-
-    await setValue('#bound', '4')
-    await flush()
-    assert.equal($('#bound-slider').max, '10', 'and shrank back')
-    assert.equal(host.value, 4)
+    assert.equal(host.maxPoints, 50)
+    assert.deepEqual([trackShown(), fillShown(), thumbs().length], [true, true, 1])
+    assert.equal(thumbs()[0].max, '50', 'the range grew to hold the value')
+    assert.equal(thumbValues()[0], 50, 'the thumb is at the typed value')
+    assert.equal(slider().style.getPropertyValue('--range-to'), '1', 'coloured up to the thumb at the right end')
 })
 
-test('bound field: the slider range contains the other bound; an empty input is "", not 0', async () => {
-    const host = mountBound({startActive: true, startValue: 1, other: 250})
+test('bound field: thumbs and inputs follow each other, negative and decimal values are kept, nothing is clamped', async () => {
+    const host = mountBound({start: {minActive: true, minPoints: -2, maxActive: true, maxPoints: 4}})
     await flush()
-    assert.equal($('#bound-slider').max, '250')
-    await setValue('#bound', '')
-    assert.equal(host.value, '', 'an empty input is reported as empty so the form can say a number is needed')
+    assert.deepEqual(thumbs().map(t => t.value), ['-2', '4'])
+
+    await setValue('#bound-slider-a', '-7')
+    await flush()
+    assert.equal(host.minPoints, -7)
+    assert.equal($('#bound-min').value, '-7')
+
+    await setValue('#bound-max', '2.75')
+    await flush()
+    assert.equal(host.maxPoints, 2.75, 'decimals are kept exactly')
+    assert.equal(Number($('#bound-slider-b').value), 2.75, 'the thumb follows the number input')
+
+    await setValue('#bound-max', '12345.5')
+    await flush()
+    assert.equal(host.maxPoints, 12345.5, 'no clamping to the slider range')
+    assert.equal($('#bound-slider-b').max, '12350', 'the range grew to hold the value')
+
+    await setValue('#bound-max', '4')
+    await flush()
+    assert.equal($('#bound-slider-b').max, '10', 'and shrank back')
 })
 
-test('bound field: the number input reports the blur and shows the error; read-only disables everything', async () => {
-    const host = mountBound({startActive: true, startValue: 1, error: 'Enter a number.'})
+test('bound field: a thumb dragged past the other one makes the interval [other, dragged]; both inputs follow and the drag goes on', async () => {
+    const host = mountBound({start: {minActive: true, minPoints: -3, maxActive: true, maxPoints: 5}})
     await flush()
-    fire($('#bound'), 'blur')
-    assert.equal(host.touched, 1)
-    assert.match(text($('.invalid-feedback')), /Enter a number\./)
-    assert.equal($('#bound').classList.contains('is-invalid'), true)
+    // the left thumb is dragged to 7: the interval becomes [5, 7]
+    await setValue('#bound-slider-a', '7')
+    await flush()
+    assert.deepEqual([host.minPoints, host.maxPoints], [5, 7])
+    assert.deepEqual([$('#bound-min').value, $('#bound-max').value], ['5', '7'])
+    assert.deepEqual([Number($('#bound-slider-a').value), Number($('#bound-slider-b').value)], [7, 5], 'the dragged thumb stays under the pointer')
+    assert.deepEqual(thumbs().map(t => t.getAttribute('aria-label')), ['Maximum points', 'Minimum points'], 'the dragged thumb is now the maximum')
+    assert.deepEqual([Number(slider().style.getPropertyValue('--range-from')), Number(slider().style.getPropertyValue('--range-to'))], [0.75, 0.85])
 
-    document.body.innerHTML = ''
-    mountBound({startActive: true, startValue: 1, readonly: true})
+    // still the same drag: back to 2, across the other thumb again
+    await setValue('#bound-slider-a', '2')
     await flush()
-    for (const id of ['#bound-active', '#bound-slider', '#bound']) assert.equal($(id).disabled, true, id)
+    assert.deepEqual([host.minPoints, host.maxPoints], [2, 5])
+    assert.deepEqual([Number($('#bound-slider-a').value), Number($('#bound-slider-b').value)], [2, 5])
+
+    // the right thumb dragged below the left one
+    await setValue('#bound-slider-b', '-4')
+    await flush()
+    assert.deepEqual([host.minPoints, host.maxPoints], [-4, 2])
+    assert.deepEqual(thumbValues().sort((a, b) => a - b), [host.minPoints, host.maxPoints], 'the thumbs show exactly the numbers in the inputs')
+})
+
+test('bound field: the thumbs always show the model; a refused move snaps back', async () => {
+    // a parent that ignores slider changes: the thumb must not stay where it was dragged
+    const Refusing = {
+        render() {
+            return h(PointBoundField, {fieldId: 'bound', minActive: true, minPoints: 1, maxActive: true, maxPoints: 3, onUpdate: () => {}})
+        },
+    }
+    mount(Refusing, {}, {})
+    await flush()
+    await setValue('#bound-slider-a', '6')
+    await flush()
+    await flush()
+    assert.deepEqual(thumbValues(), [1, 3], 'back on the values of the model')
+})
+
+test('bound field: equal bounds are fine; an empty input is ""; a typed minimum above the maximum is kept and reported in one wide area', async () => {
+    const host = mountBound({start: {minActive: true, minPoints: 3, maxActive: true, maxPoints: 3}, maxError: 'Maximum points must be greater than or equal to minimum points.'})
+    await flush()
+    assert.deepEqual(thumbs().map(t => t.value), ['3', '3'])
+    await setValue('#bound-min', '')
+    assert.equal(host.minPoints, '', 'an empty input is reported as empty so the form can say a number is needed')
+    fire($('#bound-max'), 'blur')
+    assert.deepEqual(host.touched, ['maxPoints'])
+    const errorArea = $('.point-bound-errors')
+    assert.ok(errorArea, 'one message area for both bounds')
+    assert.equal(errorArea.closest('.col-6'), null, 'not squeezed under a narrow number input')
+    assert.match(text(errorArea), /greater than or equal/)
+    assert.equal($('#bound-max').classList.contains('is-invalid'), true)
+    assert.equal($('#bound-max').getAttribute('aria-describedby'), 'bound-bounds-error')
+
+    await setValue('#bound-min', '7')
+    await flush()
+    assert.deepEqual([host.minPoints, host.maxPoints], [7, 3], 'the typed interval is kept, not discarded or swapped')
+    assert.deepEqual(thumbValues(), [7, 3], 'the thumbs show the typed values')
+})
+
+test('bound field: no selected-range text above the slider', async () => {
+    mountBound({start: {minActive: true, minPoints: -2, maxActive: true, maxPoints: -4}})
+    await flush()
+    assert.doesNotMatch(text($('.point-bound-slider')), /–|≤|≥/)
+})
+
+test('bound field: read-only disables checkboxes, inputs and thumbs', async () => {
+    mountBound({start: {minActive: true, minPoints: 1, maxActive: true, maxPoints: 2}, readonly: true})
+    await flush()
+    for (const element of [$('#bound-min-active'), $('#bound-max-active'), $('#bound-min'), $('#bound-max'), ...thumbs()]) {
+        assert.equal(element.disabled, true, element.id)
+    }
+})
+
+test('shared slider: single mode is unchanged for the other CARE forms', async () => {
+    const SliderHost = {
+        data: () => ({value: 4}),
+        render() { return h(FormSlider, {options: {key: 'single', min: 0, max: 10, step: 1}, modelValue: this.value, 'onUpdate:modelValue': v => { this.value = v }}) },
+    }
+    const host = mount(SliderHost, {}, {})
+    await flush()
+    assert.equal($('#single').value, '4')
+    assert.equal($('.care-range-slider'), null, 'no range parts in single mode')
+    await setValue('#single', '7')
+    await flush()
+    assert.equal(host.value, 7)
 })
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -669,7 +841,7 @@ test('create: no version, grading function, expert level or subjective field; tw
     assert.equal(buttonByText('Next').disabled, false)
 })
 
-test('create: bounds, settings and ordered options with negative and decimal points are sent to criterionCreate; the generated number is shown', async () => {
+test('create: bounds, settings and options with negative and decimal points are sent to criterionCreate; the boxes sort the options by points', async () => {
     const {modal, socket, toasts, saved} = mountModal()
     modal.openCreate()
     await flush()
@@ -684,32 +856,85 @@ test('create: bounds, settings and ordered options with negative and decimal poi
     await setValue('#' + $$('[id^="settings-value-"]')[0].id, '3')
     await click('Next')
 
-    await click('Add Scoring Option')
-    await click('Add Scoring Option')
-    await click('Add Scoring Option')
-    const points = $$('[id^="option-points-"]')
-    await setValue(`#${points[0].id}`, '3')
-    await setValue(`#${points[1].id}`, '-1.5')
-    await setValue(`#${points[2].id}`, '0.25')
-    const descriptions = $$('[id^="option-description-"]')
-    await setValue(`#${descriptions[0].id}`, 'three')
-    await setValue(`#${descriptions[1].id}`, 'deduct')
-    await setValue(`#${descriptions[2].id}`, 'partial')
-    fire($$('button[title="Move down"]')[0], 'click')   // the order is the user's, not sorted by points
-    await flush()
-    assert.deepEqual(optionPoints(), ['-1.5', '3', '0.25'])
+    assert.equal($$('h6').filter(h => text(h) === 'Scoring Options').length, 1, 'the heading is shown once')
+    assert.match(text($('.scoring-bounds')), /Minimum points: -2\.5/)
+    assert.match(text($('.scoring-bounds')), /Maximum points: 4/)
+    await addOption('3', 'three')
+    assert.deepEqual(optionPoints(), ['3'])
+    await addOption('-1.5', 'deduct')
+    await addOption('0.25', 'partial')
+    assert.deepEqual(optionPoints(), ['-1.5', '0.25', '3'], 'sorted by points, not by creation')
+    assert.equal(selectedBox(), '0.25', 'the new option is selected')
+    assert.equal($$('[id^="option-points-"]').length, 1, 'one editor at a time')
+    assert.equal($('button[title="Move down"]'), null, 'no manual ordering')
 
     await click('Create Criterion')
     await waitFor(() => saved.length === 1, 'saved event')
     assert.deepEqual(socket.calls.map(c => c.event), ['criterionCreate'])
-    assert.deepEqual(socket.calls[0].payload, {
-        name: 'Clarity', description: 'How clear', minPoints: -2.5, maxPoints: 4, settings: {level: '3'},
-        scoringOptions: [{points: -1.5, description: 'deduct'}, {points: 3, description: 'three'}, {points: 0.25, description: 'partial'}],
+    const payload = socket.calls[0].payload
+    assert.deepEqual({...payload, scoringOptions: undefined}, {
+        name: {en: 'Clarity'}, description: {en: 'How clear'}, minPoints: -2.5, maxPoints: 4, settings: {level: '3'}, scoringOptions: undefined,
     })
+    assert.deepEqual([...payload.scoringOptions].sort((a, b) => a.points - b.points),
+        [{points: -1.5, description: {en: 'deduct'}}, {points: 0.25, description: {en: 'partial'}}, {points: 3, description: {en: 'three'}}])
+    assert.equal(payload.scoringOptions.some(o => 'position' in o), false, 'no order is sent')
     assert.equal(saved[0].versionNumber, '1', 'the backend assigned the number')
     assert.equal(toasts.at(-1).variant, 'success')
     assert.match(toasts.at(-1).message, /version 1/)
     await waitFor(() => !isOpen(modal), 'modal to close')
+})
+
+test('scoring options: the box of the edited option moves to its new place and stays selected; an option without points is last; remove selects another', async () => {
+    const {modal} = mountModal()
+    modal.openCreate()
+    await flush()
+    await setValue('#criterion-name', 'A')
+    await click('Next')
+    await addOption('5')
+    await addOption('2')
+    await addOption('')
+    assert.deepEqual(optionPoints(), ['2', '5', '?'], 'an incomplete option comes last and keeps its box')
+    await setValue(`#${editorPoints().id}`, '-3')
+    assert.deepEqual(optionPoints(), ['-3', '2', '5'])
+    assert.equal(selectedBox(), '-3', 'the moved option stays selected')
+    await setValue(`#${editorPoints().id}`, '2')
+    assert.deepEqual(optionPoints(), ['2', '2', '5'], 'equal points keep their creation order')
+    fire($('[data-option].btn-outline-secondary'), 'click')
+    await flush()
+    assert.equal(editorPoints().value, '2')
+    fire($('button[title="Delete scoring option"]'), 'click')
+    await flush()
+    assert.deepEqual(optionPoints(), ['2', '5'])
+    assert.ok(selectedBox(), 'another option is selected after removing')
+})
+
+test('multilingual: the language dropdown starts with English, switching keeps the text, other languages are sent, scoring descriptions too', async () => {
+    const {modal, socket, saved} = mountModal()
+    modal.openCreate()
+    await flush()
+    assert.equal($('[data-language].active').dataset.language, 'en')
+    await setValue('#criterion-name', 'Language Quality')
+    await chooseLanguage('de')
+    assert.equal($('#criterion-name').value, '', 'no German name yet')
+    assert.equal($('#criterion-name').placeholder, 'Name in German', 'the placeholder says what to enter, never the text of another language')
+    await setValue('#criterion-name', 'Sprachqualität')
+    await chooseLanguage('fr')
+    await setValue('#criterion-name', 'Qualité linguistique')
+    await chooseLanguage('en')
+    assert.equal($('#criterion-name').value, 'Language Quality', 'switching never loses text')
+    await setChecked('#criterion-max-active', true)
+    await setValue('#criterion-max', '3')
+    await click('Next')
+    await addOption('2', 'good')
+    await chooseLanguage('de')
+    assert.equal(editorPoints().value, '2', 'the points do not depend on the language')
+    await setValue(`#${editorDescription().id}`, 'gut')
+    await click('Create Criterion')
+    await waitFor(() => saved.length === 1, 'saved')
+    const payload = socket.calls[0].payload
+    assert.deepEqual(payload.name, {en: 'Language Quality', de: 'Sprachqualität', fr: 'Qualité linguistique'})
+    assert.deepEqual(payload.scoringOptions, [{points: 2, description: {en: 'good', de: 'gut'}}])
+    assert.equal(payload.maxPoints, 3)
 })
 
 test('create: nothing but a name is needed; inactive bounds are sent as null and there are no options', async () => {
@@ -721,7 +946,7 @@ test('create: nothing but a name is needed; inactive bounds are sent as null and
     assert.match(text(document.body), /No scoring options\./)
     await click('Create Criterion')
     await waitFor(() => saved.length === 1, 'saved event')
-    assert.deepEqual(socket.calls[0].payload, {name: 'Bare', description: '', minPoints: null, maxPoints: null, settings: {}, scoringOptions: []})
+    assert.deepEqual(socket.calls[0].payload, {name: {en: 'Bare'}, description: {}, minPoints: null, maxPoints: null, settings: {}, scoringOptions: []})
 })
 
 test('create: min above max shows the error and blocks Next; an inactive bound is not compared', async () => {
@@ -766,7 +991,8 @@ test('create: the slider moves the bound and the number input shows it', async (
     await flush()
     await setValue('#criterion-name', 'A')
     await setChecked('#criterion-max-active', true)
-    await setValue('#criterion-max-slider', '7')
+    assert.equal($('#criterion-slider-b'), null, 'only the maximum has a thumb')
+    await setValue('#criterion-slider-a', '7')
     assert.equal($('#criterion-max').value, '7')
     await click('Next')
     await click('Create Criterion')
@@ -785,22 +1011,22 @@ test('create: option points follow the active bounds, a bound switched off in st
     await setChecked('#criterion-max-active', true)
     await setValue('#criterion-max', '3.5')
     await click('Next')
-    await click('Add Scoring Option')
-    await click('Add Scoring Option')
-    const [first, second] = $$('[id^="option-points-"]')
-    await setValue(`#${first.id}`, '-2')
-    await setValue(`#${second.id}`, '3.6')
+    await addOption('-2')
+    await addOption('3.6')
     await flush()
     assert.match(text(document.body), /Points must be between -2 and 3\.5\./)
     assert.equal(buttonByText('Create Criterion').disabled, true)
-    assert.equal(second.value, '3.6', 'the entered value is not adjusted')
+    assert.equal(editorPoints().value, '3.6', 'the entered value is not adjusted')
+    assert.ok($('.scoring-box--invalid'), 'the box of the invalid option is marked')
 
     await click('Previous')
     await setChecked('#criterion-max-active', false)
     await click('Next')
     assert.equal(text(document.body).includes('Points must be between'), false)
     assert.equal(buttonByText('Create Criterion').disabled, false, 'without a maximum only the minimum is enforced')
-    await setValue(`#${first.id}`, '-2.1')
+    fire($$('[data-option]')[0], 'click')
+    await flush()
+    await setValue(`#${editorPoints().id}`, '-2.1')
     await flush()
     assert.match(text(document.body), /Points must be at least -2\./)
 })
@@ -901,6 +1127,7 @@ test('view: the stored version is loaded with criterionGet, every input of both 
     assert.equal(text(document.body).includes('shown read-only'), false)
     assert.equal($('.alert-info'), null)
     assert.equal($('#criterion-name').value, 'Criterion 1')
+    assert.equal($('[data-language].active').dataset.language, 'en', 'View starts with English too')
     assert.equal($('#criterion-min').value, '-2')
     assert.equal($('#criterion-max').value, '3.5')
     assert.deepEqual(settingRows(), [['tag', 'x'], ['weight', '5'], ['strict', 'true']])
@@ -911,8 +1138,13 @@ test('view: the stored version is loaded with criterionGet, every input of both 
     assert.equal(buttonByText('Next').disabled, false)
     await click('Next')
     assert.deepEqual(optionPoints(), ['-2', '3.5'])
-    assert.equal($$('input').every(input => input.disabled), true)
+    assert.equal(editorDescription().value, 'worst', 'the first option is shown')
+    fire($$('[data-option]')[1], 'click')
+    await flush()
+    assert.equal(editorDescription().value, 'best', 'View can move between options')
+    assert.equal($$('input, textarea').every(input => input.disabled), true)
     assert.equal(buttonByText('Add Scoring Option'), undefined)
+    assert.equal($('button[title="Delete scoring option"]'), null)
     await click('Close')
     await waitFor(() => !isOpen(modal), 'modal to close')
     assert.equal(socket.calls.length, 1, 'viewing sends nothing else')
@@ -952,13 +1184,13 @@ test('new version: starts from the stored version without a version field, says 
     const payload = socket.calls[1].payload
     assert.equal(payload.criterionGroupId, 1)
     assert.equal(payload.copyFromId, 2)
-    assert.equal(payload.name, 'Renamed')
+    assert.deepEqual(payload.name, {en: 'Renamed'})
     assert.deepEqual(payload.settings, {tag: 'x', weight: '9', strict: true})
     assert.deepEqual([payload.minPoints, payload.maxPoints], [-2, 3.5])
     assert.deepEqual(payload.scoringOptions.map(o => o.points), [-2, 3.5], 'options in stored order, no ids')
     assert.equal('versionNumber' in payload, false)
     assert.equal(saved[0].versionNumber, '3', 'one above the highest existing number')
-    assert.match(toasts.at(-1).message, /Version 3 of the criterion "Renamed"/)
+    assert.equal(toasts.at(-1).message, 'Criterion "Renamed" (version 3) was created.', 'the same format as a first version')
 })
 
 test('new version: a switched-off bound is sent as null, a removed setting stays removed, removed options are not sent', async () => {
@@ -969,7 +1201,7 @@ test('new version: a switched-off bound is sent as null, a removed setting stays
     fire($$('button[title="Remove setting"]')[0], 'click')
     await flush()
     await click('Next')
-    fire($$('button[title="Remove scoring option"]')[0], 'click')
+    fire($$('button[title="Delete scoring option"]')[0], 'click')
     await flush()
     await click('Create New Version')
     await waitFor(() => saved.length === 1, 'saved')
@@ -1021,9 +1253,10 @@ const ConfirmModal = {
 }
 const rowAction = (kind, o) => ({kind, ...o})
 const VersionsModal = loadComponent('components/dashboard/assessments/VersionsModal.vue', {
-    BasicButton, BasicLoading, BasicModal, BasicTable, ConfirmModal, dashboardRowAction: rowAction,
+    BasicButton, BasicLoading, BasicModal, BasicTable, ConfirmModal, dashboardRowAction: rowAction, dashboardRowButton: (icon, o) => ({icon, ...o}),
     withSearch: (await import('../src/basic/dashboard/constants.js')).withSearch,
     failureText: failureLib.failureText, requestAssessment: socketLib.requestAssessment, escapeHtml: form.escapeHtml,
+    localized: multilingualLib.localized, usageStatusColumn: (await import(`${DIR}assessmentConstants.js`)).usageStatusColumn,
 })
 
 function mountVersions({criteria = [], backend = makeBackend(criteria), socket = fakeSocket(backend.handlers), props = {}} = {}) {
@@ -1050,7 +1283,8 @@ test('versions modal: lists the versions of one group newest first with number, 
     assert.match(text($('.modal-title')), /Versions of "Criterion 1"/)
     assert.deepEqual($$('[data-row]').map(row => Number(row.dataset.row)), [3, 2, 1], 'newest first; the other group is not shown')
     const props = tableCalls.at(-1)
-    assert.deepEqual(props.columns.map(c => [c.name, c.key]), [['Version', 'versionNumber'], ['Name', 'name'], ['Created at', 'createdAt']])
+    assert.deepEqual(props.columns.map(c => [c.name, c.key]), [['Version', 'versionNumber'], ['Name', 'name'], ['Status', 'status'], ['Created at', 'createdAt']])
+    assert.equal(props.columns[2].type, 'badge', 'the status is a coloured badge')
     assert.equal(props.columns.find(c => c.key === 'createdAt').type, 'datetime')
     assert.deepEqual(props.buttons.map(b => b.action), ['view', 'delete'])
     assert.equal(props.options.search, true, 'the search box finds a version by name or number')
@@ -1174,4 +1408,319 @@ test('versions modal: a failed load shows the error with a retry; an unknown gro
     fire($('.alert-danger button'), 'click')
     await waitFor(() => $('[data-test="table"]') !== null, 'table after retry')
     assert.equal($('.alert-danger'), null)
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// Stage 10 regressions (manual browser test): validation timing, language flags, language isolation, icon buttons
+
+test('stage 10 validation: an empty Add Criterion modal shows no error; Next stays disabled; the name error appears after leaving the field', async () => {
+    const {modal} = mountModal()
+    modal.openCreate()
+    await flush()
+    assert.equal($('.invalid-feedback'), null, 'no red message on opening')
+    assert.equal($('#criterion-name').classList.contains('is-invalid'), false)
+    assert.equal(buttonByText('Next').disabled, true, 'still blocked while the name is empty')
+    fire($('#criterion-name'), 'blur')
+    await flush()
+    assert.match(text($('.invalid-feedback')), /at least one language/, 'shown after the field was left')
+    await chooseLanguage('de')
+    await setValue('#criterion-name', 'Grammatik')
+    assert.equal($('.invalid-feedback'), null, 'a name in German only is enough; English is not required')
+    assert.equal(buttonByText('Next').disabled, false)
+    // a new opening starts without errors again
+    modal.openCreate()
+    await flush()
+    assert.equal($('.invalid-feedback'), null, 'interaction state is reset when the modal is opened again')
+    assert.equal($('[data-language].active').dataset.language, 'en', 'and English is selected again')
+})
+
+test('stage 10 validation: the empty-field keys wait for interaction, every other problem shows at once', () => {
+    const translate = key => `msg:${key}`
+    const errors = {name: 'requiredName', defaultPoints: 'required', maxPoints: 'maxBelowMin'}
+    assert.deepEqual(validation.shownFieldErrors(errors, {}, translate), {maxPoints: 'msg:maxBelowMin'})
+    assert.deepEqual(validation.shownFieldErrors(errors, {name: true}, translate), {name: 'msg:requiredName', maxPoints: 'msg:maxBelowMin'})
+    assert.deepEqual([...validation.EMPTY_FIELD_ERRORS], ['required', 'requiredName'])
+})
+
+test('stage 10 flags: image flags (not emoji or letters), the closed dropdown shows only the flag, the options flag and name', async () => {
+    const {modal} = mountModal()
+    modal.openCreate()
+    await flush()
+    const toggle = $('#criterion-name-language')
+    assert.equal(toggle.querySelector('img.language-flag').getAttribute('src'), '/flags/gb.svg', 'British flag on the selected value')
+    assert.equal(text(toggle), '', 'closed: no language name, letters or emoji, only the flag')
+    const options = $$('#criterion-name-language ~ .dropdown-menu [data-language]')
+    assert.deepEqual(options.map(o => [o.dataset.language, o.querySelector('img.language-flag')?.getAttribute('src'), text(o).replace('✓', '').trim()]), [
+        ['en', '/flags/gb.svg', 'English'], ['de', '/flags/de.svg', 'Deutsch'], ['fr', '/flags/fr.svg', 'Français'],
+    ])
+    await chooseLanguage('fr')
+    assert.equal($('#criterion-name-language img.language-flag').getAttribute('src'), '/flags/fr.svg')
+    for (const svg of ['gb', 'de', 'fr']) {
+        assert.match(readFileSync(new URL(`../src/assets/flags/${svg}.svg`, import.meta.url), 'utf8'), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/)
+    }
+})
+
+test('stage 10 language isolation: a field shows only its own language, also when viewing or versioning German-only content', async () => {
+    const german = criterion(1, 1, '1', {
+        name: {de: 'Grammatik'}, description: {de: 'Satzbau'},
+        scoringOptions: [{id: 11, criterionId: 1, points: 1, description: {de: 'gut'}}],
+    })
+    for (const open of ['openView', 'openNewVersion']) {
+        document.body.innerHTML = ''
+        const {modal} = mountModal({criteria: [german]})
+        await modal[open](1)
+        await flush()
+        assert.equal($('[data-language].active').dataset.language, 'en', `${open}: opens in English`)
+        assert.deepEqual([$('#criterion-name').value, $('#criterion-name').placeholder], ['', 'Name in English'], `${open}: no German text in the English field`)
+        assert.deepEqual([$('#criterion-description').value, $('#criterion-description').placeholder], ['', 'Description in English'])
+        assert.equal($('.dropdown-menu [data-language="de"]').textContent.includes('✓'), true, 'German is marked as translated')
+        await chooseLanguage('de')
+        assert.equal($('#criterion-name').value, 'Grammatik')
+        await chooseLanguage('fr')
+        assert.deepEqual([$('#criterion-name').value, $('#criterion-name').placeholder], ['', 'Name in French'], 'French stays empty')
+        await click('Next')
+        assert.equal(editorDescription().value, '', 'the option description in French is empty too')
+        assert.equal(editorDescription().placeholder, 'Description in English', 'its own language, still English')
+    }
+})
+
+test('stage 10 language isolation: switching languages never copies text into another language', async () => {
+    const {modal, socket, saved} = mountModal()
+    modal.openCreate()
+    await flush()
+    await setValue('#criterion-name', 'Grammar')
+    await chooseLanguage('de')
+    await chooseLanguage('en')
+    await chooseLanguage('fr')
+    await setValue('#criterion-name', 'Grammaire')
+    await click('Next')
+    await click('Create Criterion')
+    await waitFor(() => saved.length === 1, 'saved')
+    assert.deepEqual(socket.calls.at(-1).payload.name, {en: 'Grammar', fr: 'Grammaire'}, 'nothing for German')
+})
+
+test('stage 10 scoring options: "Description" label; add and remove are icon-only with tooltips and accessible names', async () => {
+    const {modal} = mountModal()
+    modal.openCreate()
+    await flush()
+    await setValue('#criterion-name', 'Grammar')
+    await click('Next')
+    const add = $('.scoring-add')
+    assert.deepEqual([text(add), add.title, add.getAttribute('aria-label'), add.dataset.icon], ['', 'Add Scoring Option', 'Add Scoring Option', 'plus-lg'])
+    await addOption('2', 'good')
+    const remove = $('.scoring-remove')
+    assert.equal(remove.closest('.field-label-actions').previousElementSibling, $(`label[for="${editorPoints().id}"]`), 'in the Points label row, on its right')
+    assert.deepEqual([text(remove), remove.dataset.icon], ['', 'trash'])
+    assert.ok(remove.title && remove.getAttribute('aria-label'), 'tooltip and accessible name stay')
+    assert.equal(text($(`label[for="${editorDescription().id}"]`)), 'Description (English)')
+    assert.deepEqual($$('.scoring-box').map(text), ['2'], 'the box shows the points')
+    assert.equal(text(buttonByText('Previous')), 'Previous', 'navigation buttons keep their text')
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// One content language per multilingual field (supervisor feedback)
+
+const fieldLanguage = id => $(`#${id}-language ~ .dropdown-menu [data-language].active`).dataset.language
+const labelOf = id => text($(`label[for="${id}"]`))
+
+test('per-field language: the label row has Translate, the dropdown and the hint; the input below is full width', async () => {
+    const {modal} = mountModal()
+    modal.openCreate()
+    await flush()
+    assert.equal($$('.content-language').length, 2, 'one for the name, one for the description')
+    assert.equal($('h6 ~ .content-language'), null)
+    for (const [id, field] of [['criterion-name', 'Name'], ['criterion-description', 'Description']]) {
+        const actions = $(`label[for="${id}"]`).parentElement.querySelector('.field-label-actions')
+        assert.deepEqual([...actions.children].map(child => child.classList.contains('content-language') ? 'language' : child.classList.contains('multilingual-help') ? 'hint' : text(child)),
+            ['Translate', 'language', 'hint'], 'in the label row, on its right, in this order')
+        assert.equal(actions.classList.contains('ms-auto'), true)
+        const input = $(`#${id}`)
+        assert.equal(input.previousElementSibling.contains(actions), true, 'the input follows the label row and has it to itself')
+        assert.equal(input.classList.contains('form-control'), true)
+        assert.equal(labelOf(id).replace(' *', ''), `${field} (English)`)
+        assert.equal($(`#${id}`).placeholder, `${field} in English`)
+        assert.match($(`#${id}-language`).getAttribute('aria-label'), new RegExp(`^${field}: content language: English$`))
+    }
+    assert.match(labelOf('criterion-name'), /\*$/, 'the name stays marked as required')
+})
+
+test('per-field language: the fields switch independently, keep their text and their choice across steps; opening again resets', async () => {
+    const {modal, socket, saved} = mountModal()
+    modal.openCreate()
+    await flush()
+    await setValue('#criterion-name', 'Grammar')
+    await setValue('#criterion-description', 'Spelling')
+    await chooseLanguage('de', 'criterion-description')
+    assert.deepEqual([fieldLanguage('criterion-name'), fieldLanguage('criterion-description')], ['en', 'de'])
+    assert.deepEqual([$('#criterion-name').value, $('#criterion-description').value], ['Grammar', ''], 'only the description switched')
+    assert.equal(labelOf('criterion-description'), 'Description (German)')
+    assert.equal($('#criterion-description').placeholder, 'Description in German')
+    await setValue('#criterion-description', 'Rechtschreibung')
+    await click('Next')
+    await addOption('1', 'good')
+    const option = editorDescription().id
+    await chooseLanguage('fr', option)
+    await setValue(`#${option}`, 'bien')
+    await addOption('2', 'better')
+    assert.equal(fieldLanguage(editorDescription().id), 'en', 'another option has its own language')
+    await click('Previous')
+    assert.deepEqual([fieldLanguage('criterion-name'), fieldLanguage('criterion-description')], ['en', 'de'], 'kept when going back')
+    assert.equal($('#criterion-description').value, 'Rechtschreibung')
+    await click('Next')
+    await click('Create Criterion')
+    await waitFor(() => saved.length === 1, 'saved')
+    const payload = socket.calls.at(-1).payload
+    assert.deepEqual(payload.name, {en: 'Grammar'})
+    assert.deepEqual(payload.description, {en: 'Spelling', de: 'Rechtschreibung'})
+    assert.deepEqual(payload.scoringOptions.map(o => o.description), [{en: 'good', fr: 'bien'}, {en: 'better'}])
+    modal.openCreate()
+    await flush()
+    assert.deepEqual([fieldLanguage('criterion-name'), fieldLanguage('criterion-description')], ['en', 'en'])
+})
+
+test('per-field language: a read-only view can still switch the language of each field', async () => {
+    const {modal} = mountModal({criteria: [criterion(1, 1, '1', {name: {en: 'Clarity', de: 'Klarheit'}})]})
+    await modal.openView(1)
+    await flush()
+    assert.equal($('#criterion-name').disabled, true)
+    await chooseLanguage('de', 'criterion-name')
+    assert.equal($('#criterion-name').value, 'Klarheit')
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// Prefilled scoring options, the limit of an integer range and unique points
+
+/** Opens the Add Criterion modal with the given bounds (undefined: not set) and goes to the scoring step. */
+async function scoringStep(min, max, mounted = mountModal()) {
+    mounted.modal.openCreate()
+    await flush()
+    await setValue('#criterion-name', 'A')
+    await setBounds(min, max)
+    await click('Next')
+    return mounted
+}
+async function setBounds(min, max) {
+    for (const [name, value] of [['min', min], ['max', max]]) {
+        await setChecked(`#criterion-${name}-active`, value !== undefined)
+        if (value !== undefined) await setValue(`#criterion-${name}`, String(value))
+    }
+    await flush()
+}
+const limitMessage = () => $('.scoring-limit:not(.invisible)')
+
+test('scoring library: prefill, limit and duplicates', () => {
+    assert.deepEqual(scoringLib.prefillPoints(0, 2), [0, 1, 2])
+    assert.deepEqual(scoringLib.prefillPoints(-2, 2), [-2, -1, 0, 1, 2])
+    assert.deepEqual(scoringLib.prefillPoints(-3, 0), [-3, -2, -1, 0])
+    assert.deepEqual(scoringLib.prefillPoints(0, 0), [0])
+    for (const [min, max] of [[0, null], [null, 2], [null, null], [0.5, 2], [0, 2.5], [3, 1], [0, scoringLib.PREFILL_LIMIT]]) {
+        assert.deepEqual(scoringLib.prefillPoints(min, max), [], `${min}..${max}`)
+    }
+    assert.equal(scoringLib.maxOptionCount([], 0, 2), 3)
+    assert.equal(scoringLib.maxOptionCount([], 0, null), null)
+    assert.equal(scoringLib.maxOptionCount([], 0, 2.5), null)
+    assert.equal(scoringLib.maxOptionCount([{points: 0.5}], 0, 2), null, 'fractional options: finer scale, no limit')
+    assert.deepEqual([...scoringLib.duplicatePoints([{points: 1}, {points: ''}, {points: ''}, {points: 1}, {points: 2}])], [1])
+})
+
+test('prefill: an integer range gives one option per point with empty descriptions; one bound or none gives nothing', async () => {
+    for (const [min, max, expected] of [[0, 2, ['0', '1', '2']], [-2, 2, ['-2', '-1', '0', '1', '2']], [-3, 0, ['-3', '-2', '-1', '0']], [0, 0, ['0']],
+        [0, undefined, []], [undefined, 2, []], [undefined, undefined, []]]) {
+        document.body.innerHTML = ''
+        await scoringStep(min, max)
+        assert.deepEqual(optionPoints(), expected, `${min}..${max}`)
+        if (expected.length) assert.equal(editorDescription().value, '')
+    }
+})
+
+test('prefill: an untouched list follows the range; an edited one is kept, also when emptied', async () => {
+    await scoringStep(0, 2)
+    await click('Previous')
+    await setBounds(0, 3)
+    await click('Next')
+    assert.deepEqual(optionPoints(), ['0', '1', '2', '3'])
+    await setValue(`#${editorDescription().id}`, 'none')
+    await click('Previous')
+    await setBounds(1, 2)
+    await click('Next')
+    assert.deepEqual(optionPoints(), ['0', '1', '2', '3'], 'nothing is discarded')
+    assert.equal(editorDescription().value, 'none')
+    assert.match(text(document.body), /Points must be between 1 and 2\./)
+    assert.equal(buttonByText('Create Criterion').disabled, true)
+
+    for (let left = 4; left > 0; left--) {
+        fire($('.scoring-remove'), 'click')
+        await flush()
+    }
+    await click('Previous')
+    await click('Next')
+    assert.deepEqual(optionPoints(), [], 'removed options do not come back')
+})
+
+test('limit: at the maximum the + button gives way to a message; removing or widening the range brings it back', async () => {
+    await scoringStep(0, 2)
+    assert.equal($('.scoring-add'), null)
+    assert.equal(text(limitMessage()), 'Maximum number of possible scoring options reached.')
+    fire($('.scoring-remove'), 'click')
+    await flush()
+    assert.ok($('.scoring-add'))
+    assert.equal(limitMessage(), null)
+    await click('Add Scoring Option')
+    assert.equal($('.scoring-add'), null)
+    await click('Previous')
+    await setBounds(0, 4)
+    await click('Next')
+    assert.ok($('.scoring-add'), 'the wider range allows more')
+    await click('Previous')
+    await setBounds(0, 1)
+    await click('Next')
+    assert.equal($('.scoring-add'), null)
+    assert.equal(buttonByText('Create Criterion').disabled, true, 'more options than the range permits')
+})
+
+test('limit: fractional points lift it; open ranges have none', async () => {
+    const {socket, saved} = await scoringStep(0, 1)
+    assert.equal($('.scoring-add'), null)
+    await setValue(`#${editorPoints().id}`, '0.5')
+    await flush()
+    assert.ok($('.scoring-add'))
+    await addOption('0')
+    await click('Create Criterion')
+    await waitFor(() => saved.length === 1, 'saved')
+    assert.deepEqual(socket.calls.at(-1).payload.scoringOptions.map(o => o.points).sort(), [0, 0.5, 1])
+
+    document.body.innerHTML = ''
+    await scoringStep(0, undefined)
+    await addOption('1')
+    await addOption('2')
+    assert.ok($('.scoring-add'))
+    assert.equal(limitMessage(), null)
+})
+
+test('unique points: a repeated value is marked at once on both options and blocks saving until fixed', async () => {
+    await scoringStep(undefined, undefined)
+    await addOption('1')
+    await addOption('1')
+    await flush()
+    assert.match(text(document.body), /A scoring option with this point value already exists\./)
+    assert.equal($$('.scoring-box--invalid').length, 2)
+    assert.equal(buttonByText('Create Criterion').disabled, true)
+    await setValue(`#${editorPoints().id}`, '1.5')
+    await flush()
+    assert.equal($$('.scoring-box--invalid').length, 0)
+    assert.equal(buttonByText('Create Criterion').disabled, false)
+})
+
+test('new version: stored options are never regenerated, duplicates of a stored version block the new one', async () => {
+    const stored = criterion(1, 1, '1', {
+        minPoints: 0, maxPoints: 5,
+        scoringOptions: [{id: 11, criterionId: 1, points: 2, description: {en: 'a'}}, {id: 12, criterionId: 1, points: 2, description: {en: 'b'}}],
+    })
+    const {modal} = mountModal({criteria: [stored]})
+    await modal.openNewVersion(1)
+    await flush()
+    await click('Next')
+    assert.deepEqual(optionPoints(), ['2', '2'])
+    assert.equal(buttonByText('Create New Version').disabled, true)
+    assert.match(text(document.body), /already exists/)
 })
