@@ -33,6 +33,7 @@
     <!-- Streamed and completed assistant text share the Markdown renderer. -->
     <div v-else class="assistant-message" @copy="onCopy">
       <AiMessageMarkdown :text="displayContent" />
+      <slot v-if="!isPending" name="actions" />
     </div>
   </div>
 </template>
@@ -50,6 +51,8 @@ const AiMessageMarkdown = defineAsyncComponent(
 
 /**
  * One visible AI conversation message.
+ *
+ * @slot actions: Actions below a completed assistant message
  *
  * @author Mohammed Rawhani
  */
