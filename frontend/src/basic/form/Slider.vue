@@ -1,6 +1,13 @@
 <template>
   <FormElement :options="options">
     <template #element>
+    <FormRangeSlider
+      v-if="isRange"
+      :options="options"
+      :model-value="Array.isArray(modelValue) ? modelValue : [null, null]"
+      @update:model-value="$emit('update:modelValue', $event)"
+    />
+    <template v-else>
     <span
       class="flex-grow-1 text-end"
     >
@@ -18,23 +25,34 @@
       type="range"
     >
     </template>
+    </template>
   </FormElement>
 </template>
 
 <script>
 import FormElement from "@/basic/form/Element.vue"
+import FormRangeSlider from "@/basic/form/RangeSlider.vue"
 import { translateMaybeKey } from "@/assets/utils"
 
+/**
+ * Range slider of the forms.
+ *
+ * Single mode (default, unchanged): `modelValue` is a number.
+ *
+ * Range mode (`options.range: true`): `modelValue` is `[low, high]`, drawn by FormRangeSlider (RangeSlider.vue); a
+ * `null` end is not active and has no thumb, so one slider shows a range (both ends), a lower bound, an upper bound
+ * or nothing. See RangeSlider.vue for its options.
+ */
 export default {
   name: "FormSlider",
-  components: {FormElement},
+  components: {FormElement, FormRangeSlider},
   props: {
     options: {
       type: Object,
       required: true,
     },
     modelValue: {
-      type: Number,
+      type: [Number, Array],
       required: false,
       default: 0,
     },
@@ -46,6 +64,9 @@ export default {
     }
   },
   computed: {
+    isRange() {
+      return Boolean(this.options.range);
+    },
     unlimitedStoredValue() {
       return Number(this.options.unlimitedStoredValue ?? 0);
     },
@@ -88,14 +109,20 @@ export default {
   },
   watch: {
     currentData() {
-      this.$emit("update:modelValue", this.emittedValue);
+      if (!this.isRange) {
+        this.$emit("update:modelValue", this.emittedValue);
+      }
     },
     modelValue() {
-      this.currentData = this.normalizedModelValue;
+      if (!this.isRange) {
+        this.currentData = this.normalizedModelValue;
+      }
     },
   },
   beforeMount() {
-    this.currentData = this.normalizedModelValue;
+    if (!this.isRange) {
+      this.currentData = this.normalizedModelValue;
+    }
   },
   methods: {
     translateMaybeKey,
