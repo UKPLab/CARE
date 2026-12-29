@@ -18,17 +18,26 @@ export function parsePoints(raw) {
 }
 
 /**
- * Translate the errors of fields the user has already interacted with.
- *
- * @param {Object} errors - Field → error key, from the validate* functions
- * @param {Object} touched - Field → true once the user left the field
- * @param {Function} $t - vue-i18n translate function
- * @returns {Object} Field → translated message
+ * Error keys of a field that is still empty: `required` (a value is missing) and `requiredName` (the name has no
+ * text in any content language). A freshly opened modal is empty, so these wait until the user has left the field
+ * or tried to submit; every other problem (not a number, outside the range, too long) is shown as soon as it exists.
  */
-export function visibleErrors(errors, touched, $t) {
+export const EMPTY_FIELD_ERRORS = Object.freeze(["required", "requiredName"]);
+
+/**
+ * The errors to show: empty-field errors only for touched fields, all other errors always.
+ *
+ * Validity is not affected: the modals keep Next / Create disabled for every error, shown or not.
+ *
+ * @param {Object<string, string>} errors - Field → error key (relative to `assessmentManagement.errors`)
+ * @param {Object<string, boolean>} touched - Field → true once the user left the field or tried to submit
+ * @param {function(string, string): string} translate - (key, field) → message
+ * @returns {Object<string, string>} Field → translated message
+ */
+export function shownFieldErrors(errors, touched, translate) {
   return Object.fromEntries(
     Object.entries(errors)
-      .filter(([field]) => touched[field])
-      .map(([field, key]) => [field, $t(`assessmentManagement.errors.${key}`)])
+      .filter(([field, key]) => !EMPTY_FIELD_ERRORS.includes(key) || touched[field])
+      .map(([field, key]) => [field, translate(key, field)])
   );
 }

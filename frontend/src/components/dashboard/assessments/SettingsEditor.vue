@@ -48,7 +48,9 @@
           v-if="!readonly"
           class="btn btn-outline-danger"
           icon="trash"
+          text=""
           :title="$t('assessmentManagement.settings.remove')"
+          :aria-label="$t('assessmentManagement.settings.remove')"
           @click="remove(index)"
         />
       </div>

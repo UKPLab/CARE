@@ -6,6 +6,7 @@
     :submit-text="submitText"
     :next-text="$t('assessmentManagement.actions.next')"
     show-close
+    @step-change="onStepChange"
     @submit="submit"
   >
     <template #title>
@@ -27,7 +28,9 @@
           :errors="shownErrors"
           :readonly="isView"
           :show-all-settings-errors="showAll"
+          :languages="fieldLanguages"
           @update:model-value="setForm"
+          @update:languages="fieldLanguages = $event"
           @touch="touch"
         />
       </div>
@@ -42,15 +45,17 @@
           {{ submitError }}
         </div>
         <ScoringOptionsStep
-          v-model="scoring"
-          :criterion-name="form.name"
+          :model-value="scoring"
+          :criterion-name="displayName"
           :errors="optionErrors"
           :min="bounds.min"
           :max="bounds.max"
           :readonly="isView"
+          :languages="fieldLanguages"
+          @update:model-value="setScoring"
+          @update:languages="fieldLanguages = $event"
           @add="addOption"
           @remove="removeOption"
-          @move="moveOption"
         />
       </div>
     </template>
@@ -69,6 +74,8 @@
  *            original is never changed)
  * The version number is never entered: the backend assigns it and the success message shows it.
  *
+ * The list of scoring options (prefill, limit, validation) is handled by scoringListMixin.
+ *
  * View and version load the version with `criterionGet` first. A failed request keeps the modal and all
  * entered values; the backend message is shown in the modal, next to the field when it belongs to one.
  * A submit that is already running ignores further clicks.
@@ -79,8 +86,10 @@ import StepperModal from "@/basic/modal/StepperModal.vue";
 import CriterionDetailsStep from "@/components/dashboard/assessments/CriterionDetailsStep.vue";
 import ScoringOptionsStep from "@/components/dashboard/assessments/ScoringOptionsStep.vue";
 import { failureText } from "@/components/dashboard/assessments/failureMessage.js";
+import { DEFAULT_CONTENT_LANGUAGE, localized } from "@/components/dashboard/assessments/multilingual.js";
 import { requestAssessment } from "@/components/dashboard/assessments/assessmentSocket.js";
-import { visibleErrors } from "@/components/dashboard/assessments/assessmentValidation.js";
+import { shownFieldErrors } from "@/components/dashboard/assessments/assessmentValidation.js";
+import scoringListMixin from "@/components/dashboard/assessments/scoringListMixin.js";
 import {
   CRITERION_MODES,
   emptyCriterionForm,
@@ -90,18 +99,14 @@ import {
   versionRequest,
   versionSource,
   validateCriterionForm,
-  validateOptionList,
   activeBounds,
   errorTarget,
 } from "@/components/dashboard/assessments/criterionForm.js";
 
-// Stable keys for option rows; stored options have ids that must never be sent back
-let optionUid = 0;
-const withUid = (option) => ({ ...option, uid: ++optionUid });
-
 export default {
   name: "CriterionModal",
   components: { StepperModal, CriterionDetailsStep, ScoringOptionsStep },
+  mixins: [scoringListMixin],
   props: {
   },
   emits: ["saved"],
@@ -109,7 +114,8 @@ export default {
     return {
       mode: CRITERION_MODES.create,
       form: emptyCriterionForm(),
-      scoring: [],
+      /** Content language chosen per multilingual field; every opening starts with English everywhere */
+      fieldLanguages: {},
       touched: {},
       /** Changes with every opening so the editors start fresh (settings section open or closed) */
       formKey: 0,
@@ -156,29 +162,28 @@ export default {
     bounds() {
       return activeBounds(this.form);
     },
+    /** Name shown in the scoring step, in the language of the name field (English fallback) */
+    displayName() {
+      return localized(this.form.name, this.fieldLanguages.name ?? DEFAULT_CONTENT_LANGUAGE);
+    },
     errors() {
       return validateCriterionForm(this.form);
     },
-    /** An empty required field waits for its first blur; every other problem shows as soon as it exists. */
+    /** An empty field (required, name) waits for its first blur or a submit; every other problem shows at once. */
     shownErrors() {
       if (this.isView) {
         return {};   // a stored version is only displayed, whatever it contains
       }
       // the settings errors are shown by the settings editor itself
       const { settings, ...fieldErrors } = this.errors;
-      const valueProblems = Object.fromEntries(
-        Object.entries(fieldErrors).filter(([, key]) => key !== "required").map(([field]) => [field, true])
-      );
-      return { ...visibleErrors(fieldErrors, { ...valueProblems, ...this.touched }, this.$t), ...this.serverErrors };
-    },
-    optionErrors() {
-      return validateOptionList(this.scoring, this.bounds.min, this.bounds.max);
+      const translate = (key) => this.$t(`assessmentManagement.errors.${key}`);
+      return { ...shownFieldErrors(fieldErrors, this.touched, translate), ...this.serverErrors };
     },
     stepValidation() {
       if (this.isView) {
         return [true, true];
       }
-      return [Object.keys(this.errors).length === 0, Object.keys(this.optionErrors).length === 0];
+      return [Object.keys(this.errors).length === 0, this.scoringValid];
     },
   },
   methods: {
@@ -228,7 +233,8 @@ export default {
       this.mode = mode;
       this.source = versionSource(criterion);
       this.form = form;
-      this.scoring = options.map(withUid);
+      this.resetScoring(options);
+      this.fieldLanguages = {};   // every field starts in English, whatever is translated
       this.touched = {};
       this.serverErrors = {};
       this.submitError = "";
@@ -254,22 +260,6 @@ export default {
     touch(field) {
       this.touched = { ...this.touched, [field]: true };
     },
-    addOption() {
-      this.scoring = [...this.scoring, withUid({ points: "", description: "" })];
-    },
-    removeOption(uid) {
-      this.scoring = this.scoring.filter((o) => o.uid !== uid);
-    },
-    moveOption({ uid, direction }) {
-      const from = this.scoring.findIndex((o) => o.uid === uid);
-      const to = from + direction;
-      if (from < 0 || to < 0 || to >= this.scoring.length) {
-        return;
-      }
-      const next = [...this.scoring];
-      [next[from], next[to]] = [next[to], next[from]];
-      this.scoring = next;
-    },
     async submit() {
       if (this.isView) {
         this.$refs.stepper.close();
@@ -293,8 +283,9 @@ export default {
         this.eventBus.emit("toast", {
           title: this.$t("assessmentManagement.messages.saved"),
           message: this.$t(
-            this.isVersion ? "assessmentManagement.messages.criterionVersionCreated" : "assessmentManagement.messages.criterionCreated",
-            { name: created.name, version: created.versionNumber }
+            // a first version and a new version read the same: Criterion "Grammar" (version 2) was created.
+            "assessmentManagement.messages.criterionCreated",
+            { name: localized(created.name, this.$i18n.locale), version: created.versionNumber }
           ),
           variant: "success",
         });

@@ -3,17 +3,19 @@
  * (`criterionCreate`, `criterionCreateVersion`, `criterionGet`) and the checks that run before a request.
  *
  * The backend decides what is valid; these checks only repeat its rules so the user sees the problem before
- * sending: a name, optional bounds (a bound that is switched off is `null`; negative and decimal values are
+ * sending: an English name (other languages are optional), optional bounds (a bound that is switched off is `null`; negative and decimal values are
  * fine; `minPoints <= maxPoints` when both are active), Advanced Settings without empty or duplicate keys, and
- * every scoring option's points inside the active bounds. The version number is never entered: the backend
- * assigns it (1, 2, 3, ...). Points need not be integers, options need no unique points or description, and a
- * criterion may have no options.
+ * every scoring option's points inside the active bounds and used only once. The version number is never entered:
+ * the backend assigns it (1, 2, 3, ...). Points need not be integers, options need no description, and a criterion
+ * may have no options.
  *
  * Error values are keys relative to `assessmentManagement.errors`. No `@/` imports (plain Node tests).
  *
  * @author Eyad Mohamed
  */
+import { formText, storedText } from "./multilingual.js";
 import { boundsError } from "./pointBounds.js";
+import { duplicatePoints } from "./scoringOptions.js";
 import { rowsFromSettings, settingsFromRows, validateSettingsRows } from "./settingsForm.js";
 
 /** The three ways the modal opens. */
@@ -32,8 +34,8 @@ const isNumber = (value) => typeof value === "number" && Number.isFinite(value);
  */
 export function emptyCriterionForm() {
   return {
-    name: "",
-    description: "",
+    name: formText(""),
+    description: formText(""),
     minActive: false,
     minPoints: 0,
     maxActive: false,
@@ -53,8 +55,8 @@ export function formFromCriterion(criterion) {
   const hasMin = isNumber(criterion.minPoints);
   const hasMax = isNumber(criterion.maxPoints);
   return {
-    name: criterion.name ?? "",
-    description: criterion.description ?? "",
+    name: formText(criterion.name),
+    description: formText(criterion.description),
     minActive: hasMin,
     minPoints: hasMin ? criterion.minPoints : 0,
     maxActive: hasMax,
@@ -67,7 +69,7 @@ export function formFromCriterion(criterion) {
  * The identifying part of a stored version, kept while the modal shows or copies it.
  *
  * @param {Object|null} criterion - Criterion as returned by the backend
- * @returns {{id: number, criterionGroupId: number, versionNumber: string, name: string}|null}
+ * @returns {{id: number, criterionGroupId: number, versionNumber: number, name: Object}|null}
  */
 export function versionSource(criterion) {
   return criterion
@@ -76,16 +78,14 @@ export function versionSource(criterion) {
 }
 
 /**
- * Scoring options of a stored criterion in stored order, without database ids: a copy never reuses the rows
- * of the original.
+ * Scoring options of a stored criterion, without database ids (a copy never reuses the rows of the original),
+ * with one description string per language.
  *
  * @param {Object} criterion - Criterion as returned by the backend
- * @returns {Array<{points: number, description: string}>}
+ * @returns {Array<{points: number, description: Object<string, string>}>}
  */
 export function optionsFromCriterion(criterion) {
-  return [...(criterion.scoringOptions ?? [])]
-    .sort((a, b) => a.position - b.position)
-    .map(({ points, description }) => ({ points, description }));
+  return (criterion.scoringOptions ?? []).map(({ points, description }) => ({ points, description: formText(description) }));
 }
 
 /**
@@ -115,7 +115,8 @@ export function pointBounds(min, max) {
 /**
  * Request body of `criterionCreate`, and the content fields of `criterionCreateVersion`. A switched-off bound
  * is `null` (never 0); settings are sent as a whole (typed values as strings, untouched stored values with their
- * type); options keep their order and carry no ids. No version number: the backend assigns it.
+ * type); names and descriptions only carry the languages with text; options carry no ids and no order (the
+ * backend sorts them by points). No version number: the backend assigns it.
  *
  * @param {Object} form - Form values
  * @param {Array<{points: number|string, description: string}>} options - Scoring options in display order
@@ -124,12 +125,12 @@ export function pointBounds(min, max) {
 export function toCriterionPayload(form, options) {
   const { min, max } = activeBounds(form);
   return {
-    name: form.name,
-    description: form.description ?? "",
+    name: storedText(form.name),
+    description: storedText(form.description),
     minPoints: min,
     maxPoints: max,
     settings: settingsFromRows(form.settingsRows),
-    scoringOptions: options.map(({ points, description }) => ({ points: Number(points), description: description ?? "" })),
+    scoringOptions: options.map(({ points, description }) => ({ points: Number(points), description: storedText(formText(description)) })),
   };
 }
 
@@ -151,6 +152,17 @@ export function versionRequest(source, form, options) {
 }
 
 /**
+ * Error of a multilingual name: text in at least one content language is required, every translation fits the column.
+ *
+ * @param {Object<string, string>} text - Form value
+ * @returns {string|null} `requiredName`, `tooLong` or null
+ */
+export function textError(text) {
+  if (Object.values(text || {}).every(isBlank)) return "requiredName";
+  return Object.values(text).some((value) => String(value ?? "").length > MAX_TEXT_LENGTH) ? "tooLong" : null;
+}
+
+/**
  * Check step 1 of the form.
  *
  * @param {Object} form - Form values
@@ -158,8 +170,8 @@ export function versionRequest(source, form, options) {
  */
 export function validateCriterionForm(form) {
   const errors = {};
-  if (isBlank(form.name)) errors.name = "required";
-  else if (String(form.name).length > MAX_TEXT_LENGTH) errors.name = "tooLong";
+  const nameError = textError(form.name);
+  if (nameError) errors.name = nameError;
 
   if (form.minActive && !isNumber(form.minPoints)) errors.minPoints = "number";
   if (form.maxActive && !isNumber(form.maxPoints)) errors.maxPoints = "number";
@@ -175,26 +187,27 @@ export function validateCriterionForm(form) {
 /**
  * Check the scoring options (step 2): every option needs a numeric point value (negative and decimal values
  * included) that lies within the active bounds. With only one bound active only that bound applies, with none
- * any number is fine. Entered values are never changed. The result changes with the bounds, so editing them in
+ * any number is fine. No two options may have the same points. Entered values are never changed. The result changes with the bounds, so editing them in
  * step 1 revalidates the options.
  *
  * @param {Array<{uid: number, points: number|string}>} options - Scoring options
  * @param {number|string|null} [min] - Active minimum points (null/empty: none)
  * @param {number|string|null} [max] - Active maximum points (null/empty: none)
  * @returns {Object<number, {points: string}>} Option uid → field errors (`required`, `number`,
- *   `pointsBetween`, `pointsAtLeast` or `pointsAtMost`); empty when valid
+ *   `pointsBetween`, `pointsAtLeast`, `pointsAtMost` or `duplicatePoints`); empty when valid
  */
 export function validateOptionList(options, min = null, max = null) {
   const bounds = pointBounds(min, max);
   const rangeError = bounds.min !== null && bounds.max !== null ? "pointsBetween"
     : bounds.min !== null ? "pointsAtLeast" : "pointsAtMost";
+  const duplicates = duplicatePoints(options);
   const byOption = {};
   for (const option of options) {
     if (isBlank(option.points)) byOption[option.uid] = { points: "required" };
     else if (!isNumber(option.points)) byOption[option.uid] = { points: "number" };
     else if ((bounds.min !== null && option.points < bounds.min) || (bounds.max !== null && option.points > bounds.max)) {
       byOption[option.uid] = { points: rangeError };
-    }
+    } else if (duplicates.has(option.points)) byOption[option.uid] = { points: "duplicatePoints" };
   }
   return byOption;
 }
@@ -213,7 +226,8 @@ export function errorTarget(response) {
   const key = response?.key;
   if (key === "errors.assessment.pointsRange") return { field: "maxPoints", step: 0 };
   if (key?.startsWith("errors.assessment.settings")) return { field: "settings", step: 0 };
-  if (["errors.assessment.optionInvalid", "errors.assessment.optionBelowMin", "errors.assessment.optionAboveMax"].includes(key)) {
+  if (["errors.assessment.optionInvalid", "errors.assessment.optionBelowMin", "errors.assessment.optionAboveMax",
+    "errors.assessment.optionDuplicate"].includes(key)) {
     return { field: null, step: 1 };
   }
   if (key === "errors.assessment.fieldRequired" || key === "errors.assessment.fieldInvalid") {
