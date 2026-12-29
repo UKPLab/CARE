@@ -1203,14 +1203,14 @@ Configure an Assessment
      participants can evaluate documents against a defined rubric during their session.
 
    :Acceptance:
-     - For workflow steps that support assessment, I can select an assessment configuration
-       when setting up the step.
-     - Assessment configurations are created separately under the configurations section
-       before they can be selected.
+     - For workflow steps that support assessment, I can select an assessment version
+       when setting up the step; the step keeps that exact version.
+     - Assessments are created separately in the Assessments dashboard before they can be
+       selected.
 
      **Negative cases:**
 
-     - When no assessment configuration has been created, the selection list is empty.
+     - When no assessment has been created, the selection list is empty.
 
 -----
 
@@ -1867,12 +1867,13 @@ Manage Configurations
 .. container:: user-story
 
    :Story:
-     As an **Admin**, I want to manage assessment and validation configurations, so that
-     they can be selected when setting up study steps or submission assignments.
+     As an **Admin**, I want to manage validation configurations, so that
+     they can be selected when setting up submission assignments.
 
    :Acceptance:
-     - From the admin area, I can create, edit, and delete assessment configurations
-       (type 0) and validation configurations (type 1).
+     - From the admin area, I can create, edit, and delete validation configurations
+       (type 1). Legacy assessment configurations (type 0) are read-only; assessments are
+       managed in the Assessments dashboard.
      - Configurations are immediately available for selection in study steps and submission
        assignments after creation.
 
