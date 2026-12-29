@@ -161,8 +161,6 @@ export default {
   }, {
       table: "study_step",
   }, {
-      table: "configuration",
-  }, {
       table: "workflow",
   }, {
     table: "user_role",
