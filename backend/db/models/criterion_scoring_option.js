@@ -3,7 +3,7 @@ const MetaModel = require("../MetaModel.js");
 
 module.exports = (sequelize, DataTypes) => {
     /**
-     * One selectable score level of a criterion version, ordered by `position`.
+     * One selectable score level of a criterion version, read in ascending order of points.
      */
     class CriterionScoringOption extends MetaModel {
         static autoTable = false;
@@ -16,8 +16,7 @@ module.exports = (sequelize, DataTypes) => {
     CriterionScoringOption.init({
         criterionId: DataTypes.INTEGER,
         points: DataTypes.DECIMAL,
-        description: DataTypes.TEXT,
-        position: DataTypes.INTEGER,
+        description: DataTypes.JSONB,
         deleted: DataTypes.BOOLEAN,
         deletedAt: DataTypes.DATE,
         createdAt: DataTypes.DATE,

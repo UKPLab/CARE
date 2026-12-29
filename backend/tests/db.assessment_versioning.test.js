@@ -30,17 +30,17 @@ describe("Assessment versioning schema", () => {
     const newAssessment = async (data = {}, transaction) => {
         const previousAssessmentVersionId = data.assessmentGroupId ? await latestLiveAssessment(data.assessmentGroupId, transaction) : null;
         const row = await assessment.create(
-            {versionNumber: "1", name: next(), description: "", previousAssessmentVersionId, ...data}, {transaction});
+            {versionNumber: 1, name: {en: next()}, description: {}, previousAssessmentVersionId, ...data}, {transaction});
         created.assessment.push(row.id);
         return row;
     };
     const newRubric = async (data = {}, transaction) => {
-        const row = await rubric.create({versionNumber: "1", name: next(), description: "", minPoints: 0, maxPoints: 4, ...data}, {transaction});
+        const row = await rubric.create({versionNumber: 1, name: {en: next()}, description: {}, minPoints: 0, maxPoints: 4, ...data}, {transaction});
         created.rubric.push(row.id);
         return row;
     };
     const newCriterion = async (data = {}, transaction) => {
-        const row = await criterion.create({versionNumber: "1", name: next(), description: "", ...data}, {transaction});
+        const row = await criterion.create({versionNumber: 1, name: {en: next()}, description: {}, ...data}, {transaction});
         created.criterion.push(row.id);
         return row;
     };
@@ -49,7 +49,7 @@ describe("Assessment versioning schema", () => {
     const linkCriterion = (rubricId, criterionId, position, transaction) =>
         rubric_criterion.create({rubricId, criterionId, criterionPositionInRubric: position}, {transaction});
     const addOption = (criterionId, points, position, transaction, description = "") =>
-        criterion_scoring_option.create({criterionId, points, description, position}, {transaction});
+        criterion_scoring_option.create({criterionId, points, description: description ? {en: description} : {}}, {transaction});
 
     afterAll(async () => {
         // children cascade; delete in reference order so RESTRICT keys never block the cleanup
@@ -72,7 +72,7 @@ describe("Assessment versioning schema", () => {
             expect(await columns(criterion)).toEqual([...lifecycle, "criterionGroupId", "description", "id", "maxPoints", "minPoints", "name", "settings", "versionNumber"].sort());
             expect(await columns(assessment_rubric)).toEqual([...lifecycle, "assessmentId", "id", "rubricId", "rubricPositionInAssessment"].sort());
             expect(await columns(rubric_criterion)).toEqual([...lifecycle, "criterionId", "criterionPositionInRubric", "id", "rubricId"].sort());
-            expect(await columns(criterion_scoring_option)).toEqual([...lifecycle, "criterionId", "description", "id", "points", "position"].sort());
+            expect(await columns(criterion_scoring_option)).toEqual([...lifecycle, "criterionId", "description", "id", "points"].sort());
         });
 
         test("every model attribute matches the column of its table (name, nullability, JSON/boolean/numeric type) and vice versa", async () => {
@@ -104,9 +104,9 @@ describe("Assessment versioning schema", () => {
         ["criterion", () => criterion, "criterionGroupId", newCriterion],
     ])("%s versions and groups", (_name, model, groupKey, create) => {
         test("a new group id is generated, versions share it when it is passed", async () => {
-            const first = await create({versionNumber: "1.0"});
-            const other = await create({versionNumber: "1.0"});
-            const second = await create({versionNumber: "2.0", [groupKey]: first[groupKey]});
+            const first = await create({versionNumber: 1});
+            const other = await create({versionNumber: 1});
+            const second = await create({versionNumber: 2, [groupKey]: first[groupKey]});
 
             expect(Number.isInteger(first[groupKey])).toBe(true);
             expect(other[groupKey]).not.toBe(first[groupKey]);
@@ -115,45 +115,50 @@ describe("Assessment versioning schema", () => {
         });
 
         test("the same version number is allowed in different groups, not twice in one group", async () => {
-            const first = await create({versionNumber: "7"});
-            await expect(create({versionNumber: "7"})).resolves.toBeDefined();
-            await expect(create({versionNumber: "7", [groupKey]: first[groupKey]})).rejects.toBeInstanceOf(UniqueConstraintError);
+            const first = await create({versionNumber: 7});
+            await expect(create({versionNumber: 7})).resolves.toBeDefined();
+            await expect(create({versionNumber: 7, [groupKey]: first[groupKey]})).rejects.toBeInstanceOf(UniqueConstraintError);
         });
 
         test("deleting the first version keeps the group usable and its id is never reused", async () => {
-            const first = await create({versionNumber: "1"});
-            const second = await create({versionNumber: "2", [groupKey]: first[groupKey]});
+            const first = await create({versionNumber: 1});
+            const second = await create({versionNumber: 2, [groupKey]: first[groupKey]});
 
             await model().deleteById(first.id);
 
-            const third = await create({versionNumber: "3", [groupKey]: first[groupKey]});
-            const fresh = await create({versionNumber: "1"});
+            const third = await create({versionNumber: 3, [groupKey]: first[groupKey]});
+            const fresh = await create({versionNumber: 1});
             expect(third[groupKey]).toBe(second[groupKey]);
             expect(fresh[groupKey]).toBeGreaterThan(first[groupKey]);
             // the deleted version is still in the table, flagged
             expect((await model().getById(first.id, {}, true)).deleted).toBe(true);
         });
 
-        test("version number, name and description are required", async () => {
-            await expect(model().create({name: next(), description: ""})).rejects.toThrow();
-            await expect(model().create({versionNumber: "1", description: ""})).rejects.toThrow();
-            await expect(model().create({versionNumber: "1", name: next()})).rejects.toThrow();
+        test("version number and a name in at least one language are required; the description defaults to no text", async () => {
+            await expect(model().create({name: {en: next()}, description: {}})).rejects.toThrow();
+            await expect(model().create({versionNumber: 1, description: {}})).rejects.toThrow();
+            await expect(model().create({versionNumber: 1, name: {de: " "}})).rejects.toThrow(/name_check/);
+            await expect(model().create({versionNumber: 1, name: {fr: 3}})).rejects.toThrow(/name_check/);
+            const germanOnly = await create({name: {de: next()}});
+            expect(Object.keys(germanOnly.name)).toEqual(["de"]);
+            await expect(model().create({versionNumber: 0, name: {en: next()}})).rejects.toThrow(/versionNumber_check/);
+            await expect(model().create({versionNumber: 1, name: {en: next()}, description: "text"})).rejects.toThrow(/description_check/);
         });
 
         test("rows are immutable through every normal write path", async () => {
             const row = await create();
             const instance = await model().findByPk(row.id);
-            const full = {...row.get({plain: true}), name: "changed"};
+            const full = {...row.get({plain: true}), name: {en: "changed"}};
 
-            await expect(model().updateById(row.id, {name: "changed"})).rejects.toThrow(/immutable/);
-            await expect(model().update({name: "changed"}, {where: {id: row.id}})).rejects.toThrow(/immutable/);
-            await expect(instance.update({name: "changed"})).rejects.toThrow(/immutable/);
+            await expect(model().updateById(row.id, {name: {en: "changed"}})).rejects.toThrow(/immutable/);
+            await expect(model().update({name: {en: "changed"}}, {where: {id: row.id}})).rejects.toThrow(/immutable/);
+            await expect(instance.update({name: {en: "changed"}})).rejects.toThrow(/immutable/);
             // (an assessment insert is refused earlier, by its predecessor rule)
             await expect(model().upsert(full)).rejects.toThrow(/immutable|predecessor/);
             await expect(model().bulkCreate([full], {updateOnDuplicate: ["name"]})).rejects.toThrow(/immutable|predecessor/);
-            await expect(db.sequelize.query(`UPDATE "${model().tableName}" SET "name" = 'changed' WHERE id = ${row.id}`))
+            await expect(db.sequelize.query(`UPDATE "${model().tableName}" SET "name" = '{"en": "changed"}' WHERE id = ${row.id}`))
                 .rejects.toThrow(/immutable/);
-            expect((await model().getById(row.id)).name).toBe(row.name);
+            expect((await model().getById(row.id)).name).toEqual(row.name);
         });
     });
 
@@ -196,13 +201,13 @@ describe("Assessment versioning schema", () => {
         test("a failed creation leaves no version and no rows behind", async () => {
             const marker = next();
             await expect(tx(async (t) => {
-                const row = await newRubric({name: marker}, t);
+                const row = await newRubric({name: {en: marker}}, t);
                 const leaf = await newCriterion({}, t);
                 await linkCriterion(row.id, leaf.id, 1, t);
                 await linkCriterion(row.id, leaf.id, 2, t); // same criterion twice
             })).rejects.toBeInstanceOf(UniqueConstraintError);
 
-            expect(await rubric.count({where: {name: marker}})).toBe(0);
+            expect(await rubric.count({where: {name: {en: marker}}})).toBe(0);
         });
 
         test("rows cannot be added to a finished version", async () => {
@@ -229,7 +234,7 @@ describe("Assessment versioning schema", () => {
                 await expect(tx(attempt)).rejects.toThrow(/while the version is created/);
             }
             for (const sql of [
-                `INSERT INTO criterion_scoring_option ("criterionId", points, description, position) VALUES (${done.leaf.id}, 1, '', 3)`,
+                `INSERT INTO criterion_scoring_option ("criterionId", points, description) VALUES (${done.leaf.id}, 1, '{}')`,
                 `INSERT INTO rubric_criterion ("rubricId", "criterionId", "criterionPositionInRubric") VALUES (${done.middle.id}, ${extraCriterion.id}, 3)`,
                 `INSERT INTO assessment_rubric ("assessmentId", "rubricId", "rubricPositionInAssessment") VALUES (${done.top.id}, ${extraRubric.id}, 3)`,
             ]) {
@@ -243,27 +248,27 @@ describe("Assessment versioning schema", () => {
 
         test("a finished version is not changed by creating a newer version of it", async () => {
             const v1 = await tx(async (t) => {
-                const leaf = await newCriterion({versionNumber: "1"}, t);
+                const leaf = await newCriterion({versionNumber: 1}, t);
                 await addOption(leaf.id, 0, 1, t);
                 await addOption(leaf.id, 1, 2, t);
-                const middle = await newRubric({versionNumber: "1"}, t);
+                const middle = await newRubric({versionNumber: 1}, t);
                 await linkCriterion(middle.id, leaf.id, 1, t);
                 return {leaf, middle};
             });
 
             // "edit" = a new version of the criterion with its own options, a new rubric version that swaps it in
             const v2 = await tx(async (t) => {
-                const leaf = await newCriterion({versionNumber: "2", criterionGroupId: v1.leaf.criterionGroupId}, t);
+                const leaf = await newCriterion({versionNumber: 2, criterionGroupId: v1.leaf.criterionGroupId}, t);
                 await addOption(leaf.id, 0, 1, t);
                 await addOption(leaf.id, 2, 2, t);
                 await addOption(leaf.id, 4, 3, t);
-                const middle = await newRubric({versionNumber: "2", rubricGroupId: v1.middle.rubricGroupId}, t);
+                const middle = await newRubric({versionNumber: 2, rubricGroupId: v1.middle.rubricGroupId}, t);
                 await linkCriterion(middle.id, leaf.id, 1, t);
                 return {leaf, middle};
             });
 
             expect(v2.leaf.criterionGroupId).toBe(v1.leaf.criterionGroupId);
-            const optionPoints = async (id) => (await criterion_scoring_option.findAll({where: {criterionId: id}, order: [["position", "ASC"]]})).map((o) => Number(o.points));
+            const optionPoints = async (id) => (await criterion_scoring_option.findAll({where: {criterionId: id}, order: [["points", "ASC"], ["id", "ASC"]]})).map((o) => Number(o.points));
             expect(await optionPoints(v1.leaf.id)).toEqual([0, 1]);
             expect(await optionPoints(v2.leaf.id)).toEqual([0, 2, 4]);
             expect((await rubric_criterion.findAll({where: {rubricId: v1.middle.id}})).map((r) => r.criterionId)).toEqual([v1.leaf.id]);
@@ -322,9 +327,9 @@ describe("Assessment versioning schema", () => {
 
     describe("MetaModel", () => {
         test("getById, getAllByKey and getAll work", async () => {
-            const row = await newAssessment({versionNumber: "meta"});
+            const row = await newAssessment({versionNumber: 4});
 
-            expect((await assessment.getById(row.id)).name).toBe(row.name);
+            expect((await assessment.getById(row.id)).name).toEqual(row.name);
             expect(await assessment.getAllByKey("assessmentGroupId", row.assessmentGroupId)).toHaveLength(1);
             expect((await assessment.getAll()).some((r) => r.id === row.id)).toBe(true);
         });
@@ -337,11 +342,11 @@ describe("Assessment versioning schema", () => {
             const kept = await assessment.getById(row.id, {}, true);
             expect(kept.deleted).toBe(true);
             expect(kept.deletedAt).toBeInstanceOf(Date);
-            expect(kept.name).toBe(row.name);
+            expect(kept.name).toEqual(row.name);
         });
 
         test("add returns the created row", async () => {
-            const row = await assessment.add({versionNumber: "added", name: next(), description: ""});
+            const row = await assessment.add({versionNumber: 1, name: {en: next()}, description: {}});
             created.assessment.push(row.id);
             expect(row.assessmentGroupId).toBeGreaterThan(0);
             expect(row.createdAt).toBeInstanceOf(Date);
@@ -371,9 +376,9 @@ describe("Assessment versioning schema", () => {
         });
 
         test("min and max points are optional: NULL means the bound is not active", async () => {
-            const onlyMax = await rubric.create({versionNumber: "1", name: next(), description: "", maxPoints: 1});
-            const onlyMin = await rubric.create({versionNumber: "1", name: next(), description: "", minPoints: 0});
-            const neither = await rubric.create({versionNumber: "1", name: next(), description: ""});
+            const onlyMax = await rubric.create({versionNumber: 1, name: {en: next()}, description: {}, maxPoints: 1});
+            const onlyMin = await rubric.create({versionNumber: 1, name: {en: next()}, description: {}, minPoints: 0});
+            const neither = await rubric.create({versionNumber: 1, name: {en: next()}, description: {}});
             created.rubric.push(onlyMax.id, onlyMin.id, neither.id);
             expect(onlyMax.minPoints).toBeNull();
             expect(onlyMin.maxPoints).toBeNull();
@@ -392,7 +397,7 @@ describe("Assessment versioning schema", () => {
             expect(Number(full.minPoints)).toBe(-2);
             expect(full.settings).toEqual({function: "manual_grading", expertLevel: 2});
 
-            const plain = await criterion.create({versionNumber: "1", name: next(), description: ""});
+            const plain = await criterion.create({versionNumber: 1, name: {en: next()}, description: {}});
             created.criterion.push(plain.id);
             expect(plain.settings).toEqual({});
         });
@@ -406,12 +411,12 @@ describe("Assessment versioning schema", () => {
         test("a rubric version can be reused across assessment versions", async () => {
             const shared = await newRubric();
             const v1 = await tx(async (t) => {
-                const row = await newAssessment({versionNumber: "1"}, t);
+                const row = await newAssessment({versionNumber: 1}, t);
                 await linkRubric(row.id, shared.id, 1, t);
                 return row;
             });
             await tx(async (t) => {
-                const row = await newAssessment({versionNumber: "2", assessmentGroupId: v1.assessmentGroupId}, t);
+                const row = await newAssessment({versionNumber: 2, assessmentGroupId: v1.assessmentGroupId}, t);
                 await linkRubric(row.id, shared.id, 1, t);
             });
 
@@ -475,8 +480,8 @@ describe("Assessment versioning schema", () => {
                 const row = await newRubric(data, t);
                 return {row, link: await linkCriterion(row.id, shared.id, position, t)};
             });
-            const v1 = await make({versionNumber: "1"}, 1);
-            const v2 = await make({versionNumber: "2", rubricGroupId: v1.row.rubricGroupId}, 3);
+            const v1 = await make({versionNumber: 1}, 1);
+            const v2 = await make({versionNumber: 2, rubricGroupId: v1.row.rubricGroupId}, 3);
 
             expect(v1.link.id).not.toBe(v2.link.id);
             expect(await rubric_criterion.count({where: {criterionId: shared.id}})).toBe(2);
@@ -543,7 +548,7 @@ describe("Assessment versioning schema", () => {
                 return leaf;
             });
 
-            const options = await criterion_scoring_option.findAll({where: {criterionId: row.id}, order: [["position", "ASC"]]});
+            const options = await criterion_scoring_option.findAll({where: {criterionId: row.id}, order: [["points", "ASC"], ["id", "ASC"]]});
             expect(options.map((o) => Number(o.points))).toEqual([-2, -1, 0, 1, 2]);
         });
 
@@ -559,17 +564,16 @@ describe("Assessment versioning schema", () => {
             expect(Number((await criterion_scoring_option.getById(option.id)).points)).toBe(0.5);
         });
 
-        test("a position is used once per criterion, but can repeat across criteria", async () => {
-            await expect(tx(async (t) => {
-                const leaf = await newCriterion({}, t);
-                await addOption(leaf.id, 0, 1, t);
-                await addOption(leaf.id, 1, 1, t);
-            })).rejects.toBeInstanceOf(UniqueConstraintError);
-
-            await expect(tx(async (t) => {
-                await addOption((await newCriterion({}, t)).id, 0, 1, t);
-                await addOption((await newCriterion({}, t)).id, 0, 1, t);
-            })).resolves.toBeUndefined();
+        test("options have no stored order: equal points are allowed and multilingual descriptions are kept", async () => {
+            const leaf = await tx(async (t) => {
+                const row = await newCriterion({}, t);
+                await criterion_scoring_option.create({criterionId: row.id, points: 1, description: {en: "one", de: "eins"}}, {transaction: t});
+                await criterion_scoring_option.create({criterionId: row.id, points: 1, description: {}}, {transaction: t});
+                return row;
+            });
+            const options = await criterion_scoring_option.findAll({where: {criterionId: leaf.id}, order: [["points", "ASC"], ["id", "ASC"]]});
+            expect(options.map((o) => o.description)).toEqual([{en: "one", de: "eins"}, {}]);
+            await expect(criterion_scoring_option.create({criterionId: leaf.id, points: 2, description: "plain"})).rejects.toThrow();
         });
 
         test("deleting an unreferenced criterion flags its options and keeps them", async () => {
