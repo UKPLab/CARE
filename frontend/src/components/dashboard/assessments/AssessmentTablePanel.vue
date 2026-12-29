@@ -6,12 +6,21 @@
       </h5>
       <small class="text-muted">{{ $t("assessmentManagement.recordCount", { count: data.length }) }}</small>
     </div>
-    <BasicButton
-      class="btn btn-primary"
-      icon="plus-lg"
-      :text="addLabel"
-      @click="$emit('add')"
-    />
+    <div class="d-flex gap-2">
+      <BasicButton
+        v-if="importLabel"
+        class="btn btn-outline-secondary"
+        icon="upload"
+        :text="importLabel"
+        @click="$emit('import')"
+      />
+      <BasicButton
+        class="btn btn-primary"
+        icon="plus-lg"
+        :text="addLabel"
+        @click="$emit('add')"
+      />
+    </div>
   </div>
   <div
     v-if="error"
@@ -50,7 +59,7 @@
 
 <script>
 /**
- * Header (title, record count, add button) plus BasicTable shared by the three dashboard tabs.
+ * Header (title, record count, add button and an optional import button) plus BasicTable shared by the three dashboard tabs.
  * Tabs that load from the backend also pass `loading`, `error` and `emptyText`; the others leave them out.
  *
  * @author Eyad Mohamed
@@ -66,6 +75,8 @@ export default {
   props: {
     title: { type: String, required: true },
     addLabel: { type: String, required: true },
+    /** Text of an Import button next to Add; empty: no Import button */
+    importLabel: { type: String, default: "" },
     columns: { type: Array, required: true },
     data: { type: Array, required: true },
     buttons: { type: Array, required: true },
@@ -76,7 +87,7 @@ export default {
     /** Message shown instead of an empty table once loaded */
     emptyText: { type: String, default: "" },
   },
-  emits: ["add", "action", "retry"],
+  emits: ["add", "action", "retry", "import"],
   data() {
     return { tableHeight: DASHBOARD_TABLE_HEIGHT };
   },

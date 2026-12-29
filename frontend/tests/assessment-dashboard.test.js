@@ -27,6 +27,8 @@ Object.assign(globalThis, {
     Element: window.Element,
     HTMLElement: window.HTMLElement,
     SVGElement: window.SVGElement,
+    Document: window.Document,
+    ShadowRoot: window.ShadowRoot,
     Node: window.Node,
     Event: window.Event,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -47,6 +49,11 @@ const socketLib = await import(`${DIR}assessmentSocket.js`)
 const failureLib = await import(`${DIR}failureMessage.js`)
 const validation = await import(`${DIR}assessmentValidation.js`)
 const constants = await import(`${DIR}assessmentConstants.js`)
+const multilingualLib = await import(`${DIR}multilingual.js`)
+const definitionFile = await import(`${DIR}assessmentDefinitionFile.js`)
+const scoringLib = await import(`${DIR}scoringOptions.js`)
+const orderLib = await import(`${DIR}orderList.js`)
+const LOCALES = [{code: 'de', name: 'Deutsch', flag: '🇩🇪'}, {code: 'en', name: 'English', flag: '🇬🇧'}, {code: 'fr', name: 'Français', flag: '🇫🇷'}]
 const tableConstants = await import('../src/basic/dashboard/constants.js')
 
 const readCatalog = lang => JSON.parse(readFileSync(new URL(`../../utils/modules/i18n/${lang}/assessmentManagement.json`, import.meta.url), 'utf8'))
@@ -86,16 +93,30 @@ const translate = key => key.split('.').reduce((node, part) => node?.[part], MES
 const BasicButton = {
     props: ['text', 'title', 'icon', 'disabled'],
     render() {
-        return h('button', {disabled: this.disabled, 'data-icon': this.icon, title: this.title}, this.text || this.title || '')
+        return h('button', {disabled: this.disabled, 'data-icon': this.icon, title: this.title}, this.$slots.default ? this.$slots.default() : (this.text ?? this.title ?? ''))
     },
 }
 const FormHelp = {props: ['help'], render() { return h('span', {class: 'form-help', 'data-help': this.help}, '?') }}
 const FormCollapsible = loadComponent('basic/form/Collapsible.vue', {LoadIcon: {render: () => null}})
-const BasicModal = loadComponent('basic/Modal.vue', {Modal: BootstrapModal, uuid: () => 'uuid'})
+const ModalContent = loadComponent('basic/ModalContent.vue')
+const BasicModal = loadComponent('basic/Modal.vue', {Modal: BootstrapModal, ModalContent, uuid: () => 'uuid'})
 const StepperModal = loadComponent('basic/modal/StepperModal.vue', {BasicModal, BasicButton})
 const AssessmentFormField = loadComponent('components/dashboard/assessments/AssessmentFormField.vue')
+// FormElement only frames the slider: render the element slot
+const FormElement = {props: ['options'], render() { return h('div', {'data-test': 'form-element'}, this.$slots.element?.({id: this.options.key, blur: () => {}})) }}
+const rangeSliderLib = await import('../src/basic/form/rangeSlider.js')
+const FormRangeSlider = loadComponent('basic/form/RangeSlider.vue', {translateMaybeKey: text => text, ...rangeSliderLib})
+const FormSlider = loadComponent('basic/form/Slider.vue', {FormElement, FormRangeSlider, translateMaybeKey: text => text})
+const LanguageFlag = loadComponent('components/dashboard/assessments/LanguageFlag.vue', {flagGb: '/flags/gb.svg', flagDe: '/flags/de.svg', flagFr: '/flags/fr.svg'})
+const ContentLanguageSelect = loadComponent('components/dashboard/assessments/ContentLanguageSelect.vue', {
+    BasicButton: BasicButton, LanguageFlag, SUPPORTED_LOCALES: LOCALES, CONTENT_LANGUAGES: multilingualLib.CONTENT_LANGUAGES,
+})
+const MultilingualInput = loadComponent('components/dashboard/assessments/MultilingualInput.vue', {
+    ContentLanguageSelect, FormHelp, translatedLanguages: multilingualLib.translatedLanguages,
+    AssessmentFormField, DEFAULT_CONTENT_LANGUAGE: multilingualLib.DEFAULT_CONTENT_LANGUAGE, localized: multilingualLib.localized,
+})
 const PointBoundField = loadComponent('components/dashboard/assessments/PointBoundField.vue', {
-    FormHelp, parsePoints: validation.parsePoints, sliderRange: boundsLib.sliderRange, sliderStep: boundsLib.sliderStep,
+    FormSlider, parsePoints: validation.parsePoints, sliderRange: boundsLib.sliderRange, sliderStep: boundsLib.sliderStep,
 })
 const SettingsEditor = loadComponent('components/dashboard/assessments/SettingsEditor.vue', {
     BasicButton, FormCollapsible, SETTINGS_LIMITS: settingsLib.SETTINGS_LIMITS,
@@ -129,21 +150,28 @@ const BasicTable = {
 }
 const BasicLoading = {props: ['text'], render() { return h('div', {'data-test': 'loading'}, this.text) }}
 const BasicIcon = {props: ['iconName', 'size'], render: () => null}
-const OrderedSelectionStep = loadComponent('components/dashboard/assessments/OrderedSelectionStep.vue', {BasicTable, BasicButton, BasicIcon})
-const RubricDetailsStep = loadComponent('components/dashboard/assessments/RubricDetailsStep.vue', {
-    AssessmentFormField, PointBoundField, SettingsEditor, FormHelp,
-    calculationOptions: constants.calculationOptions, usesDefaultPoints: constants.usesDefaultPoints,
-    parsePoints: validation.parsePoints, activeBounds: criterionForm.activeBounds,
+const VersionSelectionStep = loadComponent('components/dashboard/assessments/VersionSelectionStep.vue', {BasicTable})
+const VersionOrderCard = loadComponent('components/dashboard/assessments/VersionOrderCard.vue')
+const pointerOrderMixin = loadMixin('components/dashboard/assessments/pointerOrderMixin.js', {dropIndex: orderLib.dropIndex, moveItem: orderLib.moveItem})
+const VersionOrderStep = loadComponent('components/dashboard/assessments/VersionOrderStep.vue', {
+    BasicButton, BasicIcon, VersionOrderCard, pointerOrderMixin, moveItem: orderLib.moveItem,
 })
-const AssessmentDetailsStep = loadComponent('components/dashboard/assessments/AssessmentDetailsStep.vue', {AssessmentFormField})
+const RubricDetailsStep = loadComponent('components/dashboard/assessments/RubricDetailsStep.vue', {
+    AssessmentFormField, ContentLanguageSelect, MultilingualInput, PointBoundField, SettingsEditor, FormHelp,
+    calculationOptions: constants.calculationOptions, usesDefaultPoints: constants.usesDefaultPoints,
+    parsePoints: validation.parsePoints, translatedLanguages: multilingualLib.translatedLanguages,
+})
+const AssessmentDetailsStep = loadComponent('components/dashboard/assessments/AssessmentDetailsStep.vue', {
+    ContentLanguageSelect, MultilingualInput, translatedLanguages: multilingualLib.translatedLanguages,
+})
 const RubricModal = loadComponent('components/dashboard/assessments/RubricModal.vue', {
-    StepperModal, RubricDetailsStep, OrderedSelectionStep, failureText: failureLib.failureText,
-    requestAssessment: socketLib.requestAssessment, ...rubricForm, ...selection,
+    StepperModal, RubricDetailsStep, VersionSelectionStep, VersionOrderStep, failureText: failureLib.failureText, ...multilingualLib,
+    requestAssessment: socketLib.requestAssessment, shownFieldErrors: validation.shownFieldErrors, ...rubricForm, ...selection,
     activeBounds: criterionForm.activeBounds, CRITERION_MODES: criterionForm.CRITERION_MODES,
 })
 const AssessmentModal = loadComponent('components/dashboard/assessments/AssessmentModal.vue', {
-    StepperModal, AssessmentDetailsStep, OrderedSelectionStep, failureText: failureLib.failureText,
-    requestAssessment: socketLib.requestAssessment, visibleErrors: validation.visibleErrors, ...assessmentForm, ...selection,
+    StepperModal, AssessmentDetailsStep, VersionSelectionStep, VersionOrderStep, failureText: failureLib.failureText, ...multilingualLib,
+    requestAssessment: socketLib.requestAssessment, shownFieldErrors: validation.shownFieldErrors, ...assessmentForm, ...selection,
     CRITERION_MODES: criterionForm.CRITERION_MODES,
 })
 const confirmCalls = []
@@ -153,9 +181,10 @@ const ConfirmModal = {
 }
 const rowAction = (kind, o) => ({kind, ...o})
 const VersionsModal = loadComponent('components/dashboard/assessments/VersionsModal.vue', {
-    BasicButton, BasicLoading, BasicModal, BasicTable, ConfirmModal, dashboardRowAction: rowAction,
-    withSearch: tableConstants.withSearch,
+    BasicButton, BasicLoading, BasicModal, BasicTable, ConfirmModal, dashboardRowAction: rowAction, dashboardRowButton: (icon, o) => ({icon, ...o}),
+    withSearch: tableConstants.withSearch, usageStatusColumn: constants.usageStatusColumn,
     failureText: failureLib.failureText, requestAssessment: socketLib.requestAssessment, escapeHtml: criterionForm.escapeHtml,
+    localized: multilingualLib.localized,
 })
 const versionedBackendMixin = loadMixin('components/dashboard/assessments/versionedBackendMixin.js', {
     failureText: failureLib.failureText, requestAssessment: socketLib.requestAssessment,
@@ -257,13 +286,15 @@ function makeWorld(seed = {}) {
             const row = live(kind).find(r => r.id === id)
             if (!row) return fail(`errors.assessment.${kind}.notFound`)
             if (kind === 'assessment' && studyUses[id]) {
-                const params = {name: row.name, version: row.versionNumber, count: 1, studySteps: studyUses[id], templateSteps: '-', triggers: '-', triggerActions: '-', queuedRuns: '-'}
-                return fail('errors.assessment.assessment.inUse', params, fill(errorsCatalog('en').assessment.inUse, params))
+                const references = [{key: 'errors.assessment.assessment.referenceCategories.studySteps', params: {list: studyUses[id]}}]
+                const params = {name: row.name, version: row.versionNumber, count: 1, references}
+                const english = references.map(part => fill(errorsCatalog('en').assessment.referenceCategories[part.key.split('.').pop()], part.params)).join('. ')
+                return fail('errors.assessment.assessment.inUse', params, fill(errorsCatalog('en').assessment.inUse, {...params, references: english}))
             }
             const parent = kind === 'criterion' ? 'rubric' : 'assessment'
             const users = kind === 'assessment' ? [] : live(parent).filter(r => r[CHILDREN[parent]].includes(id))
             if (users.length) {
-                const params = {name: row.name, version: row.versionNumber, count: users.length, references: users.map(u => `'${u.name}' (v${u.versionNumber})`).join(', ')}
+                const params = {name: row.name, version: row.versionNumber, count: users.length, references: users.map(u => `"${u.name}" (v${u.versionNumber})`).join(', ')}
                 return fail(`errors.assessment.${kind}.inUse`, params, fill(errorsCatalog('en')[kind].inUse, params))
             }
             row.deleted = true
@@ -341,7 +372,8 @@ const flush = async () => {
 const text = element => element.textContent.replace(/\s+/g, ' ').trim()
 const $ = selector => document.querySelector(selector)
 const $$ = selector => [...document.querySelectorAll(selector)]
-const buttonByText = label => $$('button').find(b => text(b) === label)
+// a button by its visible text, or an icon-only button by its tooltip / accessible name
+const buttonByText = label => $$('button').find(b => text(b) === label || (text(b) === '' && (b.title === label || b.getAttribute('aria-label') === label)))
 const fire = (element, type) => element.dispatchEvent(new window.Event(type, {bubbles: true}))
 
 async function setValue(selector, value) {
@@ -382,8 +414,46 @@ const mountModal = (component, world = makeWorld(), socket = fakeSocket(world.ha
 }
 const isOpen = modal => modal.$refs.stepper.$refs.stepperModal.isShown
 const settingRows = () => $$('[id^="settings-key-"]').map(key => [key.value, $(`#${key.id.replace('key', 'value')}`).value])
-const orderedNames = () => $$('.list-group-item .fw-semibold').map(text)
-const orderedDetails = () => $$('.list-group-item .text-muted').map(text)
+const orderedNames = () => $$('.version-order-item .fw-semibold').map(text)
+const orderedDetails = () => $$('.version-order-item .version-order-version').map(text)
+/** Moves an entry of the ordering step with the arrow keys on its handle (keyboard reordering). */
+async function keyMove(id, key) {
+    $(`[data-row="${id}"] .version-order-handle`).dispatchEvent(new window.KeyboardEvent('keydown', {key, bubbles: true}))
+    await flush()
+}
+// Happy DOM has no layout: the cards are 40px high with a 10px gap, in their current DOM order
+function layOut() {
+    const list = $('.version-order')
+    const box = (top, height) => ({top, bottom: top + height, left: 0, right: 300, width: 300, height})
+    list.getBoundingClientRect = () => box(0, list.children.length * 50)
+    for (const card of list.children) {
+        const top = () => [...list.children].indexOf(card) * 50
+        Object.defineProperty(card, 'offsetTop', {get: top, configurable: true})
+        Object.defineProperty(card, 'offsetHeight', {get: () => 40, configurable: true})
+        card.getBoundingClientRect = () => box(top(), 40)
+    }
+}
+const pointer = (target, type, clientX, clientY, extra = {}) =>
+    target.dispatchEvent(new window.MouseEvent(type, {bubbles: true, cancelable: true, button: 0, clientX, clientY, ...extra}))
+/** Presses on a card and moves the pointer so that the card takes the place of another one. */
+async function startDrag(fromId, toId) {
+    layOut()
+    const from = $(`.version-order [data-row="${fromId}"]`)
+    const to = $(`.version-order [data-row="${toId}"]`)
+    const start = from.getBoundingClientRect().top + 20
+    const target = to.getBoundingClientRect().top + 20
+    const end = target + (target < start ? -1 : 1)
+    pointer(from, 'pointerdown', 10, start)
+    pointer(window, 'pointermove', 10, end)
+    await flush()
+    return {x: 10, y: end}
+}
+/** Drags one entry of the ordering step onto another and releases it there. */
+async function dragOnto(fromId, toId) {
+    const {x, y} = await startDrag(fromId, toId)
+    pointer(window, 'pointerup', x, y)
+    await flush()
+}
 
 const CRITERIA = [crit(1, 1, '1', {name: 'Clarity'}), crit(2, 1, '2', {name: 'Clarity'}), crit(3, 2, '1', {name: 'Depth', minPoints: null, maxPoints: -1}), crit(4, 3, '1', {name: 'Style'})]
 const RUBRICS = [rub(10, 1, '1', [1, 3]), rub(11, 1, '2', [2, 3, 4], {name: 'Rubric 1', calculation: 'max', defaultPoints: 8, isBonus: true, settings: {tier: 'a', level: 2, strict: true}}), rub(12, 2, '1', [4], {calculation: 'min'})]
@@ -407,9 +477,9 @@ test('calculation: new rubrics choose Summation or Base + adjustments; there is 
 
 test('rubric payload: Summation, inactive bounds null, no default points, no version number, criterion version ids in order', () => {
     const f = rubricForm.emptyRubricForm()
-    f.name = 'Style'
+    f.name = {en: 'Style', de: '', fr: ''}
     assert.deepEqual(rubricForm.toRubricPayload(f, [3, 1, 2]), {
-        name: 'Style', description: '', minPoints: null, maxPoints: null, calculation: 'sum', defaultPoints: null,
+        name: {en: 'Style'}, description: {}, minPoints: null, maxPoints: null, calculation: 'sum', defaultPoints: null,
         isBonus: false, settings: {}, criterionIds: [3, 1, 2],
     })
     const max = {...f, calculation: 'max', defaultPoints: 8.5, isBonus: true, minActive: true, minPoints: -2, settingsRows: settingsLib.rowsFromSettings({k: 'v', n: 5})}
@@ -436,8 +506,8 @@ test('rubric from a stored version: legacy calculation and typed settings kept, 
 
 test('rubric validation: a name, active bounds, min <= max, default points for Base + adjustments inside the active bounds, settings', () => {
     const f = rubricForm.emptyRubricForm()
-    assert.equal(rubricForm.validateRubricForm(f).name, 'required')
-    f.name = 'R'
+    assert.equal(rubricForm.validateRubricForm(f).name, 'requiredName')
+    f.name = {en: 'R', de: '', fr: ''}
     assert.deepEqual(rubricForm.validateRubricForm(f), {})
     assert.equal(rubricForm.validateRubricForm({...f, minActive: true, minPoints: 3, maxActive: true, maxPoints: 2}).maxPoints, 'maxBelowMin')
     assert.equal(rubricForm.validateRubricForm({...f, calculation: 'max'}).defaultPoints, 'required')
@@ -464,8 +534,8 @@ test('rubric backend errors are assigned to the field and step that shows them',
 })
 
 test('assessment payload: name, description and rubric version ids in order; no version number and never a predecessor', () => {
-    const f = {name: 'Exam', description: 'Final'}
-    assert.deepEqual(assessmentForm.toAssessmentPayload(f, [12, 10]), {name: 'Exam', description: 'Final', rubricIds: [12, 10]})
+    const f = {name: {en: 'Exam', de: '', fr: ''}, description: {en: 'Final', de: 'Abschluss', fr: ''}}
+    assert.deepEqual(assessmentForm.toAssessmentPayload(f, [12, 10]), {name: {en: 'Exam'}, description: {en: 'Final', de: 'Abschluss'}, rubricIds: [12, 10]})
     const stored = {id: 5, assessmentGroupId: 9, versionNumber: '3', name: 'Exam', previousAssessmentVersionId: 4,
         rubrics: [{rubricId: 11, rubricPositionInAssessment: 2}, {rubricId: 10, rubricPositionInAssessment: 1}]}
     assert.deepEqual(assessmentForm.rubricIdsFromAssessment(stored), [10, 11])
@@ -474,9 +544,9 @@ test('assessment payload: name, description and rubric version ids in order; no 
     assert.equal(request.assessmentGroupId, 9)
     assert.equal(request.copyFromId, 5)
     assert.equal(assessmentForm.assessmentSource(null), null)
-    assert.equal(assessmentForm.validateAssessmentForm({name: ' '}).name, 'required')
-    assert.equal(assessmentForm.validateAssessmentForm({name: 'x'.repeat(256)}).name, 'tooLong')
-    assert.deepEqual(assessmentForm.validateAssessmentForm({name: 'ok'}), {})
+    assert.equal(assessmentForm.validateAssessmentForm({name: {en: ' '}}).name, 'requiredName')
+    assert.equal(assessmentForm.validateAssessmentForm({name: {en: 'x'.repeat(256)}}).name, 'tooLong')
+    assert.deepEqual(assessmentForm.validateAssessmentForm({name: {en: 'ok'}}), {})
     assert.deepEqual(assessmentForm.assessmentErrorTarget({key: 'errors.assessment.assessment.duplicateRubric'}), {field: null, step: 1})
     assert.deepEqual(assessmentForm.assessmentErrorTarget({key: 'errors.assessment.fieldRequired', params: {field: 'name'}}), {field: 'name', step: 0})
 })
@@ -546,20 +616,23 @@ test('rubric create: bounds, calculation, default points, bonus, settings and th
     await setValue('#' + $$('[id^="settings-value-"]')[0].id, 'gold')
     await click('Next')
 
-    assert.equal(buttonByText('Create Rubric').disabled, true, 'at least one criterion version')
+    assert.equal(buttonByText('Next').disabled, true, 'at least one criterion version')
     assert.match(text(document.body), /Select at least one criterion\./)
+    assert.equal($('.version-order'), null, 'the order is a step of its own')
     await pick(4)
     await pick(1)
+    await click('Next')
     assert.deepEqual(orderedNames(), ['Style', 'Clarity'], 'in the order picked')
     assert.deepEqual(orderedDetails(), ['v1', 'v1'])
-    fire($$('button[title="Move up"]')[1], 'click')
-    await flush()
-    assert.deepEqual(orderedNames(), ['Clarity', 'Style'])
+    assert.equal($('button[title="Move up"]'), null, 'no arrows')
+    assert.equal($('button[title="Remove from list"]'), null, 'deselecting happens in the selection step')
+    await keyMove(1, 'ArrowUp')
+    assert.deepEqual(orderedNames(), ['Clarity', 'Style'], 'moved with the keyboard')
     await click('Create Rubric')
     await waitFor(() => saved.length === 1, 'saved')
     assert.deepEqual(socket.calls.map(c => c.event), ['criterionGetAll', 'rubricCreate'])
     assert.deepEqual(socket.calls[1].payload, {
-        name: 'Mixed', description: 'Both', minPoints: -2.5, maxPoints: 10, calculation: 'max', defaultPoints: 8, isBonus: true,
+        name: {en: 'Mixed'}, description: {en: 'Both'}, minPoints: -2.5, maxPoints: 10, calculation: 'max', defaultPoints: 8, isBonus: true,
         settings: {tier: 'gold'}, criterionIds: [1, 4],
     })
     assert.equal(saved[0].versionNumber, '1')
@@ -576,13 +649,11 @@ test('rubric create: the selection offers criterion VERSIONS (each version is a 
     await setValue('#rubric-name', 'R')
     await click('Next')
     assert.deepEqual($$('[data-row]').map(row => Number(row.dataset.row)), [1, 3, 4], 'version 2 is not offered')
-    assert.match(text(document.body), /Selected order/)
-    assert.equal($('.selection-pinned-note'), null)
+    assert.equal($('.version-order'), null, 'no order list on the selection step')
     assert.equal(text(document.body).includes('never picked up automatically'), false, 'the explanatory note is gone')
     await pick(1)
     await pick(1)   // ticking again removes it
-    assert.deepEqual(orderedNames(), [])
-    assert.match(text(document.body), /No criteria selected yet\./)
+    assert.equal(buttonByText('Next').disabled, true, 'nothing selected')
 })
 
 test('rubric create: switched-off bounds and a hidden default are null; Summation sends no default points', async () => {
@@ -592,6 +663,7 @@ test('rubric create: switched-off bounds and a hidden default are null; Summatio
     await setValue('#rubric-name', 'Plain')
     await click('Next')
     await pick(3)
+    await click('Next')
     await click('Create Rubric')
     await waitFor(() => saved.length === 1, 'saved')
     const payload = socket.calls.at(-1).payload
@@ -633,9 +705,10 @@ test('rubric new version: starts from the stored version with its criterion vers
     assert.equal($('#rubric-calculation').value, 'min')
     assert.equal(buttonByText('Next').disabled, false)
     await click('Next')
-    assert.deepEqual(orderedNames(), ['Style'], 'the criterion version of the stored rubric is selected (pinned)')
+    assert.equal($('[data-select="4"]').checked, true, 'the criterion version of the stored rubric is selected (pinned)')
     await pick(3)
-    assert.deepEqual(orderedNames(), ['Style', 'Depth'])
+    await click('Next')
+    assert.deepEqual(orderedNames(), ['Style', 'Depth'], 'a new pick is appended, the stored order is kept')
     await click('Create New Version')
     await waitFor(() => saved.length === 1, 'saved')
     assert.deepEqual(socket.calls.map(c => c.event), ['rubricGet', 'criterionGetAll', 'rubricCreateVersion'])
@@ -643,7 +716,7 @@ test('rubric new version: starts from the stored version with its criterion vers
     assert.deepEqual([payload.rubricGroupId, payload.copyFromId, payload.calculation, payload.criterionIds], [2, 12, 'min', [4, 3]])
     assert.equal('versionNumber' in payload, false)
     assert.equal(saved[0].versionNumber, '2')
-    assert.match(toasts.at(-1).message, /Version 2 of the rubric "Rubric 2" was created\./)
+    assert.equal(toasts.at(-1).message, 'Rubric "Rubric 2" (version 2) was created.', 'the same format as a first version')
 })
 
 test('rubric new version: stored settings keep their type, an edited value becomes text, the bonus flag and default points are copied', async () => {
@@ -655,6 +728,7 @@ test('rubric new version: stored settings keep their type, an edited value becom
     assert.equal($('#rubric-calculation').value, 'max')
     const level = $$('[id^="settings-value-"]')[1]
     await setValue(`#${level.id}`, '3')
+    await click('Next')
     await click('Next')
     await click('Create New Version')
     await waitFor(() => saved.length === 1, 'saved')
@@ -673,14 +747,52 @@ test('rubric view: loaded with rubricGet, every input disabled, the criteria sho
     assert.equal(buttonByText('Add setting'), undefined)
     assert.deepEqual($$('[id^="settings-key-"]').map(i => i.value), ['tier', 'level', 'strict'])
     await click('Next')
-    assert.equal($('[data-test="table"]'), null)
+    assert.deepEqual($$('[data-test="table"] [data-row]').map(row => Number(row.dataset.row)), [2, 3, 4], 'the selected versions, read-only')
+    assert.equal($('[data-select]'), null, 'no checkboxes')
+    await click('Next')
     assert.deepEqual(orderedNames(), ['Clarity', 'Depth', 'Style'])
     assert.deepEqual(orderedDetails(), ['v2', 'v1', 'v1'])
-    assert.equal($('button[title="Move up"]'), null)
-    assert.equal($('button[title="Remove from list"]'), null)
+    assert.equal($('.version-order-handle'), null, 'no drag handles')
+    assert.equal($('.version-order-item--movable'), null, 'nothing can be dragged')
     await click('Close')
     await waitFor(() => !isOpen(modal), 'modal to close')
     assert.equal(socket.calls.length, 1)
+})
+
+test('rubric order: entries are reordered by dragging; going back and forth keeps the order; a new pick is appended', async () => {
+    const {modal, socket, saved} = mountModal(RubricModal, makeWorld({criterion: CRITERIA}))
+    await modal.openCreate()
+    await flush()
+    await setValue('#rubric-name', 'Dragged')
+    await click('Next')
+    await pick(1)
+    await pick(3)
+    await pick(4)
+    await click('Next')
+    assert.deepEqual(orderedNames(), ['Clarity', 'Depth', 'Style'])
+    await dragOnto(4, 1)
+    assert.deepEqual(orderedNames(), ['Style', 'Clarity', 'Depth'], 'Style dropped on the first place')
+    await keyMove(3, 'ArrowDown')
+    assert.deepEqual(orderedNames(), ['Style', 'Clarity', 'Depth'], 'the last entry cannot move further down')
+    await click('Previous')
+    await pick(2)
+    await click('Next')
+    assert.deepEqual(orderedNames(), ['Style', 'Clarity', 'Depth', 'Clarity'], 'the earlier order is kept, the new pick is last')
+    await click('Create Rubric')
+    await waitFor(() => saved.length === 1, 'saved')
+    assert.deepEqual(socket.calls.at(-1).payload.criterionIds, [4, 1, 3, 2])
+})
+
+test('rubric calculation hint: the selected method is explained; an older stored method has no hint', async () => {
+    const {modal} = mountModal(RubricModal, makeWorld({criterion: CRITERIA, rubric: RUBRICS}))
+    await modal.openCreate()
+    await flush()
+    assert.equal(text($('.rubric-calculation-hint')), `Infos: ${en.calculationHint.sum}`)
+    await setValue('#rubric-calculation', 'max')
+    await flush()
+    assert.equal(text($('.rubric-calculation-hint')), `Infos: ${en.calculationHint.max}`)
+    assert.equal(en.calculationHint.sum, 'The rubric score is calculated by adding together the scores of all its criteria.')
+    assert.equal(en.calculationHint.max, 'The rubric starts with a predefined score. Positive and negative criterion scores are then applied as adjustments.')
 })
 
 test('rubric view of a legacy rubric: the stored calculation is shown, nothing is changed', async () => {
@@ -704,6 +816,7 @@ test('rubric: a duplicate criterion from the backend is shown on step 2, a setti
     await setValue('#rubric-name', 'Keep me')
     await click('Next')
     await pick(1)
+    await click('Next')
     await click('Create Rubric')
     await waitFor(() => $('.alert-danger') !== null, 'error')
     assert.match(text($('.alert-danger')), /selected more than once/)
@@ -722,6 +835,7 @@ test('rubric: a duplicate criterion from the backend is shown on step 2, a setti
     await setValue('#rubric-name', 'S')
     await click('Next')
     await pick(1)
+    await click('Next')
     await click('Create Rubric')
     await waitFor(() => $('.invalid-feedback') !== null, 'settings error')
     assert.match(text(document.body), /The setting key "a" is used more than once\./)
@@ -758,17 +872,18 @@ test('assessment create: name and description only, no version field; the rubric
     await setValue('#assessment-name', 'Exam')
     await setValue('#assessment-description', 'Final')
     await click('Next')
-    assert.equal(buttonByText('Create Assessment').disabled, true)
+    assert.equal(buttonByText('Next').disabled, true)
     assert.match(text(document.body), /Select at least one rubric\./)
     assert.deepEqual($$('[data-row]').map(row => Number(row.dataset.row)), [11, 10, 12], 'every rubric version is a row: by name, newest version first')
     await pick(12)
     await pick(11)
+    await click('Next')
     assert.deepEqual(orderedNames(), ['Rubric 2', 'Rubric 1'])
     assert.deepEqual(orderedDetails(), ['v1', 'v2'])
     await click('Create Assessment')
     await waitFor(() => saved.length === 1, 'saved')
     assert.deepEqual(socket.calls.map(c => c.event), ['rubricGetAll', 'assessmentCreate'])
-    assert.deepEqual(socket.calls[1].payload, {name: 'Exam', description: 'Final', rubricIds: [12, 11]})
+    assert.deepEqual(socket.calls[1].payload, {name: {en: 'Exam'}, description: {en: 'Final'}, rubricIds: [12, 11]})
     assert.equal(saved[0].versionNumber, '1')
     assert.match(toasts.at(-1).message, /Assessment "Exam" \(version 1\) was created\./)
     await waitFor(() => !isOpen(modal), 'modal to close')
@@ -785,7 +900,7 @@ test('assessment create: the selection table offers every live rubric version an
     assert.deepEqual($$('[data-row]').map(row => Number(row.dataset.row)), [11, 12], 'rubric version 10 is deleted')
     await pick(11)
     await pick(11)
-    assert.match(text(document.body), /No rubrics selected yet\./)
+    assert.equal(buttonByText('Next').disabled, true, 'nothing selected')
 })
 
 test('assessment new version: starts from the stored version with its rubric versions pinned, sends group and source, the number comes from the backend', async () => {
@@ -800,15 +915,17 @@ test('assessment new version: starts from the stored version with its rubric ver
     assert.equal($('#assessment-name').value, 'Assessment 1')
     await setValue('#assessment-name', 'Renamed')
     await click('Next')
-    assert.deepEqual(orderedNames(), ['Rubric 1'])
-    assert.deepEqual(orderedDetails(), ['v2'], 'pinned to version 2 of the rubric')
+    assert.equal($('[data-select="11"]').checked, true, 'pinned to version 2 of the rubric')
     await pick(12)
+    await click('Next')
+    assert.deepEqual(orderedNames(), ['Rubric 1', 'Rubric 2'])
+    assert.deepEqual(orderedDetails(), ['v2', 'v1'])
     await click('Create New Version')
     await waitFor(() => saved.length === 1, 'saved')
     const payload = socket.calls.at(-1).payload
-    assert.deepEqual(payload, {assessmentGroupId: 1, copyFromId: 21, name: 'Renamed', description: '', rubricIds: [11, 12]})
+    assert.deepEqual(payload, {assessmentGroupId: 1, copyFromId: 21, name: {en: 'Renamed'}, description: {}, rubricIds: [11, 12]})
     assert.equal(saved[0].versionNumber, '3')
-    assert.match(toasts.at(-1).message, /Version 3 of the assessment "Renamed" was created\./)
+    assert.equal(toasts.at(-1).message, 'Assessment "Renamed" (version 3) was created.', 'the same format as a first version')
 })
 
 test('assessment view: read-only name, description and ordered rubric list; no table, no controls; Close only closes', async () => {
@@ -820,9 +937,10 @@ test('assessment view: read-only name, description and ordered rubric list; no t
     assert.match(text($('.modal-title')), /View Assessment — v1/)
     assert.equal($$('input, textarea').every(input => input.disabled), true)
     await click('Next')
-    assert.equal($('[data-test="table"]'), null)
+    assert.equal($('[data-select]'), null, 'no checkboxes')
+    await click('Next')
     assert.deepEqual(orderedNames(), ['Rubric 2', 'Rubric 1'])
-    assert.equal($('button[title="Move up"]'), null)
+    assert.equal($('.version-order-handle'), null)
     await click('Close')
     await waitFor(() => !isOpen(modal), 'modal to close')
 })
@@ -836,6 +954,7 @@ test('assessment: a backend refusal of a rubric version is shown on step 2 and k
     await setValue('#assessment-name', 'Keep')
     await click('Next')
     await pick(10)
+    await click('Next')
     await click('Create Assessment')
     await waitFor(() => $('.alert-danger') !== null, 'error')
     assert.match(text($('.alert-danger')), /Rubric version\(s\) not found: 10\./)
@@ -956,7 +1075,7 @@ test('versions modal for assessments: the oldest, the newest and the only versio
 })
 
 test('versions modal for assessments: a version used by a study step is refused and the message names the study, not database ids', async () => {
-    const world = makeWorld({criterion: CRITERIA, rubric: RUBRICS, assessment: [asm(20, 1, '1', [10]), asm(21, 1, '2', [10], {previousAssessmentVersionId: 20})], studyUses: {21: "'Essay study' / 'Annotator'"}})
+    const world = makeWorld({criterion: CRITERIA, rubric: RUBRICS, assessment: [asm(20, 1, '1', [10]), asm(21, 1, '2', [10], {previousAssessmentVersionId: 20})], studyUses: {21: '"Essay study" / "Annotator"'}})
     const {modal, toasts, changed} = mountVersions('assessment', world)
     modal.open({groupId: 1, name: 'Assessment 1'})
     await waitFor(() => $('[data-test="table"]') !== null, 'table')
@@ -965,7 +1084,8 @@ test('versions modal for assessments: a version used by a study step is refused 
     confirmCalls[0].cb(true)
     await waitFor(() => toasts.length === 1, 'toast')
     assert.equal(toasts[0].variant, 'danger')
-    assert.equal(toasts[0].message, "Cannot delete 'Assessment 1' (version 2) because it is still used. Studies: 'Essay study' / 'Annotator'; study templates: -; triggers: -; trigger actions: -; pending trigger runs: -.")
+    assert.equal(toasts[0].message, 'Cannot delete "Assessment 1" (version 2) because it is still used. Studies: "Essay study" / "Annotator".',
+        'only the categories that have references; no empty categories or dashes')
     assert.doesNotMatch(toasts[0].message, /\b21\b/)
     assert.equal($$('[data-row]').length, 2, 'nothing was removed')
     assert.equal(changed.length, 0)
@@ -973,18 +1093,34 @@ test('versions modal for assessments: a version used by a study step is refused 
 
 test('error messages: criterion, rubric and assessment deletions are worded with names and versions in English, German and French', () => {
     const cases = {
-        criterion: {name: "Criterion 1", version: '1', count: 2, references: "'Rubric 1' (v1), 'Rubric R1' (v2)"},
-        rubric: {name: "Rubric 1", version: '1', count: 2, references: "'Assessment 1' (v1), 'Assessment A1' (v3)"},
-        assessment: {name: "Assessment 1", version: '1', count: 3, studySteps: "'Study' / 'Step'", templateSteps: '-', triggers: '-', triggerActions: '-', queuedRuns: '-'},
+        criterion: {name: "Criterion 1", version: '1', count: 2, references: '"Rubric 1" (v1), "Rubric R1" (v2)'},
+        rubric: {name: "Rubric 1", version: '1', count: 2, references: '"Assessment 1" (v1), "Assessment A1" (v3)'},
+        // an assessment lists only the kinds of users it has: here studies and triggers
+        assessment: {name: "Assessment 1", version: '1', count: 3, references: [
+            {key: 'errors.assessment.assessment.referenceCategories.studySteps', params: {list: '"Study" / "Step"'}},
+            {key: 'errors.assessment.assessment.referenceCategories.triggers', params: {list: '"Nightly"'}},
+        ]},
     }
     for (const lang of ['en', 'de', 'fr']) {
         const catalog = errorsCatalog(lang)
         const i18n = createI18n({legacy: false, locale: lang, messages: {[lang]: {errors: {assessment: catalog}}}})
-        for (const [kind, params] of Object.entries(cases)) {
+        for (const [kind, given] of Object.entries(cases)) {
+            // the client translates the parts of an assessment refusal and joins them (failureMessage.js)
+            const params = Array.isArray(given.references)
+                ? {...given, references: given.references.map(part => i18n.global.t(part.key, part.params)).join('. ')}
+                : given
             const message = i18n.global.t(`errors.assessment.${kind}.inUse`, params)
+            if (kind === 'assessment') {
+                assert.ok(message.includes('"Study" / "Step"') && message.includes('"Nightly"'), `${lang}: both used categories: ${message}`)
+                assert.equal(/: -|\(-\)|; -/.test(message), false, `${lang}: no placeholder dashes: ${message}`)
+                for (const kindKey of ['templateSteps', 'triggerActions', 'queuedRuns']) {
+                    const label = catalog.assessment.referenceCategories[kindKey].split('{list}')[0].trim()
+                    assert.equal(message.includes(label), false, `${lang}: the empty category "${label}" is left out`)
+                }
+            }
             assert.ok(message.includes(params.name) && message.includes(`${params.version}`), `${lang} ${kind} names the entity and its version: ${message}`)
             assert.equal(/\{\w+\}/.test(message), false, `${lang} ${kind}: every placeholder is filled`)
-            for (const value of [params.references, params.studySteps].filter(Boolean)) assert.ok(message.includes(value), `${lang} ${kind} lists ${value}`)
+            assert.ok(message.includes(params.references), `${lang} ${kind} lists ${params.references}`)
             // the same placeholders in every language
             const placeholders = text => [...new Set(text.match(/\{\w+\}/g))].sort()
             assert.deepEqual(placeholders(catalog[kind].inUse), placeholders(errorsCatalog('en')[kind].inUse), `${lang} ${kind} placeholders`)
@@ -999,9 +1135,9 @@ test('error messages: criterion, rubric and assessment deletions are worded with
 test('error messages: names with braces, pipes, quotes, markup and at-signs are shown literally, as plain text', () => {
     const tricky = "A {version} | B @:x <img src=x onerror=alert(1)> 'q' \"d\""
     const i18n = createI18n({legacy: false, locale: 'en', messages: {en: {errors: {assessment: errorsCatalog('en')}}}})
-    const message = i18n.global.t('errors.assessment.criterion.inUse', {name: tricky, version: '1', count: 1, references: `'${tricky}' (v2)`})
-    assert.ok(message.includes(`Cannot delete '${tricky}' (version 1)`), message)
-    assert.ok(message.includes(`: '${tricky}' (v2).`), message)
+    const message = i18n.global.t('errors.assessment.criterion.inUse', {name: tricky, version: '1', count: 1, references: `"${tricky}" (v2)`})
+    assert.ok(message.includes(`Cannot delete "${tricky}" (version 1)`), message)
+    assert.ok(message.includes(`: "${tricky}" (v2).`), message)
 })
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1028,18 +1164,36 @@ const AssessmentTablePanel = loadComponent('components/dashboard/assessments/Ass
     BasicButton, BasicLoading, BasicTable, withSearch: tableConstants.withSearch, DASHBOARD_TABLE_HEIGHT: tableConstants.DASHBOARD_TABLE_HEIGHT,
 })
 const BasicCard = {props: ['title'], render() { return h('div', [h('h3', this.title), this.$slots.body?.()]) }}
+const downloads = []
+const importOpened = []
+const importStub = {
+    props: ['title', 'columns'],
+    emits: ['itemsSelected'],
+    methods: {open(...args) { importOpened.push(args) }},
+    render() { return h('div', {'data-test': 'import-modal'}) },
+}
 const DashboardAssessments = loadComponent('components/dashboard/Assessments.vue', {
     BasicCard,
     BasicButton: {render() { return h('button', {class: 'nav-link'}, this.$slots.default?.()) }},
     AssessmentTablePanel,
+    localized: multilingualLib.localized,
     AssessmentModal: stubModal('assessment'),
     RubricModal: stubModal('rubric'),
     CriterionModal: stubModal('criterion'),
     VersionsModal: versionsStub,
+    OverviewModal: {
+        methods: {open(kind, id) { modalCalls.push({name: 'overview', method: 'open', kind, id, in: this.$el?.closest?.('[data-test^="versions-"]')?.dataset.test ?? 'page'}) }},
+        render: () => h('i', {'data-modal': 'overview'}),
+    },
     dashboardRowAction: rowAction,
     dashboardRowButton: (icon, o) => ({icon, ...o}),
-    calculationOptions: constants.calculationOptions,
+    calculationOptions: constants.calculationOptions, usageStatusColumn: constants.usageStatusColumn,
     versionedBackendMixin,
+    ImportFormatModal: importStub,
+    downloadDocument: (content, fileName, type) => downloads.push({content, fileName, type}),
+    requestAssessment: socketLib.requestAssessment,
+    failureText: failureLib.failureText,
+    definitionFileName: definitionFile.definitionFileName,
 })
 
 function mountDashboard(world = makeWorld(), socket = fakeSocket(world.handlers)) {
@@ -1067,16 +1221,17 @@ test('page: the latest versions of all three kinds are loaded from the backend o
     assert.equal(text(document.body).includes('Prototype'), false)
 })
 
-test('page: Assessments tab: Name, Description, Latest version, Versions, Created at; View, Create new version and Versions, no Delete', async () => {
+test('page: Assessments tab: Name, Description, Latest version, Versions, Created at; View, Create new version, Versions and Export, no Delete', async () => {
     mountDashboard(WORLD())
     await flush()
     const props = tableCalls.at(-1)
-    assert.deepEqual(props.columns.map(c => c.key), ['name', 'description', 'versionNumber', 'versionCount', 'createdAt'])
-    assert.deepEqual(props.columns.map(c => c.name), ['Name', 'Description', 'Latest version', 'Versions', 'Created at'])
+    assert.deepEqual(props.columns.map(c => c.key), ['name', 'description', 'versionNumber', 'versionCount', 'status', 'createdAt'])
+    assert.deepEqual(props.columns.map(c => c.name), ['Name', 'Description', 'Latest version', 'Versions', 'Status', 'Created at'])
     assert.equal(props.columns.every(c => c.sortable), true)
     assert.equal(props.columns.find(c => c.key === 'createdAt').type, 'datetime')
-    assert.deepEqual(props.buttons.map(b => b.action), ['view', 'newVersion', 'versions'])
-    assert.deepEqual(props.buttons.map(b => b.title), ['View', 'Create new version', 'Versions'])
+    assert.deepEqual(props.buttons.map(b => b.action), ['view', 'overview', 'newVersion', 'versions', 'export'], 'Export only on the Assessments tab')
+    assert.deepEqual(props.buttons.map(b => b.title), ['View', 'Assessment Overview', 'Create new version', 'Versions', 'Export'])
+    assert.equal(props.buttons[1].icon, 'info-circle')
     assert.equal(props.options.search, true)
     assert.equal(props.options.pagination, 10)
     assert.equal(props.maxTableHeight, tableConstants.DASHBOARD_TABLE_HEIGHT)
@@ -1089,11 +1244,11 @@ test('page: Rubrics tab: latest version with its count, the readable calculation
     await flush()
     await openTab('Rubrics')
     const props = tableCalls.at(-1)
-    assert.deepEqual(props.columns.map(c => c.key), ['name', 'description', 'versionNumber', 'versionCount', 'calculationLabel', 'minPoints', 'maxPoints', 'createdAt'])
-    assert.deepEqual(props.columns.map(c => c.name), ['Name', 'Description', 'Latest version', 'Versions', 'Calculation method', 'Minimum points', 'Maximum points', 'Created at'])
+    assert.deepEqual(props.columns.map(c => c.key), ['name', 'description', 'versionNumber', 'versionCount', 'calculationLabel', 'minPoints', 'maxPoints', 'status', 'createdAt'])
+    assert.deepEqual(props.columns.map(c => c.name), ['Name', 'Description', 'Latest version', 'Versions', 'Calculation method', 'Minimum points', 'Maximum points', 'Status', 'Created at'])
     assert.deepEqual(rowIds(), [11, 12])
     assert.deepEqual(props.data.map(r => r.calculationLabel), ['Base + adjustments', 'Capped sum (older rubrics)'])
-    assert.deepEqual(props.buttons.map(b => b.action), ['view', 'newVersion', 'versions'])
+    assert.deepEqual(props.buttons.map(b => b.action), ['view', 'overview', 'newVersion', 'versions'])
     assert.deepEqual(props.data.map(r => r.versionCount), [2, 1])
 })
 
@@ -1102,9 +1257,41 @@ test('page: Criteria tab keeps its columns and actions', async () => {
     await flush()
     await openTab('Criteria')
     const props = tableCalls.at(-1)
-    assert.deepEqual(props.columns.map(c => c.key), ['name', 'description', 'versionNumber', 'versionCount', 'minPoints', 'maxPoints', 'createdAt'])
+    assert.deepEqual(props.columns.map(c => c.key), ['name', 'description', 'versionNumber', 'versionCount', 'minPoints', 'maxPoints', 'status', 'createdAt'])
     assert.deepEqual(rowIds(), [2, 3, 4])
-    assert.deepEqual(props.buttons.map(b => b.action), ['view', 'newVersion', 'versions'])
+    assert.deepEqual(props.buttons.map(b => b.action), ['view', 'overview', 'newVersion', 'versions'])
+})
+
+test('page: the Overview button of every tab opens the overview of the row version', async () => {
+    mountDashboard(WORLD())
+    await flush()
+    const click = async id => {
+        assert.equal($(`[data-row="${id}"] [data-action="overview"]`).title, tableCalls.at(-1).buttons[1].title)
+        fire($(`[data-row="${id}"] [data-action="overview"]`), 'click')
+        await flush()
+    }
+    await click(21)
+    await openTab('Rubrics')
+    assert.equal(tableCalls.at(-1).buttons[1].title, 'Rubric Overview')
+    await click(11)
+    await openTab('Criteria')
+    assert.equal(tableCalls.at(-1).buttons[1].title, 'Criterion Overview')
+    const criterionRow = rowIds()[0]
+    await click(criterionRow)
+    assert.deepEqual(modalCalls.map(c => [c.name, c.kind, c.id, c.in]), [
+        ['overview', 'assessment', 21, 'page'], ['overview', 'rubric', 11, 'page'], ['overview', 'criterion', criterionRow, 'page'],
+    ])
+})
+
+test('versions modal: overviewable adds the Assessment Overview action for every version', async () => {
+    const overviews = []
+    const {modal} = mountVersions('assessment', WORLD(), {overviewable: true, onOverview: version => overviews.push(version.id)})
+    modal.open({groupId: 1, name: 'Assessment 1'})
+    await flush()
+    await flush()
+    assert.deepEqual(tableCalls.at(-1).buttons.map(b => b.action), ['view', 'overview', 'delete'])
+    fire($('[data-row="20"] [data-action="overview"]'), 'click')
+    assert.deepEqual(overviews, [20], 'the older version that was chosen, not the latest one')
 })
 
 test('page: Add, View, Create new version and Versions act on the active tab with the latest version of the row', async () => {
@@ -1239,6 +1426,7 @@ test('rubric: a second click on Create while the first request is pending sends 
     await setValue('#rubric-name', 'Once')
     await click('Next')
     await pick(1)
+    await click('Next')
     await click('Create Rubric')
     await modal.submit()   // the guard that a second click on the submit button reaches
     await flush()
@@ -1258,6 +1446,7 @@ test('assessment: a second submit while the first request is pending sends nothi
     await setValue('#assessment-name', 'Once')
     await click('Next')
     await pick(10)
+    await click('Next')
     await click('Create Assessment')
     await modal.submit()
     await modal.submit()
@@ -1289,16 +1478,18 @@ test('rubric: everything entered in step 1 and the picks of step 2 survive going
     await click('Next')
     await pick(4)
     await pick(1)
-    fire($$('button[title="Move up"]')[1], 'click')
-    await flush()
+    await click('Next')
+    await keyMove(1, 'ArrowUp')
+    await click('Previous')
     await click('Previous')
     assert.deepEqual(
         [$('#rubric-name').value, $('#rubric-description').value, $('#rubric-min').value, $('#rubric-max').value, $('#rubric-calculation').value, $('#rubric-default').value, $('#rubric-bonus').checked, $('#rubric-min-active').checked],
         ['Kept', 'Still here', '-3.5', '12', 'max', '9', true, true])
     assert.deepEqual(settingRows(), [['k', 'v']])
     await click('Next')
-    assert.deepEqual(orderedNames(), ['Clarity', 'Style'], 'the order the user set is kept')
     assert.equal($('[data-select="1"]').checked && $('[data-select="4"]').checked, true, 'the table still shows the picks ticked')
+    await click('Next')
+    assert.deepEqual(orderedNames(), ['Clarity', 'Style'], 'the order the user set is kept')
 })
 
 test('assessment: name, description and the rubric picks survive going back and forth', async () => {
@@ -1312,6 +1503,7 @@ test('assessment: name, description and the rubric picks survive going back and 
     await pick(10)
     await click('Previous')
     assert.deepEqual([$('#assessment-name').value, $('#assessment-description').value], ['Kept', 'Still here'])
+    await click('Next')
     await click('Next')
     assert.deepEqual(orderedNames(), ['Rubric 2', 'Rubric 1'])
 })
@@ -1333,6 +1525,7 @@ test('rubric: function, expertLevel and subjective are ordinary settings keys; a
     assert.equal(buttonByText('Next').disabled, false, 'no key is refused because of its name')
     await click('Next')
     await pick(1)
+    await click('Next')
     await click('Create Rubric')
     await waitFor(() => saved.length === 1, 'saved')
     assert.deepEqual(socket.calls.at(-1).payload.settings, {function: 'manual', expertLevel: '2', subjective: 'true', 'any key at all': 'any value'})
@@ -1378,9 +1571,11 @@ const response = (key, params, message) => ({response: {success: false, key, par
 
 test('failure text: the real refusals of the backend are translated completely in English, German and French', () => {
     const refusals = [
-        ['criterion', {name: 'Clarity', version: '2', count: 2, references: "'Rubric 1' (v1), 'Rubric R1' (v2)"}],
-        ['rubric', {name: 'Rubric 1', version: '2', count: 4, references: "'Assessment A' (v1), 'Assessment B' (v2)"}],
-        ['assessment', {name: 'Assessment A', version: '3', count: 1, studySteps: "'Study' / 'Step'", templateSteps: '-', triggers: '-', triggerActions: '-', queuedRuns: '-'}],
+        ['criterion', {name: 'Clarity', version: '2', count: 2, references: '"Rubric 1" (v1), "Rubric R1" (v2)'}],
+        ['rubric', {name: 'Rubric 1', version: '2', count: 4, references: '"Assessment A" (v1), "Assessment B" (v2)'}],
+        ['assessment', {name: 'Assessment A', version: '3', count: 1, references: [
+            {key: 'errors.assessment.assessment.referenceCategories.studySteps', params: {list: '"Study" / "Step"'}},
+        ]}],
     ]
     for (const lang of ['en', 'de', 'fr']) {
         const vm = vmFor(lang)
@@ -1389,7 +1584,9 @@ test('failure text: the real refusals of the backend are translated completely i
             assert.notEqual(text, 'server english', `${lang} ${kind}: translated, not the server text`)
             assert.ok(text.includes(params.name) && text.includes(params.version), `${lang} ${kind}: ${text}`)
             assert.equal(/''|\(version \)|\(Version \)|: \.|\{\w+\}/.test(text), false, `${lang} ${kind}: no empty gap in "${text}"`)
-            for (const value of [params.references, params.studySteps].filter(Boolean)) assert.ok(text.includes(value), `${lang} ${kind} lists ${value}`)
+            const listed = Array.isArray(params.references) ? params.references.map(part => part.params.list) : [params.references]
+            for (const value of listed) assert.ok(text.includes(value), `${lang} ${kind} lists ${value}`)
+            assert.equal(/-\.$|: -|\[object/.test(text), false, `${lang} ${kind}: no empty category in "${text}"`)
         }
     }
 })
@@ -1433,4 +1630,347 @@ test('versions modal for assessments: a refusal from a backend that is out of da
     assert.equal(toasts[0].message, 'Deleting assessment versions is temporarily disabled.')
     assert.doesNotMatch(toasts[0].message, /Unknown error/)
     assert.equal($$('[data-row]').length, 2, 'nothing was removed')
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// Assessment definitions: export and import from the Assessments tab
+
+test('definition file name: the English title as letters, digits and dashes, and the version', () => {
+    assert.equal(definitionFile.definitionFileName({title: 'Sprachqualität & Stil!', assessment: {versionNumber: 3}}), 'assessment-sprachqualitat-stil-v3.json')
+    assert.equal(definitionFile.definitionFileName({}), 'assessment-definition.json')
+})
+
+test('page: the Assessments tab exports a version as JSON and imports definitions; the other tabs have neither', async () => {
+    downloads.length = 0
+    importOpened.length = 0
+    const exported = {format: 'care-assessment-definition', formatVersion: 1, title: 'Exam', assessment: {versionNumber: 2}}
+    const world = WORLD()
+    const imports = []
+    const socket = fakeSocket({
+        ...world.handlers,
+        assessmentExport: payload => ok({...exported, requested: payload.assessmentId}),
+        assessmentImport: payload => { imports.push(payload.document); return ok({id: 900, name: {en: 'Imported exam'}}) },
+    })
+    const toasts = []
+    const page = mount(DashboardAssessments, {}, {$socket: socket, eventBus: {emit: (event, data) => toasts.push({event, ...data})}})
+    await flush()
+    await waitFor(() => $$('[data-row]').length > 0, 'rows')
+    assert.ok(buttonByText('Import'), 'Import next to Add')
+    const exportButton = $('[data-row] [data-action="export"]')
+    assert.ok(exportButton, 'an Export action per row')
+    fire(exportButton, 'click')
+    await waitFor(() => downloads.length === 1, 'download')
+    assert.equal(downloads[0].type, 'json')
+    assert.equal(downloads[0].fileName, 'assessment-exam-v2.json')
+    assert.equal(JSON.parse(downloads[0].content).requested, Number(exportButton.closest('[data-row]').dataset.row))
+
+    fire(buttonByText('Import'), 'click')
+    await flush()
+    assert.deepEqual(importOpened.at(-1), [null, null], 'the generic import modal in its emit mode')
+    const before = socket.calls.length
+    await page.importDefinitions([exported])
+    assert.deepEqual(imports, [exported])
+    assert.match(toasts.at(-1).message, /Assessment "Imported exam" was imported as a new assessment\./)
+    const reloaded = socket.calls.slice(before).map(c => c.event)
+    assert.ok(['assessmentGetLatest', 'rubricGetLatest', 'criterionGetLatest'].every(e => reloaded.includes(e)), 'all tabs reload')
+
+    await openTab('Rubrics')
+    assert.equal(buttonByText('Import'), undefined)
+    assert.equal($('[data-row] [data-action="export"]'), null)
+})
+
+test('page: a refused import is shown with the backend message and nothing else happens', async () => {
+    const world = WORLD()
+    const socket = fakeSocket({...world.handlers, assessmentImport: () => fail('errors.assessment.import.missingReference', {ref: 'r9', path: 'assessment.rubrics[1]'}, 'missing')})
+    const toasts = []
+    const page = mount(DashboardAssessments, {}, {$socket: socket, eventBus: {emit: (event, data) => toasts.push({event, ...data})}})
+    await flush()
+    await page.importDefinitions([{format: 'care-assessment-definition'}])
+    assert.equal(toasts.at(-1).variant, 'danger')
+    assert.equal(toasts.at(-1).message, 'The assessment definition refers to "r9" at assessment.rubrics[1], which it does not define.')
+})
+
+test('page and Versions modal: the usage status of the group and of each exact version are shown in words', async () => {
+    const world = WORLD()
+    const socket = fakeSocket({
+        ...world.handlers,
+        assessmentGetLatest: () => ok(world.handlers.assessmentGetLatest().data.map((row, i) => ({...row, status: ['inUse', 'referenced', 'notInUse'][i % 3]}))),
+    })
+    mountDashboard(world, socket)
+    await flush()
+    await waitFor(() => tableCalls.at(-1)?.data?.length > 0, 'rows')
+    const groupRows = tableCalls.at(-1).data
+    assert.deepEqual(groupRows.map(row => row.status), ['inUse', 'referenced'], 'the group status of the backend, no extra attribute')
+    const groupColumn = tableCalls.at(-1).columns.find(column => column.key === 'status')
+    assert.equal(groupColumn.type, 'badge', 'shown as a badge like the study status')
+    assert.deepEqual(groupRows.map(row => groupColumn.typeOptions.keyMapping[row.status]), ['In use', 'Referenced'])
+    assert.deepEqual(groupRows.map(row => groupColumn.typeOptions.classMapping[row.status]), ['text-bg-success', 'text-bg-warning'])
+    assert.equal(groupColumn.typeOptions.keyMapping.notInUse, 'Not in use')
+    assert.equal(groupColumn.typeOptions.classMapping.notInUse, 'text-bg-secondary')
+
+    document.body.innerHTML = ''
+    const versions = fakeSocket({...world.handlers, assessmentGetVersions: () => ok([
+        {id: 21, assessmentGroupId: 1, versionNumber: 2, name: {en: 'Assessment 1'}, createdAt: '2026-11-03T08:00:00.000Z', status: 'notInUse'},
+        {id: 20, assessmentGroupId: 1, versionNumber: 1, name: {en: 'Assessment 1'}, createdAt: '2026-11-03T08:00:00.000Z', status: 'inUse'},
+    ])})
+    tableCalls.length = 0
+    const modal = mount(VersionsModal, {kind: 'assessment', kindLabel: 'assessmentManagement.kinds.assessment'}, {$socket: versions, eventBus: {emit: () => {}}})
+    modal.open({groupId: 1, name: 'Assessment 1'})
+    await waitFor(() => $('[data-test="table"]') !== null, 'table')
+    const versionColumn = tableCalls.at(-1).columns.find(column => column.key === 'status')
+    assert.equal(versionColumn.type, 'badge')
+    assert.deepEqual(tableCalls.at(-1).data.map(row => [row.versionNumber, versionColumn.typeOptions.keyMapping[row.status], row.name]), [
+        [2, 'Not in use', 'Assessment 1'], [1, 'In use', 'Assessment 1'],
+    ], 'the status of each exact version in a short word; multilingual names are shown as text, never as an object')
+    assert.equal(Object.values(versionColumn.typeOptions.keyMapping).some(label => /\(/.test(label)), false, 'no parenthetical explanation')
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// Stage 10 regressions (manual browser test): validation timing, ordering cards
+
+for (const [label, component, field, world] of [
+    ['rubric', () => RubricModal, '#rubric-name', () => makeWorld({criterion: CRITERIA})],
+    ['assessment', () => AssessmentModal, '#assessment-name', () => makeWorld({criterion: CRITERIA, rubric: RUBRICS})],
+]) {
+    test(`stage 10 validation: an empty ${label} modal shows no error; Next stays disabled; the error appears after leaving the name; reopening resets it`, async () => {
+        const {modal} = mountModal(component(), world())
+        await modal.openCreate()
+        await flush()
+        assert.equal($('.invalid-feedback'), null, 'no red message on opening')
+        assert.equal(buttonByText('Next').disabled, true)
+        fire($(field), 'blur')
+        await flush()
+        assert.match(text($('.invalid-feedback')), /at least one language/)
+        await modal.openCreate()
+        await flush()
+        assert.equal($('.invalid-feedback'), null, 'a new opening starts clean')
+    })
+}
+
+test('stage 10 order: separate cards with position, name, version and an icon-only handle; one instruction above the list', async () => {
+    const {modal} = mountModal(RubricModal, makeWorld({criterion: CRITERIA}))
+    await modal.openCreate()
+    await flush()
+    await setValue('#rubric-name', 'Cards')
+    await click('Next')
+    await pick(1)
+    await pick(3)
+    await click('Next')
+    const cards = $$('.version-order-item')
+    assert.equal(cards.length, 2)
+    assert.deepEqual(cards.map(card => [text(card.querySelector('.version-order-position')), text(card.querySelector('.fw-semibold')), text(card.querySelector('.version-order-version'))]),
+        [['1', 'Clarity', 'v1'], ['2', 'Depth', 'v1']])
+    assert.equal($('.list-group-item'), null, 'no connected table rows')
+    const handle = cards[0].querySelector('.version-order-handle')
+    assert.equal(text(handle), '', 'no repeated instruction beside each handle')
+    assert.equal(handle.title, 'Drag to change the order or use the arrow keys', 'tooltip without the comma before "or"')
+    assert.match(handle.getAttribute('aria-label'), /Move Clarity \(position 1\)/)
+    assert.equal($$('p.text-muted').filter(p => /arrow keys/.test(text(p))).length, 1, 'one concise instruction above the list')
+})
+
+test('stage 10 order: the card itself follows the pointer with a highlight and a placeholder; Escape or releasing outside keeps the old order', async () => {
+    const {modal, socket, saved} = mountModal(RubricModal, makeWorld({criterion: CRITERIA}))
+    await modal.openCreate()
+    await flush()
+    await setValue('#rubric-name', 'Preview')
+    await click('Next')
+    await pick(1)
+    await pick(3)
+    await pick(4)
+    await click('Next')
+    const card = id => $(`.version-order [data-row="${id}"]`)
+    const floating = () => $('.version-order-floating')
+    const positions = () => $$('.version-order-item .version-order-position').map(text)
+
+    // a press without movement is not a drag
+    layOut()
+    pointer(card(4), 'pointerdown', 10, 120)
+    pointer(window, 'pointermove', 11, 121)
+    await flush()
+    assert.equal(floating(), null)
+    pointer(window, 'pointerup', 11, 121)
+
+    await startDrag(4, 1)
+    assert.equal(floating().parentElement, document.body, 'drawn above the modal')
+    assert.deepEqual([text(floating().querySelector('.fw-semibold')), text(floating().querySelector('.version-order-position'))], ['Style', '1'],
+        'the card with its content and the position it would get')
+    assert.match(floating().getAttribute('style'), /translate\(0px, -1px\)/, 'it follows the pointer')
+    assert.equal(card(4).classList.contains('version-order-item--placeholder'), true, 'its slot is the placeholder')
+    assert.deepEqual(orderedNames(), ['Style', 'Clarity', 'Depth'], 'the other cards make room')
+    assert.deepEqual(positions(), ['1', '2', '3'])
+    assert.equal(document.body.classList.contains('version-order-grabbing'), true, 'grabbing cursor')
+
+    window.dispatchEvent(new window.KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}))
+    await flush()
+    assert.deepEqual(orderedNames(), ['Clarity', 'Depth', 'Style'], 'Escape keeps the old order')
+    assert.equal(floating(), null)
+    assert.equal($('.version-order-item--placeholder'), null)
+    assert.equal(document.body.classList.contains('version-order-grabbing'), false)
+    assert.equal(modal.$refs.stepper.$refs.stepperModal.isShown, true, 'Escape does not close the modal during a drag')
+
+    await startDrag(4, 1)
+    pointer(window, 'pointerup', 900, 900)
+    await flush()
+    assert.deepEqual(orderedNames(), ['Clarity', 'Depth', 'Style'], 'released outside the list: old order')
+
+    // touch: a swipe over the card scrolls, a drag starts on the handle only
+    layOut()
+    pointer(card(4), 'pointerdown', 10, 120, {})
+    pointer(window, 'pointerup', 10, 120)
+    await dragOnto(4, 3)
+    assert.deepEqual(orderedNames(), ['Clarity', 'Style', 'Depth'], 'a drop keeps the new order')
+    assert.equal(floating(), null, 'highlight and shadow are gone after the drop')
+
+    await keyMove(1, 'ArrowDown')
+    assert.deepEqual(orderedNames(), ['Style', 'Clarity', 'Depth'], 'the keyboard still reorders')
+    assert.equal(document.activeElement, $('[data-row="1"] .version-order-handle'), 'the focus stays on the moved handle')
+    await click('Previous')
+    await click('Next')
+    assert.deepEqual(orderedNames(), ['Style', 'Clarity', 'Depth'], 'the order survives going back and forth')
+    await click('Create Rubric')
+    await waitFor(() => saved.length === 1, 'saved')
+    assert.deepEqual(socket.calls.at(-1).payload.criterionIds, [4, 1, 3], 'the stored order (criterionPositionInRubric) is exactly the shown order')
+})
+
+test('per-field language: rubric and assessment modals give name and description their own dropdown, also for a new version', async () => {
+    for (const [component, kind, world] of [[RubricModal, 'rubric', makeWorld({criterion: CRITERIA, rubric: RUBRICS})], [AssessmentModal, 'assessment', makeWorld({criterion: CRITERIA, rubric: RUBRICS, assessment: [asm(20, 1, '1', [10])]})]]) {
+        for (const open of ['openCreate', 'openNewVersion']) {
+            document.body.innerHTML = ''
+            const {modal} = mountModal(component, world)
+            await modal[open](kind === 'rubric' ? 10 : 20)
+            await flush()
+            assert.equal($$('.content-language').length, 2, `${kind} ${open}`)
+            assert.ok($(`#${kind}-name-language`) && $(`#${kind}-description-language`))
+            $(`#${kind}-description-language ~ .dropdown-menu [data-language="de"]`).dispatchEvent(new window.Event('click', {bubbles: true}))
+            await flush()
+            assert.match($(`#${kind}-description`).placeholder, /^Description in German$/)
+            assert.match($(`#${kind}-name`).placeholder, /in English$/, 'the name keeps its own language')
+        }
+    }
+})
+
+test('ordering: the drop place is the number of cards above the dragged card; a drag works in the assessment modal too, and read-only lists cannot be dragged', async () => {
+    assert.equal(orderLib.dropIndex([20, 70, 120], 10), 0)
+    assert.equal(orderLib.dropIndex([20, 70, 120], 71), 2)
+    assert.equal(orderLib.dropIndex([20, 70, 120], 500), 3)
+    const world = makeWorld({criterion: CRITERIA, rubric: RUBRICS, assessment: [asm(20, 1, '1', [10, 11])]})
+    const {modal} = mountModal(AssessmentModal, world)
+    await modal.openNewVersion(20)
+    await flush()
+    await click('Next')
+    await click('Next')
+    const before = orderedNames()
+    await dragOnto(11, 10)
+    assert.deepEqual(orderedNames(), [...before].reverse())
+    document.body.innerHTML = ''
+    const view = mountModal(AssessmentModal, world)
+    await view.modal.openView(20)
+    await flush()
+    await click('Next')
+    await click('Next')
+    layOut()
+    pointer($('.version-order [data-row="11"]'), 'pointerdown', 10, 70)
+    pointer(window, 'pointermove', 10, 5)
+    await flush()
+    assert.equal($('.version-order-floating'), null)
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// Selecting a card and moving it with the arrow keys; descriptions in the selection tables
+
+async function orderStep() {
+    const mounted = mountModal(RubricModal, makeWorld({criterion: CRITERIA}))
+    await mounted.modal.openCreate()
+    await flush()
+    await setValue('#rubric-name', 'Keys')
+    await click('Next')
+    await pick(1)
+    await pick(3)
+    await pick(4)
+    await click('Next')
+    return mounted
+}
+const orderCard = id => $(`.version-order [data-row="${id}"]`)
+const selectedCards = () => $$('.version-order-item--selected').map(card => card.dataset.row)
+async function arrow(target, key, extra = {}) {
+    const event = new window.KeyboardEvent('keydown', {key, bubbles: true, cancelable: true, ...extra})
+    target.dispatchEvent(event)
+    await flush()
+    return event
+}
+async function clickCard(id) {
+    orderCard(id).dispatchEvent(new window.MouseEvent('click', {bubbles: true}))
+    await flush()
+}
+
+test('order: a clicked card is selected and focused, stays so over consecutive moves and stops at the ends', async () => {
+    await orderStep()
+    await clickCard(1)
+    assert.deepEqual(selectedCards(), ['1'])
+    assert.equal(document.activeElement, orderCard(1))
+    assert.equal(orderCard(1).getAttribute('aria-current'), 'true')
+    assert.equal((await arrow(orderCard(1), 'ArrowDown')).defaultPrevented, true)
+    await arrow(orderCard(1), 'ArrowDown')
+    assert.deepEqual(orderedNames(), ['Depth', 'Style', 'Clarity'])
+    await arrow(orderCard(1), 'ArrowDown')
+    assert.deepEqual(orderedNames(), ['Depth', 'Style', 'Clarity'], 'not beyond the end')
+    assert.deepEqual(selectedCards(), ['1'])
+    assert.equal(document.activeElement, orderCard(1))
+    await clickCard(3)
+    assert.deepEqual(selectedCards(), ['3'], 'the selection moves to the clicked card')
+    await arrow(orderCard(3), 'ArrowUp')
+    assert.deepEqual(orderedNames(), ['Depth', 'Style', 'Clarity'], 'not beyond the start')
+})
+
+test('order: arrow keys outside the cards or with a modifier are left alone; focusing another control ends the selection', async () => {
+    await orderStep()
+    await clickCard(3)
+    const before = orderedNames()
+    assert.equal((await arrow(document.body, 'ArrowDown')).defaultPrevented, false)
+    assert.equal((await arrow(buttonByText('Previous'), 'ArrowDown')).defaultPrevented, false)
+    assert.equal((await arrow(orderCard(3), 'ArrowDown', {ctrlKey: true})).defaultPrevented, false)
+    assert.deepEqual(orderedNames(), before)
+    buttonByText('Previous').focus()
+    await flush()
+    assert.deepEqual(selectedCards(), [])
+})
+
+test('order: a read-only list has no selection', async () => {
+    const {modal} = mountModal(RubricModal, makeWorld({criterion: CRITERIA, rubric: RUBRICS}))
+    await modal.openView(10)
+    await flush()
+    await click('Next')
+    await click('Next')
+    const card = $('.version-order-item')
+    card.dispatchEvent(new window.MouseEvent('click', {bubbles: true}))
+    await flush()
+    assert.deepEqual(selectedCards(), [])
+    assert.equal(card.getAttribute('tabindex'), null)
+})
+
+test('selection tables: rows carry the description of their version in the content language; no second counter', async () => {
+    const world = makeWorld({criterion: [crit(1, 1, '1', {description: {en: 'First'}}), crit(2, 1, '2', {description: {de: 'Zweite'}})]})
+    const {modal} = mountModal(RubricModal, world)
+    await modal.openCreate()
+    await flush()
+    assert.deepEqual(modal.criterionRows.map(row => [row.id, row.description]).sort((a, b) => a[0] - b[0]), [[1, 'First'], [2, 'Zweite']])
+    assert.equal(modal.criterionColumns[0].subtitleKey, 'description')
+    assert.equal(modal.criterionColumns.some(column => column.key === 'description'), false, 'no description column')
+    await setValue('#rubric-name', 'R')
+    await click('Next')
+    await pick(1)
+    assert.doesNotMatch(text(document.body), /1 selected/)
+})
+
+test('table cell: a column with subtitleKey shows that field below the value, only when there is one', async () => {
+    const Cell = loadComponent('basic/table/Cell.vue', {formatLocalizedDateTime: value => value})
+    const column = {key: 'name', subtitleKey: 'description'}
+    mount(Cell, {column, row: {name: 'Clarity', description: 'A long explanation'}}, {})
+    await flush()
+    assert.equal(text($('.cell-subtitle')), 'A long explanation')
+    assert.equal($('.cell-subtitle').title, 'A long explanation')
+    document.body.innerHTML = ''
+    mount(Cell, {column, row: {name: 'Depth', description: ''}}, {})
+    await flush()
+    assert.equal($('.cell-subtitle'), null)
 })
