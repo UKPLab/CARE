@@ -1,8 +1,28 @@
 /**
+ * Identity of a criterion in scores and assessment states: its occurrence `key` when the configuration has one
+ * (versioned assessments: "<assessment_rubric id>:<rubric_criterion id>", unique even when a criterion or a rubric
+ * occurs more than once), otherwise its name (legacy configurations, unchanged behaviour).
+ *
+ * @param {Object} criterion
+ * @returns {string}
+ */
+function criterionKey(criterion) {
+    return (criterion && (criterion.key || criterion.name)) || "";
+}
+
+/**
  * Shared assessment score calculation for CARE frontend and backend.
  *
+ * Bonus rubrics add their score to the achieved points but not their maximum to the total maximum; the achieved
+ * points are capped at the total maximum once, after all rubrics, so the order of the rubrics never changes the result.
+ *
+ * Point bounds: a configured bound is always respected. A missing one is derived from what the calculation can reach
+ * with the criteria ("max", Base + Adjustments: defaultPoints plus the criterion sum, never below 0) and is moved to
+ * the configured bound where it would contradict it, so a minimum never exceeds its maximum. An empty rubric reaches
+ * 0. Of two configured bounds that contradict each other (only possible in old data) the maximum counts.
+ *
  * @param {Object} config - Full assessment configuration (with rubrics & criteria)
- * @param {Object} scores - Flat map { [criterionName]: number }
+ * @param {Object} scores - Flat map { [criterionKey]: number } (see criterionKey)
  * @returns {{
  *   total_max_points: number,
  *   total_min_points: number,
@@ -20,8 +40,8 @@ function calculateAssessmentScore(config, scores = {}) {
     const knownCriteria = new Set();
     rubrics.forEach((rubric) => {
         (rubric.criteria || []).forEach((crit) => {
-            const cname = crit && crit.name;
-            if (cname) knownCriteria.add(cname);
+            const key = criterionKey(crit);
+            if (key) knownCriteria.add(key);
         });
     });
 
@@ -41,7 +61,7 @@ function calculateAssessmentScore(config, scores = {}) {
 
     rubrics.forEach((rubric) => {
         const rubric_name = rubric.name || "";
-        const rubric_code = rubric.code || rubric_name;
+        const rubric_code = rubric.key || rubric.code || rubric_name;
         const criteria = rubric.criteria || [];
         const calc = rubric.calculation || "sum";
 
@@ -53,32 +73,33 @@ function calculateAssessmentScore(config, scores = {}) {
         criteria.forEach((crit) => {
             if (!crit) return;
             const cname = crit.name || "<unnamed>";
+            const ckey = criterionKey(crit) || cname;
 
-            let cmin = crit.minPoints;
-            let cmax = crit.maxPoints;
+            const bound = (value) => (value === undefined || value === null ? null : Number(value) || 0);
+            let cmin = bound(crit.minPoints);
+            let cmax = bound(crit.maxPoints);
 
-            if (cmin === undefined || cmin === null) {
-                cmin = 0;
+            // a missing bound is 0, unless that would contradict the configured one
+            if (cmin === null) {
+                cmin = Math.min(0, cmax ?? 0);
                 warnings.push(
-                    `Criterion '${cname}' in rubric '${rubric_name}' has no minPoints, defaulting to 0.`
+                    `Criterion '${cname}' in rubric '${rubric_name}' has no minPoints, defaulting to ${cmin}.`
                 );
             }
-            if (cmax === undefined || cmax === null) {
-                cmax = 0;
+            if (cmax === null) {
+                cmax = Math.max(0, cmin);
                 warnings.push(
-                    `Criterion '${cname}' in rubric '${rubric_name}' has no maxPoints, defaulting to 0.`
+                    `Criterion '${cname}' in rubric '${rubric_name}' has no maxPoints, defaulting to ${cmax}.`
                 );
             }
-
-            cmin = Number(cmin) || 0;
-            cmax = Number(cmax) || 0;
+            cmin = Math.min(cmin, cmax);
 
             crit_min_points_sum += cmin;
             crit_max_points_sum += cmax;
 
             const rawVal =
-                Object.prototype.hasOwnProperty.call(scores, cname) && scores[cname] != null
-                    ? Number(scores[cname])
+                Object.prototype.hasOwnProperty.call(scores, ckey) && scores[ckey] != null
+                    ? Number(scores[ckey])
                     : 0;
 
             let clamped = Number.isFinite(rawVal) ? rawVal : 0;
@@ -93,25 +114,34 @@ function calculateAssessmentScore(config, scores = {}) {
             crit_scores.push(clamped);
         });
 
-        // 4. Rubric-level min/max, derived from criteria if missing
-        let rubric_min = rubric.minPoints;
-        let rubric_max = rubric.maxPoints;
+        // 4. Rubric-level min/max: configured, or derived from what the calculation can reach (see above)
+        const base = Number(rubric.defaultPoints) || 0;
+        const reachable = (sum) => {
+            if (!crit_scores.length) return 0;
+            return calc === "max" ? Math.max(0, base + sum) : sum;
+        };
+        const configured = (value) => (value === undefined || value === null ? null : Number(value) || 0);
+        const configuredMin = configured(rubric.minPoints);
+        const configuredMax = configured(rubric.maxPoints);
 
-        if (rubric_min === undefined || rubric_min === null) {
-            rubric_min = crit_min_points_sum;
+        const rubric_max = configuredMax ?? Math.max(reachable(crit_max_points_sum), configuredMin ?? -Infinity);
+        let rubric_min = configuredMin ?? Math.min(reachable(crit_min_points_sum), rubric_max);
+        if (rubric_min > rubric_max) {
+            warnings.push(
+                `Rubric '${rubric_name}' has minPoints ${rubric_min} above maxPoints ${rubric_max}; the maximum counts.`
+            );
+            rubric_min = rubric_max;
+        }
+        if (configuredMin === null) {
             warnings.push(
                 `Rubric '${rubric_name}' has no minPoints, derived from criteria as ${rubric_min}.`
             );
         }
-        if (rubric_max === undefined || rubric_max === null) {
-            rubric_max = crit_max_points_sum;
+        if (configuredMax === null) {
             warnings.push(
                 `Rubric '${rubric_name}' has no maxPoints, derived from criteria as ${rubric_max}.`
             );
         }
-
-        rubric_min = Number(rubric_min) || 0;
-        rubric_max = Number(rubric_max) || 0;
 
         // 5. Compute rubric raw score according to calculation
         const sumCrit = crit_scores.reduce((acc, v) => acc + v, 0);
@@ -120,7 +150,6 @@ function calculateAssessmentScore(config, scores = {}) {
             if (calc === "sum") return sumCrit;
             if (calc === "min") return Math.min(sumCrit, rubric_max);
             if (calc === "max") {
-                const base = Number(rubric.defaultPoints) || 0;
                 const computed = base + sumCrit;
                 return computed < 0 ? 0 : computed;
             }
@@ -150,8 +179,10 @@ function calculateAssessmentScore(config, scores = {}) {
             total_min_points += rubric_min;
         }
         achieved_points += rubric_score;
-        achieved_points = Math.min(achieved_points, total_max_points);
     });
+
+    // capped once, after all rubrics: a bonus rubric listed first is not cut to a maximum that is not complete yet
+    achieved_points = Math.min(achieved_points, total_max_points);
 
     return {
         total_max_points,
@@ -180,6 +211,7 @@ function buildScoresFromState(assessmentState = {}) {
 }
 
 const ASSESSMENT_RESULT_KEY = "assessment_result";
+const OCCURRENCE_KEY = /^\d+:\d+$/;
 
 /**
  * Parse a document_data assessment value.
@@ -256,7 +288,8 @@ function scoresFromStoredValue(value) {
         const scores = {};
         list.forEach((item) => {
             if (!item || typeof item !== "object") return;
-            const name = item.name || item.criterion || item.criterionName || item.title;
+            // an occurrence key ("<assessment_rubric id>:<rubric_criterion id>") identifies exactly one criterion
+            const name = OCCURRENCE_KEY.test(item.key) ? item.key : item.name || item.criterion || item.criterionName || item.title;
             const raw = Number(item.currentScore ?? item.score ?? item.points);
             if (name && Number.isFinite(raw)) scores[name] = raw;
         });
@@ -273,6 +306,29 @@ function scoresFromStoredValue(value) {
         }
     });
     return scores;
+}
+
+/**
+ * Scores given by criterion name (AI services that do not return the occurrence key) moved to the occurrence key of
+ * the one criterion with that name, as the grading view matches them. A name used by several criteria stays
+ * unmatched. Legacy configurations, keyed by name, are returned unchanged.
+ *
+ * @param {Object} config - Assessment configuration
+ * @param {Object} scores - { [criterionKey or name]: score }
+ * @returns {Object}
+ */
+function scoresByOccurrence(config, scores = {}) {
+    const count = criterionNameCounts(config);
+    const result = {...scores};
+    forEachCriterionName(config, (key, _label, criterion) => {
+        if (!criterion.key || key in scores) return;
+        const name = criterionNames(criterion).find((candidate) => count[candidate] === 1 && candidate in scores);
+        if (name !== undefined) {
+            result[key] = scores[name];
+            delete result[name];
+        }
+    });
+    return result;
 }
 
 /**
@@ -318,17 +374,54 @@ function defaultCriterionState() {
 }
 
 /**
- * Calls fn with the name of every named criterion of the configuration, in rubric order.
+ * Calls fn with the key (see criterionKey), the name and the criterion itself of every criterion of the
+ * configuration, in rubric order.
  *
  * @param {Object} config - Assessment configuration (with rubrics & criteria)
- * @param {function(string): void} fn
+ * @param {function(string, string, Object): void} fn
  */
 function forEachCriterionName(config, fn) {
     (config?.rubrics || []).forEach((rubric) => {
         (rubric.criteria || []).forEach((criterion) => {
-            if (criterion && criterion.name) fn(criterion.name);
+            const key = criterionKey(criterion);
+            if (key) fn(key, criterion.name || key, criterion);
         });
     });
+}
+
+/** The names an AI answer may use for a criterion: the shown one, and the English one the services receive. */
+function criterionNames(criterion) {
+    return [...new Set([criterion.name, criterion.promptName].filter(Boolean))];
+}
+
+/** @returns {Object<string, number>} how many criteria of the configuration go by each name */
+function criterionNameCounts(config) {
+    const count = {};
+    forEachCriterionName(config, (_key, _name, criterion) => {
+        criterionNames(criterion).forEach((name) => {
+            count[name] = (count[name] || 0) + 1;
+        });
+    });
+    return count;
+}
+
+/**
+ * A score proposed by an AI service, made valid for the criterion: a number, within the criterion's point range
+ * where it has one. Anything else becomes the lowest possible score.
+ *
+ * @param {Object} criterion - Configured criterion (minPoints, maxPoints)
+ * @param {*} score - Proposed score
+ * @returns {number}
+ */
+function validAiScore(criterion, score) {
+    const bound = (value) => (value === null || value === undefined || value === "" ? null : Number(value));
+    const min = bound(criterion?.minPoints);
+    const max = bound(criterion?.maxPoints);
+    const number = typeof score === "number" ? score : (typeof score === "string" && score.trim() !== "" ? Number(score) : NaN);
+    if (!Number.isFinite(number)) return Number.isFinite(min) ? min : 0;
+    if (Number.isFinite(max) && number > max) return max;
+    if (Number.isFinite(min) && number < min) return min;
+    return number;
 }
 
 /**
@@ -347,16 +440,16 @@ function withDefaultCriterionStates(config, assessmentState = {}) {
 }
 
 /**
- * Names of the configured criteria that are not saved yet.
+ * Names (for display) of the configured criteria that are not saved yet.
  *
  * @param {Object} config - Assessment configuration
- * @param {Object} assessmentState - { [criterionName]: criterion state }
+ * @param {Object} assessmentState - { [criterionKey]: criterion state }
  * @returns {string[]}
  */
 function unsavedCriterionNames(config, assessmentState = {}) {
     const names = [];
-    forEachCriterionName(config, (name) => {
-        const state = assessmentState[name];
+    forEachCriterionName(config, (key, name) => {
+        const state = assessmentState[key];
         if (!state || state.isSaved !== true) names.push(name);
     });
     return names;
@@ -383,10 +476,11 @@ function parseSavedAssessment(raw) {
 /**
  * Converts the result of an AI assessment (NLP skill or AI hook) into criterion states.
  * Accepts a list or `{ assessment: [...] }`, also as JSON, with items in form state
- * (`{ name, assessment, currentScore }`) or as `{ criterion, justification, score }`.
+ * (`{ name, assessment, currentScore }`) or as `{ criterion, justification, score }`. Versioned assessments
+ * identify a criterion occurrence by `key` (see configurationFromDefinition); an item with only a key is kept.
  *
  * @param {*} value - Stored AI result
- * @returns {Array<Object>|null} Criterion states with their `name`, null if the value has no list
+ * @returns {Array<Object>|null} Criterion states with their `name` (and `key` when given), null if the value has no list
  */
 function normalizeAiAssessment(value) {
     if (!value) return null;
@@ -414,13 +508,15 @@ function normalizeAiAssessment(value) {
     return list
         .map((item) => {
             if (!item) return null;
-            if ((item.assessment !== undefined || item.currentScore !== undefined) && (item.name || item.criterion)) {
-                return {name: item.name || item.criterion, ...item};
+            const key = typeof item.key === "string" && item.key ? {key: item.key} : {};
+            if ((item.assessment !== undefined || item.currentScore !== undefined) && (item.name || item.criterion || key.key)) {
+                return {name: item.name || item.criterion || key.key, ...item};
             }
-            const name = item.criterion || item.name;
+            const name = item.criterion || item.name || key.key;
             if (!name) return null;
             return {
                 name,
+                ...key,
                 assessment: item.justification || "",
                 editedAssessment: "",
                 currentScore: typeof item.score === "number" ? item.score : 0,
@@ -432,6 +528,7 @@ function normalizeAiAssessment(value) {
 /**
  * Fills the criterion states of the configured criteria from a saved assessment and an AI assessment.
  * Saved answers win; answers taken over from an earlier step and AI answers are shown, but not saved yet.
+ * AI scores are bounded to the criterion's point range (see validAiScore); AI answers for unknown criteria are ignored.
  *
  * @param {Object} config - Assessment configuration
  * @param {Object} assessmentState - Current { [criterionName]: criterion state }
@@ -442,13 +539,20 @@ function normalizeAiAssessment(value) {
  * @returns {Object} A new assessment state
  */
 function mergeAssessmentSources(config, assessmentState, {saved = {}, fromPreviousStep = false, ai = null} = {}) {
+    // AI answers match a criterion by its occurrence key; by name only when that name occurs once (no collisions)
+    const nameCount = criterionNameCounts(config);
     const aiByName = {};
     (ai || []).forEach((item) => {
-        if (item && item.name) aiByName[item.name] = item;
+        if (item && item.key) aiByName[item.key] = item;
+    });
+    forEachCriterionName(config, (key, _label, criterion) => {
+        const byName = (ai || []).find((item) => item && !item.key
+            && criterionNames(criterion).includes(item.name) && nameCount[item.name] === 1);
+        if (!aiByName[key] && byName) aiByName[key] = byName;
     });
 
     const state = {...assessmentState};
-    forEachCriterionName(config, (name) => {
+    forEachCriterionName(config, (name, _label, criterion) => {
         if (saved[name]) {
             state[name] = {
                 ...defaultCriterionState(),
@@ -456,7 +560,9 @@ function mergeAssessmentSources(config, assessmentState, {saved = {}, fromPrevio
                 isSaved: fromPreviousStep ? false : saved[name].isSaved === true,
             };
         } else if (aiByName[name]) {
-            state[name] = {...defaultCriterionState(), ...aiByName[name], isSaved: false};
+            // AI answers are proposals: the score is made valid for the criterion before it is shown
+            const proposal = aiByName[name];
+            state[name] = {...defaultCriterionState(), ...proposal, currentScore: validAiScore(criterion, proposal.currentScore), isSaved: false};
         } else {
             state[name] = state[name] || defaultCriterionState();
         }
@@ -484,16 +590,135 @@ function persistedAssessment(assessmentState = {}) {
     return data;
 }
 
+/**
+ * Text of a multilingual value (`{"en": ..., "de": ...}`) for display: the wanted language, else English, else the first
+ * language that has text when the stored codes are sorted alphabetically. Empty and blank translations count as
+ * missing; a plain string (older data) has no language and is returned as it is. The one fallback rule of the
+ * application (backend and frontend).
+ *
+ * @param {Object|string|null|undefined} value
+ * @param {string} [language]
+ * @returns {string} never an object; the value is not changed
+ */
+function localizedText(value, language = "en") {
+    const usable = (text) => typeof text === "string" && text.trim() !== "";
+    if (!value || typeof value !== "object" || Array.isArray(value)) return usable(value) ? value : "";
+    const code = [language, "en", ...Object.keys(value).sort()].find((candidate) => usable(value[candidate]));
+    return code === undefined ? "" : value[code];
+}
+
+/**
+ * Configuration in the shape the score calculator and the study views use, built from a versioned assessment
+ * (`assessmentGetDefinition`: rubric links in order, each with its rubric, its criterion links in order and their
+ * criteria with scoring options).
+ *
+ * Every rubric gets the key "r<assessment_rubric id>" and every criterion the occurrence key
+ * "<assessment_rubric id>:<rubric_criterion id>", so two occurrences of the same rubric or criterion version never
+ * share a result. Names and descriptions are shown in `language` (English fallback); a criterion without bounds takes
+ * the lowest and highest points of its scoring options (0 without options); scoring options are sorted by points.
+ * The association ids are kept for results, exports and AI requests.
+ *
+ * @param {Object} definition - Assessment version with `rubrics`
+ * @param {string} [language]
+ * @returns {{name: string, description: string, assessmentId: number, rubrics: Object[]}}
+ */
+function configurationFromDefinition(definition, language = "en") {
+    const number = (value) => (value === null || value === undefined || value === "" ? null : Number(value));
+    const links = [...(definition?.rubrics || [])].sort((a, b) => a.rubricPositionInAssessment - b.rubricPositionInAssessment);
+    return {
+        name: localizedText(definition?.name, language),
+        description: localizedText(definition?.description, language),
+        assessmentId: definition?.id,
+        rubrics: links.filter((link) => link && link.rubric).map((link) => {
+            const rubric = link.rubric;
+            const criteria = [...(rubric.criteria || [])]
+                .sort((a, b) => a.criterionPositionInRubric - b.criterionPositionInRubric)
+                .filter((criterionLink) => criterionLink && criterionLink.criterion)
+                .map((criterionLink) => {
+                    const criterion = criterionLink.criterion;
+                    const scoring = [...(criterion.scoringOptions || [])]
+                        .map((option) => ({points: Number(option.points), description: localizedText(option.description, language)}))
+                        .sort((a, b) => a.points - b.points);
+                    const points = scoring.map((option) => option.points);
+                    const configuredMin = number(criterion.minPoints);
+                    const configuredMax = number(criterion.maxPoints);
+                    const minPoints = configuredMin ?? (points.length ? Math.min(...points) : Math.min(0, configuredMax ?? 0));
+                    const maxPoints = configuredMax ?? (points.length ? Math.max(...points) : Math.max(0, configuredMin ?? 0));
+                    const name = localizedText(criterion.name, language);
+                    // AI services receive the English name, which may differ from the shown one
+                    const promptName = localizedText(criterion.name, "en");
+                    return {
+                        key: `${link.id}:${criterionLink.id}`,
+                        name,
+                        ...(promptName === name ? {} : {promptName}),
+                        description: localizedText(criterion.description, language),
+                        minPoints,
+                        maxPoints,
+                        scoring,
+                        settings: criterion.settings || {},
+                        assessmentRubricId: link.id,
+                        rubricCriterionId: criterionLink.id,
+                        criterionId: criterion.id,
+                    };
+                });
+            return {
+                key: `r${link.id}`,
+                name: localizedText(rubric.name, language),
+                description: localizedText(rubric.description, language),
+                calculation: rubric.calculation || "sum",
+                minPoints: number(rubric.minPoints),
+                maxPoints: number(rubric.maxPoints),
+                defaultPoints: number(rubric.defaultPoints),
+                isBonus: rubric.isBonus === true,
+                settings: rubric.settings || {},
+                assessmentRubricId: link.id,
+                rubricId: rubric.id,
+                criteria,
+            };
+        }),
+    };
+}
+
+/**
+ * Export columns of the criterion scores, in rubric and criterion order. Versioned assessments get one column per
+ * criterion occurrence labelled "<rubric>: <criterion>", made unique with the occurrence key where two occurrences
+ * would share a label; legacy configurations keep one column per criterion name (the name is the score key).
+ *
+ * @param {Object} config - Assessment configuration (legacy content or configurationFromDefinition)
+ * @returns {{key: string, label: string}[]} score key and column label
+ */
+function criterionColumns(config) {
+    const columns = [];
+    (config?.rubrics || []).forEach((rubric) => {
+        (rubric?.criteria || []).forEach((criterion) => {
+            if (criterion?.key) {
+                columns.push({key: criterion.key, label: `${rubric.name}: ${criterion.name}`});
+            } else if (criterion?.name && !columns.some((column) => column.key === criterion.name)) {
+                columns.push({key: criterion.name, label: criterion.name});
+            }
+        });
+    });
+    const counts = {};
+    columns.forEach(({label}) => { counts[label] = (counts[label] || 0) + 1; });
+    return columns.map(({key, label}) => ({key, label: counts[label] > 1 ? `${label} [${key}]` : label}));
+}
+
 module.exports = {
+    criterionKey,
+    criterionColumns,
+    localizedText,
+    configurationFromDefinition,
     calculateAssessmentScore,
     buildScoresFromState,
     scoresFromStoredValue,
     pickScoresFromGradeRows,
+    scoresByOccurrence,
     defaultCriterionState,
     withDefaultCriterionStates,
     unsavedCriterionNames,
     parseSavedAssessment,
     normalizeAiAssessment,
+    validAiScore,
     mergeAssessmentSources,
     persistedAssessment,
 };
