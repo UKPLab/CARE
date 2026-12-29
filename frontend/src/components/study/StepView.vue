@@ -7,7 +7,7 @@
       :study-step-id="step.id"
       @update:data="$emit('update:data', {type: step.stepType === 1 ? 'annotator' : 'editor', data: $event})"
   >
-    <template v-if="step.configuration?.settings?.configurationId" #additionalSidebars>
+    <template v-if="hasAssessment(step.configuration)" #additionalSidebars>
       <SidebarTemplate icon="list-check" :number="stepNumber" :title="$t('assessment.title')">
         <template #content>
           <CurrentStepNote v-if="stepNumber"/>
@@ -42,6 +42,7 @@ import Annotator from "@/components/annotator/Annotator.vue";
 import Editor from "@/components/editor/Editor.vue";
 import SidebarTemplate from "@/basic/sidebar/SidebarTemplate.vue";
 import Assessment from "@/components/study/Assessment.vue";
+import {hasAssessment} from "@/components/study/helpers/assessmentSource.js";
 import CurrentStepNote from "@/components/study/CurrentStepNote.vue";
 import LookBackTab from "@/components/study/LookBackTab.vue";
 
@@ -87,6 +88,9 @@ export default {
         ? {stepNumber: this.stepNumber, onError: (event) => this.$emit("error", event)}
         : {withoutHistory: true};
     },
+  },
+  methods: {
+    hasAssessment,
   },
 }
 </script>

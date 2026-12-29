@@ -4,6 +4,7 @@
  *
  * @author Ilyas Mohammed
  */
+import {hasAssessment} from "./assessmentSource.js";
 
 /**
  * Names each step as its workflow step is called; names that occur more than once get the step number
@@ -56,13 +57,13 @@ export function buildLookBackTabs(earlierSteps, steps, labels, $t) {
     const number = steps.findIndex((s) => s.id === earlier.id) + 1;
     // A tab is named like its step; only a step with two tabs also says what each one shows
     const label = labels[earlier.id];
-    const hasAssessment = !!earlier.configuration?.settings?.configurationId;
-    const hasBoth = earlier.stepType === 1 && hasAssessment;
+    const earlierHasAssessment = hasAssessment(earlier.configuration);
+    const hasBoth = earlier.stepType === 1 && earlierHasAssessment;
     if (earlier.stepType === 1) {
       const title = hasBoth ? $t('components.studyRoute.panes.annotationsOfStep', {step: label}) : label;
       tabs.push({key: String(number * 10), type: "annotations", icon: "pencil-square", step: earlier, number, title});
     }
-    if (hasAssessment) {
+    if (earlierHasAssessment) {
       const title = hasBoth ? $t('components.studyRoute.panes.assessmentOfStep', {step: label}) : label;
       tabs.push({key: String(number * 10 + 1), type: "assessment", icon: "list-check", step: earlier, number, title});
     }
@@ -137,7 +138,7 @@ export function buildLookBack({steps, currentStep, shownStepId, splitLayout, tab
   const paneProps = Object.fromEntries(steps.map((step) => {
     const tabs = tabsByStep[step.id];
     const shownTab = tabs.find((tab) => tab.step.id === shownStepId);
-    const ownTab = step.stepType === 2 && step.configuration?.settings?.configurationId ? "additionalSidebars" : null;
+    const ownTab = step.stepType === 2 && hasAssessment(step.configuration) ? "additionalSidebars" : null;
     return [step.id, {
       activeSidebar: shownTab ? shownTab.key : ownTab,
       lookBackTabs: tabs,

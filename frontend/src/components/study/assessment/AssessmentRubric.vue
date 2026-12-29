@@ -61,7 +61,7 @@
       <div class="criteria-list">
         <div
             v-for="(criterion, index) in rubric.criteria || []"
-            :key="criterion.name || index"
+            :key="criterionKey(criterion) || index"
             class="criterion-item"
         >
           <AssessmentCriteria
@@ -108,6 +108,7 @@
  *
  * @author Akash Gundapuneni, Dennis Zyska
  */
+import {criterionKey} from "assessment-score";
 import AssessmentCriteria from "@/components/study/assessment/AssessmentCriteria.vue";
 import LoadIcon from "@/basic/Icon.vue";
 import {useId} from "vue";
@@ -182,33 +183,34 @@ export default {
     isGroupSaved() {
       if (!this.rubric || !Array.isArray(this.rubric.criteria)) return false;
       return this.rubric.criteria.every((c) => {
-        const st = this.assessmentState[c.name];
+        const st = this.assessmentState[criterionKey(c)];
         return st && st.isSaved === true;
       });
     },
     groupScore() {
       if (!this.rubric) return 0;
-      const code = this.rubric.code || this.rubric.name || "";
+      const code = this.rubric.key || this.rubric.code || this.rubric.name || "";
       const info = this.rubricScores[code];
       if (!info) return 0;
       return typeof info.score === "number" ? info.score : 0;
     },
     groupMin() {
       if (!this.rubric) return 0;
-      const code = this.rubric.code || this.rubric.name || "";
+      const code = this.rubric.key || this.rubric.code || this.rubric.name || "";
       const info = this.rubricScores[code];
       return info ? info.min : 0;
     },
     groupMax() {
       if (!this.rubric) return 0;
-      const code = this.rubric.code || this.rubric.name || "";
+      const code = this.rubric.key || this.rubric.code || this.rubric.name || "";
       const info = this.rubricScores[code];
       return info ? info.max : 0;
     },
   },
   methods: {
+    criterionKey,
     criterionState(criterion) {
-      return this.assessmentState[criterion.name] || {
+      return this.assessmentState[criterionKey(criterion)] || {
         assessment: "",
         editedAssessment: "",
         currentScore: 0,
@@ -217,9 +219,11 @@ export default {
       };
     },
     onCriterionStateUpdate(criterion, state) {
-      if (!criterion || !criterion.name) return;
+      // the occurrence key of a versioned assessment, the name of a legacy configuration
+      const key = criterionKey(criterion);
+      if (!key) return;
       this.$emit("update-criterion-state", {
-        name: criterion.name,
+        name: key,
         state,
       });
     },

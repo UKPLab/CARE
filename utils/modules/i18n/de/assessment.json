@@ -1,6 +1,8 @@
 {
     "title": "Bewertung",
     "noConfiguration": "Keine Bewertungskonfiguration verfügbar.",
+    "loadingDefinition": "Bewertung wird geladen…",
+    "definitionInvalid": "Die Bewertung konnte nicht angezeigt werden. Laden Sie die Seite neu; wenn das Problem bleibt, wenden Sie sich an eine Administratorin oder einen Administrator.",
     "totalPoints": "{points} / {maxPoints} Pkt.",
     "criteria": {
         "unnamedCriterion": "Unbenanntes Kriterium",

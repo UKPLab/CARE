@@ -65,6 +65,7 @@ import aiRequestMixin from "@/basic/service/aiRequestMixin";
 import {resolveApiMessage} from "@/assets/utils";
 import {DIALOGUE_CONVERSATION_KEY} from "@/assets/serviceDocumentDataKeys.js";
 import {computed} from "vue";
+import {hasAssessment as usesAssessment} from "@/components/study/helpers/assessmentSource.js";
 
 const emptyConversationSnapshot = () => ({
   activeConversationId: null, messages: [],
@@ -159,7 +160,7 @@ export default {
 
     // A step with a rubric grades a Dialogue copied from another study
     hasAssessment() {
-      return !!this.config?.settings?.configurationId;
+      return usesAssessment(this.config);
     },
 
     componentReadOnly() {
