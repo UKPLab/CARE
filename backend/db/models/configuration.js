@@ -48,7 +48,8 @@ module.exports = (sequelize, DataTypes) => {
                 placeholder: "0",
                 type: "select",
                 options: [
-                    { name: "basic.configuration.types.assessment", value: 0 },
+                    // legacy assessment configurations: replaced by versioned assessments, kept read-only for history
+                    { name: "basic.configuration.types.assessment", value: 0, disabled: true },
                     { name: "basic.configuration.types.validation", value: 1 },
                     { name: "basic.configuration.types.dialoguePlan", value: 2 },
                 ],

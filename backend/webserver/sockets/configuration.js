@@ -3,6 +3,9 @@
 const TranslatableError = require("../../utils/TranslatableError");
 const Socket = require("../Socket");
 
+/** Legacy assessment configurations, replaced by versioned assessments; read-only (database trigger configuration_reject_legacy_assessment) */
+const LEGACY_ASSESSMENT_TYPE = 0;
+
 /**
  * Handle configuration files through websocket
  *
@@ -37,6 +40,9 @@ class ConfigurationSocket extends Socket {
     if (!existingConfig) {
       throw new TranslatableError("errors.configuration.notFound");
     }
+    if (existingConfig.type === LEGACY_ASSESSMENT_TYPE) {
+      throw new TranslatableError("errors.configuration.legacyAssessment");
+    }
 
     // Check if user has access to update this configuration
     await this.assertWriteAccess("configuration", configurationId, options);
@@ -57,7 +63,7 @@ class ConfigurationSocket extends Socket {
    * @param {Object} data The data object containing the configuration info
    * @param {string} data.name The name of the configuration
    * @param {string} data.description The description of the configuration
-   * @param {number} data.type The type of the configuration (e.g., 0='assessment', 1='validation')
+   * @param {number} data.type The type of the configuration (1='validation', 2='dialogue plan'; 0, the legacy assessment, is refused)
    * @param {Object} data.content The JSON content of the configuration
    * @param {Object} options Additional configuration parameters
    * @returns {Promise<Object>} The created configuration
@@ -65,6 +71,9 @@ class ConfigurationSocket extends Socket {
   async createConfiguration(data, options) {
     if (!(await this.isAdmin())) {
       throw new TranslatableError("errors.configuration.createForOtherUsersDenied");
+    }
+    if (Number(data.type) === LEGACY_ASSESSMENT_TYPE) {
+      throw new TranslatableError("errors.configuration.legacyAssessment");
     }
     const payload = {
       name: data.name,

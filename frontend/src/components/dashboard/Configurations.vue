@@ -135,6 +135,15 @@ export default {
           this.viewConfiguration(data.params);
           break;
         case "edit":
+          // legacy assessment configurations (type 0) are read-only; assessments are edited in the Assessments dashboard
+          if (Number(data.params.type) === 0) {
+            this.eventBus.emit("toast", {
+              title: this.$t('basic.configuration.tooltips.edit'),
+              message: this.$t('errors.configuration.legacyAssessment'),
+              variant: "warning",
+            });
+            break;
+          }
           this.$refs.editModal.open(data.params);
           break;
         case "delete":
