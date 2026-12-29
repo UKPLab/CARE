@@ -479,7 +479,7 @@ test('signing in as a different user drops the previous account\'s report detail
 
 test('the report button floats bottom-right and follows the feature setting', () => {
   let enabled = true;
-  const { options, template, style } = loadOptions('components/problem_report/ProblemReportLauncher.vue', {
+  const { options, template, style } = loadOptions('components/common/AssistanceLauncher.vue', {
     readReportSettings: () => ({ enabled }),
   });
   const launcher = { $store: { getters: { 'settings/getValue': () => null } } };
@@ -487,7 +487,9 @@ test('the report button floats bottom-right and follows the feature setting', ()
   enabled = false;
   assert.equal(options.computed.problemReportEnabled.call(launcher), false);
 
-  assert.match(template, /v-if="problemReportEnabled"/);
-  assert.match(template, /@click="\$refs\.problemReportModal\.open\(\)"/);
+  assert.match(template, /<ProblemReportModal v-if="problemReportEnabled"/);
+  let opened = 0;
+  options.methods.openReport.call({ menuOpen: true, $refs: { problemReportModal: { open: () => { opened++; } } } });
+  assert.equal(opened, 1);
   assert.match(style, /#problemReportButton\s*{[^}]*position:\s*fixed;[^}]*right:[^}]*bottom:/);
 });
