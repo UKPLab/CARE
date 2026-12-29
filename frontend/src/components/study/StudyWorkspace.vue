@@ -77,6 +77,7 @@
  * @author Dennis Zyska, Manu Sundar Raj Nandyal, Linyin Huang
  */
 import {computed} from "vue";
+import {hasAssessment} from "@/components/study/helpers/assessmentSource.js";
 import PaneStrip from "@/components/study/PaneStrip.vue";
 import StudyPane from "@/components/study/StudyPane.vue";
 import StudyNavigation from "@/components/study/StudyNavigation.vue";
@@ -153,7 +154,7 @@ export default {
 
         const prev = steps[i - 1];
         const prevLoaded = this.isStepLoaded(prev.id);
-        const prevHasAssessment = !!prev.configuration?.settings?.configurationId;
+        const prevHasAssessment = hasAssessment(prev.configuration);
         const prevRequiresReady = prevHasAssessment || prev.stepType === 4;
 
         const readyMap = this.stepsReady || {};
@@ -248,7 +249,7 @@ export default {
     isStepLoaded(stepId) {
       const step = this.studySteps.find((entry) => Number(entry.id) === Number(stepId));
       // A Dialogue step with a rubric waits for its data like other steps
-      if (step?.stepType === 4 && !step.configuration?.settings?.configurationId) {
+      if (step?.stepType === 4 && !hasAssessment(step.configuration)) {
         return true;
       }
       if (stepId in this.loadingReady) {

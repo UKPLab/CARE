@@ -1,0 +1,236 @@
+{
+    "title": "Assessments",
+    "recordCount": "{count} records",
+    "tabs": {
+        "assessments": "Assessments",
+        "rubrics": "Rubrics",
+        "criteria": "Criteria"
+    },
+    "actions": {
+        "delete": "Delete",
+        "next": "Next",
+        "view": "View",
+        "newVersion": "Create new version",
+        "versions": "Versions",
+        "retry": "Retry",
+        "export": "Export",
+        "import": "Import"
+    },
+    "kinds": {
+        "criterion": "criterion",
+        "rubric": "rubric",
+        "assessment": "assessment"
+    },
+    "versions": {
+        "title": "Versions of \"{name}\"",
+        "empty": "No versions."
+    },
+    "bounds": {
+        "inactive": "Not set: no limit applies",
+        "noLimit": "no limit"
+    },
+    "settings": {
+        "title": "Advanced Settings",
+        "description": "Optional key/value pairs",
+        "empty": "No settings.",
+        "key": "Key",
+        "value": "Value",
+        "add": "Add setting",
+        "remove": "Remove setting",
+        "emptyEditable": "No settings. Add a key and a value if you need one."
+    },
+    "fields": {
+        "id": "ID",
+        "name": "Name",
+        "assessmentName": "Assessment name",
+        "description": "Description",
+        "version": "Version",
+        "rubrics": "Rubrics",
+        "criteria": "Criteria",
+        "points": "Points",
+        "minPoints": "Minimum points",
+        "maxPoints": "Maximum points",
+        "calculation": "Calculation method",
+        "defaultPoints": "Default points",
+        "defaultPointsHelp": "Starting score; the criterion scores are added to it.",
+        "isBonus": "Bonus rubric",
+        "latestVersion": "Latest version",
+        "versions": "Versions",
+        "createdAt": "Created at",
+        "status": "Status"
+    },
+    "calculation": {
+        "sum": "Summation",
+        "min": "Capped sum (older rubrics)",
+        "max": "Base + adjustments"
+    },
+    "assessment": {
+        "overviewTitle": "Assessment Overview",
+        "listTitle": "Assessment definitions",
+        "add": "Add Assessment",
+        "addTitle": "Add Assessment",
+        "viewTitle": "View Assessment — v{version}",
+        "versionTitle": "Create New Assessment Version",
+        "create": "Create Assessment",
+        "createVersion": "Create New Version",
+        "stepDetails": "Assessment Details",
+        "stepRubrics": "Rubrics Selection",
+        "detailsTitle": "Assessment Details",
+        "rubricsTitle": "Rubrics Selection",
+        "rubricsHelp": "Select the rubric versions this assessment uses.",
+        "noRubricsSelected": "No rubrics selected yet.",
+        "empty": "No assessments yet. Add the first one.",
+        "stepOrder": "Rubrics Order",
+        "orderTitle": "Rubrics Order",
+        "orderHelp": "Drag the rubrics into the desired order, or select a card and use the Up and Down arrow keys to move it.",
+        "importTitle": "Import Assessment",
+        "importStepTitle": "Assessment Selection",
+        "importSelectPrompt": "Select which assessments to import from {file}:",
+        "importConfirm": "Are you sure you want to import the following assessments?"
+    },
+    "rubric": {
+        "overviewTitle": "Rubric Overview",
+        "infoLabel": "Infos:",
+        "listTitle": "Rubric library",
+        "add": "Add Rubric",
+        "addTitle": "Add Rubric",
+        "viewTitle": "View Rubric — v{version}",
+        "versionTitle": "Create New Rubric Version",
+        "create": "Create Rubric",
+        "createVersion": "Create New Version",
+        "stepDetails": "Rubric Details",
+        "stepCriteria": "Criteria Selection",
+        "detailsTitle": "Rubric Details",
+        "criteriaTitle": "Criteria Selection",
+        "criteriaHelp": "Select the criterion versions this rubric uses.",
+        "noCriteriaSelected": "No criteria selected yet.",
+        "bonusHelp": "A bonus rubric adds its points as extra points to the achieved score, but it does not increase the assessment's maximum score. The final score cannot exceed 100%.",
+        "empty": "No rubrics yet. Add the first one.",
+        "stepOrder": "Criteria Order",
+        "orderTitle": "Criteria Order",
+        "orderHelp": "Drag the criteria into the desired order, or select a card and use the Up and Down arrow keys to move it."
+    },
+    "criterion": {
+        "overviewTitle": "Criterion Overview",
+        "maxOptionsReached": "Maximum number of possible scoring options reached.",
+        "options": "Points:",
+        "listTitle": "Criterion library",
+        "add": "Add Criterion",
+        "addTitle": "Add Criterion",
+        "stepDetails": "Criterion Details",
+        "stepScoring": "Scoring Options",
+        "detailsTitle": "Criterion Details",
+        "scoringTitle": "Scoring Options",
+        "scoringHelp": "Define how each point value is awarded for {name}. The options are sorted by their points.",
+        "addOption": "Add Scoring Option",
+        "removeOption": "Delete scoring option",
+        "viewTitle": "View Criterion — v{version}",
+        "versionTitle": "Create New Criterion Version",
+        "create": "Create Criterion",
+        "createVersion": "Create New Version",
+        "noOptions": "No scoring options.",
+        "empty": "No criteria yet. Add the first one.",
+        "editOption": "Option with {points} points"
+    },
+    "selection": {
+        "dragHint": "Drag to change the order or use the arrow keys",
+        "dragLabel": "Move {name} (position {position}) with the arrow keys"
+    },
+    "errors": {
+        "duplicatePoints": "A scoring option with this point value already exists.",
+        "required": "This field is required.",
+        "maxBelowMin": "Maximum points must be greater than or equal to minimum points.",
+        "selectRubric": "Select at least one rubric.",
+        "selectCriterion": "Select at least one criterion.",
+        "number": "Enter a number.",
+        "tooLong": "Use at most 255 characters.",
+        "pointsBetween": "Points must be between {min} and {max}.",
+        "pointsAtLeast": "Points must be at least {min}.",
+        "pointsAtMost": "Points must be at most {max}.",
+        "settingsKeyRequired": "Enter a key.",
+        "settingsKeyTooLong": "A key can have at most 255 characters.",
+        "settingsKeyUnsafe": "This key name is not allowed.",
+        "settingsKeyDuplicate": "This key is used more than once.",
+        "settingsValueTooLong": "A value can have at most 10000 characters.",
+        "settingsTooMany": "At most {max} settings are allowed.",
+        "requiredName": "A name is required in at least one language."
+    },
+    "confirm": {
+        "title": "Delete version",
+        "deleteVersion": "Delete version \"{version}\" of the {kind} \"{name}\"? Only this version is deleted, other versions stay. It cannot be deleted while it is still used."
+    },
+    "messages": {
+        "saved": "Saved",
+        "deleted": "Deleted",
+        "assessmentCreated": "Assessment \"{name}\" (version {version}) was created.",
+        "rubricCreated": "Rubric \"{name}\" (version {version}) was created.",
+        "loading": "Loading…",
+        "error": "Error",
+        "deleteFailed": "Delete failed",
+        "notConnected": "Not connected to the server. Check the connection and try again.",
+        "timeout": "The server did not answer in time. Try again.",
+        "criterionCreated": "Criterion \"{name}\" (version {version}) was created.",
+        "versionDeleted": "Version {version} of the {kind} \"{name}\" was deleted.",
+        "requestFailed": "The request failed. Please try again.",
+        "imported": "Assessment \"{name}\" was imported as a new assessment.",
+        "importFailed": "Import failed",
+        "exportFailed": "Export failed"
+    },
+    "overview": {
+        "expandAll": "Expand All",
+        "collapseAll": "Collapse All",
+        "assessmentDetails": "Assessment details",
+        "rubricDetails": "Rubric details",
+        "criterionDetails": "Criterion details",
+        "scoringOptions": "Scoring options",
+        "readOnly": "Read-only overview",
+        "range": "{min}–{max} points",
+        "rangeSpaced": "{min} – {max} points",
+        "atLeast": "At least {points}",
+        "atMost": "Up to {points}",
+        "point": "{points} point",
+        "points": "{points} points",
+        "yes": "Yes",
+        "no": "No",
+        "notSet": "Not set (no limit)",
+        "notProvided": "Not provided",
+        "empty": "Empty",
+        "unnamed": "Unnamed",
+        "noRubrics": "No rubrics.",
+        "noCriteria": "No criteria.",
+        "unavailable": {
+            "rubric": "Unavailable rubric",
+            "criterion": "Unavailable criterion"
+        },
+        "label": "{label}:"
+    },
+    "language": {
+        "translate": "Translate",
+        "label": "Content language",
+        "translated": "Has text",
+        "fieldLabel": "{field}: content language",
+        "placeholder": "{field} in {language}",
+        "help": "Choose the language this field shows and edits. Each language is saved separately; ✓ marks languages that have text.",
+        "names": {
+            "en": "English",
+            "de": "German",
+            "fr": "French"
+        }
+    },
+    "calculationHint": {
+        "sum": "The rubric score is calculated by adding together the scores of all its criteria.",
+        "max": "The rubric starts with a predefined score. Positive and negative criterion scores are then applied as adjustments."
+    },
+    "status": {
+        "inUse": "In use",
+        "referenced": "Referenced",
+        "notInUse": "Not in use"
+    },
+    "study": {
+        "assessmentLabel": "Assessment version",
+        "assessmentHelp": "The exact assessment version this step grades with. Newer versions of the assessment are not picked up automatically.",
+        "latest": "latest",
+        "olderVersion": "older version, already chosen",
+        "none": "No assessment version"
+    }
+}

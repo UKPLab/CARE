@@ -56,7 +56,6 @@
             "documents": "<Documents>",
             "submissions": "<Submissions>",
             "submission": "<Submission>",
-            "configuration": "<Configuration> {name}",
             "document": "<Document> {name}",
             "documentFallback": "Document {id}",
             "submissionWithName": "<Submission> {name}",
@@ -66,7 +65,8 @@
             "editorCurrentVersion": "<Editor> Current Version (Workflow Step {step})",
             "assessmentResults": "<Assessment> Results (Workflow Step {step})",
             "dialogueConversation": "<Dialogue> Conversation (Workflow Step {step})",
-            "serviceOutput": "<Service {service}> {skill}_{output} (Workflow Step {step})"
+            "serviceOutput": "<Service {service}> {skill}_{output} (Workflow Step {step})",
+            "assessmentVersion": "<Assessment> {name}"
         }
     },
     "preprocessing": {

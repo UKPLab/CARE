@@ -65,10 +65,26 @@ function interpolate(text, params = {}) {
 
     return text.replace(/\{(\w+)\}/g, (match, key) => {
         if (Object.prototype.hasOwnProperty.call(params, key)) {
-            return String(params[key]);
+            const value = params[key];
+            // translatable parts (e.g. the used-by categories of an assessment deletion) are joined as sentences
+            return isTranslatableParts(value)
+                ? value.map((part) => translateMaybeKey(part.key, part.params || {})).join('. ')
+                : String(value);
         }
         return match;
     });
+}
+
+/**
+ * Whether a parameter is a list of translatable parts `[{key, params}]`, which a message lists only when they exist
+ * (the client translates them the same way, see frontend failureMessage.js).
+ *
+ * @param {*} value
+ * @returns {boolean}
+ */
+function isTranslatableParts(value) {
+    return Array.isArray(value) && value.length > 0
+        && value.every((part) => part !== null && typeof part === 'object' && typeof part.key === 'string');
 }
 
 /**
@@ -105,4 +121,4 @@ function translateMaybeKey(value, params = {}) {
     return value;
 }
 
-module.exports = { hasKey, loadTranslations, translateMaybeKey };
+module.exports = { hasKey, loadTranslations, translateMaybeKey, isTranslatableParts };

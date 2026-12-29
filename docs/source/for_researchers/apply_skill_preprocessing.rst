@@ -54,7 +54,7 @@ For each skill input parameter, select a data source:
 
 - **Submission**: All documents from a submission (for multi-document analysis saved as a submission)
 - **Document**: A specific individual document
-- **Configuration**: A configuration of type ``assessment``
+- **Assessment**: An assessment version (its rubrics and criteria, see :doc:`assessments`)
 
 .. note::
 

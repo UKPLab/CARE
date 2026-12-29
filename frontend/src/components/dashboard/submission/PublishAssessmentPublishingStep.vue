@@ -122,6 +122,7 @@ import {
 } from "./helpers/publishAssessmentScoring.js";
 import { sessionReviewLink } from "./helpers/publishAssessmentTables.js";
 import { buildCsvRows } from "./helpers/publishAssessmentCsvRows.js";
+import { criterionColumns } from "assessment-score";
 
 /**
  * Publishing-options step (step 5) of the assessment publishing wizard. It also
@@ -195,18 +196,9 @@ export default {
       return this.$store.getters["table/user_role_matching/getAll"] || [];
     },
 
-    criteriaNames() {
-      const cfg = this.selectedConfigurationContent;
-      if (!cfg || !Array.isArray(cfg.rubrics)) return [];
-      const names = [];
-      cfg.rubrics.forEach((rubric) => {
-        (rubric?.criteria || []).forEach((crit) => {
-          if (crit?.name && !names.includes(crit.name)) {
-            names.push(crit.name);
-          }
-        });
-      });
-      return names;
+    /** CSV columns: one per criterion name (legacy) or per criterion occurrence (assessment versions) */
+    criteriaColumns() {
+      return criterionColumns(this.selectedConfigurationContent);
     },
   },
   methods: {
@@ -293,7 +285,7 @@ export default {
     downloadCSV(sessions) {
       const rows = buildCsvRows({
         sessions,
-        criteriaList: this.criteriaNames,
+        criteriaList: this.criteriaColumns,
         getAssessmentDataForSession: (session) => this.getAssessmentDataForSession(session),
         getUserRoles: (userId) => this.getUserRoles(userId),
       });

@@ -480,17 +480,17 @@ async function processStudyBasedExport(server, projectId, userIds, users, hasPri
             // Scope by this study's sessions, not by the study owner: review assessments are
             // stored on a document owned by the reviewed author, so an owner-scoped lookup
             // finds none of them. See buildGradeRecords().
-            const { records: ownerGradeRecords, criteriaReferencesByConfigId } = await buildGradeRecords(
+            const { records: ownerGradeRecords, criteriaReferences } = await buildGradeRecords(
                 server, projectId, [study.userId], users, shouldGenerateAliases, hasPrivateInfoRight, userMapping,
                 { sessionIds: sessions.map(s => s.id) }
             );
 
-            for (const [configurationId, reference] of criteriaReferencesByConfigId.entries()) {
-                if (writtenCriteriaReferenceIds.has(configurationId)) continue;
-                writtenCriteriaReferenceIds.add(configurationId);
+            for (const [referenceKey, reference] of criteriaReferences.entries()) {
+                if (writtenCriteriaReferenceIds.has(referenceKey)) continue;
+                writtenCriteriaReferenceIds.add(referenceKey);
                 archive.append(
                     JSON.stringify(reference, null, 2),
-                    { name: `${baseFolderName}/criteria_reference_${configurationId}.json` }
+                    { name: `${baseFolderName}/criteria_reference_${referenceKey}.json` }
                 );
             }
 

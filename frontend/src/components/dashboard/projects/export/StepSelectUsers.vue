@@ -19,30 +19,32 @@
 
 <script>
 import BasicTable from "@/basic/Table.vue";
+import { localizedText } from "assessment-score";
+import { assessmentToken, assessmentTokenLabel } from "@/components/study/helpers/assessmentSource.js";
 
 /**
  * Resolves the "variable" column for the user-selection table based on export type
- * (submissions count / documents count / assessment configuration).
+ * (submissions count / documents count / assessment version).
  * @param {(key: string, params?: Object) => string} t - Translation function ($t from the calling component).
  * @param {string} exportType - The current export type.
  * @param {Array<Object>} userTableData - Current table rows, used to build the grades filter options.
- * @param {Map<number, Object>} configurationsById - Configurations by id, used for the grades filter labels.
+ * @param {function(string|number): string} assessmentLabel - Filter label of an assessment token (see assessmentToken).
  * @returns {Object} A column definition to slot into the table's columns array.
  */
-function getExportTypeColumn(t, exportType, userTableData, configurationsById) {
+function getExportTypeColumn(t, exportType, userTableData, assessmentLabel) {
     const columnsByExportType = {
         submissions: { name: t('dashboard.projects.exportSelectUsers.submissions'), key: "count", sortable: true },
         documents: { name: t('dashboard.projects.exportSelectUsers.documents'), key: "count", sortable: true },
         studies: { name: t('dashboard.projects.exportSelectUsers.studies'), key: "count", sortable: true },
         grades: {
-            name: t('dashboard.projects.exportSelectUsers.assessmentConfigurations'),
-            key: "configurationName",
+            name: t('dashboard.projects.exportSelectUsers.assessments'),
+            key: "assessmentName",
             sortable: true,
-            filter: [...new Set(userTableData.flatMap(row => row.configurationIds))]
-              .sort((a, b) => a - b)
-              .map(id => ({
-                  key: id,
-                  name: `${id}: ${configurationsById.get(id)?.name ?? t('common.unknown')}`,
+            filter: [...new Set(userTableData.flatMap(row => row.assessmentTokens))]
+              .sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }))
+              .map(token => ({
+                  key: token,
+                  name: assessmentLabel(token),
               })),
         },
     };
@@ -77,6 +79,10 @@ export default {
     }
   },
   emits: ['update:modelValue'],
+  data() {
+    // assessment versions by id (assessmentGetSelectable), for the labels of steps that pin a version
+    return { assessmentVersions: {} };
+  },
   computed: {
     selectedUsers: {
       get() {
@@ -109,11 +115,10 @@ export default {
     studySteps() {
       return this.$store.getters["table/study_step/getAll"];
     },
-    configurations() {
-      return this.$store.getters["table/configuration/getAll"];
-    },
-    configurationsById() {
-      return new Map(this.configurations.map(c => [c.id, c]));
+    /** "A<id>: <name> (v<n>)" for an assessment version */
+    assessmentLabel() {
+      const params = { versions: this.assessmentVersions, localize: localizedText, language: this.$i18n.locale, unknown: this.$t('common.unknown') };
+      return (token) => assessmentTokenLabel(token, params);
     },
     userTableData() {
       const currentUser = this.$store.getters["auth/getUser"];
@@ -135,10 +140,10 @@ export default {
           countedSubmissions: new Set(),
           acceptDataSharing: !!student.acceptDataSharing,
           acceptStatsSharing: !!student.acceptStats,
-          configurationName: this.gradeConfigurations[uid]?.ids?.length
-            ? this.gradeConfigurations[uid].ids.join(", ")
-            : this.$t('dashboard.projects.exportSelectUsers.noConfiguration'),
-          configurationIds: this.gradeConfigurations[uid]?.ids ?? [],
+          assessmentName: this.gradeAssessments[uid]?.ids?.length
+            ? this.gradeAssessments[uid].ids.join(", ")
+            : this.$t('dashboard.projects.exportSelectUsers.noAssessment'),
+          assessmentTokens: this.gradeAssessments[uid]?.ids ?? [],
           userRoleNames: this.userRolesByUserId[uid]?.length
             ? this.userRolesByUserId[uid].join(", ")
             : this.$t('dashboard.projects.exportSelectUsers.noRole'),
@@ -225,7 +230,7 @@ export default {
           ],
         });
       } else {
-        cols.push(getExportTypeColumn((key, params) => this.$t(key, params), this.exportType, this.userTableData, this.configurationsById));
+        cols.push(getExportTypeColumn((key, params) => this.$t(key, params), this.exportType, this.userTableData, this.assessmentLabel));
       }
 
       cols.push({
@@ -271,34 +276,28 @@ export default {
         columns: cols
       };
     },
-    gradeConfigurations() {
+    gradeAssessments() {
       if (this.exportType !== 'grades') return {};
 
       const studyStepsById = new Map(this.studySteps.map(s => [s.id, s]));
 
-      const getConfigurationId = (stepConfiguration) => {
-        if (!stepConfiguration || typeof stepConfiguration !== "object") return null;
-        const rawId = stepConfiguration.settings?.configurationId ?? stepConfiguration.configurationId ?? null;
-        const parsedId = Number(rawId);
-        return Number.isInteger(parsedId) ? parsedId : null;
-      };
-
-      const configIdsByUser = new Map();
+      const tokensByUser = new Map();
       for (const row of this.documentData) {
         const document = this.documents.find(d => d.id === row.documentId);
         if (!document || document.projectId != this.projectId || document.deleted) continue;
 
         const studyStep = studyStepsById.get(row.studyStepId);
-        const configurationId = getConfigurationId(studyStep?.configuration);
-        if (configurationId === null) continue;
+        // the assessment version ("A<id>")
+        const token = assessmentToken(studyStep?.configuration);
+        if (token === null) continue;
 
-        if (!configIdsByUser.has(document.userId)) configIdsByUser.set(document.userId, new Set());
-        configIdsByUser.get(document.userId).add(configurationId);
+        if (!tokensByUser.has(document.userId)) tokensByUser.set(document.userId, new Set());
+        tokensByUser.get(document.userId).add(token);
       }
 
       const result = {};
-      for (const [userId, configIds] of configIdsByUser.entries()) {
-        const sortedIds = [...configIds].sort((a, b) => a - b);
+      for (const [userId, tokens] of tokensByUser.entries()) {
+        const sortedIds = [...tokens].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
         result[userId] = {
           ids: sortedIds,
         };
@@ -328,6 +327,12 @@ export default {
       }
       return result;
     },
-  }
+  },
+  mounted() {
+    this.$socket.emit("assessmentGetSelectable", {}, (res) => {
+      if (!res?.success || !Array.isArray(res.data)) return;
+      this.assessmentVersions = Object.fromEntries(res.data.map((version) => [version.id, version]));
+    });
+  },
 }
 </script>

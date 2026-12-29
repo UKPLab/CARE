@@ -29,6 +29,7 @@ import assignments from './assignments.json'
 import ai from './ai.json'
 import triggers from './triggers.json'
 import socketProfiler from './socketProfiler.json'
+import assessmentManagement from './assessmentManagement.json'
 import problemReport from './problemReport.json'
 
 export default {
@@ -63,5 +64,6 @@ export default {
   ai,
   triggers,
   socketProfiler,
+  assessmentManagement,
   problemReport
 }

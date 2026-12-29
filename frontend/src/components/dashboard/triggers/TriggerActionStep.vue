@@ -232,7 +232,8 @@ export default {
             }
           : {
               table: mapping.table || "configuration",
-              fileIds: [mapping.configurationId],
+              // an assessment version (table "assessment") or a legacy configuration
+              fileIds: [mapping.assessmentId ?? mapping.configurationId],
             };
       }
       return Object.keys(mappings).length ? mappings : null;

@@ -72,25 +72,25 @@ class PublishAssessmentSocket extends Socket {
     }
 
     /**
-     * Workflow steps that run one assessment configuration, with their session counts.
+     * Workflow steps that run one assessment version, with their session counts.
      *
      * @socketEvent publishAssessmentWorkflows
      * @param {Object} data
-     * @param {number} data.configurationId assessment configuration picked in step 1
+     * @param {number} data.assessmentId assessment version picked in step 1
      * @param {number} [data.projectId] current project
      * @returns {Promise<{workflows: Array<Object>}>} workflowId, stepNumber, open/closed session counts
      */
     async sendWorkflows(data) {
-        const configurationId = positiveInt(data?.configurationId);
-        if (!configurationId) {
-            throw new TranslatableError("errors.validation.requiredFieldMissing", {fieldKey: "configurationId"});
+        const assessmentId = positiveInt(data?.assessmentId);
+        if (!assessmentId) {
+            throw new TranslatableError("errors.validation.requiredFieldMissing", {fieldKey: "assessmentId"});
         }
         const projectId = positiveInt(data?.projectId);
         const where = await this.resolveStudyScope(projectId);
         const sessionWhere = await this.visibleSessionWhere();
         const rows = await this.models["study"].countSessionsByAssessmentStep({
             where,
-            configurationId,
+            assessmentId,
             sessionWhere,
         });
 
@@ -105,20 +105,20 @@ class PublishAssessmentSocket extends Socket {
     }
 
     /**
-     * Step of a study that runs the picked configuration, one per study. Steps are matched by
+     * Step of a study that runs the picked assessment, one per study. Steps are matched by
      * (workflowId, stepNumber) pair. If a study matches several picked
      * pairs, the pair picked first wins
      * @param {number[]} studyIds
-     * @param {number} configurationId
+     * @param {number} assessmentId
      * @param {Array<{workflowId: number, stepNumber: number}>} pickedSteps in selection order
      * @returns {Promise<Map<number, Object>>} studyId → study_step row
      */
-    async resolveAssessmentSteps(studyIds, configurationId, pickedSteps) {
+    async resolveAssessmentSteps(studyIds, assessmentId, pickedSteps) {
         if (studyIds.length === 0 || pickedSteps.length === 0) {
             return new Map();
         }
         const steps = await this.models["study_step"].findForAssessment(
-            studyIds, configurationId, pickedSteps
+            studyIds, assessmentId, pickedSteps
         );
         const pickOrder = new Map(pickedSteps.map((step, index) => [`${step.workflowId}:${step.stepNumber}`, index]));
         const rank = (step) => pickOrder.get(`${step.workflowId}:${step.stepNumber}`) ?? Infinity;
@@ -143,7 +143,7 @@ class PublishAssessmentSocket extends Socket {
      *
      * @param {Array<Object>} sessions session rows (need id, studyId)
      * @param {Map<number, Object>} stepByStudy studyId → study_step row
-     * @returns {Promise<Map<number, Object>>} sessionId → { criterionName: score }
+     * @returns {Promise<Map<number, Object>>} sessionId → { occurrence key: score }
      */
     async resolveSessionScores(sessions, stepByStudy) {
         const scoresBySession = new Map();
@@ -211,9 +211,9 @@ class PublishAssessmentSocket extends Socket {
     async sendAssessmentData(data) {
         const selection = data?.selection || {};
         const assessmentScope = selection.scope?.assessment || {};
-        const configurationId = positiveInt(assessmentScope.configurationId);
-        if (!configurationId) {
-            throw new TranslatableError("errors.validation.requiredFieldMissing", {fieldKey: "configurationId"});
+        const assessmentId = positiveInt(assessmentScope.assessmentId);
+        if (!assessmentId) {
+            throw new TranslatableError("errors.validation.requiredFieldMissing", {fieldKey: "assessmentId"});
         }
         // Keep each pick as a (workflowId, stepNumber) pair: a bare step-number list would let a
         // "workflow A / step 1" pick select step 1 of a workflow B study.
@@ -232,7 +232,7 @@ class PublishAssessmentSocket extends Socket {
 
         const stepByStudy = await this.resolveAssessmentSteps(
             [...new Set(sessions.map((session) => session.studyId).filter(Boolean))],
-            configurationId,
+            assessmentId,
             pickedSteps
         );
 

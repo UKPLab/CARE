@@ -13,6 +13,7 @@ const {Op} = require("sequelize");
 const {deltaToPlainText, dbToDelta} = require("editor-delta-conversion");
 const {resolveNlpAssessmentDraft} = require("../studyNlpDocumentData");
 const {getUsedIndexes} = require("placeholder-tokens");
+const {assessmentVersionContent} = require("./assessmentPromptContent.js");
 const UPLOAD_PATH = `${__dirname}/../../files`;
 
 /**
@@ -345,10 +346,10 @@ async function buildPromptPlaceholderValues(context, models, allow, options = {}
     if (allow("assessmentConfiguration")) {
         let assessmentConfiguration = "";
         if (studyStep) {
-            const configurationId = studyStep.configuration?.settings?.configurationId || null;
-            if (configurationId) {
-                const configuration = await models["configuration"].getById(configurationId, options);
-                assessmentConfiguration = configuration?.content || "";
+            const assessmentId = studyStep.configuration?.settings?.assessmentId || null;
+            if (assessmentId) {
+                // the pinned assessment version, with the occurrence keys the answers are matched by
+                assessmentConfiguration = (await assessmentVersionContent(models, assessmentId, options)) || "";
             } else {
                 assessmentConfiguration = studyStep.configuration || "";
             }

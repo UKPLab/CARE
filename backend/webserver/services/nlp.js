@@ -3,6 +3,7 @@ const Service = require("../Service.js");
 const fs = require("fs").promises;
 const path = require("path");
 const yaml = require('js-yaml')
+const {assessmentVersionContent} = require("../../utils/helper/assessmentPromptContent.js");
 
 
 /**
@@ -294,6 +295,9 @@ module.exports = class NLPService extends Service {
                         return JSON.parse(config.content);
                     }
                     return config.content;
+                case 'assessmentVersion':
+                    // the version's rubrics and criteria with their occurrence keys (versioned assessments)
+                    return await assessmentVersionContent(this.server.db.models, inputSpec.assessmentId);
             }
         } catch (e) {
             this.logger.error(e);

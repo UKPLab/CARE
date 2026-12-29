@@ -8,9 +8,13 @@
       />
 
       <div class="assessment-content-container">
-        <div v-if="error" class="alert alert-danger">
+        <div v-if="loadError" class="alert alert-danger" role="alert">
           <h6>{{ $t('common.error') }}</h6>
-          <p class="mb-0">{{ error }}</p>
+          <p class="mb-0">{{ loadError }}</p>
+        </div>
+
+        <div v-else-if="definitionLoading" class="text-center text-muted py-4" role="status">
+          <BasicIcon icon-name="loading" /> {{ $t('assessment.loadingDefinition') }}
         </div>
 
         <div v-else-if="configuration && configuration.rubrics" class="assessment-results">
@@ -43,6 +47,7 @@
  */
 import AssessmentRubricList from "@/components/study/assessment/AssessmentRubricList.vue";
 import AssessmentScoreSummary from "@/components/study/assessment/AssessmentScoreSummary.vue";
+import BasicIcon from "@/basic/Icon.vue";
 import {
   buildScoresFromState,
   calculateAssessmentScore,
@@ -54,25 +59,20 @@ import {
   unsavedCriterionNames,
   withDefaultCriterionStates,
 } from "assessment-score";
+import {resolveApiMessage} from "@/assets/utils";
 import {
   ASSESSMENT_RESULT_KEY,
   findAssessmentService,
   getAssessmentResultKeyCandidates,
 } from "@/assets/serviceDocumentDataKeys.js";
+import {
+  gradingConfiguration, loadAssessmentDefinition, resultJson, saveAssessmentResult,
+} from "@/components/study/helpers/assessmentResult.js";
 
 export default {
   name: "AssessmentSidebar",
-  components: {AssessmentRubricList, AssessmentScoreSummary},
-  subscribeTable: [
-    {
-      table: "configuration",
-      filter: [{
-        key: "type",
-        value: 0
-      }],
-    },
-    "ai_hook",
-  ],
+  components: {AssessmentRubricList, AssessmentScoreSummary, BasicIcon},
+  subscribeTable: ["ai_hook"],
   inject: {
     documentId: {default: null},
     orderedStudySteps: {default: () => []},
@@ -99,36 +99,39 @@ export default {
       assessmentState: {},
       isSavingAssessment: false,
       lastSavedAssessmentJson: null,
-      isLoaded: false
+      isLoaded: false,
+      /** Pinned assessment version (settings.assessmentId), loaded with assessmentGetDefinition */
+      definition: null,
+      /** True while the pinned version is requested; only the newest request is applied (loadSeq) */
+      definitionLoading: false,
+      loadSeq: 0,
     };
   },
   computed: {
     computedReadOnly() {
       return this.readOnly || this.currentStudyStep?.configuration?.readOnlyComponents?.includes('assessment') || false;
     },
-    configurationId() {
-      return this.config.settings?.configurationId || null;
+    /** Assessment version pinned by the step */
+    assessmentId() {
+      return this.config.settings?.assessmentId || null;
+    },
+    /** The rubrics and criteria to grade, or the error of a loaded definition that cannot be shown */
+    configurationResult() {
+      return gradingConfiguration(this.definition, this.assessmentId, this.$i18n.locale);
     },
     configuration() {
-      if (!this.configurationId) return null;
-      return (
-          this.$store.getters["table/configuration/get"](this.configurationId)
-              ?.content || null
-      );
+      return this.configurationResult.configuration;
+    },
+    /** Request failure (backend message) or a definition that cannot be shown */
+    loadError() {
+      if (this.error) return this.error;
+      return this.configurationResult.error ? this.$t("assessment.definitionInvalid") : null;
     },
     documentData() {
       return this.studyData[this.studyStepId]?.data;
     },
     assessmentResultFromDocumentData() {
-      const raw = this.documentData[ASSESSMENT_RESULT_KEY];
-      if (!raw) return null;
-      if (typeof raw === "string") return raw;
-      try {
-        return JSON.stringify(raw);
-      } catch (e) {
-        console.error("Failed to stringify assessment_result", e);
-        return null;
-      }
+      return resultJson(this.documentData?.[ASSESSMENT_RESULT_KEY]);
     },
     currentStudyStep() {
       return this.$store.getters["table/study_step/get"](this.studyStepId) || null;
@@ -190,6 +193,12 @@ export default {
       },
       immediate: true,
     },
+    assessmentId: {
+      handler() {
+        this.loadDefinition();
+      },
+      immediate: true,
+    },
     assessmentReadyPayload: {
       handler(payload) {
         this.$emit("assessment-ready-changed", payload);
@@ -216,6 +225,24 @@ export default {
     this.initialize();
   },
   methods: {
+    /** Loads the pinned assessment version */
+    async loadDefinition() {
+      const seq = ++this.loadSeq;
+      if (!this.assessmentId) {
+        this.definition = null;
+        this.definitionLoading = false;
+        this.error = null;
+        return;
+      }
+      this.definitionLoading = true;
+      const {definition, response} = await loadAssessmentDefinition(this.$socket, this.assessmentId);
+      if (seq !== this.loadSeq) {
+        return;   // the pinned version changed meanwhile; a newer request decides
+      }
+      this.definition = definition;
+      this.error = definition ? null : resolveApiMessage(response);
+      this.definitionLoading = false;
+    },
     initialize() {
       if (this.configuration && this.configuration.rubrics) {
         this.assessmentState = withDefaultCriterionStates(this.configuration, this.assessmentState);
@@ -247,7 +274,7 @@ export default {
      * the AI assessment for criteria without a saved answer, and reports the result as study data.
      */
     loadSavedAssessmentData() {
-      let raw = this.documentData[ASSESSMENT_RESULT_KEY];
+      let raw = this.documentData?.[ASSESSMENT_RESULT_KEY];
       const fromPreviousStep = !raw && !!this.previousAssessmentData;
       if (fromPreviousStep) {
         raw = this.previousAssessmentData[ASSESSMENT_RESULT_KEY];
@@ -269,41 +296,18 @@ export default {
       }
 
       const value = persistedAssessment(this.assessmentState);
-
-      let jsonSnapshot = null;
-      try {
-        jsonSnapshot = JSON.stringify(value);
-      } catch (e) {
-        console.error("Failed to stringify assessment payload", e);
-      }
-
       this.isSavingAssessment = true;
-      this.lastSavedAssessmentJson = jsonSnapshot;
-
-      return new Promise((resolve, reject) => {
-        this.$socket.emit(
-            "documentDataSave",
-            {
-              documentId: this.documentId,
-              studySessionId: this.studySessionId,
-              studyStepId: this.studyStepId,
-              key: ASSESSMENT_RESULT_KEY,
-              value,
-            },
-            (response) => {
-              if (response && response.success) {
-                // Keep the loaded document data up to date, so an Assessment that is created again shows these answers
-                const documentData = this.studyData[this.studyStepId]?.data;
-                if (documentData) {
-                  documentData[ASSESSMENT_RESULT_KEY] = value;
-                }
-                resolve(response);
-              } else {
-                reject(response);
-              }
-            }
-        );
-        this.$emit("update:data", value);
+      this.lastSavedAssessmentJson = resultJson(value);
+      const saving = saveAssessmentResult(this.$socket, {
+        documentId: this.documentId, studySessionId: this.studySessionId, studyStepId: this.studyStepId, value,
+      });
+      this.$emit("update:data", value);
+      return saving.then(() => {
+        // Keep the loaded document data up to date, so an Assessment that is created again shows these answers
+        const documentData = this.studyData[this.studyStepId]?.data;
+        if (documentData) {
+          documentData[ASSESSMENT_RESULT_KEY] = value;
+        }
       }).catch(() => {
         this.eventBus.emit("toast", {
           title: this.$t("assessment.save.failedTitle"),

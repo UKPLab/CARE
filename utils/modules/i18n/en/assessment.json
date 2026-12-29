@@ -1,6 +1,8 @@
 {
     "title": "Assessment",
     "noConfiguration": "No Assessment Configuration available.",
+    "loadingDefinition": "Loading the assessment…",
+    "definitionInvalid": "The assessment could not be displayed. Reload the page; if the problem persists, contact an administrator.",
     "totalPoints": "{points} / {maxPoints} P",
     "criteria": {
         "unnamedCriterion": "Unnamed criterion",

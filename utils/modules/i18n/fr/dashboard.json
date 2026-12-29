@@ -154,9 +154,9 @@
             "submissions": "Travaux",
             "documents": "Documents",
             "studies": "Études",
-            "assessmentConfigurations": "Configuration(s) d'évaluation",
-            "noConfiguration": "Aucune configuration",
-            "noRole": "Aucun rôle"
+            "noRole": "Aucun rôle",
+            "assessments": "Évaluation(s)",
+            "noAssessment": "Aucune évaluation"
         },
         "exportModal": {
             "steps": {

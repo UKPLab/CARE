@@ -97,6 +97,7 @@ import AiChatSidebar from "@/components/aiAssistant/AiChatSidebar.vue";
 import Dialogue from "@/components/dialogue/Dialogue.vue";
 import SidebarTemplate from "@/basic/sidebar/SidebarTemplate.vue";
 import Assessment from "@/components/study/Assessment.vue";
+import {hasAssessment as usesAssessment} from "@/components/study/helpers/assessmentSource.js";
 
 export default {
   name: "StudyStepContent",
@@ -133,7 +134,7 @@ export default {
     },
     // A Dialogue step with a rubric grades a copied Dialogue, so it loads its data like other steps
     hasAssessment() {
-      return !!this.step.configuration?.settings?.configurationId;
+      return usesAssessment(this.step.configuration);
     },
   },
 };

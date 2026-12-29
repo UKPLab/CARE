@@ -1,0 +1,348 @@
+{
+  "id": 4551,
+  "assessmentGroupId": 2779,
+  "versionNumber": 1,
+  "name": {
+    "en": "AAAA"
+  },
+  "description": {
+    "en": "aa"
+  },
+  "previousAssessmentVersionId": null,
+  "deleted": false,
+  "deletedAt": null,
+  "createdAt": "2026-11-26T04:08:31.933Z",
+  "updatedAt": "2026-11-26T04:08:31.933Z",
+  "rubrics": [
+    {
+      "id": 1850,
+      "assessmentId": 4551,
+      "rubricId": 4442,
+      "rubricPositionInAssessment": 1,
+      "deleted": false,
+      "deletedAt": null,
+      "createdAt": "2026-11-26T04:08:31.939Z",
+      "updatedAt": "2026-11-26T04:08:31.939Z",
+      "rubric": {
+        "id": 4442,
+        "rubricGroupId": 3345,
+        "versionNumber": 1,
+        "name": {
+          "en": "Additional points"
+        },
+        "description": {
+          "en": "Allow additional points for very good submissions and major mistakes in the submission"
+        },
+        "minPoints": -2,
+        "maxPoints": 2,
+        "calculation": "sum",
+        "defaultPoints": null,
+        "isBonus": true,
+        "settings": {
+          "code": "AD"
+        },
+        "deleted": false,
+        "deletedAt": null,
+        "createdAt": "2026-11-26T02:08:29.690Z",
+        "updatedAt": "2026-11-26T02:08:29.690Z",
+        "criteria": [
+          {
+            "id": 1801,
+            "rubricId": 4442,
+            "criterionId": 4328,
+            "criterionPositionInRubric": 1,
+            "deleted": false,
+            "deletedAt": null,
+            "createdAt": "2026-11-26T02:08:29.690Z",
+            "updatedAt": "2026-11-26T02:08:29.690Z",
+            "criterion": {
+              "id": 4328,
+              "criterionGroupId": 3243,
+              "versionNumber": 1,
+              "name": {
+                "en": "Additional points"
+              },
+              "description": {
+                "en": "Additional points for very good submissions not mentioned in other criteria"
+              },
+              "minPoints": 0,
+              "maxPoints": 2,
+              "settings": {
+                "code": "AD1",
+                "function": "manual_grading",
+                "subjective": true,
+                "expertLevel": 1
+              },
+              "deleted": false,
+              "deletedAt": null,
+              "createdAt": "2026-11-26T02:08:29.690Z",
+              "updatedAt": "2026-11-26T02:08:29.690Z",
+              "scoringOptions": [
+                {
+                  "id": 5036,
+                  "criterionId": 4328,
+                  "points": 0,
+                  "description": {
+                    "en": "No additional strengths beyond existing criteria."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                },
+                {
+                  "id": 5037,
+                  "criterionId": 4328,
+                  "points": 1,
+                  "description": {
+                    "en": "Some additional strengths beyond existing criteria."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                },
+                {
+                  "id": 5038,
+                  "criterionId": 4328,
+                  "points": 2,
+                  "description": {
+                    "en": "Clear exceptional strengths beyond existing criteria."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                }
+              ]
+            }
+          },
+          {
+            "id": 1802,
+            "rubricId": 4442,
+            "criterionId": 4329,
+            "criterionPositionInRubric": 2,
+            "deleted": false,
+            "deletedAt": null,
+            "createdAt": "2026-11-26T02:08:29.690Z",
+            "updatedAt": "2026-11-26T02:08:29.690Z",
+            "criterion": {
+              "id": 4329,
+              "criterionGroupId": 3244,
+              "versionNumber": 1,
+              "name": {
+                "en": "Negative points"
+              },
+              "description": {
+                "en": "Major mistakes in the submissions"
+              },
+              "minPoints": -2,
+              "maxPoints": 0,
+              "settings": {
+                "code": "AD2",
+                "function": "manual_grading",
+                "subjective": true,
+                "expertLevel": 1
+              },
+              "deleted": false,
+              "deletedAt": null,
+              "createdAt": "2026-11-26T02:08:29.690Z",
+              "updatedAt": "2026-11-26T02:08:29.690Z",
+              "scoringOptions": [
+                {
+                  "id": 5041,
+                  "criterionId": 4329,
+                  "points": -2,
+                  "description": {
+                    "en": "Serious issues that strongly reduce overall quality."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                },
+                {
+                  "id": 5040,
+                  "criterionId": 4329,
+                  "points": -1,
+                  "description": {
+                    "en": "Notable issues beyond existing criteria."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                },
+                {
+                  "id": 5039,
+                  "criterionId": 4329,
+                  "points": 0,
+                  "description": {
+                    "en": "No major issues beyond existing criteria."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 1851,
+      "assessmentId": 4551,
+      "rubricId": 4450,
+      "rubricPositionInAssessment": 2,
+      "deleted": false,
+      "deletedAt": null,
+      "createdAt": "2026-11-26T04:08:31.939Z",
+      "updatedAt": "2026-11-26T04:08:31.939Z",
+      "rubric": {
+        "id": 4450,
+        "rubricGroupId": 3353,
+        "versionNumber": 1,
+        "name": {
+          "en": "Additional points"
+        },
+        "description": {
+          "en": "Allow additional points for very good reviews or deduct points for major mistakes"
+        },
+        "minPoints": -1,
+        "maxPoints": 1,
+        "calculation": "sum",
+        "defaultPoints": null,
+        "isBonus": true,
+        "settings": {
+          "code": "AD"
+        },
+        "deleted": false,
+        "deletedAt": null,
+        "createdAt": "2026-11-26T02:08:29.690Z",
+        "updatedAt": "2026-11-26T02:08:29.690Z",
+        "criteria": [
+          {
+            "id": 1825,
+            "rubricId": 4450,
+            "criterionId": 4352,
+            "criterionPositionInRubric": 1,
+            "deleted": false,
+            "deletedAt": null,
+            "createdAt": "2026-11-26T02:08:29.690Z",
+            "updatedAt": "2026-11-26T02:08:29.690Z",
+            "criterion": {
+              "id": 4352,
+              "criterionGroupId": 3267,
+              "versionNumber": 1,
+              "name": {
+                "en": "Additional points"
+              },
+              "description": {
+                "en": "Additional points for very good reviews"
+              },
+              "minPoints": 0,
+              "maxPoints": 1,
+              "settings": {
+                "code": "AD1",
+                "function": "manual_grading",
+                "subjective": true,
+                "expertLevel": 1
+              },
+              "deleted": false,
+              "deletedAt": null,
+              "createdAt": "2026-11-26T02:08:29.690Z",
+              "updatedAt": "2026-11-26T02:08:29.690Z",
+              "scoringOptions": [
+                {
+                  "id": 5093,
+                  "criterionId": 4352,
+                  "points": 0,
+                  "description": {
+                    "en": "No additional strengths identified."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                },
+                {
+                  "id": 5094,
+                  "criterionId": 4352,
+                  "points": 1,
+                  "description": {
+                    "en": "Notable additional strengths beyond other criteria."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                }
+              ]
+            }
+          },
+          {
+            "id": 1826,
+            "rubricId": 4450,
+            "criterionId": 4353,
+            "criterionPositionInRubric": 2,
+            "deleted": false,
+            "deletedAt": null,
+            "createdAt": "2026-11-26T02:08:29.690Z",
+            "updatedAt": "2026-11-26T02:08:29.690Z",
+            "criterion": {
+              "id": 4353,
+              "criterionGroupId": 3268,
+              "versionNumber": 1,
+              "name": {
+                "en": "Negative points"
+              },
+              "description": {
+                "en": "Major mistakes in the reviews"
+              },
+              "minPoints": -1,
+              "maxPoints": 0,
+              "settings": {
+                "code": "AD2",
+                "function": "manual_grading",
+                "subjective": true,
+                "expertLevel": 1
+              },
+              "deleted": false,
+              "deletedAt": null,
+              "createdAt": "2026-11-26T02:08:29.690Z",
+              "updatedAt": "2026-11-26T02:08:29.690Z",
+              "scoringOptions": [
+                {
+                  "id": 5096,
+                  "criterionId": 4353,
+                  "points": -1,
+                  "description": {
+                    "en": "Significant issues beyond other criteria."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                },
+                {
+                  "id": 5095,
+                  "criterionId": 4353,
+                  "points": 0,
+                  "description": {
+                    "en": "No additional major issues identified."
+                  },
+                  "deleted": false,
+                  "deletedAt": null,
+                  "createdAt": "2026-11-26T02:08:29.690Z",
+                  "updatedAt": "2026-11-26T02:08:29.690Z"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

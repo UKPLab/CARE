@@ -154,9 +154,9 @@
             "submissions": "Submissions",
             "documents": "Documents",
             "studies": "Studies",
-            "assessmentConfigurations": "Assessment Configuration(s)",
-            "noConfiguration": "No configuration",
-            "noRole": "No role"
+            "noRole": "No role",
+            "assessments": "Assessment(s)",
+            "noAssessment": "No assessment"
         },
         "exportModal": {
             "steps": {

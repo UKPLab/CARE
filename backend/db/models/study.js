@@ -4,7 +4,7 @@ const TranslatableError = require("../../utils/TranslatableError");
 const { assertStartBeforeEnd } = require("../../utils/helper/assertStartBeforeEnd.js");
 const MetaModel = require("../MetaModel.js");
 const SequelizeSimpleCache = require("sequelize-simple-cache");
-const {Op, col, literal, where: sqlWhere} = require("sequelize");
+const {Op, col, literal} = require("sequelize");
 const {STATES} = require("../studyDashboardSortSql.js");
 const {ensureStudyDashboardSortFresh} = require("../studyDashboardSortRefresh.js");
 const {dashboardSortInclude} = require("../../utils/helper/queryTableJoinSort.js");
@@ -559,12 +559,12 @@ module.exports = (sequelize, DataTypes) => {
          * `where` and `sessionWhere` are the viewer's row scope.
          * @param {Object} params
          * @param {Object} params.where study WHERE
-         * @param {number} params.configurationId
+         * @param {number} params.assessmentId assessment version
          * @param {Object} params.sessionWhere study_session WHERE
          * @returns {Promise<Array<Object>>}
          */
-        static async countSessionsByAssessmentStep({where, configurationId, sessionWhere}) {
-            const configurationMatch = this.sequelize.models["study_step"].assessmentConfigurationSql("steps");
+        static async countSessionsByAssessmentStep({where, assessmentId, sessionWhere}) {
+            const sourceMatch = this.sequelize.models["study_step"].assessmentVersionSql(assessmentId, "steps");
             return this.findAll({
                 where,
                 attributes: [
@@ -578,7 +578,7 @@ module.exports = (sequelize, DataTypes) => {
                         association: "steps",
                         attributes: [],
                         required: true,
-                        where: {[Op.and]: [{deleted: false}, sqlWhere(literal(configurationMatch), String(configurationId))]},
+                        where: {[Op.and]: [{deleted: false}, literal(sourceMatch)]},
                     },
                     {
                         association: "sessions",

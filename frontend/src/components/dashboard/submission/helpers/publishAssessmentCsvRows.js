@@ -14,7 +14,7 @@
  *
  * @param {Object} params
  * @param {Array<Object>} params.sessions rows from publishAssessmentData (identity and scores resolved server-side)
- * @param {Array<string>} params.criteriaList
+ * @param {Array<{key: string, label: string}>} params.criteriaList score key and column label (criterionColumns)
  * @param {Function} params.getAssessmentDataForSession - (session) => { scores, assessment }
  * @param {Function} params.getUserRoles - (userId) => string
  */
@@ -43,8 +43,8 @@ export function buildCsvRows({
     };
 
     // Add dynamic criteria columns
-    criteriaList.forEach((criterionName) => {
-      row[criterionName] = scores[criterionName] ?? 0;
+    criteriaList.forEach(({ key, label }) => {
+      row[label] = scores[key] ?? 0;
     });
 
     return row;

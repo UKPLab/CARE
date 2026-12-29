@@ -77,7 +77,7 @@ Current Available Workflows
 ---------------------------
 
 The following predefined workflows specify the order of tasks in a study.
-You select the documents, assessment configurations, and services when creating the study.
+You select the documents, assessment versions (see :doc:`../assessments`), and services when creating the study.
 For information on copying or customizing a workflow, see :doc:`../workflow_management`.
 
 **Step types**:
@@ -93,7 +93,7 @@ Open the SVG download to inspect a chart at full size without losing image quali
 
 .. note::
 
-   Assessment workflows require an assessment configuration for the relevant step.
+   Assessment workflows require an assessment version for the relevant step.
    **Forced Assessment** is disabled by default. When enabled, participants must save
    a score and justification for each named criterion before moving forward from that step.
    AI suggestions and scores copied from a previous step do not count as saved assessments
@@ -129,7 +129,7 @@ participants select **Finish** and confirm submission.
 *Adds a structured assessment to the PDF annotation step.*
 
 - **Step 1 - Annotator and assessment:** Read and annotate the PDF, then enter scores
-  and justifications using the selected assessment configuration.
+  and justifications using the selected assessment version.
 - **Step 2 - Editor:** Write a free-text review in a separately selected editor document.
   **Previous** returns to Step 1.
 
@@ -210,7 +210,7 @@ There is no second step, backward navigation, predefined assessment, or predefin
   scores and justifications in the assessment sidebar. The editor content remains read-only.
   **Previous** returns to Step 1.
 
-The second step is linked to Step 1. Select its assessment configuration during study setup.
+The second step is linked to Step 1. Select its assessment version during study setup.
 When **Forced Assessment** is enabled for Step 2, all criteria must be saved before **Finish**.
 
 .. figure:: workflow-charts/review-assessment/chart.svg
@@ -236,7 +236,7 @@ When **Forced Assessment** is enabled for Step 2, all criteria must be saved bef
   assessment. Scores from Step 1 can prefill this assessment, but remain unsaved until
   the participant saves them. **Previous** returns to Step 1.
 
-Select a document and assessment configuration for each step. Step 2 does not automatically
+Select a document and assessment version for each step. Step 2 does not automatically
 reuse the first document. When **Forced Assessment** is enabled for Step 2, all criteria
 must be saved before **Finish**. The chart assumes the default optional assessment in
 read-only Step 1.

@@ -8,7 +8,7 @@
  * @author CARE Team
  */
 
-import { calculateAssessmentScore } from "assessment-score";
+import { calculateAssessmentScore, scoresByOccurrence } from "assessment-score";
 
 /**
  * Calculates the linear conversion factor between assessment points and Moodle grade.
@@ -59,6 +59,7 @@ export function getAssessmentDataForSession(session, configContent) {
   if (!session?.studyStepId) {
     return { scores: {}, assessment: {} };
   }
-  const scores = session.scores && typeof session.scores === "object" ? session.scores : {};
+  const stored = session.scores && typeof session.scores === "object" ? session.scores : {};
+  const scores = scoresByOccurrence(configContent, stored);
   return { scores, assessment: calculateAssessmentScore(configContent, scores) };
 }

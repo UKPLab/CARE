@@ -1,0 +1,236 @@
+{
+    "title": "Évaluations",
+    "recordCount": "{count} enregistrements",
+    "tabs": {
+        "assessments": "Évaluations",
+        "rubrics": "Grilles",
+        "criteria": "Critères"
+    },
+    "actions": {
+        "delete": "Supprimer",
+        "next": "Suivant",
+        "view": "Afficher",
+        "newVersion": "Créer une nouvelle version",
+        "versions": "Versions",
+        "retry": "Réessayer",
+        "export": "Exporter",
+        "import": "Importer"
+    },
+    "kinds": {
+        "criterion": "critère",
+        "rubric": "grille",
+        "assessment": "évaluation"
+    },
+    "versions": {
+        "title": "Versions de « {name} »",
+        "empty": "Aucune version."
+    },
+    "bounds": {
+        "inactive": "Non défini : aucune limite ne s'applique",
+        "noLimit": "aucune limite"
+    },
+    "settings": {
+        "title": "Paramètres avancés",
+        "description": "Paires clé/valeur facultatives",
+        "empty": "Aucun paramètre.",
+        "key": "Clé",
+        "value": "Valeur",
+        "add": "Ajouter un paramètre",
+        "remove": "Supprimer le paramètre",
+        "emptyEditable": "Aucun paramètre. Ajoutez une clé et une valeur si nécessaire."
+    },
+    "fields": {
+        "id": "ID",
+        "name": "Nom",
+        "assessmentName": "Nom de l'évaluation",
+        "description": "Description",
+        "version": "Version",
+        "rubrics": "Grilles",
+        "criteria": "Critères",
+        "points": "Points",
+        "minPoints": "Points minimum",
+        "maxPoints": "Points maximum",
+        "calculation": "Méthode de calcul",
+        "defaultPoints": "Points par défaut",
+        "defaultPointsHelp": "Score de départ ; les scores des critères y sont ajoutés.",
+        "isBonus": "Grille bonus",
+        "latestVersion": "Dernière version",
+        "versions": "Versions",
+        "createdAt": "Créé le",
+        "status": "Statut"
+    },
+    "calculation": {
+        "sum": "Sommation",
+        "min": "Somme plafonnée (anciennes grilles)",
+        "max": "Base + ajustements"
+    },
+    "assessment": {
+        "overviewTitle": "Aperçu de l’évaluation",
+        "listTitle": "Définitions d'évaluation",
+        "add": "Ajouter une évaluation",
+        "addTitle": "Ajouter une évaluation",
+        "viewTitle": "Afficher l'évaluation — v{version}",
+        "versionTitle": "Créer une nouvelle version de l'évaluation",
+        "create": "Créer l'évaluation",
+        "createVersion": "Créer la nouvelle version",
+        "stepDetails": "Détails de l'évaluation",
+        "stepRubrics": "Sélection des grilles",
+        "detailsTitle": "Détails de l'évaluation",
+        "rubricsTitle": "Sélection des grilles",
+        "rubricsHelp": "Sélectionnez les versions de grilles utilisées par cette évaluation.",
+        "noRubricsSelected": "Aucune grille sélectionnée.",
+        "empty": "Aucune évaluation pour l'instant. Ajoutez la première.",
+        "stepOrder": "Ordre des grilles",
+        "orderTitle": "Ordre des grilles",
+        "orderHelp": "Faites glisser les grilles dans l'ordre souhaité, ou sélectionnez une carte et déplacez-la avec les flèches haut et bas.",
+        "importTitle": "Importer une évaluation",
+        "importStepTitle": "Sélection des évaluations",
+        "importSelectPrompt": "Sélectionnez les évaluations à importer depuis {file} :",
+        "importConfirm": "Voulez-vous vraiment importer les évaluations suivantes ?"
+    },
+    "rubric": {
+        "overviewTitle": "Aperçu de la grille",
+        "infoLabel": "Infos :",
+        "listTitle": "Bibliothèque de grilles",
+        "add": "Ajouter une grille",
+        "addTitle": "Ajouter une grille",
+        "viewTitle": "Afficher la grille — v{version}",
+        "versionTitle": "Créer une nouvelle version de la grille",
+        "create": "Créer la grille",
+        "createVersion": "Créer la nouvelle version",
+        "stepDetails": "Détails de la grille",
+        "stepCriteria": "Sélection des critères",
+        "detailsTitle": "Détails de la grille",
+        "criteriaTitle": "Sélection des critères",
+        "criteriaHelp": "Sélectionnez les versions de critères utilisées par cette grille.",
+        "noCriteriaSelected": "Aucun critère sélectionné.",
+        "bonusHelp": "Une grille bonus ajoute ses points comme points supplémentaires au score obtenu, mais n'augmente pas le score maximal de l'évaluation. Le score final ne peut pas dépasser 100 %.",
+        "empty": "Aucune grille pour l'instant. Ajoutez la première.",
+        "stepOrder": "Ordre des critères",
+        "orderTitle": "Ordre des critères",
+        "orderHelp": "Faites glisser les critères dans l'ordre souhaité, ou sélectionnez une carte et déplacez-la avec les flèches haut et bas."
+    },
+    "criterion": {
+        "overviewTitle": "Aperçu du critère",
+        "maxOptionsReached": "Nombre maximal d'options de notation possibles atteint.",
+        "options": "Points :",
+        "listTitle": "Bibliothèque de critères",
+        "add": "Ajouter un critère",
+        "addTitle": "Ajouter un critère",
+        "stepDetails": "Détails du critère",
+        "stepScoring": "Options de notation",
+        "detailsTitle": "Détails du critère",
+        "scoringTitle": "Options de notation",
+        "scoringHelp": "Définissez comment chaque valeur de points est attribuée pour {name}. Les options sont triées par points.",
+        "addOption": "Ajouter une option de notation",
+        "removeOption": "Supprimer l'option de notation",
+        "viewTitle": "Afficher le critère — v{version}",
+        "versionTitle": "Créer une nouvelle version du critère",
+        "create": "Créer le critère",
+        "createVersion": "Créer la nouvelle version",
+        "noOptions": "Aucune option de notation.",
+        "empty": "Aucun critère pour l'instant. Ajoutez le premier.",
+        "editOption": "Option à {points} points"
+    },
+    "selection": {
+        "dragHint": "Faites glisser pour changer l'ordre ou utilisez les flèches",
+        "dragLabel": "Déplacer {name} (position {position}) avec les flèches"
+    },
+    "errors": {
+        "duplicatePoints": "Une option de notation avec cette valeur de points existe déjà.",
+        "required": "Ce champ est obligatoire.",
+        "maxBelowMin": "Le maximum doit être supérieur ou égal au minimum.",
+        "selectRubric": "Sélectionnez au moins une grille.",
+        "selectCriterion": "Sélectionnez au moins un critère.",
+        "number": "Saisissez un nombre.",
+        "tooLong": "Utilisez 255 caractères au maximum.",
+        "pointsBetween": "Les points doivent être compris entre {min} et {max}.",
+        "pointsAtLeast": "Les points doivent être d'au moins {min}.",
+        "pointsAtMost": "Les points ne doivent pas dépasser {max}.",
+        "settingsKeyRequired": "Saisissez une clé.",
+        "settingsKeyTooLong": "Une clé peut comporter 255 caractères au maximum.",
+        "settingsKeyUnsafe": "Ce nom de clé n'est pas autorisé.",
+        "settingsKeyDuplicate": "Cette clé est utilisée plusieurs fois.",
+        "settingsValueTooLong": "Une valeur peut comporter 10000 caractères au maximum.",
+        "settingsTooMany": "{max} paramètres au maximum sont autorisés.",
+        "requiredName": "Un nom est obligatoire dans au moins une langue."
+    },
+    "confirm": {
+        "title": "Supprimer la version",
+        "deleteVersion": "Supprimer la version « {version} » de l'élément « {name} » ({kind}) ? Seule cette version est supprimée, les autres restent. Elle ne peut pas être supprimée tant qu'elle est encore utilisée."
+    },
+    "messages": {
+        "saved": "Enregistré",
+        "deleted": "Supprimé",
+        "assessmentCreated": "L'évaluation « {name} » (version {version}) a été créée.",
+        "rubricCreated": "La grille « {name} » (version {version}) a été créée.",
+        "loading": "Chargement…",
+        "error": "Erreur",
+        "deleteFailed": "Échec de la suppression",
+        "notConnected": "Pas de connexion au serveur. Vérifiez la connexion et réessayez.",
+        "timeout": "Le serveur n'a pas répondu à temps. Réessayez.",
+        "criterionCreated": "Le critère « {name} » (version {version}) a été créé.",
+        "versionDeleted": "La version {version} de « {name} » ({kind}) a été supprimée.",
+        "requestFailed": "La requête a échoué. Veuillez réessayer.",
+        "imported": "L'évaluation « {name} » a été importée comme nouvelle évaluation.",
+        "importFailed": "Échec de l'importation",
+        "exportFailed": "Échec de l'exportation"
+    },
+    "overview": {
+        "expandAll": "Tout développer",
+        "collapseAll": "Tout réduire",
+        "assessmentDetails": "Détails de l’évaluation",
+        "rubricDetails": "Détails de la grille",
+        "criterionDetails": "Détails du critère",
+        "scoringOptions": "Options de notation",
+        "readOnly": "Aperçu en lecture seule",
+        "range": "{min}–{max} points",
+        "rangeSpaced": "{min} – {max} points",
+        "atLeast": "Au moins {points}",
+        "atMost": "Au plus {points}",
+        "point": "{points} point",
+        "points": "{points} points",
+        "yes": "Oui",
+        "no": "Non",
+        "notSet": "Non défini (aucune limite)",
+        "notProvided": "Non renseigné",
+        "empty": "Vide",
+        "unnamed": "Sans nom",
+        "noRubrics": "Aucune grille.",
+        "noCriteria": "Aucun critère.",
+        "unavailable": {
+            "rubric": "Grille indisponible",
+            "criterion": "Critère indisponible"
+        },
+        "label": "{label} :"
+    },
+    "language": {
+        "translate": "Traduire",
+        "label": "Langue du contenu",
+        "translated": "Contient du texte",
+        "fieldLabel": "{field} : langue du contenu",
+        "placeholder": "{field} en {language}",
+        "help": "Choisissez la langue que ce champ affiche et modifie. Chaque langue est enregistrée séparément ; ✓ indique les langues avec du texte.",
+        "names": {
+            "en": "anglais",
+            "de": "allemand",
+            "fr": "français"
+        }
+    },
+    "calculationHint": {
+        "sum": "Le score de la grille est obtenu en additionnant les scores de tous ses critères.",
+        "max": "La grille part d'un score prédéfini. Les scores positifs et négatifs des critères sont ensuite appliqués comme ajustements."
+    },
+    "status": {
+        "inUse": "Utilisé",
+        "referenced": "Référencé",
+        "notInUse": "Non utilisé"
+    },
+    "study": {
+        "assessmentLabel": "Version d'évaluation",
+        "assessmentHelp": "La version d'évaluation exacte utilisée par cette étape. Les versions plus récentes de l'évaluation ne sont pas reprises automatiquement.",
+        "latest": "la plus récente",
+        "olderVersion": "ancienne version, déjà choisie",
+        "none": "Aucune version d'évaluation"
+    }
+}

@@ -50,6 +50,17 @@
       @click="$emit('action', { action: value.action, params: row })"
     />
   </span>
+  <span
+    v-else-if="column.subtitleKey"
+    class="cell-with-subtitle"
+  >
+    <span class="d-block">{{ value }}</span>
+    <span
+      v-if="row[column.subtitleKey]"
+      class="cell-subtitle small text-muted"
+      :title="row[column.subtitleKey]"
+    >{{ row[column.subtitleKey] }}</span>
+  </span>
   <slot
     v-else
     name="text"
@@ -76,7 +87,8 @@ import { formatLocalizedDateTime } from "@/assets/utils";
 
 /**
  * One body cell of BasicTable / BackendTable, rendered by `column.type`
- * (icon, badge, button, toggle, datetime, icon-selector, plain text).
+ * (icon, badge, button, toggle, datetime, icon-selector, plain text). A column with `subtitleKey` shows that
+ * field of the row as a muted second line, cut off with an ellipsis.
  *
  * @author Andrii Nikitin
  */
@@ -123,6 +135,18 @@ export default {
 </script>
 
 <style scoped>
+.cell-with-subtitle {
+  display: block;
+}
+/* width 0 + min-width 100%: fills the column but never widens it */
+.cell-subtitle {
+  display: block;
+  width: 0;
+  min-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 .multiline {
   display: -webkit-box;
   -webkit-line-clamp: var(--line-clamp, 2);
