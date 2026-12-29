@@ -61,7 +61,7 @@ describe("Assessment reference guard (database)", () => {
 
     test("everything the guard extracts is found by the delete check, and the other way round", async () => {
         const [row] = await db.sequelize.transaction(async (transaction) => [
-            await db.models.assessment.create({versionNumber: "1", name: `guard-${Date.now()}`, description: ""}, {transaction}),
+            await db.models.assessment.create({versionNumber: 1, name: {en: `guard-${Date.now()}`}, description: {}}, {transaction}),
         ]);
         created.assessment.push(row.id);
 
@@ -123,7 +123,7 @@ describe("Assessment reference guard (database)", () => {
 
         beforeAll(async () => {
             const make = async (name) => {
-                const row = await db.models.assessment.create({versionNumber: "1", name, description: ""});
+                const row = await db.models.assessment.create({versionNumber: 1, name: {en: name}, description: {}});
                 created.assessment.push(row.id);
                 return row.id;
             };
@@ -249,16 +249,16 @@ describe("Assessment reference guard (database)", () => {
                 {name: "A", versionNumber: "1", groupId: 1},
                 {name: "A", versionNumber: "2", groupId: 1},
                 {name: "B", versionNumber: "1", groupId: 2},
-            ])).toEqual(["'A' (v1)", "'A' (v2)", "'B' (v1)"]);
+            ])).toEqual(['"A" (v1)', '"A" (v2)', '"B" (v1)']);
             expect(labels.versionEntries([
                 {name: "A", versionNumber: "1", groupId: 1},
                 {name: "A", versionNumber: "1", groupId: 7},
-            ])).toEqual(["'A' (v1, #1)", "'A' (v1, #7)"]);
+            ])).toEqual(['"A" (v1, #1)', '"A" (v1, #7)']);
         });
 
         test("parameters carry names and version numbers, never ids", () => {
             expect(labels.inUseParams({name: "C", versionNumber: "3", id: 99}, [{name: "R", versionNumber: "1", groupId: 5, id: 77}]))
-                .toEqual({name: "C", version: "3", count: 1, references: "'R' (v1)"});
+                .toEqual({name: "C", version: "3", count: 1, references: '"R" (v1)'});
         });
     });
 });

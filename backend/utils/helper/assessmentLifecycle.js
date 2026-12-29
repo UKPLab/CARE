@@ -47,7 +47,7 @@ async function softDeleteAssessmentVersion(sequelize, assessmentId, transaction)
             name: cleanName(row.name),
             version: cleanName(row.versionNumber),
             count,
-            ...(await describeAssessmentReferences(sequelize, references, transaction)),
+            references: await describeAssessmentReferences(sequelize, references, transaction),
         });
     }
 

@@ -29,17 +29,17 @@ describe("Assessment versioning lifecycle", () => {
     const newAssessment = async (data = {}, transaction) => {
         const previous = data.assessmentGroupId ? await latestLive(data.assessmentGroupId, transaction) : null;
         const row = await assessment.create(
-            {versionNumber: "1", name: next(), description: "", previousAssessmentVersionId: previous, ...data}, {transaction});
+            {versionNumber: 1, name: {en: next()}, description: {}, previousAssessmentVersionId: previous, ...data}, {transaction});
         created.assessment.push(row.id);
         return row;
     };
     const newRubric = async (data = {}, transaction) => {
-        const row = await rubric.create({versionNumber: "1", name: next(), description: "", minPoints: 0, maxPoints: 4, ...data}, {transaction});
+        const row = await rubric.create({versionNumber: 1, name: {en: next()}, description: {}, minPoints: 0, maxPoints: 4, ...data}, {transaction});
         created.rubric.push(row.id);
         return row;
     };
     const newCriterion = async (data = {}, transaction) => {
-        const row = await criterion.create({versionNumber: "1", name: next(), description: "", ...data}, {transaction});
+        const row = await criterion.create({versionNumber: 1, name: {en: next()}, description: {}, ...data}, {transaction});
         created.criterion.push(row.id);
         return row;
     };
@@ -48,12 +48,12 @@ describe("Assessment versioning lifecycle", () => {
     const linkCriterion = (rubricId, criterionId, position, transaction) =>
         rubric_criterion.create({rubricId, criterionId, criterionPositionInRubric: position}, {transaction});
     const addOption = (criterionId, points, position, transaction) =>
-        criterion_scoring_option.create({criterionId, points, description: `option ${points}`, position}, {transaction});
+        criterion_scoring_option.create({criterionId, points, description: {en: `option ${points}`}}, {transaction});
     const softDelete = (model, id, transaction) => model.update({deleted: true, deletedAt: new Date()}, {where: {id}, transaction});
 
     /** A chain of n live versions of one new assessment group, one transaction each. */
     const newChain = async (n) => {
-        const first = await newAssessment({versionNumber: "1"});
+        const first = await newAssessment({versionNumber: 1});
         const chain = [first];
         for (let i = 2; i <= n; i++) {
             chain.push(await newAssessment({versionNumber: String(i), assessmentGroupId: first.assessmentGroupId}));
@@ -126,14 +126,14 @@ describe("Assessment versioning lifecycle", () => {
 
     describe("content immutability and the allowed lifecycle updates", () => {
         test.each([
-            ["assessment", newAssessment, {name: "changed"}],
-            ["assessment", newAssessment, {versionNumber: "9"}],
-            ["rubric", newRubric, {name: "changed"}],
+            ["assessment", newAssessment, {name: {en: "changed"}}],
+            ["assessment", newAssessment, {versionNumber: 9}],
+            ["rubric", newRubric, {name: {en: "changed"}}],
             ["rubric", newRubric, {minPoints: 1}],
             ["rubric", newRubric, {settings: {a: 1}}],
-            ["criterion", newCriterion, {description: "changed"}],
+            ["criterion", newCriterion, {description: {en: "changed"}}],
             ["criterion", newCriterion, {settings: {expertLevel: 2}}],
-            ["criterion", newCriterion, {name: "changed"}],
+            ["criterion", newCriterion, {name: {en: "changed", de: "geändert"}}],
         ])("%s: changing %j is rejected, also mixed with a lifecycle change", async (table, create, change) => {
             const row = await create();
             const model = db.models[table];
@@ -154,7 +154,7 @@ describe("Assessment versioning lifecycle", () => {
             expect(kept.deleted).toBe(true);
             expect(kept.deletedAt).toBeInstanceOf(Date);
             // content survived untouched
-            expect({name: kept.name, versionNumber: kept.versionNumber, minPoints: kept.minPoints}).toEqual({name: row.name, versionNumber: "1", minPoints: "0"});
+            expect({name: kept.name, versionNumber: kept.versionNumber, minPoints: kept.minPoints}).toEqual({name: row.name, versionNumber: 1, minPoints: "0"});
         });
 
         test("the database fills deletedAt when deleted is set without it", async () => {
@@ -185,9 +185,9 @@ describe("Assessment versioning lifecycle", () => {
             });
             await softDelete(criterion, leaf.id);
 
-            const options = await criterion_scoring_option.findAll({where: {criterionId: leaf.id}, order: [["position", "ASC"]]});
-            expect(options.map((o) => [o.position, Number(o.points), o.description, o.deleted])).toEqual([
-                [1, -1, "option -1", true], [2, 0.5, "option 0.5", true], [3, 2, "option 2", true],
+            const options = await criterion_scoring_option.findAll({where: {criterionId: leaf.id}, order: [["points", "ASC"], ["id", "ASC"]]});
+            expect(options.map((o) => [Number(o.points), o.description, o.deleted])).toEqual([
+                [-1, {en: "option -1"}, true], [0.5, {en: "option 0.5"}, true], [2, {en: "option 2"}, true],
             ]);
             expect(options.every((o) => o.deletedAt instanceof Date)).toBe(true);
             // hidden from the default reads
@@ -216,8 +216,8 @@ describe("Assessment versioning lifecycle", () => {
         test("only the children of the deleted version are flagged, other versions keep theirs", async () => {
             const leaf = await newCriterion();
             const [first, second] = await tx(async (t) => {
-                const a = await newRubric({versionNumber: "1"}, t);
-                const b = await newRubric({versionNumber: "2", rubricGroupId: a.rubricGroupId}, t);
+                const a = await newRubric({versionNumber: 1}, t);
+                const b = await newRubric({versionNumber: 2, rubricGroupId: a.rubricGroupId}, t);
                 await linkCriterion(a.id, leaf.id, 1, t);
                 await linkCriterion(b.id, leaf.id, 1, t);
                 return [a, b];
@@ -365,9 +365,9 @@ describe("Assessment versioning lifecycle", () => {
                 await linkRubric(top.id, middle.id, 1, t);
                 // the rows of several versions of the same kind, interleaved
                 await criterion_scoring_option.bulkCreate([
-                    {criterionId: leaf.id, points: 2, description: "two", position: 2},
-                    {criterionId: otherLeaf.id, points: 1, description: "one", position: 1},
-                    {criterionId: leaf.id, points: 3, description: "three", position: 3},
+                    {criterionId: leaf.id, points: 2, description: {en: "two"}},
+                    {criterionId: otherLeaf.id, points: 1, description: {en: "one"}},
+                    {criterionId: leaf.id, points: 3, description: {en: "three"}},
                 ], {transaction: t});
                 await linkCriterion(middle.id, otherLeaf.id, 2, t);
                 return {leaf, middle, top, second: otherLeaf};
@@ -537,10 +537,10 @@ describe("Assessment versioning lifecycle", () => {
             const [v1, v2, v3] = await newChain(3);
             const group = v1.assessmentGroupId;
             for (const previous of [null, v1.id, v2.id, 2147483000]) {
-                await expect(newAssessment({versionNumber: "9", assessmentGroupId: group, previousAssessmentVersionId: previous}))
+                await expect(newAssessment({versionNumber: 9, assessmentGroupId: group, previousAssessmentVersionId: previous}))
                     .rejects.toThrow(/latest active version of its group|foreign key/i);
             }
-            const ok = await newAssessment({versionNumber: "4", assessmentGroupId: group, previousAssessmentVersionId: v3.id});
+            const ok = await newAssessment({versionNumber: 4, assessmentGroupId: group, previousAssessmentVersionId: v3.id});
             expect(ok.previousAssessmentVersionId).toBe(v3.id);
             await expectChainValid(group);
         });
@@ -548,7 +548,7 @@ describe("Assessment versioning lifecycle", () => {
         test("a deleted version cannot be a predecessor", async () => {
             const [v1, v2] = await newChain(2);
             await softDelete(assessment, v2.id);
-            await expect(newAssessment({versionNumber: "3", assessmentGroupId: v1.assessmentGroupId, previousAssessmentVersionId: v2.id}))
+            await expect(newAssessment({versionNumber: 3, assessmentGroupId: v1.assessmentGroupId, previousAssessmentVersionId: v2.id}))
                 .rejects.toThrow(/latest active version of its group/);
         });
 
@@ -610,7 +610,7 @@ describe("Assessment versioning lifecycle", () => {
                 const [v1, v2, v3] = await newChain(3);
                 await softDelete(assessment, v3.id);
                 expect(await previousOf(v2.id)).toBe(v1.id);
-                const next4 = await newAssessment({versionNumber: "4", assessmentGroupId: v1.assessmentGroupId});
+                const next4 = await newAssessment({versionNumber: 4, assessmentGroupId: v1.assessmentGroupId});
                 expect(next4.previousAssessmentVersionId).toBe(v2.id);
                 expect(await expectChainValid(v1.assessmentGroupId)).toEqual([v1.id, v2.id, next4.id]);
             });
@@ -646,7 +646,7 @@ describe("Assessment versioning lifecycle", () => {
                     return row;
                 });
                 const second = await tx(async (t) => {
-                    const row = await newAssessment({versionNumber: "2", assessmentGroupId: first.assessmentGroupId}, t);
+                    const row = await newAssessment({versionNumber: 2, assessmentGroupId: first.assessmentGroupId}, t);
                     await linkRubric(row.id, shared.id, 1, t);
                     return row;
                 });
@@ -661,7 +661,7 @@ describe("Assessment versioning lifecycle", () => {
                 await softDelete(assessment, v1.id);
                 await softDelete(assessment, v2.id);
                 expect(await latestLive(v1.assessmentGroupId)).toBeNull();
-                const restart = await newAssessment({versionNumber: "3", assessmentGroupId: v1.assessmentGroupId});
+                const restart = await newAssessment({versionNumber: 3, assessmentGroupId: v1.assessmentGroupId});
                 expect(restart.previousAssessmentVersionId).toBeNull();
                 expect(restart.id).toBeGreaterThan(v2.id);
             });
@@ -674,11 +674,11 @@ describe("Assessment versioning lifecycle", () => {
                 const first = await db.sequelize.transaction();
                 const second = await db.sequelize.transaction();
                 try {
-                    const a = await newAssessment({versionNumber: "2", assessmentGroupId: group}, first);   // uncommitted
+                    const a = await newAssessment({versionNumber: 2, assessmentGroupId: group}, first);   // uncommitted
 
                     // the second creator also read v1 as the latest and tries to extend it
                     const b = assessment.create(
-                        {versionNumber: "3", name: next(), description: "", assessmentGroupId: group, previousAssessmentVersionId: v1.id},
+                        {versionNumber: 3, name: {en: next()}, description: {}, assessmentGroupId: group, previousAssessmentVersionId: v1.id},
                         {transaction: second}).then((row) => row, (error) => error);
                     expect(await waits(b)).toBe(true);
 
@@ -702,7 +702,7 @@ describe("Assessment versioning lifecycle", () => {
                 const deleter = await db.sequelize.transaction();
                 try {
                     await softDelete(assessment, v3.id, deleter);                       // newest version, uncommitted
-                    const creating = newAssessment({versionNumber: "4", assessmentGroupId: group, previousAssessmentVersionId: v3.id})
+                    const creating = newAssessment({versionNumber: 4, assessmentGroupId: group, previousAssessmentVersionId: v3.id})
                         .then((row) => row, (error) => error);
                     expect(await waits(creating)).toBe(true);                          // the group lock is held by the delete
                     await deleter.commit();
@@ -710,7 +710,7 @@ describe("Assessment versioning lifecycle", () => {
                 } finally {
                     await deleter.rollback().catch(() => {});
                 }
-                const retry = await newAssessment({versionNumber: "4", assessmentGroupId: group});
+                const retry = await newAssessment({versionNumber: 4, assessmentGroupId: group});
                 expect(retry.previousAssessmentVersionId).toBe(v2.id);
                 await expectChainValid(group);
             });

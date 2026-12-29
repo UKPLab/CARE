@@ -49,6 +49,7 @@
     "settingsValueInvalid": "Der Wert der Einstellung „{key}“ muss Text, eine Zahl oder true/false sein.",
     "optionBelowMin": "Bewertungsoption {position}: Die Punkte dürfen den Mindestwert des Kriteriums von {min} nicht unterschreiten.",
     "optionAboveMax": "Bewertungsoption {position}: Die Punkte dürfen den Höchstwert des Kriteriums von {max} nicht überschreiten.",
+    "optionDuplicate": "Bewertungsoption {position}: Eine Bewertungsoption mit diesem Punktwert existiert bereits.",
     "criterion": {
       "notFound": "Kriterium nicht gefunden.",
       "groupNotFound": "Kriteriengruppe nicht gefunden.",
@@ -71,14 +72,30 @@
       "copySourceMismatch": "Die zu kopierende Version gehört nicht zu dieser Assessment-Gruppe.",
       "duplicateRubric": "Rubrik-Version {rubricId} wurde mehrfach ausgewählt.",
       "rubricsNotFound": "Rubrik-Version(en) nicht gefunden: {rubricIds}.",
-      "inUse": "„{name}“ (Version {version}) kann nicht gelöscht werden, weil es noch verwendet wird. Studien: {studySteps}; Studienvorlagen: {templateSteps}; Trigger: {triggers}; Trigger-Aktionen: {triggerActions}; ausstehende Trigger-Läufe: {queuedRuns}."
+      "inUse": "„{name}“ (Version {version}) kann nicht gelöscht werden, weil es noch verwendet wird. {references}.",
+      "referenceCategories": {
+        "studySteps": "Studien: {list}",
+        "templateSteps": "Studienvorlagen: {list}",
+        "triggers": "Trigger: {list}",
+        "triggerActions": "Trigger-Aktionen: {list}",
+        "queuedRuns": "Ausstehende Trigger-Läufe: {list}"
+      }
+    },
+    "import": {
+      "format": "Diese Datei ist keine CARE-Bewertungsdefinition (Format „{format}“, Version {version} erwartet).",
+      "invalidField": "Die Bewertungsdefinition hat bei {path} einen ungültigen Wert.",
+      "missingReference": "Die Bewertungsdefinition verweist bei {path} auf „{ref}“, das sie nicht definiert.",
+      "duplicateReference": "„{ref}“ kommt in {path} mehrfach vor.",
+      "duplicateOption": "Die Bewertungsoption unter {path} wiederholt einen Punktwert ihres Kriteriums.",
+            "optionOutOfRange": "Die Bewertungsoption bei {path} liegt außerhalb der Punkte ihres Kriteriums."
     }
   },
   "configuration": {
     "idRequiredNoPeriod": "Konfigurations-ID ist erforderlich",
     "contentRequiredNoPeriod": "Konfigurationsinhalt ist erforderlich",
     "notFound": "Konfiguration nicht gefunden.",
-    "createForOtherUsersDenied": "Sie haben keine Berechtigung, Konfigurationen für andere Benutzer zu erstellen."
+    "createForOtherUsersDenied": "Sie haben keine Berechtigung, Konfigurationen für andere Benutzer zu erstellen.",
+    "legacyAssessment": "Bewertungskonfigurationen können hier nicht mehr erstellt oder bearbeitet werden. Verwenden Sie das Bewertungs-Dashboard."
   },
   "validation": {
     "fillAllFields": "Bitte füllen Sie alle Felder korrekt aus.",
