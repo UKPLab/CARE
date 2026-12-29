@@ -10,13 +10,12 @@
  *
  * @author Eyad Mohamed
  */
-import { MAX_TEXT_LENGTH } from "./criterionForm.js";
+import { textError } from "./criterionForm.js";
+import { formText, storedText } from "./multilingual.js";
 
-const isBlank = (value) => value === null || value === undefined || String(value).trim() === "";
-
-/** @returns {{name: string, description: string}} empty form of a new assessment */
+/** @returns {{name: Object, description: Object}} empty form of a new assessment (one text per language) */
 export function emptyAssessmentForm() {
-  return { name: "", description: "" };
+  return { name: formText(""), description: formText("") };
 }
 
 /**
@@ -26,14 +25,14 @@ export function emptyAssessmentForm() {
  * @returns {{name: string, description: string}}
  */
 export function formFromAssessment(assessment) {
-  return { name: assessment.name ?? "", description: assessment.description ?? "" };
+  return { name: formText(assessment.name), description: formText(assessment.description) };
 }
 
 /**
  * The identifying part of a stored version, kept while the modal shows or copies it.
  *
  * @param {Object|null} assessment - Assessment as returned by the backend
- * @returns {{id: number, assessmentGroupId: number, versionNumber: string, name: string}|null}
+ * @returns {{id: number, assessmentGroupId: number, versionNumber: number, name: Object}|null}
  */
 export function assessmentSource(assessment) {
   return assessment
@@ -62,7 +61,7 @@ export function rubricIdsFromAssessment(assessment) {
  * @returns {Object}
  */
 export function toAssessmentPayload(form, rubricIds) {
-  return { name: form.name, description: form.description ?? "", rubricIds: [...rubricIds] };
+  return { name: storedText(form.name), description: storedText(form.description), rubricIds: [...rubricIds] };
 }
 
 /**
@@ -85,8 +84,8 @@ export function assessmentVersionRequest(source, form, rubricIds) {
  */
 export function validateAssessmentForm(form) {
   const errors = {};
-  if (isBlank(form.name)) errors.name = "required";
-  else if (String(form.name).length > MAX_TEXT_LENGTH) errors.name = "tooLong";
+  const nameError = textError(form.name);
+  if (nameError) errors.name = nameError;
   return errors;
 }
 

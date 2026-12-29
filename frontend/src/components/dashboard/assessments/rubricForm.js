@@ -12,7 +12,8 @@
  * @author Eyad Mohamed
  */
 import { usesDefaultPoints } from "./assessmentConstants.js";
-import { activeBounds, MAX_TEXT_LENGTH } from "./criterionForm.js";
+import { activeBounds, textError } from "./criterionForm.js";
+import { formText, storedText } from "./multilingual.js";
 import { boundsError } from "./pointBounds.js";
 import { rowsFromSettings, settingsFromRows, validateSettingsRows } from "./settingsForm.js";
 
@@ -26,8 +27,8 @@ const isNumber = (value) => typeof value === "number" && Number.isFinite(value);
  */
 export function emptyRubricForm() {
   return {
-    name: "",
-    description: "",
+    name: formText(""),
+    description: formText(""),
     minActive: false,
     minPoints: 0,
     maxActive: false,
@@ -50,8 +51,8 @@ export function formFromRubric(rubric) {
   const hasMin = isNumber(rubric.minPoints);
   const hasMax = isNumber(rubric.maxPoints);
   return {
-    name: rubric.name ?? "",
-    description: rubric.description ?? "",
+    name: formText(rubric.name),
+    description: formText(rubric.description),
     minActive: hasMin,
     minPoints: hasMin ? rubric.minPoints : 0,
     maxActive: hasMax,
@@ -67,7 +68,7 @@ export function formFromRubric(rubric) {
  * The identifying part of a stored version, kept while the modal shows or copies it.
  *
  * @param {Object|null} rubric - Rubric as returned by the backend
- * @returns {{id: number, rubricGroupId: number, versionNumber: string, name: string}|null}
+ * @returns {{id: number, rubricGroupId: number, versionNumber: number, name: Object}|null}
  */
 export function rubricSource(rubric) {
   return rubric
@@ -98,8 +99,8 @@ export function criterionIdsFromRubric(rubric) {
 export function toRubricPayload(form, criterionIds) {
   const { min, max } = activeBounds(form);
   return {
-    name: form.name,
-    description: form.description ?? "",
+    name: storedText(form.name),
+    description: storedText(form.description),
     minPoints: min,
     maxPoints: max,
     calculation: form.calculation,
@@ -130,8 +131,8 @@ export function rubricVersionRequest(source, form, criterionIds) {
  */
 export function validateRubricForm(form) {
   const errors = {};
-  if (isBlank(form.name)) errors.name = "required";
-  else if (String(form.name).length > MAX_TEXT_LENGTH) errors.name = "tooLong";
+  const nameError = textError(form.name);
+  if (nameError) errors.name = nameError;
 
   if (form.minActive && !isNumber(form.minPoints)) errors.minPoints = "number";
   if (form.maxActive && !isNumber(form.maxPoints)) errors.maxPoints = "number";

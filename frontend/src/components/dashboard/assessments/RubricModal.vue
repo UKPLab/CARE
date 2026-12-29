@@ -27,7 +27,9 @@
           :errors="shownErrors"
           :readonly="isView"
           :show-all-settings-errors="showAll"
+          :languages="fieldLanguages"
           @update:model-value="setForm"
+          @update:languages="fieldLanguages = $event"
           @touch="touch"
         />
       </div>
@@ -41,14 +43,32 @@
         >
           {{ submitError }}
         </div>
-        <OrderedSelectionStep
+        <VersionSelectionStep
           v-model="criterionIds"
           :rows="isView ? viewRows : criterionRows"
           :columns="criterionColumns"
           :title="$t('assessmentManagement.rubric.criteriaTitle')"
           :description="$t('assessmentManagement.rubric.criteriaHelp')"
-          :empty-text="$t('assessmentManagement.rubric.noCriteriaSelected')"
           :error="!isView && criterionIds.length === 0 ? $t('assessmentManagement.errors.selectCriterion') : ''"
+          :readonly="isView"
+        />
+      </div>
+    </template>
+    <template #step-3>
+      <div class="px-2">
+        <div
+          v-if="submitError"
+          class="alert alert-danger py-2 small"
+          role="alert"
+        >
+          {{ submitError }}
+        </div>
+        <VersionOrderStep
+          v-model="criterionIds"
+          :rows="isView ? viewRows : criterionRows"
+          :title="$t('assessmentManagement.rubric.orderTitle')"
+          :description="$t('assessmentManagement.rubric.orderHelp')"
+          :empty-text="$t('assessmentManagement.rubric.noCriteriaSelected')"
           :readonly="isView"
         />
       </div>
@@ -58,7 +78,7 @@
 
 <script>
 /**
- * Two-step modal of the Rubrics tab: rubric details (name, description, optional bounds, calculation, default
+ * Three-step modal of the Rubrics tab: rubric details (name, description, optional bounds, calculation, default
  * points, bonus flag, Advanced Settings), then the ordered selection of criterion versions.
  *
  * Three modes (rubric versions are immutable, there is no edit):
@@ -75,9 +95,12 @@
  */
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import RubricDetailsStep from "@/components/dashboard/assessments/RubricDetailsStep.vue";
-import OrderedSelectionStep from "@/components/dashboard/assessments/OrderedSelectionStep.vue";
+import VersionSelectionStep from "@/components/dashboard/assessments/VersionSelectionStep.vue";
+import VersionOrderStep from "@/components/dashboard/assessments/VersionOrderStep.vue";
 import { failureText } from "@/components/dashboard/assessments/failureMessage.js";
+import { localized } from "@/components/dashboard/assessments/multilingual.js";
 import { requestAssessment } from "@/components/dashboard/assessments/assessmentSocket.js";
+import { shownFieldErrors } from "@/components/dashboard/assessments/assessmentValidation.js";
 import { activeBounds, CRITERION_MODES } from "@/components/dashboard/assessments/criterionForm.js";
 import {
   emptyRubricForm,
@@ -93,11 +116,13 @@ import { versionRows, rowsFromRubricCriteria } from "@/components/dashboard/asse
 
 export default {
   name: "RubricModal",
-  components: { StepperModal, RubricDetailsStep, OrderedSelectionStep },
+  components: { StepperModal, RubricDetailsStep, VersionSelectionStep, VersionOrderStep },
   emits: ["saved"],
   data() {
     return {
       mode: CRITERION_MODES.create,
+      /** Content language chosen per multilingual field; every opening starts with English everywhere */
+      fieldLanguages: {},
       form: emptyRubricForm(),
       /** Selected criterion version ids, in order */
       criterionIds: [],
@@ -128,6 +153,7 @@ export default {
       return [
         { title: this.$t("assessmentManagement.rubric.stepDetails") },
         { title: this.$t("assessmentManagement.rubric.stepCriteria") },
+        { title: this.$t("assessmentManagement.rubric.stepOrder") },
       ];
     },
     title() {
@@ -152,32 +178,27 @@ export default {
     errors() {
       return validateRubricForm(this.form);
     },
-    /** An empty required field waits for its first blur; every other problem shows as soon as it exists. */
+    /** An empty field (required, name) waits for its first blur or a submit; every other problem shows at once. */
     shownErrors() {
       if (this.isView) {
         return {};   // a stored version is only displayed, whatever it contains
       }
       const { settings, ...fieldErrors } = this.errors;   // the settings editor shows its own errors
-      const shown = {};
-      for (const [field, key] of Object.entries(fieldErrors)) {
-        if (key !== "required" || this.touched[field]) {
-          shown[field] = this.$t(`assessmentManagement.errors.${key}`, { min: this.bounds.min, max: this.bounds.max });
-        }
-      }
-      return { ...shown, ...this.serverErrors };
+      const translate = (key) => this.$t(`assessmentManagement.errors.${key}`, { min: this.bounds.min, max: this.bounds.max });
+      return { ...shownFieldErrors(fieldErrors, this.touched, translate), ...this.serverErrors };
     },
     criterionColumns() {
       return [
-        { name: this.$t("assessmentManagement.fields.name"), key: "name", sortable: true },
+        { name: this.$t("assessmentManagement.fields.name"), key: "name", sortable: true, subtitleKey: "description", style: { width: "70%" } },
         { name: this.$t("assessmentManagement.fields.version"), key: "versionNumber", sortable: true },
         { name: this.$t("assessmentManagement.fields.points"), key: "points", sortable: true },
       ];
     },
     stepValidation() {
       if (this.isView) {
-        return [true, true];
+        return [true, true, true];
       }
-      return [Object.keys(this.errors).length === 0, this.criterionIds.length > 0];
+      return [Object.keys(this.errors).length === 0, this.criterionIds.length > 0, this.criterionIds.length > 0];
     },
   },
   methods: {
@@ -234,13 +255,14 @@ export default {
       this.source = rubricSource(rubric);
       this.form = rubric ? formFromRubric(rubric) : emptyRubricForm();
       this.criterionIds = rubric ? criterionIdsFromRubric(rubric) : [];
-      this.criterionRows = versionRows(criteria);
-      this.viewRows = rubric && mode === CRITERION_MODES.view ? rowsFromRubricCriteria(rubric) : [];
+      this.criterionRows = versionRows(criteria, this.$i18n.locale);
+      this.viewRows = rubric && mode === CRITERION_MODES.view ? rowsFromRubricCriteria(rubric, this.$i18n.locale) : [];
       this.touched = {};
       this.serverErrors = {};
       this.submitError = "";
       this.showAll = false;
       this.formKey += 1;
+      this.fieldLanguages = {};   // every field starts in English, whatever is translated
       this.$refs.stepper.open();
     },
     messageFor(error) {
@@ -284,8 +306,9 @@ export default {
         this.eventBus.emit("toast", {
           title: this.$t("assessmentManagement.messages.saved"),
           message: this.$t(
-            this.isVersion ? "assessmentManagement.messages.rubricVersionCreated" : "assessmentManagement.messages.rubricCreated",
-            { name: created.name, version: created.versionNumber }
+            // a first version and a new version read the same: Criterion "Grammar" (version 2) was created.
+            "assessmentManagement.messages.rubricCreated",
+            { name: localized(created.name, this.$i18n.locale), version: created.versionNumber }
           ),
           variant: "success",
         });

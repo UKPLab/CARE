@@ -2,59 +2,56 @@
   <h6 class="mb-3">
     {{ $t("assessmentManagement.assessment.detailsTitle") }}
   </h6>
-  <AssessmentFormField
+  <MultilingualInput
     field-id="assessment-name"
     :label="$t('assessmentManagement.fields.assessmentName')"
+    :model-value="modelValue.name"
+    :language="languages.name ?? 'en'"
     required
+    :readonly="readonly"
     :error="errors.name"
-  >
-    <input
-      id="assessment-name"
-      type="text"
-      class="form-control"
-      :class="{ 'is-invalid': errors.name }"
-      :value="modelValue.name"
-      :disabled="readonly"
-      @input="update('name', $event.target.value)"
-      @blur="$emit('touch', 'name')"
-    />
-  </AssessmentFormField>
-  <AssessmentFormField
+    @update:language="setLanguage('name', $event)"
+    @update:model-value="update({ name: $event })"
+    @touch="$emit('touch', 'name')"
+  />
+  <MultilingualInput
     field-id="assessment-description"
     :label="$t('assessmentManagement.fields.description')"
-  >
-    <textarea
-      id="assessment-description"
-      class="form-control"
-      rows="3"
-      :value="modelValue.description"
-      :disabled="readonly"
-      @input="update('description', $event.target.value)"
-    />
-  </AssessmentFormField>
+    :model-value="modelValue.description"
+    :language="languages.description ?? 'en'"
+    multiline
+    :readonly="readonly"
+    @update:language="setLanguage('description', $event)"
+    @update:model-value="update({ description: $event })"
+  />
 </template>
 
 <script>
 /**
- * Step 1 of the assessment modal: name and description. There is no version field (the backend numbers the
+ * Step 1 of the assessment modal: name and description (each in its own content language). There is no version field (the backend numbers the
  * versions). With `readonly` the inputs are disabled.
  *
  * @author Eyad Mohamed
  */
-import AssessmentFormField from "@/components/dashboard/assessments/AssessmentFormField.vue";
+import MultilingualInput from "@/components/dashboard/assessments/MultilingualInput.vue";
 
 export default {
   name: "AssessmentDetailsStep",
-  components: { AssessmentFormField },
+  components: { MultilingualInput },
   props: {
     modelValue: { type: Object, required: true },
     errors: { type: Object, required: true },
     readonly: { type: Boolean, default: false },
+    /** Content language of each multilingual field (field → code; English when not set) */
+    languages: { type: Object, default: () => ({}) },
   },
-  emits: ["update:modelValue", "touch"],
+  emits: ["update:modelValue", "update:languages", "touch"],
   methods: {
-    update(field, value) {
-      this.$emit("update:modelValue", { ...this.modelValue, [field]: value });
+    setLanguage(field, code) {
+      this.$emit("update:languages", { ...this.languages, [field]: code });
+    },
+    update(changes) {
+      this.$emit("update:modelValue", { ...this.modelValue, ...changes });
     },
   },
 };

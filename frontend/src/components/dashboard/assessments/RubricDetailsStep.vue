@@ -2,59 +2,39 @@
   <h6 class="mb-3">
     {{ $t("assessmentManagement.rubric.detailsTitle") }}
   </h6>
-  <AssessmentFormField
+  <MultilingualInput
     field-id="rubric-name"
     :label="$t('assessmentManagement.fields.name')"
+    :model-value="modelValue.name"
+    :language="languages.name ?? 'en'"
     required
+    :readonly="readonly"
     :error="errors.name"
-  >
-    <input
-      id="rubric-name"
-      type="text"
-      class="form-control"
-      :class="{ 'is-invalid': errors.name }"
-      :value="modelValue.name"
-      :disabled="readonly"
-      @input="update({ name: $event.target.value })"
-      @blur="$emit('touch', 'name')"
-    />
-  </AssessmentFormField>
-  <AssessmentFormField
+    @update:language="setLanguage('name', $event)"
+    @update:model-value="update({ name: $event })"
+    @touch="$emit('touch', 'name')"
+  />
+  <MultilingualInput
     field-id="rubric-description"
     :label="$t('assessmentManagement.fields.description')"
-  >
-    <textarea
-      id="rubric-description"
-      class="form-control"
-      rows="2"
-      :value="modelValue.description"
-      :disabled="readonly"
-      @input="update({ description: $event.target.value })"
-    />
-  </AssessmentFormField>
-  <PointBoundField
-    field-id="rubric-min"
-    :label="$t('assessmentManagement.fields.minPoints')"
-    :active="modelValue.minActive"
-    :model-value="modelValue.minPoints"
-    :other="bounds.max"
+    :model-value="modelValue.description"
+    :language="languages.description ?? 'en'"
+    multiline
     :readonly="readonly"
-    :error="errors.minPoints"
-    @update:active="update({ minActive: $event })"
-    @update:model-value="update({ minPoints: $event })"
-    @touch="$emit('touch', 'minPoints')"
+    @update:language="setLanguage('description', $event)"
+    @update:model-value="update({ description: $event })"
   />
   <PointBoundField
-    field-id="rubric-max"
-    :label="$t('assessmentManagement.fields.maxPoints')"
-    :active="modelValue.maxActive"
-    :model-value="modelValue.maxPoints"
-    :other="bounds.min"
+    field-id="rubric"
+    :min-active="modelValue.minActive"
+    :min-points="modelValue.minPoints"
+    :max-active="modelValue.maxActive"
+    :max-points="modelValue.maxPoints"
     :readonly="readonly"
-    :error="errors.maxPoints"
-    @update:active="update({ maxActive: $event })"
-    @update:model-value="update({ maxPoints: $event })"
-    @touch="$emit('touch', 'maxPoints')"
+    :min-error="errors.minPoints"
+    :max-error="errors.maxPoints"
+    @update="update($event)"
+    @touch="$emit('touch', $event)"
   />
   <AssessmentFormField
     field-id="rubric-calculation"
@@ -75,6 +55,12 @@
         {{ method.label }}
       </option>
     </select>
+    <div
+      v-if="calculationHint"
+      class="form-text rubric-calculation-hint"
+    >
+      {{ $t("assessmentManagement.rubric.infoLabel") }} {{ calculationHint }}
+    </div>
   </AssessmentFormField>
   <AssessmentFormField
     v-if="showDefaultPoints"
@@ -140,28 +126,32 @@
  * @author Eyad Mohamed
  */
 import AssessmentFormField from "@/components/dashboard/assessments/AssessmentFormField.vue";
+import MultilingualInput from "@/components/dashboard/assessments/MultilingualInput.vue";
 import PointBoundField from "@/components/dashboard/assessments/PointBoundField.vue";
 import SettingsEditor from "@/components/dashboard/assessments/SettingsEditor.vue";
 import FormHelp from "@/basic/form/Help.vue";
 import { calculationOptions, usesDefaultPoints } from "@/components/dashboard/assessments/assessmentConstants.js";
 import { parsePoints } from "@/components/dashboard/assessments/assessmentValidation.js";
-import { activeBounds } from "@/components/dashboard/assessments/criterionForm.js";
 
 export default {
   name: "RubricDetailsStep",
-  components: { AssessmentFormField, PointBoundField, SettingsEditor, FormHelp },
+  components: { AssessmentFormField, MultilingualInput, PointBoundField, SettingsEditor, FormHelp },
   props: {
     modelValue: { type: Object, required: true },
     /** Field → translated message */
     errors: { type: Object, required: true },
     readonly: { type: Boolean, default: false },
+    /** Content language of each multilingual field (field → code; English when not set) */
+    languages: { type: Object, default: () => ({}) },
     /** True after a submit attempt: the settings editor shows every problem */
     showAllSettingsErrors: { type: Boolean, default: false },
   },
-  emits: ["update:modelValue", "touch"],
+  emits: ["update:modelValue", "update:languages", "touch"],
   computed: {
-    bounds() {
-      return activeBounds(this.modelValue);
+    /** Short explanation of the selected calculation method (none for an older stored value) */
+    calculationHint() {
+      const key = `assessmentManagement.calculationHint.${this.modelValue.calculation}`;
+      return this.$te(key) ? this.$t(key) : "";
     },
     methods() {
       return calculationOptions(this.modelValue.calculation).map((method) => ({
@@ -174,6 +164,9 @@ export default {
     },
   },
   methods: {
+    setLanguage(field, code) {
+      this.$emit("update:languages", { ...this.languages, [field]: code });
+    },
     parsePoints,
     update(changes) {
       this.$emit("update:modelValue", { ...this.modelValue, ...changes });
