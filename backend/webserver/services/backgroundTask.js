@@ -341,6 +341,16 @@ module.exports = class BackgroundTaskService extends Service {
                         }
                     }
                     break;
+                case "assessment":
+                    // an assessment version: rubrics and criteria with their occurrence keys
+                    nlpInput[paramName] = {
+                        type: "serviceReplacement",
+                        input: {
+                            assessmentId: fileId,
+                            type: "assessmentVersion"
+                        }
+                    }
+                    break;
                 default:
                     this.server.logger.warn(`Unknown type: ${table} for parameter: ${paramName}`);
             }

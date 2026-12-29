@@ -104,7 +104,7 @@ async function runAiHookTrigger(server, trigger, context) {
         if (placeholder === "output" || !mapping) {
             continue;
         }
-        if (!["submission", "document", "configuration"].includes(mapping.type)) {
+        if (!["submission", "document", "configuration", "assessmentVersion"].includes(mapping.type)) {
             throw new TranslatableError("errors.triggers.preprocessing.unsupportedHookInput", {
                 type: mapping.type,
             });
