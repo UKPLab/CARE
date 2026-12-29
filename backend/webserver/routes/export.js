@@ -321,7 +321,7 @@ module.exports = function (server) {
         mergeCsvFiles,
         archive
     ) {
-        const { records, criteriaReferencesByConfigId } = await buildGradeRecords(
+        const { records, criteriaReferences } = await buildGradeRecords(
             server, projectId, userIds, users, shouldGenerateAliases, hasPrivateInfoRight, userMapping
         );
 
@@ -331,11 +331,11 @@ module.exports = function (server) {
             recordsByUser.get(record.userId).push(record);
         }
 
-        if (criteriaReferencesByConfigId.size > 0) {
-            for (const [configurationId, reference] of criteriaReferencesByConfigId.entries()) {
+        if (criteriaReferences.size > 0) {
+            for (const [referenceKey, reference] of criteriaReferences.entries()) {
                 archive.append(
                     JSON.stringify(reference, null, 2),
-                    { name: `grades/criteria_reference_${configurationId}.json` }
+                    { name: `grades/criteria_reference_${referenceKey}.json` }
                 );
             }
         } else {
@@ -354,9 +354,9 @@ module.exports = function (server) {
                 const userRecords = recordsByUser.get(user.id) || [];
                 for (const record of userRecords) {
                     const studyNameKey = sanitizeFolderName(record.studyName || "study").replace(/\s+/g, "_");
-                    const configurationIdKey = record.configurationId != null ? record.configurationId : "no_config";
+                    const assessmentKey = record.assessmentId != null ? `assessment_${record.assessmentId}` : "no_assessment";
                     const stepIdKey = record.studyStepId != null ? record.studyStepId : "no_step";
-                    const groupKey = `${studyNameKey}__${stepIdKey}__${configurationIdKey}`;
+                    const groupKey = `${studyNameKey}__${stepIdKey}__${assessmentKey}`;
                     if (!mergedGroups.has(groupKey)) mergedGroups.set(groupKey, []);
                     mergedGroups.get(groupKey).push(record);
                 }
@@ -367,8 +367,8 @@ module.exports = function (server) {
 
                 const csvRows = sortedRecords.map((record) => buildGradeCsvRow(record));
 
-                const [studyNamePart, stepIdPart, configurationIdPart] = groupKey.split("__");
-                const fileName = `${studyNamePart}_${stepIdPart}_${configurationIdPart}.csv`;
+                const [studyNamePart, stepIdPart, assessmentPart] = groupKey.split("__");
+                const fileName = `${studyNamePart}_${stepIdPart}_${assessmentPart}.csv`;
                 archive.append(unparseGradeCsvRows(csvRows), { name: `grades/${fileName}` });
             }
             return;

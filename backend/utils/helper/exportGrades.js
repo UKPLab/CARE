@@ -1,60 +1,29 @@
-const { calculateAssessmentScore, pickScoresFromGradeRows } = require('assessment-score');
+const { calculateAssessmentScore, pickScoresFromGradeRows, configurationFromDefinition, criterionColumns, scoresByOccurrence } = require('assessment-score');
 const { getDisplayName, getPrivateAwareName } = require('./export.js');
+const { loadAssessments } = require('./assessmentVersions.js');
 
 const ASSESSMENT_RESULT_KEY = "assessment_result";
 
 /**
- * Reads the rubric configuration id from a study step configuration payload.
+ * Reads the pinned assessment version id from a study step configuration payload.
  *
  * @param {Object|null|undefined} studyStepConfiguration - The study step's configuration object.
- * @returns {number|null} The referenced configuration id or null when unavailable.
+ * @returns {number|null}
  */
-function getAssessmentConfigurationId(studyStepConfiguration) {
-    if (!studyStepConfiguration || typeof studyStepConfiguration !== "object") return null;
-    const rawId =
-        studyStepConfiguration.settings?.configurationId ??
-        studyStepConfiguration.configurationId ??
-        null;
-    const parsedId = Number(rawId);
-    return Number.isInteger(parsedId) ? parsedId : null;
+function getAssessmentVersionId(studyStepConfiguration) {
+    const parsedId = Number(studyStepConfiguration?.settings?.assessmentId ?? null);
+    return Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
 }
 
 /**
- * Resolves the assessment rubric configuration referenced by a study step.
- * Study steps are expected to store only a configurationId; rubric content
- * is loaded from the configuration table.
+ * Column labels of the criterion scores of a versioned assessment: "<rubric>: <criterion>", made unique with the
+ * occurrence key where two occurrences would get the same label (same names, repeated criteria).
  *
- * @param {Object|null|undefined} studyStepConfiguration - The study step's configuration JSON.
- * @param {Map<number, Object>} configurationsById - Loaded configuration records by id.
- * @returns {Object|null} Assessment config content (with rubrics) or null.
+ * @param {Object} assessmentConfig - Configuration from configurationFromDefinition
+ * @returns {Object<string, string>} occurrence key -> column label
  */
-function resolveAssessmentConfigurationContent(studyStepConfiguration, configurationsById) {
-    const configurationId = getAssessmentConfigurationId(studyStepConfiguration);
-    if (configurationId === null) return null;
-
-    const configuration = configurationsById.get(configurationId);
-    return configuration?.content ?? null;
-}
-
-/**
- * Records the assessment configuration content for a given configuration id,
- * so each distinct configuration used across a grade export gets its own
- * criteria reference file (a grade export may now span multiple configurations).
- *
- * @param {Map<number, Object>} referencesByConfigId - Mutable map of configurationId -> reference content.
- * @param {number|null} configurationId - Resolved persisted configuration id.
- * @param {Object|null} assessmentConfig - Resolved assessment configuration content.
- * @returns {void}
- */
-function addCriteriaReferenceEntry(referencesByConfigId, configurationId, assessmentConfig) {
-    if (!assessmentConfig || typeof assessmentConfig !== "object") return;
-    if (!Number.isInteger(configurationId)) return;
-    if (referencesByConfigId.has(configurationId)) return;
-
-    referencesByConfigId.set(configurationId, {
-        configurationId,
-        ...assessmentConfig
-    });
+function criterionColumnLabels(assessmentConfig) {
+    return Object.fromEntries(criterionColumns(assessmentConfig).map(({ key, label }) => [key, label]));
 }
 
 /**
@@ -66,7 +35,12 @@ function addCriteriaReferenceEntry(referencesByConfigId, configurationId, assess
  * @returns {Object} A flat object suitable for Papa.unparse.
  */
 function buildGradeCsvRow(record) {
-    const criterionScores = record.scores && typeof record.scores === "object" ? record.scores : {};
+    const scores = record.scores && typeof record.scores === "object" ? record.scores : {};
+    // one readable, unique column per criterion occurrence; rows of steps without an assessment keep their keys
+    const labels = record.scoreLabels || null;
+    const criterionScores = labels
+        ? Object.fromEntries(Object.entries(labels).map(([key, label]) => [label, scores[key] ?? null]))
+        : scores;
     return {
         projectId: record.projectId,
         userId: record.userId,
@@ -79,7 +53,7 @@ function buildGradeCsvRow(record) {
         studyName: record.studyName,
         studyStepId: record.studyStepId,
         studyStepType: record.studyStepType,
-        configurationId: record.configurationId,
+        assessmentId: record.assessmentId ?? null,
         studyOwner: record.studyOwner,
         sessionOwner: record.sessionOwner,
         author: record.author,
@@ -128,18 +102,10 @@ async function loadGradeExportContext(server, gradeRows, users) {
         : [];
     const studyStepsById = new Map(studySteps.map((studyStep) => [studyStep.id, studyStep]));
 
-    const configurationIds = [...new Set(
-        studySteps
-            .map((studyStep) => getAssessmentConfigurationId(studyStep.configuration))
-            .filter((id) => id !== null)
-    )];
-    const configurations = configurationIds.length > 0
-        ? await server.db.models.configuration.findAll({
-            where: { id: { [Op.in]: configurationIds }, deleted: false },
-            raw: true
-        })
-        : [];
-    const configurationsById = new Map(configurations.map((configuration) => [configuration.id, configuration]));
+    // pinned assessment versions: a referenced version cannot be deleted, so each one is still there
+    const assessmentIds = [...new Set(studySteps.map((studyStep) => getAssessmentVersionId(studyStep.configuration)).filter(Boolean))];
+    const assessments = assessmentIds.length > 0 ? await loadAssessments(server.db.models, { id: assessmentIds }) : [];
+    const assessmentsById = new Map(assessments.map((assessment) => [assessment.id, assessment]));
 
     // The export references study/session owners in addition to the selected document owners.
     const relatedUserIds = [...new Set([
@@ -156,7 +122,7 @@ async function loadGradeExportContext(server, gradeRows, users) {
         sessionsById,
         studiesById,
         studyStepsById,
-        configurationsById,
+        assessmentsById,
         usersById
     };
 }
@@ -179,7 +145,7 @@ function compareGradeRecords(a, b) {
 
 /**
  * Builds flat grade records for the given users/project by resolving each
- * assessment_result row's session/study/step/configuration context and score.
+ * assessment_result row's session/study/step/assessment context and score.
  * Shared by processGradesExport (grouped by user for JSON/CSV output) and
  * processStudyBasedExport (grouped by session for a per-session scores.json).
  *
@@ -197,7 +163,7 @@ function compareGradeRecords(a, b) {
  * @param {boolean} shouldGenerateAliases - Whether student names should be anonymized.
  * @param {boolean} hasPrivateInfoRight - Whether the requester may export real names.
  * @param {Object} userMapping - Map of user IDs to generated aliases.
- * @returns {Promise<{records: Array<Object>, criteriaReferencesByConfigId: Map<number, Object>}>}
+ * @returns {Promise<{records: Array<Object>, criteriaReferences: Map<string, Object>}>} criteria references by "assessment_<id>"
  */
 async function buildGradeRecords(server, projectId, userIds, users, shouldGenerateAliases, hasPrivateInfoRight, userMapping, options = {}) {
     const { Op } = server.db.Sequelize;
@@ -234,7 +200,7 @@ async function buildGradeRecords(server, projectId, userIds, users, shouldGenera
         sessionsById,
         studiesById,
         studyStepsById,
-        configurationsById,
+        assessmentsById,
         usersById
     } = await loadGradeExportContext(server, gradeRows, users);
 
@@ -250,7 +216,7 @@ async function buildGradeRecords(server, projectId, userIds, users, shouldGenera
     }
 
     const records = [];
-    const criteriaReferencesByConfigId = new Map();
+    const criteriaReferences = new Map();
     for (const rows of rowsByGroup.values()) {
         const row = rows[0];
         const document = row.document;
@@ -272,19 +238,17 @@ async function buildGradeRecords(server, projectId, userIds, users, shouldGenera
         const submission = document.submission;
         const studyStepConfiguration = studyStep?.configuration;
         const isAiGraded = Array.isArray(studyStepConfiguration?.services) && studyStepConfiguration.services.some(s => s.type === "nlpRequest");
-        const configurationId = getAssessmentConfigurationId(studyStepConfiguration);
+        const assessmentId = getAssessmentVersionId(studyStepConfiguration);
         const studyName = study?.name || `study_${session?.studyId || "unknown"}`;
 
-        const flatScores = pickScoresFromGradeRows(rows);
-        const assessmentConfig = resolveAssessmentConfigurationContent(
-            studyStepConfiguration,
-            configurationsById
-        );
-        addCriteriaReferenceEntry(
-            criteriaReferencesByConfigId,
-            configurationId,
-            assessmentConfig
-        );
+        // the pinned version; scores are keyed by criterion occurrence
+        const definition = assessmentId ? assessmentsById.get(assessmentId) : null;
+        const assessmentConfig = definition ? configurationFromDefinition(definition, "en") : null;
+        const flatScores = scoresByOccurrence(assessmentConfig, pickScoresFromGradeRows(rows));
+        const referenceKey = `assessment_${assessmentId}`;
+        if (definition && !criteriaReferences.has(referenceKey)) {
+            criteriaReferences.set(referenceKey, { assessmentId, ...assessmentConfig });
+        }
         const assessmentScore = calculateAssessmentScore(assessmentConfig, flatScores);
         const totalPoints = assessmentScore.achieved_points;
 
@@ -298,13 +262,14 @@ async function buildGradeRecords(server, projectId, userIds, users, shouldGenera
             submissionExtId: submission?.extId ?? null,
             studySessionId: row.studySessionId ?? null,
             studyStepId: row.studyStepId ?? null,
-            configurationId,
+            assessmentId,
             studyName,
             sessionHash: session?.hash ?? null,
             studyOwner: getPrivateAwareName(graderUser, hasPrivateInfoRight),
             sessionOwner: getPrivateAwareName(reviewerUser, hasPrivateInfoRight),
             author: getPrivateAwareName(ownerUser, hasPrivateInfoRight),
             scores: flatScores,
+            scoreLabels: definition ? criterionColumnLabels(assessmentConfig) : null,
             totalPoints,
             createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : null,
             studyStepType: studyStep?.stepType ?? null,
@@ -312,13 +277,12 @@ async function buildGradeRecords(server, projectId, userIds, users, shouldGenera
         });
     }
 
-    return { records, criteriaReferencesByConfigId };
+    return { records, criteriaReferences };
 }
 
 module.exports = {
-    getAssessmentConfigurationId,
-    resolveAssessmentConfigurationContent,
-    addCriteriaReferenceEntry,
+    getAssessmentVersionId,
+    criterionColumnLabels,
     buildGradeCsvRow,
     loadGradeExportContext,
     compareGradeRecords,
