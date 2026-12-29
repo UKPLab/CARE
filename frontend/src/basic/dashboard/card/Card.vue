@@ -1,14 +1,14 @@
 <template>
   <div class="card">
     <div
-      class="card-header d-flex justify-content-between align-items-center"
+      class="card-header d-flex flex-wrap justify-content-between align-items-center column-gap-3"
       :style="{cursor: collapsable ? 'pointer' : 'auto'}"
       @click="toggleCollabs()"
     >
       <h5 class="card-title">
         {{ title }}
       </h5>
-      <div class="d-flex align-items-center gap-2">
+      <div class="d-flex align-items-center gap-2 ms-auto">
         <div
           class="card-header-actions"
           @click.stop
@@ -99,5 +99,15 @@ export default {
 </script>
 
 <style scoped>
+/* Without enough room, e.g. beside the AI Chatbot, whole buttons move to the next row
+   instead of breaking their labels. */
+.card-header-actions :deep(.btn-group) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
 
+.card-header-actions :deep(.btn) {
+  flex-grow: 0;
+  white-space: nowrap;
+}
 </style>
