@@ -142,6 +142,14 @@ a database in a docker container and populates it with the necessary schemas.
 
 .. note::
 
+    The shared CommonJS modules in ``utils/modules`` (for example ``assessment-score``) are linked into the
+    frontend and pre-bundled by Vite. A change to them does not change the lockfile or the Vite configuration, so
+    Vite would keep serving its cached copy and the browser would miss new functions. ``npm run frontend-dev``
+    (used by ``make dev``) therefore starts Vite with ``--force``, which rebuilds the pre-bundled dependencies on
+    every start. Restart the frontend development server after changing a module in ``utils/modules``.
+
+.. note::
+
     When starting the application for the first time, you need to initialize the database!
     Please make sure you run ``make init`` before and also after cleaning the environment with ``make clean``!
 
