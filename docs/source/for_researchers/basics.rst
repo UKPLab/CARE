@@ -192,11 +192,31 @@ timed out. If this is the case, your model might not run properly anymore.
     for integrating new UI elements for an NLP model as easy as writing a simply configuration file.
 
 
+AI Chatbot (preview)
+====================
+
+On dashboard pages, the **Help and support** button in the bottom-right corner
+offers the **AI Chatbot**. It explains how to use CARE and links to the matching
+dashboard page. Answers only cover features the account has access to. The
+chatbot is not available in documents and study sessions; the AI Chat of a study
+is a separate feature.
+
+.. note::
+    The chatbot is a preview with simulated answers. No AI model is connected, and
+    it can only answer the questions suggested on its start screen.
+
+On wide screens the dashboard makes room for the chatbot. Drag its left edge, or
+focus the edge and use the arrow keys, to change its width up to half of the
+window. **Expand** shows this largest width on top of the page. Closing the chatbot
+keeps the conversation. **New conversation**, reloading the page and signing out
+remove it; conversations are not saved.
+
 Problem reporting
 =================
 
-When enabled, a floating bug button in the bottom-right corner of every page
-opens **Report a problem**. The reporter selects at least one problem type and
+When enabled, a floating button in the bottom-right corner of every page
+opens **Report a problem**. On dashboard pages, the action is part of the
+**Help and support** menu in the same corner. The reporter selects at least one problem type and
 enters a description. Whether
 the problem blocks progress and how often it occurs are optional answers.
 Images and videos can be attached, previewed and removed before submission.

@@ -5,8 +5,8 @@
     <ApplicationLoading v-if="!appLoaded" :text="appLoadText" />
     <div v-else>
       <PostLoginPrompts />
-      <router-view class="top-padding"/>
-      <ProblemReportLauncher />
+      <router-view class="top-padding" :style="dockWidth ? {paddingRight: `${dockWidth}px`} : undefined"/>
+      <AssistanceLauncher @dock="dockWidth = $event" />
     </div>
   </div>
   <div v-else>
@@ -19,7 +19,7 @@
 import PostLoginPrompts from './auth/PostLoginPrompts.vue';
 import Toast from "@/basic/Toast.vue";
 import TopBar from "@/basic/navigation/Topbar.vue";
-import ProblemReportLauncher from "@/components/problem_report/ProblemReportLauncher.vue";
+import AssistanceLauncher from "@/components/common/AssistanceLauncher.vue";
 import { applyTheme, getContrastColor, resolveTheme, shadeColor } from "@/assets/utils";
 import ConnectionStatus from "@/basic/ConnectionStatus.vue";
 import ApplicationLoading from "@/basic/ApplicationLoading.vue";
@@ -48,7 +48,7 @@ import {
  */
 export default {
   name: "App",
-  components: {TopBar, Toast, ConnectionStatus, ApplicationLoading, PostLoginPrompts, ProblemReportLauncher},
+  components: {TopBar, Toast, ConnectionStatus, ApplicationLoading, PostLoginPrompts, AssistanceLauncher},
   provide() {
     return {
       acceptStats: computed(() => this.acceptStats),
@@ -66,6 +66,8 @@ export default {
       disconnected: false,
       behaviorLogger: null,
       statsContext: {},
+      // Space in px the page leaves free for the docked AI Chatbot
+      dockWidth: 0,
     }
   },
   sockets: {

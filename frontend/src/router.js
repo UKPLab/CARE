@@ -5,6 +5,7 @@
  *
  * Pass metadata via the meta attribute. Current supported fields:
  * > requireAuth: true/false <=> true, iff a login is required
+ * > aiChatbot: true/false <=> true, iff the AI Chatbot may be used on the page
  *
  * @author: Dennis Zyska, Nils Dycke
 **/
@@ -26,7 +27,7 @@ const routes = [
         props: true,
         component: () => import('@/components/Dashboard.vue'),
         alias: "/dashboard",
-        meta: {requireAuth: true, toggleSidebar: true, default: true},
+        meta: {requireAuth: true, toggleSidebar: true, default: true, aiChatbot: true},
     },
     {
         path: "/login",
