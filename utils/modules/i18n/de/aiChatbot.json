@@ -1,0 +1,54 @@
+{
+  "title": "CARE KI-Chatbot",
+  "placeholder": "Fragen Sie etwas zu CARE...",
+  "disclaimer": "KI-generierte Antworten können Fehler enthalten.",
+  "newConversation": "Neue Unterhaltung",
+  "expand": "Vergrößern",
+  "restore": "Größe wiederherstellen",
+  "resize": "Größe des Chatbots ändern",
+  "stop": "Antwort stoppen",
+  "copy": "Antwort kopieren",
+  "copied": "Kopiert",
+  "copyFailed": "Die Antwort konnte nicht kopiert werden.",
+  "goTo": "Zu „{page}“",
+  "launcher": {
+    "open": "Hilfe und Support",
+    "close": "Menü schließen",
+    "chatbot": "KI-Chatbot"
+  },
+  "preview": {
+    "badge": "Vorschau",
+    "notice": "Vorschau: Die Antworten sind simuliert. Es ist noch kein KI-Modell angebunden.",
+    "disclaimer": "Vorschau mit simulierten Antworten."
+  },
+  "welcome": {
+    "title": "Wie kann ich Ihnen helfen?",
+    "description": "Ich erkläre Ihnen, wie Sie CARE nutzen und wo Sie etwas finden."
+  },
+  "questions": {
+    "createStudy": "Wie erstelle ich eine Studie?",
+    "manageAssessments": "Wo kann ich Assessments verwalten?",
+    "uploadDocument": "Wie lade ich ein Dokument hoch?",
+    "configureModel": "Wie konfiguriere ich ein KI-Modell?"
+  },
+  "answers": {
+    "createStudy": {
+      "create": "So erstellen Sie eine Studie:\n\n1. Öffnen Sie **{studies}** und wählen Sie **{add}**.\n2. Geben Sie einen Namen ein und wählen Sie einen Workflow und ein Tag-Set.\n3. Weisen Sie den Workflow-Schritten, die ein Dokument benötigen, eines zu.\n4. Passen Sie bei Bedarf die weiteren Optionen an und wählen Sie **{add}**.\n5. Laden Sie Teilnehmende über **{copyLink}** ein."
+    },
+    "manageAssessments": {
+      "publish": "Um Assessment-Ergebnisse zu exportieren, öffnen Sie **{studies}** und wählen Sie **{publishAssessment}**. Dort finden Sie Sitzungen geschlossener Studien.",
+      "configure": "Die Dateien mit den Bewertungskriterien verwalten Sie unter **{configurations}**. Mit **{uploadConfiguration}** fügen Sie eine neue hinzu."
+    },
+    "uploadDocument": {
+      "upload": "So laden Sie ein Dokument hoch:\n\n1. Öffnen Sie **{documents}** und wählen Sie **{uploadDocument}**.\n2. Wählen Sie eine PDF- oder `.delta`-Datei.\n3. Entscheiden Sie bei einer PDF-Datei, ob die Annotationen importiert werden sollen.\n4. Wählen Sie **{upload}**."
+    },
+    "configureModel": {
+      "configure": "So konfigurieren Sie ein KI-Modell:\n\n1. Öffnen Sie **{aiModels}** und wählen Sie **{addCredential}**. Wählen Sie den Anbieter und geben Sie einen API-Schlüssel oder eine Basis-URL ein.\n2. Wählen Sie **{addModel}** und dann die Zugangsdaten und das Modell.\n3. Prüfen Sie die Verbindung mit **{sendTestPrompt}**.\n4. Wählen Sie **{add}**."
+    }
+  },
+  "replies": {
+    "unknown": "Diese Vorschau enthält nur wenige vorbereitete Antworten, und Ihre Frage gehört nicht dazu.",
+    "available": "Sie können mich fragen:",
+    "noAccess": "Ihr Konto hat keinen Zugriff auf diese Funktion. Bitte wenden Sie sich an Ihre CARE-Administration."
+  }
+}

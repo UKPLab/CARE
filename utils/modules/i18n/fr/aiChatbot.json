@@ -1,0 +1,54 @@
+{
+  "title": "Chatbot IA CARE",
+  "placeholder": "Posez une question sur CARE...",
+  "disclaimer": "Les réponses générées par l'IA peuvent contenir des erreurs.",
+  "newConversation": "Nouvelle conversation",
+  "expand": "Agrandir",
+  "restore": "Rétablir la taille",
+  "resize": "Redimensionner le chatbot",
+  "stop": "Arrêter la réponse",
+  "copy": "Copier la réponse",
+  "copied": "Copié",
+  "copyFailed": "Impossible de copier la réponse.",
+  "goTo": "Aller à « {page} »",
+  "launcher": {
+    "open": "Aide et assistance",
+    "close": "Fermer le menu",
+    "chatbot": "Chatbot IA"
+  },
+  "preview": {
+    "badge": "Aperçu",
+    "notice": "Aperçu : les réponses sont simulées. Aucun modèle d'IA n'est encore connecté.",
+    "disclaimer": "Aperçu avec des réponses simulées."
+  },
+  "welcome": {
+    "title": "Comment puis-je vous aider ?",
+    "description": "Je peux vous expliquer comment utiliser CARE et où trouver ce que vous cherchez."
+  },
+  "questions": {
+    "createStudy": "Comment créer une étude ?",
+    "manageAssessments": "Où puis-je gérer les évaluations ?",
+    "uploadDocument": "Comment importer un document ?",
+    "configureModel": "Comment configurer un modèle d'IA ?"
+  },
+  "answers": {
+    "createStudy": {
+      "create": "Pour créer une étude :\n\n1. Ouvrez **{studies}** et sélectionnez **{add}**.\n2. Saisissez un nom, puis choisissez un processus et une liste d'étiquettes.\n3. Attribuez un document aux étapes du processus qui en ont besoin.\n4. Ajustez les autres options si nécessaire et sélectionnez **{add}**.\n5. Utilisez **{copyLink}** pour inviter les participants."
+    },
+    "manageAssessments": {
+      "publish": "Pour exporter les résultats d'évaluation, ouvrez **{studies}** et sélectionnez **{publishAssessment}**. Vous y trouverez les sessions des études fermées.",
+      "configure": "Pour gérer les fichiers qui définissent les critères d'évaluation, ouvrez **{configurations}**. Sélectionnez **{uploadConfiguration}** pour en ajouter un."
+    },
+    "uploadDocument": {
+      "upload": "Pour importer un document :\n\n1. Ouvrez **{documents}** et sélectionnez **{uploadDocument}**.\n2. Choisissez un fichier PDF ou `.delta`.\n3. Pour un PDF, indiquez si ses annotations doivent être importées.\n4. Sélectionnez **{upload}**."
+    },
+    "configureModel": {
+      "configure": "Pour configurer un modèle d'IA :\n\n1. Ouvrez **{aiModels}** et sélectionnez **{addCredential}**. Choisissez le fournisseur et saisissez une clé API ou une URL de base.\n2. Sélectionnez **{addModel}**, puis choisissez l'identifiant d'accès et le modèle.\n3. Utilisez **{sendTestPrompt}** pour vérifier la connexion.\n4. Sélectionnez **{add}**."
+    }
+  },
+  "replies": {
+    "unknown": "Cet aperçu ne contient que quelques réponses préparées, et votre question n'en fait pas partie.",
+    "available": "Vous pouvez me demander :",
+    "noAccess": "Votre compte n'a pas accès à cette fonctionnalité. Veuillez contacter votre administrateur CARE."
+  }
+}

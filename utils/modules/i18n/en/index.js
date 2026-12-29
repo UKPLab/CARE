@@ -30,6 +30,7 @@ import ai from './ai.json'
 import triggers from './triggers.json'
 import socketProfiler from './socketProfiler.json'
 import problemReport from './problemReport.json'
+import aiChatbot from './aiChatbot.json'
 
 export default {
   common,
@@ -63,5 +64,6 @@ export default {
   ai,
   triggers,
   socketProfiler,
-  problemReport
+  problemReport,
+  aiChatbot
 }

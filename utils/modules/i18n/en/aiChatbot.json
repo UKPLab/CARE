@@ -1,0 +1,54 @@
+{
+  "title": "CARE AI Chatbot",
+  "placeholder": "Ask about CARE...",
+  "disclaimer": "AI-generated responses may contain errors.",
+  "newConversation": "New conversation",
+  "expand": "Expand",
+  "restore": "Restore size",
+  "resize": "Resize the chatbot",
+  "stop": "Stop response",
+  "copy": "Copy response",
+  "copied": "Copied",
+  "copyFailed": "Could not copy the response.",
+  "goTo": "Go to {page}",
+  "launcher": {
+    "open": "Help and support",
+    "close": "Close menu",
+    "chatbot": "AI Chatbot"
+  },
+  "preview": {
+    "badge": "Preview",
+    "notice": "Preview: answers are simulated. No AI model is connected yet.",
+    "disclaimer": "Preview with simulated responses."
+  },
+  "welcome": {
+    "title": "How can I help you?",
+    "description": "I can explain how to use CARE and show you where to find things."
+  },
+  "questions": {
+    "createStudy": "How do I create a study?",
+    "manageAssessments": "Where can I manage assessments?",
+    "uploadDocument": "How do I upload a document?",
+    "configureModel": "How do I configure an AI model?"
+  },
+  "answers": {
+    "createStudy": {
+      "create": "To create a study:\n\n1. Open **{studies}** and select **{add}**.\n2. Enter a name, then choose a workflow and a tag set.\n3. Assign documents to the workflow steps that need one.\n4. Adjust the other options if needed and select **{add}**.\n5. Use **{copyLink}** to invite participants."
+    },
+    "manageAssessments": {
+      "publish": "To export assessment results, open **{studies}** and select **{publishAssessment}**. It lists sessions of closed studies.",
+      "configure": "To manage the files that define assessment criteria, open **{configurations}**. Select **{uploadConfiguration}** to add a new one."
+    },
+    "uploadDocument": {
+      "upload": "To upload a document:\n\n1. Open **{documents}** and select **{uploadDocument}**.\n2. Choose a PDF or a `.delta` file.\n3. For a PDF, choose whether to import its annotations.\n4. Select **{upload}**."
+    },
+    "configureModel": {
+      "configure": "To configure an AI model:\n\n1. Open **{aiModels}** and select **{addCredential}**. Choose the provider and enter an API key or a base URL.\n2. Select **{addModel}**, then choose the credential and the model.\n3. Use **{sendTestPrompt}** to check the connection.\n4. Select **{add}**."
+    }
+  },
+  "replies": {
+    "unknown": "This preview only has a few prepared answers, and your question is not one of them.",
+    "available": "You can ask me:",
+    "noAccess": "Your account does not have access to this feature. Please contact your CARE administrator."
+  }
+}
