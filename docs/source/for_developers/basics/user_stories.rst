@@ -2306,6 +2306,34 @@ Debug NLP Skills
 
 
 
+AI Chatbot
+~~~~~~~~~~
+
+Ask how to use CARE
+-------------------
+
+.. container:: user-story
+
+   :Story:
+     As a CARE user, I want to ask how a feature works so that I find the right
+     page without reading external documentation.
+
+   :Acceptance:
+     On dashboard pages, the floating bottom-right button offers the AI Chatbot and,
+     if enabled, problem reporting. The chatbot never appears in documents or study
+     sessions. Suggested and typed questions are answered only for pages and actions
+     the user has the rights for, and replies link only to such pages. A pending
+     reply can be stopped; stopped and failed replies can be requested again. The
+     conversation survives closing the panel and changing the page, and is gone after
+     signing out, reloading or starting a new conversation. Replies are simulated and
+     labelled as a preview. The user can resize the panel up to half of the window
+     width, and the dashboard beside it stays usable.
+
+   :Settings:
+     None. Routes opt in with ``meta.aiChatbot`` in ``frontend/src/router.js``.
+     ``requestChatbotReply`` in ``frontend/src/assets/aiChatbotMock.js`` is the
+     function to replace when an AI model is connected.
+
 Problem reporting
 ~~~~~~~~~~~~~~~~~
 
@@ -2320,7 +2348,7 @@ Submit a private problem report
 
    :Acceptance:
      When reporting is enabled, a floating bottom-right button, shown on every
-     signed-in page, opens an accessible translated form. Problem type and description are required. Blocked status, frequency
+     signed-in page (within the help menu on dashboard pages), opens an accessible translated form. Problem type and description are required. Blocked status, frequency
      and image/video attachments are optional. The reporter can inspect captured
      details and edit answers before submitting. Unsupported or oversized files
      are rejected. Failed submissions keep the draft, retries do not duplicate
