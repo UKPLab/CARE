@@ -16,12 +16,13 @@
 
 <script>
 import InputMapSourceRow from "./InputMapSourceRow.vue";
+import { assessmentVersionInputSources } from "../settingSources.js";
 
 /**
  * Input mapping section: one source picker per skill input. Builds the data
  * sources a step may read: documents and submissions, results of earlier
- * annotator, editor, assessment and service steps, and configurations.
- * Without a study, the generic document/submission/configuration sources apply.
+ * annotator, editor, assessment and service steps, and assessment versions.
+ * Without a study, the generic document/submission/assessment-version sources apply.
  *
  * @author Manu Sundar Raj Nandyal, Dennis Zyska, Mohammed Rawhani
  */
@@ -46,6 +47,10 @@ export default {
     serviceIndex: {type: Number, default: 0},
   },
   emits: ["update"],
+  data() {
+    // live assessment versions (assessmentGetSelectable)
+    return { assessmentVersions: [] };
+  },
   computed: {
     // Single source of truth to resolve the data-bearing document (PDF with submission)
     // Efficient: a single store read + light logic, reused in both case 1 and case 2
@@ -73,22 +78,10 @@ export default {
       const skills = this.$store.getters["service/get"]("NLPService", "skillUpdate");
       return skills && typeof skills === "object" ? Object.values(skills) : [];
     },
-    configurations() {
-      return this.$store.getters["table/configuration/getAll"] || [];
-    },
-    configurationSources() {
-      return this.configurations
-          .filter(entry => entry.type === 0 && entry.hideInFrontend === false)
-          .map(entry => ({
-            value: `config_${entry.id}`,
-            name: this.$t('nlp.inputMap.sources.configuration', {
-              name: entry.name,
-            }),
-            requiresTableSelection: false,
-            configurationId: entry.id,
-            table: "configuration",
-            type: "configuration",
-          }));
+    /** Assessment versions (rubrics and criteria with occurrence keys, resolved on the server) */
+    assessmentVersionSources() {
+      return assessmentVersionInputSources(this.assessmentVersions, this.$i18n.locale,
+        this.$t('assessmentManagement.study.latest'), (name) => this.$t('nlp.inputMap.sources.assessmentVersion', { name }));
     },
     orderedWorkflowSteps() {
       const steps = this.workflowSteps || [];
@@ -109,7 +102,7 @@ export default {
       return ordered;
     },
     applySkillsDataSources() {
-      const sources = [...this.configurationSources];
+      const sources = [...this.assessmentVersionSources];
 
       sources.unshift(
           {
@@ -142,6 +135,11 @@ export default {
           s => s.id === this.studyStepId
       );
     },
+  },
+  mounted() {
+    this.$socket.emit("assessmentGetSelectable", {}, (res) => {
+      this.assessmentVersions = res?.success && Array.isArray(res.data) ? res.data : [];
+    });
   },
   methods: {
     // Append resolved document and submission-derived sources for the current step
@@ -271,8 +269,8 @@ export default {
 
       });
 
-      // Add configuration sources (study-based format)
-      sources.push(...this.configurationSources);
+      // Add assessment-version sources (study-based format)
+      sources.push(...this.assessmentVersionSources);
 
       return sources;
     },
@@ -285,7 +283,7 @@ export default {
           ?.fields;
       if (!Array.isArray(fields) || !fields.length) return sources;
 
-      const configField = fields.find(f => f.key === 'configurationId');
+      const configField = fields.find(f => f.key === 'assessmentId');
       if (!configField) return sources;
 
       sources.push({

@@ -139,15 +139,12 @@ export default {
     buildPayload(inputSpec) {
       switch (inputSpec.type) {
         case 'submission':
-          return {'type': 'serviceReplacement', 'input': inputSpec}
         case 'document':
+        case 'configuration':
+        case 'assessmentVersion':
           return {'type': 'serviceReplacement', 'input': inputSpec}
         case 'assessment':
-          return this.buildPayloadFromStudyData(inputSpec);
-        case 'configuration':
-          return {'type': 'serviceReplacement', 'input': inputSpec}
         case 'annotator':
-          return this.buildPayloadFromStudyData(inputSpec);
         case 'editor':
           return this.buildPayloadFromStudyData(inputSpec);
         default:
@@ -256,6 +253,7 @@ export default {
           // PDF `{ pages, pageCount }` extracted in the browser and sent as a value.
           return this.extractDocumentText(spec.documentId || this.documentId);
         case 'configuration':
+        case 'assessmentVersion':
           return {type: "serviceReplacement", input: spec};
         case 'submission': {
           // selectedFiles holds exactly one entry, "pdf" or one zip file name.

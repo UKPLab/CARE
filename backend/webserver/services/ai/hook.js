@@ -12,6 +12,7 @@ const TranslatableError = require("../../../utils/TranslatableError");
 const helpers = require("../../../utils/helper/ai/helpers.js");
 const { resolveTemplateWithValues } = require("../../../utils/helper/templateResolver");
 const { redactPersonalData } = require("../../../utils/helper/personalData");
+const { assessmentVersionContent } = require("../../../utils/helper/assessmentPromptContent.js");
 
 /**
  * Loads an enabled, non-deleted AI hook by id.
@@ -280,6 +281,9 @@ async function resolveServiceInput(service, input, names, accessClient = null) {
             }
             return config.content;
         }
+        case "assessmentVersion":
+            // the version's rubrics and criteria with their occurrence keys (versioned assessments)
+            return await assessmentVersionContent(service.server.db.models, input.assessmentId);
         case "submission": {
             const { selectedFiles = [], pdfText, filePatterns = {} } = input;
             const submissionId = await resolveSubmissionId(service, input);

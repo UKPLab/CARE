@@ -121,7 +121,7 @@ function buildPromptValues(inputMappings, suppliedValues) {
         if (!Object.prototype.hasOwnProperty.call(supplied, key)) {
             throw new TranslatableError("errors.ai.assistant.inputMissing", {key});
         }
-        if (mapping?.type === "configuration") {
+        if (mapping?.type === "configuration" || mapping?.type === "assessmentVersion") {
             values[key] = {type: "serviceReplacement", input: mapping};
             continue;
         }

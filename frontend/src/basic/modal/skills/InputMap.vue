@@ -43,7 +43,6 @@ export default {
   components: {InputMapInputs, InputMapOutputs},
   subscribeTable: [
     "ai_hook",
-    {table: "configuration", filter: [{key: "type", value: 0}, {key: "hideInFrontend", value: false}]},
     {table: "configuration", filter: [{key: "type", value: 1}]},
   ],
   props: {

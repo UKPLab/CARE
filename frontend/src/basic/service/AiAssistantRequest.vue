@@ -231,6 +231,7 @@ export default {
           return this.extractDocumentText(documentId, documentTexts);
         }
         case "configuration":
+        case "assessmentVersion":
           return {type: "serviceReplacement", input: spec};
         case "submission": {
           let pdfText = null;

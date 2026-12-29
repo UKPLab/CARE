@@ -7,8 +7,8 @@ const {QUEUE_STATUS} = require("../triggerQueueStatus.js");
  * References to an `assessment` version that the database cannot see because they live in JSON.
  *
  * Shapes recognised anywhere inside the JSON (any depth), as a number or a numeric string:
- *   1. `{"assessmentId": <id>}`  e.g. `study_step.configuration.settings.assessmentId`, and AI hook
- *      inputs `{"type": "assessment", "assessmentId": <id>}`
+ *   1. `{"assessmentId": <id>}`  e.g. `study_step.configuration.settings.assessmentId`, and AI hook / NLP skill
+ *      inputs `{"type": "assessmentVersion", "assessmentId": <id>}`
  *   2. `{"table": "assessment", "fileIds": [<id>, ...]}`  trigger / skill input mappings
  *
  * Holders checked:
@@ -32,8 +32,8 @@ const {QUEUE_STATUS} = require("../triggerQueueStatus.js");
  * Stage 4 handlers that save assessment ids should still map that error to a message (`lockAssessmentForReference`
  * below does the same check in application code and throws `errors.assessment.assessment.notFound`).
  *
- * Consumers today: nothing writes `assessmentId` yet (Stage 4 will); the guard and the check are generic so that the
- * first writer is protected from its first save.
+ * Writers today: the study step settings (`settings.assessmentId`), the AI / NLP input mappings of study steps and
+ * the trigger input mappings on the `assessment` table.
  */
 
 /** jsonpath for shape 1 and shape 2; `$id` is the id as a number, `$sid` as a string */
