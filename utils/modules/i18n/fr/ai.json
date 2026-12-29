@@ -264,10 +264,17 @@
         "hookCreated": "Fonction IA créée",
         "sharingUpdated": "Partage mis à jour : {resource}"
     },
+    "assistant": {
+        "thinking": "Réflexion en cours",
+        "retry": "Réessayer",
+        "responseFailed": "La réponse a échoué.",
+        "responseStopped": "Réponse arrêtée."
+    },
     "chat": {
         "contextNearLimit": "Cette conversation devient longue. Une nouvelle donne des réponses plus claires.",
         "contextTooLong": "Cette conversation est trop longue pour continuer.",
-        "startNew": "Recommencer"
+        "startNew": "Recommencer",
+        "jumpToLatest": "Aller au message le plus récent"
     },
     "dialogue": {
         "instructions": "Instructions",
