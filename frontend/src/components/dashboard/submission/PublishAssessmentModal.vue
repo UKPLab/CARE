@@ -28,7 +28,7 @@
     <template #step-3>
       <PublishAssessmentSessionStep
         v-model="sessionSelection"
-        :configuration-id="selectedConfigurationId"
+        :assessment-id="selectedAssessmentId"
         :project-id="projectId"
         :workflow-steps="selectedWorkflows"
       />
@@ -53,7 +53,7 @@
         v-model:moodle-options="moodleOptions"
         :selected-session-count="selectedSessionCount"
         :selected-configuration-content="selectedConfigurationContent"
-        :selected-configuration-name="selectedConfiguration?.name || $t('common.unknown')"
+        :selected-configuration-name="selectedConfigurationName"
         :grade-information="gradeInformation"
         @select-assignment="selectAssignment"
       />
@@ -68,13 +68,16 @@ import PublishAssessmentSessionStep from "./PublishAssessmentSessionStep.vue";
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import PublishAssessmentConfirmationStep from "./PublishAssessmentConfirmationStep.vue";
 import PublishAssessmentPublishingStep from "./PublishAssessmentPublishingStep.vue";
-import { calculateAssessmentScore } from "assessment-score";
+import { calculateAssessmentScore, configurationFromDefinition } from "assessment-score";
 import { resolveApiMessage } from "@/assets/utils.js";
 import { emptySelection } from "@/basic/table/emptySelection.js";
 import { getConversionFactorFromAssessment } from "./helpers/publishAssessmentScoring.js";
 
 /**
  * Modal for publishing assessment data with CSV export
+ *
+ * The published assessment is an assessment version, scored with its definition (scores keyed by criterion
+ * occurrence).
  *
  * Workflow steps and their session counts (publishAssessmentWorkflows), the session list
  * (BackendTable on study_session with an assessment query scope) and the exported scores
@@ -88,7 +91,6 @@ export default {
   subscribeTable: [
     { table: "workflow" },
     { table: "workflow_step" },
-    { table: "configuration", filter: [{ key: "type", value: 0 }] },
     { table: "user_role" },
     { table: "user_role_matching" },
   ],
@@ -96,6 +98,8 @@ export default {
     return {
       selectedWorkflows: [],
       selectedConfigurations: [],
+      // definition of the picked assessment version (assessmentGetDefinition)
+      definition: null,
       // Workflow × step rows with their session counts (publishAssessmentWorkflows).
       workflowRows: [],
       workflowsLoading: false,
@@ -130,15 +134,18 @@ export default {
     projectId() {
       return this.$store.getters["settings/getValueAsInt"]("projects.default");
     },
-    selectedConfigurationId() {
-      return this.selectedConfigurations.length > 0 ? this.selectedConfigurations[0].id : null;
+    selectedAssessmentId() {
+      return this.selectedConfigurations[0]?.id ?? null;
     },
-    selectedConfiguration() {
-      if (!this.selectedConfigurationId) return null;
-      return this.$store.getters["table/configuration/get"](this.selectedConfigurationId);
-    },
+    /** Rubrics and criteria the scores are calculated with; English names, as the CSV headers stay English */
     selectedConfigurationContent() {
-      return this.selectedConfiguration?.content || null;
+      return this.selectedAssessmentId && this.definition?.id === this.selectedAssessmentId
+        ? configurationFromDefinition(this.definition, "en")
+        : null;
+    },
+    selectedConfigurationName() {
+      const content = this.selectedConfigurationContent;
+      return content ? `${content.name}_v${this.definition.versionNumber}` : this.$t("common.unknown");
     },
     // Grade overview shown in the publishing step for Moodle
     gradeInformation() {
@@ -168,6 +175,7 @@ export default {
       this.selectedWorkflows = [];
       this.sessionSelection = emptySelection();
       this.loadWorkflows();
+      this.loadDefinition();
     },
     selectedWorkflows(next, prev) {
       const ids = (rows) => (rows || []).map((row) => row.id).join(",");
@@ -178,24 +186,45 @@ export default {
   },
   methods: {
     /**
-     * Workflow steps that run the picked configuration, with their session counts.
+     * Definition of the picked assessment version; the scores and the grade range are calculated with it.
+     */
+    loadDefinition() {
+      const assessmentId = this.selectedAssessmentId;
+      if (!assessmentId || this.definition?.id === assessmentId) return;
+      this.definition = null;
+      this.$socket.emit("assessmentGetDefinition", { assessmentId }, (res) => {
+        if (assessmentId !== this.selectedAssessmentId) return;
+        if (!res?.success) {
+          this.eventBus.emit("toast", {
+            title: this.$t("submission.publishAssessment.toasts.configurationMissing.title"),
+            message: resolveApiMessage(res),
+            variant: "danger",
+          });
+          return;
+        }
+        this.definition = res.data;
+      });
+    },
+    /**
+     * Workflow steps that run the picked assessment, with their session counts.
      */
     loadWorkflows() {
       this.workflowRows = [];
-      if (!this.selectedConfigurationId) {
+      const assessmentId = this.selectedAssessmentId;
+      if (!assessmentId) {
         this.workflowsLoading = false;
         return;
       }
 
-      const requestedConfigurationId = this.selectedConfigurationId;
+
       this.workflowsLoading = true;
       this.$socket.emit("publishAssessmentWorkflows", {
-        configurationId: requestedConfigurationId,
+        assessmentId,
         projectId: this.projectId,
       }, (res) => {
         // Stale reply: the selection changed (or was cleared) while waiting.
         // A newer request owns the loading state, so leave it untouched.
-        if (requestedConfigurationId !== this.selectedConfigurationId) {
+        if (assessmentId !== this.selectedAssessmentId) {
           return;
         }
         this.workflowsLoading = false;
@@ -217,6 +246,7 @@ export default {
     reset() {
       this.selectedWorkflows = [];
       this.selectedConfigurations = [];
+      this.definition = null;
       this.workflowRows = [];
       this.workflowsLoading = false;
       this.sessionSelection = emptySelection();

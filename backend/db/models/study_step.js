@@ -4,7 +4,7 @@ const path = require("path");
 const {promises: fs} = require("fs");
 const {applyTemplateToDocument} = require("../../utils/helper/documentTemplate.js");
 const TranslatableError = require("../../utils/TranslatableError");
-const {Op, literal, where: sqlWhere} = require("sequelize");
+const {Op, literal} = require("sequelize");
 const UPLOAD_PATH = `${__dirname}/../../../files`;
 
 const stepTypes = Object.freeze({
@@ -363,12 +363,12 @@ module.exports = (sequelize, DataTypes) => {
          * @param {Array<{workflowId: number, stepNumber: number}>} steps allowed (workflowId, stepNumber) pairs
          * @returns {Promise<Array<Object>>} rows with the study's `workflowId`
          */
-        static async findForAssessment(studyIds, configurationId, steps) {
+        static async findForAssessment(studyIds, assessmentId, steps) {
             return this.findAll({
                 where: {
                     [Op.and]: [
                         {studyId: {[Op.in]: studyIds}, deleted: false},
-                        sqlWhere(literal(this.assessmentConfigurationSql("study_step")), String(configurationId)),
+                        literal(this.assessmentVersionSql(assessmentId, "study_step")),
                         {
                             [Op.or]: steps.map((step) => ({
                                 "$study.workflowId$": step.workflowId,
@@ -388,16 +388,14 @@ module.exports = (sequelize, DataTypes) => {
         }
 
         /**
-         * SQL for the assessment configuration a step runs. Coordinator writes it to
-         * `settings.configurationId`; older rows keep it at the top level.
-         * Shared by the Publish Assessment workflow list and the study_session scope filter so
-         * both decide "this step belongs to that configuration" the same way.
+         * SQL condition "this step runs that assessment version" (`settings.assessmentId`). Shared by the Publish
+         * Assessment workflow list and the study_session scope filter so both decide it the same way.
+         * @param {number} assessmentId
          * @param {string} [alias] table alias of study_step in the surrounding query
          * @returns {string}
          */
-        static assessmentConfigurationSql(alias = "study_step") {
-            const column = `"${alias}"."configuration"`;
-            return `COALESCE(${column}#>>'{settings,configurationId}', ${column}#>>'{configurationId}')`;
+        static assessmentVersionSql(assessmentId, alias = "study_step") {
+            return `"${alias}"."configuration"#>>'{settings,assessmentId}' = ${sequelize.escape(String(assessmentId))}`;
         }
 
         /**

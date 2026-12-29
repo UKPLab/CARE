@@ -23,8 +23,8 @@
     },
     "publishAssessment": {
         "title": "Publier l'évaluation",
-        "selectConfiguration": "Sélectionnez la configuration d'évaluation :",
-        "selectConfigurationDescription": "Choisissez la configuration d'évaluation dont vous voulez exporter les données.",
+        "selectConfiguration": "Sélectionner l'évaluation :",
+        "selectConfigurationDescription": "Choisissez la version d'évaluation ou l'ancienne configuration d'évaluation dont vous souhaitez publier les résultats.",
         "selectWorkflows": "Sélectionnez les processus :",
         "selectWorkflowsDescription": "Sélectionnez une ou plusieurs étapes de processus qui utilisent la configuration choisie. Le nombre de sessions (ouvertes/fermées) disponibles est indiqué pour chaque étape.",
         "selectSessions": "Sélectionnez les sessions :",
@@ -50,7 +50,7 @@
         "conversionNote": "Remarque : toutes les notes d'évaluation sélectionnées seront converties de façon linéaire du barème d'évaluation vers le barème Moodle à l'aide du facteur ci-dessus.",
         "workflowFallback": "Processus {id}",
         "steps": {
-            "configuration": "Configuration",
+            "configuration": "Évaluation",
             "workflow": "Processus",
             "session": "Session",
             "confirmation": "Confirmation",
@@ -69,7 +69,8 @@
             "reviewerLastName": "Nom de l'évaluateur",
             "ownerFirstName": "Prénom du propriétaire",
             "ownerLastName": "Nom du propriétaire",
-            "submissionExtId": "ID externe du travail"
+            "submissionExtId": "ID externe du travail",
+            "version": "Version"
         },
         "publishMethods": {
             "downloadCsv": "Télécharger en CSV",
@@ -102,7 +103,8 @@
                 "title": "Aucune session sélectionnée",
                 "message": "Sélectionnez au moins une session à publier."
             }
-        }
+        },
+        "latest": "la plus récente"
     },
     "assign": {
         "noAdditionalSettings": "Aucun paramètre supplémentaire"

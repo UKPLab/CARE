@@ -43,7 +43,8 @@ export default {
   name: "PublishAssessmentSessionStep",
   components: { BackendTable },
   props: {
-    configurationId: {
+    /** assessment version picked in step 1 */
+    assessmentId: {
       type: Number,
       default: null,
     },
@@ -86,17 +87,17 @@ export default {
       return this.$store.getters["auth/checkRight"]("frontend.dashboard.studies.view.userPrivateInfo");
     },
     /**
-     * Assessment scope: sessions of the picked workflow steps that ran the picked configuration,
+     * Assessment scope: sessions of the picked workflow steps that ran the picked assessment,
      * closed studies only. The server turns this into the WHERE (study_session model), so neither
      * study nor study_step ids travel to the browser.
      */
     queryScope() {
-      if (!this.configurationId || this.workflowSteps.length === 0) {
+      if (!this.assessmentId || this.workflowSteps.length === 0) {
         return null;
       }
       return {
         assessment: {
-          configurationId: this.configurationId,
+          assessmentId: this.assessmentId,
           projectId: this.projectId,
           steps: this.workflowSteps.map((row) => ({
             workflowId: row.workflowId,

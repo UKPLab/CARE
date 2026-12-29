@@ -173,10 +173,10 @@ module.exports = (sequelize, DataTypes) => {
             if (!assessment) {
                 return null;
             }
-            const configurationId = positiveInt(assessment.configurationId);
+            const assessmentId = positiveInt(assessment.assessmentId);
             const projectId = positiveInt(assessment.projectId);
             const steps = workflowStepPairs(assessment.steps);
-            if (!configurationId || steps.length === 0) {
+            if (!assessmentId || steps.length === 0) {
                 throw new TranslatableError("errors.queryTable.scopeInvalid");
             }
 
@@ -184,7 +184,7 @@ module.exports = (sequelize, DataTypes) => {
                 .map((step) => `("study"."workflowId" = ${sequelize.escape(step.workflowId)}`
                     + ` AND "study_step"."stepNumber" = ${sequelize.escape(step.stepNumber)})`)
                 .join(" OR ");
-            const configurationMatch = sequelize.models.study_step.assessmentConfigurationSql("study_step");
+            const sourceMatch = sequelize.models.study_step.assessmentVersionSql(assessmentId, "study_step");
             return {
                 studyId: {
                     [Op.in]: sequelize.literal(
@@ -194,7 +194,7 @@ module.exports = (sequelize, DataTypes) => {
                         + ' WHERE "study"."deleted" = false AND "study"."template" = false'
                         + ' AND "study"."closed" IS NOT NULL'
                         + (projectId ? ` AND "study"."projectId" = ${sequelize.escape(projectId)}` : "")
-                        + ` AND ${configurationMatch} = ${sequelize.escape(String(configurationId))}`
+                        + ` AND ${sourceMatch}`
                         + ` AND (${stepMatch}))`
                     ),
                 },

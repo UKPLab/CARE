@@ -23,8 +23,8 @@
     },
     "publishAssessment": {
         "title": "Publish Assessment",
-        "selectConfiguration": "Select Assessment Configuration:",
-        "selectConfigurationDescription": "Choose which assessment configuration you want to export data for.",
+        "selectConfiguration": "Select Assessment:",
+        "selectConfigurationDescription": "Choose the assessment version or legacy assessment configuration whose results you want to publish.",
         "selectWorkflows": "Select Workflows:",
         "selectWorkflowsDescription": "Select one or more workflow steps that use the selected configuration. You can see how many sessions (open/closed) are available for each step.",
         "selectSessions": "Select Sessions:",
@@ -50,7 +50,7 @@
         "conversionNote": "Note: All selected assessment scores will be converted linearly from the assessment scale to the Moodle grade scale using the factor shown above.",
         "workflowFallback": "Workflow {id}",
         "steps": {
-            "configuration": "Configuration",
+            "configuration": "Assessment",
             "workflow": "Workflow",
             "session": "Session",
             "confirmation": "Confirmation",
@@ -69,7 +69,8 @@
             "reviewerLastName": "Reviewer Last Name",
             "ownerFirstName": "Owner First Name",
             "ownerLastName": "Owner Last Name",
-            "submissionExtId": "Submission ExtId"
+            "submissionExtId": "Submission ExtId",
+            "version": "Version"
         },
         "publishMethods": {
             "downloadCsv": "Download CSV",
@@ -102,7 +103,8 @@
                 "title": "No sessions selected",
                 "message": "Select at least one session to publish."
             }
-        }
+        },
+        "latest": "latest"
     },
     "assign": {
         "noAdditionalSettings": "No additional settings"

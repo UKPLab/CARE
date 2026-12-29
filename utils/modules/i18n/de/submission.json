@@ -23,8 +23,8 @@
     },
     "publishAssessment": {
         "title": "Assessment veröffentlichen",
-        "selectConfiguration": "Assessment-Konfiguration auswählen:",
-        "selectConfigurationDescription": "Wählen Sie aus, für welche Assessment-Konfiguration Sie Daten exportieren möchten.",
+        "selectConfiguration": "Bewertung auswählen:",
+        "selectConfigurationDescription": "Wählen Sie die Bewertungsversion oder alte Bewertungskonfiguration, deren Ergebnisse Sie veröffentlichen möchten.",
         "selectWorkflows": "Workflows auswählen:",
         "selectWorkflowsDescription": "Wählen Sie einen oder mehrere Workflow-Schritte aus, die die ausgewählte Konfiguration verwenden. Sie sehen, wie viele Sessions (offen/geschlossen) für jeden Schritt verfügbar sind.",
         "selectSessions": "Sessions auswählen:",
@@ -50,7 +50,7 @@
         "conversionNote": "Hinweis: Alle ausgewählten Assessment-Punktzahlen werden linear von der Assessment-Skala in die Moodle-Bewertungsskala umgerechnet, indem der oben angezeigte Faktor verwendet wird.",
         "workflowFallback": "Workflow {id}",
         "steps": {
-            "configuration": "Konfiguration",
+            "configuration": "Bewertung",
             "workflow": "Workflow",
             "session": "Session",
             "confirmation": "Bestätigung",
@@ -69,7 +69,8 @@
             "reviewerLastName": "Nachname des Reviewers",
             "ownerFirstName": "Vorname des Owners",
             "ownerLastName": "Nachname des Owners",
-            "submissionExtId": "Submission ExtId"
+            "submissionExtId": "Submission ExtId",
+            "version": "Version"
         },
         "publishMethods": {
             "downloadCsv": "CSV herunterladen",
@@ -102,7 +103,8 @@
                 "title": "Keine Sessions ausgewählt",
                 "message": "Wählen Sie mindestens eine Session zum Veröffentlichen aus."
             }
-        }
+        },
+        "latest": "neueste"
     },
     "assign": {
         "noAdditionalSettings": "Keine zusätzlichen Einstellungen"

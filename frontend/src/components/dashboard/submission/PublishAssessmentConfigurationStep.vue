@@ -17,11 +17,11 @@
 
 <script>
 import BasicTable from "@/basic/Table.vue";
+import { versionRows } from "./helpers/publishAssessmentSources.js";
 
 /**
- * First step of the publish-assessment stepper: pick the assessment
- * configuration (rubric) whose scores are published.
- * The parent subscribes to the configuration table.
+ * First step of the publish-assessment stepper: pick the assessment version whose scores are published
+ * (loaded with assessmentGetSelectable; the row id is the version id).
  *
  * @author: CARE Team
  */
@@ -37,6 +37,7 @@ export default {
   emits: ["update:modelValue"],
   data() {
     return {
+      versions: [],
       tableOptions: {
         striped: true,
         hover: true,
@@ -52,23 +53,24 @@ export default {
   },
   computed: {
     configurationsTable() {
-      const configurations = this.$store.getters["table/configuration/getFiltered"](
-        (c) => c.type === 0 && !c.deleted
-      ) || [];
-      return configurations.map((c) => ({
-        ...c,
-        id: c.id,
-        name: c.name,
-        createdAt: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "-",
-      }));
+      return versionRows({
+        versions: this.versions,
+        language: this.$i18n.locale,
+        latestLabel: this.$t("submission.publishAssessment.latest"),
+      });
     },
     columns() {
       return [
-        { name: this.$t("common.id"), key: "id" },
         { name: this.$t("common.name"), key: "name" },
+        { name: this.$t("submission.publishAssessment.columns.version"), key: "version" },
         { name: this.$t("submission.publishAssessment.columns.created"), key: "createdAt" },
       ];
     },
+  },
+  mounted() {
+    this.$socket.emit("assessmentGetSelectable", {}, (res) => {
+      this.versions = res?.success && Array.isArray(res.data) ? res.data : [];
+    });
   },
 };
 </script>
