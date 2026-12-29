@@ -44,6 +44,7 @@ For a live demo, visit https://demo.care.ukp.informatik.tu-darmstadt.de. Join ou
    for_researchers/apply_skill_preprocessing
    for_researchers/exporting
    for_researchers/study/study
+   for_researchers/assessments
    for_researchers/editor_usage
    for_researchers/workflow_management
    for_researchers/templates
