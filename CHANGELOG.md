@@ -1,5 +1,145 @@
 # CARE Changelog
 
+## [Unreleased]
+
+### Added
+
+#### Studies and templates
+
+- Review sessions in a dedicated dashboard and open My Sessions with the corresponding view permission. ([#164](https://github.com/UKPLab/CARE/pull/164), [#313](https://github.com/UKPLab/CARE/pull/313), [#389](https://github.com/UKPLab/CARE/pull/389))
+- Close a selected set of studies in one operation. ([#261](https://github.com/UKPLab/CARE/pull/261))
+- Edit saved study templates and transfer workflows, study templates, tags, configurations, and other templates through the import and export dialogs. ([#181](https://github.com/UKPLab/CARE/pull/181), [#370](https://github.com/UKPLab/CARE/pull/370), [#397](https://github.com/UKPLab/CARE/pull/397))
+- Compare the current step with earlier material side by side or in a vertical split. Open previous steps in read-only sidebar tabs without leaving the current step. ([#464](https://github.com/UKPLab/CARE/pull/464))
+- Preview prompt templates with example values and restrict placeholders to a word or page range. ([#237](https://github.com/UKPLab/CARE/pull/237), [#384](https://github.com/UKPLab/CARE/pull/384))
+- Select documents and submissions when mapping inputs for study templates. ([#496](https://github.com/UKPLab/CARE/pull/496))
+
+#### Assignments and submissions
+
+- Manage assignments separately from submissions. Share assignments with users or roles, filter by user, and review closed assignments. ([#142](https://github.com/UKPLab/CARE/pull/142))
+- Create single and bulk assignments using the same steps. Narrow the submission list by source assignment or submitter role. ([#247](https://github.com/UKPLab/CARE/pull/247), [#492](https://github.com/UKPLab/CARE/pull/492), [#494](https://github.com/UKPLab/CARE/pull/494))
+- Show a custom warning to participants before they submit an assignment. ([#344](https://github.com/UKPLab/CARE/pull/344))
+- Notify assignment owners about uploads and send submitters a confirmation using separate email templates. ([#152](https://github.com/UKPLab/CARE/pull/152), [#229](https://github.com/UKPLab/CARE/pull/229))
+- Import document metadata from CSV, map identifiers to existing records, and review parsing errors. Document copies retain their metadata. ([#184](https://github.com/UKPLab/CARE/pull/184))
+- Administrators can replace document files and replace submissions after an assignment closes. CARE adds the new files before removing the previous submission. ([#339](https://github.com/UKPLab/CARE/pull/339), [#603](https://github.com/UKPLab/CARE/pull/603))
+
+#### Grading and annotation
+
+- Navigate rubric criteria and annotation cards with the keyboard. Use Escape to cancel a comment without leaving the annotation. ([#378](https://github.com/UKPLab/CARE/pull/378), [#395](https://github.com/UKPLab/CARE/pull/395))
+- Open the assessment tab by default on annotation steps and warn graders about incomplete assessments before they advance or finish. ([#441](https://github.com/UKPLab/CARE/pull/441))
+- Locate annotations using markers beside the PDF scrollbar, including on pages that have not rendered yet. ([#404](https://github.com/UKPLab/CARE/pull/404))
+- Download annotated PDFs with document metadata, tag-colored highlights, and the correct author for each comment. ([#486](https://github.com/UKPLab/CARE/pull/486), [#524](https://github.com/UKPLab/CARE/pull/524))
+- Export grades with assessment configuration and publish scores to Moodle. Both export paths retain zero grades. ([#238](https://github.com/UKPLab/CARE/pull/238), [#376](https://github.com/UKPLab/CARE/pull/376))
+- Grade dialogue steps against a rubric with optional AI pre-assessment. Grading handles dialogues that have not started or lack a plan. ([#588](https://github.com/UKPLab/CARE/pull/588))
+
+#### AI models and assistants
+
+- Configure credentials, test models, and share models with users or roles. AI requests use the LiteLLM RPC service. ([#158](https://github.com/UKPLab/CARE/pull/158), [#195](https://github.com/UKPLab/CARE/pull/195), [#239](https://github.com/UKPLab/CARE/pull/239))
+- Create AI hooks that combine a prompt template with a prioritized list of fallback models and return text or JSON. ([#237](https://github.com/UKPLab/CARE/pull/237), [#240](https://github.com/UKPLab/CARE/pull/240))
+- Set and reset spending limits for models, hooks, studies, and steps. Apply limits per user or session and account for role-based sharing. ([#222](https://github.com/UKPLab/CARE/pull/222), [#271](https://github.com/UKPLab/CARE/pull/271))
+- Inspect request status, token counts, and costs in the AI Log. ([#195](https://github.com/UKPLab/CARE/pull/195), [#239](https://github.com/UKPLab/CARE/pull/239))
+- Add an AI chat or guided dialogue to a study. CARE saves conversation context and tracks dialogue progress so participants can resume interrupted sessions. ([#407](https://github.com/UKPLab/CARE/pull/407), [#514](https://github.com/UKPLab/CARE/pull/514))
+- Send the study session identifier with AI requests and keep the selected context fixed once a conversation starts. ([#407](https://github.com/UKPLab/CARE/pull/407), [#563](https://github.com/UKPLab/CARE/pull/563))
+- Scroll through recent chats, jump to the latest message, and see a single long-conversation notice above the input. ([#587](https://github.com/UKPLab/CARE/pull/587), [#592](https://github.com/UKPLab/CARE/pull/592), [#605](https://github.com/UKPLab/CARE/pull/605))
+
+#### Automation and administration
+
+- Run actions when submissions are uploaded or replaced. Configure email notifications or AI preprocessing with input mappings. ([#258](https://github.com/UKPLab/CARE/pull/258))
+- Search trigger logs, inspect individual attempts, and apply actions to compatible jobs in bulk. Rerunning a completed job reuses its log entry. ([#593](https://github.com/UKPLab/CARE/pull/593))
+- Set up the first administrator, registration, outgoing mail, and Moodle through the first-run wizard. Send a test email before completing setup. ([#173](https://github.com/UKPLab/CARE/pull/173), [#314](https://github.com/UKPLab/CARE/pull/314))
+- Monitor active users and connection changes from the administrator dashboard. ([#189](https://github.com/UKPLab/CARE/pull/189))
+- Map Moodle roles to CARE roles, assign non-administrator roles during bulk user creation, and see new users immediately after import. ([#345](https://github.com/UKPLab/CARE/pull/345), [#296](https://github.com/UKPLab/CARE/pull/296))
+- Report problems from any page with recent diagnostics and attachments. Administrators can export reports as CSV together with attached files. ([#545](https://github.com/UKPLab/CARE/pull/545))
+- Administrators can enable a prompt inviting participants to star CARE on GitHub after finishing a study. ([#544](https://github.com/UKPLab/CARE/pull/544))
+
+#### Research data and diagnostics
+
+- Generate aliases in document, study, and user behaviour exports. Apply the same aliases inside supported ZIP submissions and filter document data by consent. ([#320](https://github.com/UKPLab/CARE/pull/320))
+- Create consent-aware database and file exports with pseudonymized usernames using the anonymization tools. ([#191](https://github.com/UKPLab/CARE/pull/191))
+- Record the current study session and step with interaction events. Track when the browser loses focus and how long the participant stays away, ignoring duplicate focus events in Safari. ([#500](https://github.com/UKPLab/CARE/pull/500), [#515](https://github.com/UKPLab/CARE/pull/515), [#561](https://github.com/UKPLab/CARE/pull/561))
+- Record initial PDF page visibility, viewer height during scrolling, and the text pasted into dialogue steps. ([#518](https://github.com/UKPLab/CARE/pull/518), [#569](https://github.com/UKPLab/CARE/pull/569), [#568](https://github.com/UKPLab/CARE/pull/568))
+- Record socket traffic for selected participants, inspect timing and event order, trim traces, and import or export recordings as JSON. Replay recordings directly from files. ([#200](https://github.com/UKPLab/CARE/pull/200))
+- Review failed and unanswered requests in replay reports alongside connection pool, event loop, and open file statistics. Ramp tests retain the report if the server disconnects. ([#517](https://github.com/UKPLab/CARE/pull/517))
+
+### Changed
+
+#### Interface and navigation
+
+- Choose English, German, or French in Preferences. CARE remembers the interface language separately from the language of email and document templates. ([#209](https://github.com/UKPLab/CARE/pull/209), [#408](https://github.com/UKPLab/CARE/pull/408))
+- Switch to dark mode, preview or reset the accent color, and read badges, controls, and assessment panels with improved contrast. ([#336](https://github.com/UKPLab/CARE/pull/336), [#466](https://github.com/UKPLab/CARE/pull/466))
+- Switch dashboard lists using tabs and return to the previous dashboard with Back. ([#301](https://github.com/UKPLab/CARE/pull/301), [#443](https://github.com/UKPLab/CARE/pull/443), [#445](https://github.com/UKPLab/CARE/pull/445))
+- Move Settings to the end of the navigation menu and remove the study coordinator shortcut from Documents and the copy button from the session view. ([#315](https://github.com/UKPLab/CARE/pull/315), [#438](https://github.com/UKPLab/CARE/pull/438), [#468](https://github.com/UKPLab/CARE/pull/468))
+- Load study results in pages from the server, hide pagination on a single page, and show scrollbars only when content overflows. ([#381](https://github.com/UKPLab/CARE/pull/381), [#435](https://github.com/UKPLab/CARE/pull/435), [#497](https://github.com/UKPLab/CARE/pull/497))
+- Keep the current wizard step visible while scrolling and show tooltips for form help and annotation controls. ([#245](https://github.com/UKPLab/CARE/pull/245), [#341](https://github.com/UKPLab/CARE/pull/341), [#365](https://github.com/UKPLab/CARE/pull/365))
+- Clarify German assignment headings, standardize submission dates, and remove the group ID column from assignment creation. ([#433](https://github.com/UKPLab/CARE/pull/433), [#460](https://github.com/UKPLab/CARE/pull/460), [#392](https://github.com/UKPLab/CARE/pull/392))
+- Align the English and German exposé assessment and feedback templates with the published criteria, revise the English anchor label, and show the overall score in green. ([#234](https://github.com/UKPLab/CARE/pull/234), [#452](https://github.com/UKPLab/CARE/pull/452), [#474](https://github.com/UKPLab/CARE/pull/474))
+
+#### Assignments and the document viewer
+
+- Default new assignments to zero revisions. Distinguish unlimited revisions from zero and explain when a participant reaches the limit. ([#319](https://github.com/UKPLab/CARE/pull/319), [#324](https://github.com/UKPLab/CARE/pull/324), [#453](https://github.com/UKPLab/CARE/pull/453))
+- Reject studies and assignments that start at or after their end time. Date pickers configured to disallow past dates also check typed values. ([#375](https://github.com/UKPLab/CARE/pull/375), [#393](https://github.com/UKPLab/CARE/pull/393))
+- Prevent participants from replacing or deleting submissions past the deadline and protect submission files from deletion through Documents. ([#429](https://github.com/UKPLab/CARE/pull/429), [#388](https://github.com/UKPLab/CARE/pull/388))
+- Refit PDF pages when the sidebar changes width, allow successive zoom changes, and hide the sidebar toggle when empty. Resizing within the same screen layout preserves the sidebar state. ([#436](https://github.com/UKPLab/CARE/pull/436), [#426](https://github.com/UKPLab/CARE/pull/426), [#479](https://github.com/UKPLab/CARE/pull/479), [#462](https://github.com/UKPLab/CARE/pull/462))
+
+### Fixed
+
+#### Studies, assignments, and exports
+
+- Restore study steps when importing saved study templates. ([#370](https://github.com/UKPLab/CARE/pull/370))
+- Preserve saved template content during export and import, include prompt templates, and report language mismatches. ([#385](https://github.com/UKPLab/CARE/pull/385))
+- Prevent overlapping study starts, fix indefinite loading after resuming a session, and hide Finish controls once a session ends. ([#519](https://github.com/UKPLab/CARE/pull/519), [#482](https://github.com/UKPLab/CARE/pull/482), [#430](https://github.com/UKPLab/CARE/pull/430))
+- Size the session dialog to the available sessions, reset the wizard scroll position on opening, and correct unexpected slider movement. ([#373](https://github.com/UKPLab/CARE/pull/373), [#399](https://github.com/UKPLab/CARE/pull/399))
+- Report bulk creation failures, preserve the parent study when copying assignments, and resolve source placeholders in revision workflows. ([#319](https://github.com/UKPLab/CARE/pull/319), [#324](https://github.com/UKPLab/CARE/pull/324), [#469](https://github.com/UKPLab/CARE/pull/469))
+- Include columns from all grade rows in CSV headers, retain eligible AI grades, and keep selected workflows when export options refresh. ([#320](https://github.com/UKPLab/CARE/pull/320))
+- Keep later study steps in exports when an intermediate step was deleted, omit deleted documents, and guard against circular step references. ([#320](https://github.com/UKPLab/CARE/pull/320))
+- Warn before leaving a template with missing required placeholders, discard invalid drafts, and prevent incomplete email templates from being published or assigned. ([#235](https://github.com/UKPLab/CARE/pull/235))
+
+#### Documents and forms
+
+- Queue document saves alongside edits, flush pending edits before closing, and keep a separate Quill instance for each open editor. ([#235](https://github.com/UKPLab/CARE/pull/235), [#554](https://github.com/UKPLab/CARE/pull/554), [#556](https://github.com/UKPLab/CARE/pull/556))
+- Restore PDF text selection at the correct scale, remove ghost text during search, and load uploaded PDF data in the format the viewer expects. ([#326](https://github.com/UKPLab/CARE/pull/326), [#402](https://github.com/UKPLab/CARE/pull/402), [#424](https://github.com/UKPLab/CARE/pull/424))
+- Clear highlights when annotations collapse and start the editor with the sidebar closed when no tab is active. ([#481](https://github.com/UKPLab/CARE/pull/481), [#327](https://github.com/UKPLab/CARE/pull/327))
+- Keep filter menus visible in scrolling tables, hide filters on empty tables, and retain row selection by ID when data refreshes. ([#180](https://github.com/UKPLab/CARE/pull/180), [#459](https://github.com/UKPLab/CARE/pull/459), [#242](https://github.com/UKPLab/CARE/pull/242))
+- Wait for modal transitions to finish before cleanup and prevent Enter from reloading a form. ([#300](https://github.com/UKPLab/CARE/pull/300), [#477](https://github.com/UKPLab/CARE/pull/477), [#519](https://github.com/UKPLab/CARE/pull/519))
+- Restore public rows in automatically generated tables and exclude deleted document metadata. ([#254](https://github.com/UKPLab/CARE/pull/254), [#328](https://github.com/UKPLab/CARE/pull/328))
+
+#### Accounts and data collection
+
+- Remove the duplicate role management button, save role-only edits, and refresh cached user details after role changes. ([#243](https://github.com/UKPLab/CARE/pull/243), [#262](https://github.com/UKPLab/CARE/pull/262), [#287](https://github.com/UKPLab/CARE/pull/287), [#332](https://github.com/UKPLab/CARE/pull/332))
+- Apply uniqueness checks to active accounts so deleted users no longer block reuse of their identifiers. ([#309](https://github.com/UKPLab/CARE/pull/309))
+- Apply consent changes across open connections without another login. Save infrequent statistics promptly and attach the browser timestamp to each event. ([#454](https://github.com/UKPLab/CARE/pull/454), [#559](https://github.com/UKPLab/CARE/pull/559))
+- Handle unknown subscription IDs, wait for pending socket operations, and prevent the logger from exhausting available file handles. ([#246](https://github.com/UKPLab/CARE/pull/246), [#249](https://github.com/UKPLab/CARE/pull/249), [#531](https://github.com/UKPLab/CARE/pull/531))
+
+### Security
+
+- Read the session secret from the `SESSION_SECRET` environment variable instead of embedding it in server code. ([#246](https://github.com/UKPLab/CARE/pull/246))
+- Restrict user detail updates, email template management, and Moodle password publication to administrators. Check permissions before returning user information. ([#260](https://github.com/UKPLab/CARE/pull/260), [#334](https://github.com/UKPLab/CARE/pull/334), [#437](https://github.com/UKPLab/CARE/pull/437))
+- Enforce ownership on study sessions and assignment shares, keep shared rows read-only, and refresh active sessions when role permissions change. ([#367](https://github.com/UKPLab/CARE/pull/367), [#382](https://github.com/UKPLab/CARE/pull/382), [#549](https://github.com/UKPLab/CARE/pull/549))
+- Apply read filters to table subscriptions. Column permissions no longer grant write access to a whole row, and deleted rows cannot be edited. ([#367](https://github.com/UKPLab/CARE/pull/367), [#437](https://github.com/UKPLab/CARE/pull/437))
+- Check upload permissions and ownership. Verify document access before returning comments or annotations and before reading or saving document data. ([#475](https://github.com/UKPLab/CARE/pull/475), [#552](https://github.com/UKPLab/CARE/pull/552), [#566](https://github.com/UKPLab/CARE/pull/566), [#584](https://github.com/UKPLab/CARE/pull/584))
+- Check document access before returning annotated PDFs and omit notes from open studies when embedding PDFs. ([#437](https://github.com/UKPLab/CARE/pull/437), [#486](https://github.com/UKPLab/CARE/pull/486))
+- Patch vulnerable dependencies, sanitize Quill HTML before project export, and add npm supply chain protections. ([#547](https://github.com/UKPLab/CARE/pull/547), [#558](https://github.com/UKPLab/CARE/pull/558))
+
+### Developer and deployment changes
+
+- Add database migrations for assignments and sharing, document metadata, AI credentials and usage, budgets, hooks, and trigger queues. ([#142](https://github.com/UKPLab/CARE/pull/142), [#184](https://github.com/UKPLab/CARE/pull/184), [#193](https://github.com/UKPLab/CARE/pull/193), [#222](https://github.com/UKPLab/CARE/pull/222), [#240](https://github.com/UKPLab/CARE/pull/240), [#258](https://github.com/UKPLab/CARE/pull/258))
+- Mark setup complete on existing installations during migration so the first-run wizard preserves existing administrators. ([#277](https://github.com/UKPLab/CARE/pull/277), [#314](https://github.com/UKPLab/CARE/pull/314))
+- Align RPC hostnames and ports with Docker and configure the LiteLLM request timeout through `rpc.litellm.timeout`. The default is five minutes. ([#298](https://github.com/UKPLab/CARE/pull/298), [#595](https://github.com/UKPLab/CARE/pull/595))
+- Restart the development backend automatically with nodemon, rebuild the development stack with `make docker-recompose`, and run setup explicitly with `make dev-backend-wizard`. ([#199](https://github.com/UKPLab/CARE/pull/199), [#231](https://github.com/UKPLab/CARE/pull/231), [#232](https://github.com/UKPLab/CARE/pull/232), [#233](https://github.com/UKPLab/CARE/pull/233))
+- Exclude logs, backups, and nested dependencies from Docker builds. Install shared modules in Make targets and supply lockfiles for CI. ([#294](https://github.com/UKPLab/CARE/pull/294), [#321](https://github.com/UKPLab/CARE/pull/321), [#316](https://github.com/UKPLab/CARE/pull/316), [#317](https://github.com/UKPLab/CARE/pull/317))
+- Standardize button and modal controls, split large dashboard and editor components, and add Vue lint rules for button groups and file length. ([#185](https://github.com/UKPLab/CARE/pull/185), [#255](https://github.com/UKPLab/CARE/pull/255), [#257](https://github.com/UKPLab/CARE/pull/257), [#401](https://github.com/UKPLab/CARE/pull/401), [#431](https://github.com/UKPLab/CARE/pull/431))
+- Reorganize backend authentication helpers, share dashboard list components, and exclude locally installed AI skills from Git. ([#265](https://github.com/UKPLab/CARE/pull/265), [#301](https://github.com/UKPLab/CARE/pull/301), [#546](https://github.com/UKPLab/CARE/pull/546))
+- Check translation keys and untranslated interface strings in CI and fix lint errors across the frontend. ([#348](https://github.com/UKPLab/CARE/pull/348), [#210](https://github.com/UKPLab/CARE/pull/210), [#540](https://github.com/UKPLab/CARE/pull/540))
+- Run frontend, backend, and shared module unit tests together. Correct the editor conversion fixtures and reset the test database explicitly before backend tests. ([#259](https://github.com/UKPLab/CARE/pull/259), [#534](https://github.com/UKPLab/CARE/pull/534), [#582](https://github.com/UKPLab/CARE/pull/582))
+- Automate weekly minor and patch updates and quarterly major updates. Run CI on dependency bot PRs and skip Docker Hub login for fork PRs. ([#325](https://github.com/UKPLab/CARE/pull/325), [#338](https://github.com/UKPLab/CARE/pull/338), [#343](https://github.com/UKPLab/CARE/pull/343), [#512](https://github.com/UKPLab/CARE/pull/512), [#594](https://github.com/UKPLab/CARE/pull/594))
+- Upgrade PDF.js to version 6, Vite to version 8, and js-yaml to version 5. ([#410](https://github.com/UKPLab/CARE/pull/410))
+- Update application dependencies, including Axios, Nodemailer, and the PostgreSQL client. ([#350](https://github.com/UKPLab/CARE/pull/350), [#363](https://github.com/UKPLab/CARE/pull/363), [#368](https://github.com/UKPLab/CARE/pull/368), [#380](https://github.com/UKPLab/CARE/pull/380), [#406](https://github.com/UKPLab/CARE/pull/406), [#422](https://github.com/UKPLab/CARE/pull/422), [#447](https://github.com/UKPLab/CARE/pull/447), [#463](https://github.com/UKPLab/CARE/pull/463))
+- Update frontend and development dependencies, including Vue Router, Chart.js, and ESLint. ([#485](https://github.com/UKPLab/CARE/pull/485), [#501](https://github.com/UKPLab/CARE/pull/501), [#528](https://github.com/UKPLab/CARE/pull/528), [#536](https://github.com/UKPLab/CARE/pull/536), [#557](https://github.com/UKPLab/CARE/pull/557), [#577](https://github.com/UKPLab/CARE/pull/577))
+- Add a contributor guide and study workflow diagrams, update researcher and setup instructions, and correct the YAML skill example. ([#499](https://github.com/UKPLab/CARE/pull/499), [#208](https://github.com/UKPLab/CARE/pull/208), [#490](https://github.com/UKPLab/CARE/pull/490), [#521](https://github.com/UKPLab/CARE/pull/521))
+- Install shared dependencies before building the frontend, use Debian Bookworm for the documentation image, and load PDF search styling at runtime for Vite 8. ([179cf076f](https://github.com/UKPLab/CARE/commit/179cf076f99e9c3a98b5d02d8407a68e5d35b0be), [0518612bf](https://github.com/UKPLab/CARE/commit/0518612bf53dec6b70eb3d9eabc403efc08a5a9d), [089aae49a](https://github.com/UKPLab/CARE/commit/089aae49ab513d0dfe91e1b6ce5dd41ec5f401e0))
+- Reorganize user stories and update their entry points. ([5ceeacd0e](https://github.com/UKPLab/CARE/commit/5ceeacd0e06e7a7cbf024b62889c098262093891), [d5415671f](https://github.com/UKPLab/CARE/commit/d5415671ff5c760e8cc5f1e42293b09f6d5f2ac3))
+
+---
+
 ## [Unreleased] - 2025-11-07
 
 ### Added
