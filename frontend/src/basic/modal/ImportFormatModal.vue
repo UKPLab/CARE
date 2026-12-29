@@ -13,14 +13,19 @@
 
     <!-- Step 1: File picker -->
     <template #step-1>
-      <ImportFilePicker ref="filePicker" @file-selected="fileSelected" @parsed="fileParsed" />
+      <ImportFilePicker
+        ref="filePicker"
+        :file="selectedFile"
+        :extensions="extensions"
+        @file-selected="fileSelected"
+        @parsed="fileParsed"
+      />
     </template>
 
     <!-- Step 2: Item selection -->
     <template #step-2>
       <p class="text-muted mb-2">
-        {{ $t('modals.importExport.import.selectItemsPrefix') }}
-        <strong>{{ selectedFile && selectedFile.name }}</strong>:
+        <template v-for="(part, index) in selectPromptParts" :key="index"><strong v-if="index > 0">{{ selectedFile && selectedFile.name }}</strong>{{ part }}</template>
       </p>
       <BasicTable
         v-model="selectedItems"
@@ -34,7 +39,7 @@
     <!-- Step 3: Confirmation -->
     <template #step-3>
       <p>
-        {{ $t('modals.importExport.import.confirmQuestion', { table: confirmTableLabel }) }}
+        {{ labels && labels.confirmQuestion ? labels.confirmQuestion : $t('modals.importExport.import.confirmQuestion', { table: confirmTableLabel }) }}
       </p>
       <ul>
         <li v-for="item in selectedItems" :key="item._idx">
@@ -52,6 +57,7 @@
 import StepperModal from "@/basic/modal/StepperModal.vue";
 import BasicTable from "@/basic/Table.vue";
 import { resolveApiMessage } from "@/assets/utils";
+import { importColumns, importRows } from "@/basic/modal/importRows.js";
 
 /**
  * Import Format Modal Component
@@ -60,6 +66,13 @@ import { resolveApiMessage } from "@/assets/utils";
  * Supports two modes:
  * - Table mode (table set via open()): handles socket emit internally
  * - Emit mode (no table): emits @itemsSelected with parsed data for parent to handle
+ *
+ * The modal owns the chosen file, its parsed content and the selection, so going back to the file step shows the
+ * chosen file again (the stepper recreates its step content) and nothing has to be chosen twice; choosing another
+ * file replaces all three, choosing the same file again keeps the selection, and closing the modal clears them.
+ * Optional `labels` ({stepTitle, selectPrompt (with "{file}"), confirmQuestion}, already translated) give the
+ * selection and confirmation steps the words of the importing page (e.g. "assessments" instead of "items");
+ * optional `extensions` limits the accepted files (e.g. [".json"]). Without them nothing changes.
  *
  * @author Karim Ouf
  */
@@ -71,6 +84,10 @@ export default {
   props: {
     title: {type: String, default: null},
     columns: {type: Array, default: null},
+    /** Translated texts of the importing page: {stepTitle, selectPrompt (may contain "{file}"), confirmQuestion} */
+    labels: {type: Object, default: null},
+    /** Accepted file extensions with the dot (e.g. [".json"]); null: every supported import format */
+    extensions: {type: Array, default: null},
   },
   emits: ["itemsSelected"],
   data() {
@@ -106,7 +123,7 @@ export default {
       return [
         { title: this.$t('modals.importExport.import.steps.fileSelection') },
         {
-          title: this.$t('modals.importExport.import.steps.itemSelection', {
+          title: this.labels?.stepTitle || this.$t('modals.importExport.import.steps.itemSelection', {
             item: this.itemLabel,
           }),
         },
@@ -120,42 +137,17 @@ export default {
         true,
       ];
     },
+    /** The selection prompt around the file name: text before "{file}", then text after it */
+    selectPromptParts() {
+      const prompt = this.labels?.selectPrompt || `${this.$t('modals.importExport.import.selectItemsPrefix')} {file}:`;
+      return prompt.split("{file}");
+    },
     displayColumns() {
-      if (this.columns) return this.columns;
-      if (!this.parsedData?.length) return [];
-
-      const firstItem = this.parsedData[0];
-      const priority = ["name", "title", "id"];
-      const scalarKeys = Object.keys(firstItem).filter((k) => {
-        const v = firstItem[k];
-        return !Array.isArray(v) && (typeof v !== "object" || v === null);
-      });
-      const ordered = [
-        ...priority.filter((k) => scalarKeys.includes(k)),
-        ...scalarKeys.filter((k) => !priority.includes(k)),
-      ].slice(0, 3);
-
-      const cols = ordered.map((key) => ({
-        name: key.charAt(0).toUpperCase() + key.slice(1),
-        key,
-        sortable: true,
-      }));
-
-      if (this.childTable) {
-        cols.push({ name: this.childTable, key: "_childCount", sortable: true });
-      }
-      return cols;
+      return this.columns || importColumns(this.parsedData, this.childTable);
     },
     displayData() {
-      if (!this.parsedData) return [];
-      return this.parsedData.map((item, idx) => {
-        const row = { ...item, _idx: idx };
-        row._label = item.name || item.title || item.id || this.$t('modals.importExport.import.fallbackItemLabel', { index: idx + 1 });
-        if (this.childTable) {
-          row._childCount = (item[this.childTable] || []).length;
-        }
-        return row;
-      });
+      return importRows(this.parsedData, this.childTable,
+        (index) => this.$t('modals.importExport.import.fallbackItemLabel', { index }));
     },
     tableOptions() {
       return {
@@ -168,8 +160,22 @@ export default {
     },
   },
   methods: {
-    fileSelected(file){this.selectedFile=file;this.parsedData=null;this.selectedItems=[];},
-    fileParsed(data){this.parsedData=data;this.selectedItems=this.displayData.slice();},
+    /** Another file replaces the parsed content and the selection; the same file again keeps both. */
+    fileSelected(file) {
+      const same = file && this.selectedFile && this.parsedData
+        && ["name", "size", "lastModified"].every((key) => file[key] === this.selectedFile[key]);
+      this.selectedFile = file;
+      if (!same) {
+        this.parsedData = null;
+        this.selectedItems = [];
+      }
+    },
+    fileParsed(data) {
+      // the same content again (same file chosen twice) keeps the selection
+      if (this.parsedData && JSON.stringify(data) === JSON.stringify(this.parsedData)) return;
+      this.parsedData = data;
+      this.selectedItems = this.displayData.slice();
+    },
     /**
      * Turns an internal table id (snake_case) into display text for toasts and step titles.
      * e.g. "tag_set" → "Tag Set"
