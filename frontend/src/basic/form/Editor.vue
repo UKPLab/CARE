@@ -1,11 +1,12 @@
 <template>
   <FormElement ref="formElement" :options="options">
-    <template #element="{blur}">
+    <template #element>
       <Editor
+        ref="editor"
         v-model="currentData"
         class="form-control p-0 editor-wrapper"
         :max-length="options.maxLength"
-        @blur="blur(currentData)"
+        @blur="validate"
       />
     </template>
   </FormElement>
@@ -47,7 +48,9 @@ export default {
   },
   methods: {
     validate() {
-      return this.$refs.formElement.validate(this.currentData);
+      // The editor emits a JSON string; FormElement checks the delta's actual text.
+      const delta = this.$refs.editor.normalizeDelta(this.currentData);
+      return this.$refs.formElement.validate(Array.isArray(delta?.ops) ? delta : null);
     }
   }
 }
