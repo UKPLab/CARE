@@ -54,17 +54,6 @@ export default {
       saving: false,
     };
   },
-  watch: {
-    // Clean up Quill editor when modal is closed
-    "$refs.modal": {
-      handler(newVal) {
-        if (!newVal || !newVal.isOpen) {
-          this.cleanupQuillEditor();
-        }
-      },
-      deep: true,
-    },
-  },
   methods: {
     /**
      * Open the editor for a configuration's JSON content.
@@ -103,9 +92,12 @@ export default {
           },
           placeholder: this.$t('basic.configuration.editor.placeholder')
         });
-
-        // Set the formatted JSON content
-        this.quillEditor.getEditor().setText(this.editableConfigContent);
+      }
+      if (this.quillEditor) {
+        // Reload the selected configuration on every open and discard the previous undo history.
+        const editor = this.quillEditor.getEditor();
+        editor.setText(this.editableConfigContent);
+        editor.history.clear();
       }
     },
 
@@ -173,11 +165,6 @@ export default {
       );
     },
 
-    cleanupQuillEditor() {
-      if (this.quillEditor) {
-        this.quillEditor = null;
-      }
-    },
   },
 };
 </script>
