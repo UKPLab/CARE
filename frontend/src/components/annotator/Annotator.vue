@@ -61,6 +61,7 @@ import BasicSidebar from "@/basic/Sidebar.vue";
 import Loader from "@/basic/Loading.vue";
 import {mapMutations} from "vuex";
 import {computed} from "vue";
+import {isInSessionScope} from "@/assets/annotations";
 import {exportAnnotationsAndComments} from "@/assets/data";
 import {downloadObjectsAs, resolveApiMessage} from "@/assets/utils";
 import SidebarTemplate from "@/basic/sidebar/SidebarTemplate.vue";
@@ -221,18 +222,24 @@ export default {
   },
   methods: {
     /**
-     * Keeps annotations or comments of the current study session (or, with showAllDocumentAnnotations, those made
-     * outside of studies); outside a study, hides those of still open studies unless their download is allowed.
+     * In a study step, use the same scope as the annotation highlights and sidebar.
+     * Outside a study, hide open sessions unless their download is allowed.
      * @param {Array<Object>} items - annotations or comments of the document
      * @returns {Array<Object>}
      */
     inScope(items) {
-      if (this.studySessionId === null && !(this.downloadBeforeStudyClosingAllowed)) {
+      if (this.studySessionId && this.studyStepId) {
+        const scope = {
+          studySessionId: this.studySessionId,
+          studyStepId: this.studyStepId,
+          showAllDocumentAnnotations: this.showDefaultAllAnnotations,
+        };
+        return items.filter(item => isInSessionScope(item, scope));
+      }
+      if (this.studySessionId === null && !this.downloadBeforeStudyClosingAllowed) {
         return items.filter(item => !this.openSessionIds.includes(item.studySessionId));
       }
-      return !this.showAllDocumentAnnotations
-          ? items.filter(item => item.studySessionId === this.studySessionId)
-          : items.filter(item => item.studySessionId === null && item.studyStepId === null);
+      return items.filter(item => item.studySessionId === this.studySessionId);
     },
     emitData() {
       this.$emit('update:data', {annotations: this.annotations, comments: this.comments});
