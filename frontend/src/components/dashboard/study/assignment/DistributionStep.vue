@@ -120,6 +120,9 @@ export default {
       if (this.reviewerSelectionMode.mode === 'role') {
         return this.sumOf(this.roleSelection) * (this.assignmentCount || this.selectedAssignments.length);
       }
+      if (this.reviewerSelectionMode.mode === 'session_user') {
+        return this.assignmentCount || this.selectedAssignments.length;
+      }
       return this.sumOf(this.reviewerSelection);
     },
     distribution() {
