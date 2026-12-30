@@ -180,6 +180,12 @@ export default {
       required: false,
       default: 0,
     },
+    /** Number of rows matching client-side filters, if known. */
+    filteredItems: {
+      type: Number,
+      required: false,
+      default: null,
+    },
     /** Offer the "All" page size. Off unless the parent opts in. */
     allowAll: {
       type: Boolean,
@@ -213,17 +219,22 @@ export default {
         return "";
       }
 
+      const matchingItems = this.filteredItems ?? this.totalItems;
+      if (matchingItems === 0) {
+        return this.$t('common.paginationRange', {start: 0, end: 0, total: this.totalItems});
+      }
+
       if (this.itemsPerPageSelect === 0) {
         const hasWindow = this.windowFirst > 0 && this.windowLast >= this.windowFirst;
         return this.$t('common.paginationRange', {
           start: hasWindow ? this.windowFirst : 1,
-          end: hasWindow ? Math.min(this.windowLast, this.totalItems) : this.totalItems,
+          end: hasWindow ? Math.min(this.windowLast, matchingItems) : matchingItems,
           total: this.totalItems,
         });
       }
 
       const startItem = (this.currentPage - 1) * this.itemsPerPageSelect + 1;
-      const endItem = Math.min(this.currentPage * this.itemsPerPageSelect, this.totalItems);
+      const endItem = Math.min(this.currentPage * this.itemsPerPageSelect, matchingItems);
 
       return this.$t('common.paginationRange', {
         start: startItem,
