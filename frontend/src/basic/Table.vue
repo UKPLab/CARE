@@ -107,6 +107,7 @@
     :pages="pages"
     :show-pages="paginationShowPages"
     :total-items="total"
+    :filtered-items="filteredDataLength"
     @update-items-per-page="paginationItemsPerPageChange"
     @update-page="paginationPageChange"
   />
