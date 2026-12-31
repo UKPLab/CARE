@@ -54,6 +54,41 @@ jobs:
             frontend/coverage/unit/
             backend/coverage/unit/
 
+  integration_tests:
+    name: Integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    services:
+      # Same image and settings as in docker-compose.yml
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pin npm version
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
+      - name: Run integration tests
+        run: make test-integration INTEGRATION_SCRIPT=test:integration:ci
+      - name: Upload integration test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-reports
+          path: backend/coverage/integration/
+
   build:
     runs-on: ubuntu-latest
     services:
