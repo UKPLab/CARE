@@ -1,0 +1,296 @@
+{
+  "file": "webserver/sockets/trigger.js",
+  "events": [
+    {
+      "event": "triggerCreate",
+      "handler": "createTrigger",
+      "inputs": [
+        "data.configuration",
+        "data.enabled",
+        "data.maxRetries",
+        "data.name",
+        "data.parallelLimit",
+        "data.projectId",
+        "data.timeout",
+        "data.triggerActionId",
+        "data.triggerEventId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/trigger.js:22",
+          "how": "if",
+          "id": "triggerCreate.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.triggerEventId is missing",
+          "code": "!(data.triggerEventId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/trigger.js:25",
+          "how": "if",
+          "id": "triggerCreate.2"
+        },
+        {
+          "kind": "input",
+          "situation": "data.triggerActionId is missing",
+          "code": "!(data.triggerActionId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/trigger.js:28",
+          "how": "if",
+          "id": "triggerCreate.3"
+        },
+        {
+          "kind": "input",
+          "situation": "not: data.name?.trim()",
+          "code": "!(data.name?.trim())",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/trigger.js:31",
+          "how": "if",
+          "id": "triggerCreate.4"
+        }
+      ]
+    },
+    {
+      "event": "triggerUpdate",
+      "handler": "updateTrigger",
+      "inputs": [
+        "data.id",
+        "data.key"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/trigger.js:60",
+          "how": "if",
+          "id": "triggerUpdate.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.id is missing",
+          "code": "!(data.id)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/trigger.js:63",
+          "how": "if",
+          "id": "triggerUpdate.2"
+        }
+      ]
+    },
+    {
+      "event": "triggerDelete",
+      "handler": "deleteTrigger",
+      "inputs": [
+        "data.id"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/trigger.js:90",
+          "how": "if",
+          "id": "triggerDelete.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.id is missing",
+          "code": "!(data.id)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/trigger.js:93",
+          "how": "if",
+          "id": "triggerDelete.2"
+        }
+      ]
+    },
+    {
+      "event": "triggerQueueGetDetails",
+      "handler": "getQueueDetails",
+      "inputs": [
+        "data.id"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/trigger.js:108",
+          "how": "if",
+          "id": "triggerQueueGetDetails.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.id is missing",
+          "code": "!(data.id)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/trigger.js:111",
+          "how": "if",
+          "id": "triggerQueueGetDetails.2"
+        },
+        {
+          "kind": "row",
+          "situation": "the trigger_queue does not exist",
+          "code": "!(item)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "source": "webserver/sockets/trigger.js:116",
+          "how": "if",
+          "id": "triggerQueueGetDetails.3"
+        }
+      ]
+    },
+    {
+      "event": "triggerQueueRetry",
+      "handler": "retryQueueItem",
+      "inputs": [
+        "data.id"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/trigger.js:137",
+          "how": "if",
+          "id": "triggerQueueRetry.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.id is missing",
+          "code": "!(data.id)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/trigger.js:140",
+          "how": "if",
+          "id": "triggerQueueRetry.2"
+        }
+      ]
+    },
+    {
+      "event": "triggerQueueRerun",
+      "handler": "rerunQueueItem",
+      "inputs": [
+        "data.id"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/trigger.js:159",
+          "how": "if",
+          "id": "triggerQueueRerun.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.id is missing",
+          "code": "!(data.id)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/trigger.js:162",
+          "how": "if",
+          "id": "triggerQueueRerun.2"
+        }
+      ]
+    },
+    {
+      "event": "triggerQueueCancel",
+      "handler": "cancelQueueItem",
+      "inputs": [
+        "data.id"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/trigger.js:178",
+          "how": "if",
+          "id": "triggerQueueCancel.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.id is missing",
+          "code": "!(data.id)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/trigger.js:181",
+          "how": "if",
+          "id": "triggerQueueCancel.2"
+        }
+      ]
+    },
+    {
+      "event": "triggerQueueBulkAction",
+      "handler": "bulkQueueAction",
+      "inputs": [
+        "data.progressId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/trigger.js:197",
+          "how": "if",
+          "id": "triggerQueueBulkAction.1"
+        },
+        {
+          "kind": "input",
+          "situation": "not: actionHandlers[data?.action]",
+          "code": "!(handler)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "source": "webserver/sockets/trigger.js:210",
+          "how": "if",
+          "id": "triggerQueueBulkAction.2"
+        }
+      ]
+    }
+  ],
+  "unknown": []
+}

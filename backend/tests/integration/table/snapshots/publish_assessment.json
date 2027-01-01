@@ -1,0 +1,42 @@
+{
+  "file": "webserver/sockets/publish_assessment.js",
+  "events": [
+    {
+      "event": "publishAssessmentWorkflows",
+      "handler": "sendWorkflows",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "not: positiveInt(data?.configurationId)",
+          "code": "!(configurationId)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "source": "webserver/sockets/publish_assessment.js:85",
+          "how": "if",
+          "id": "publishAssessmentWorkflows.1"
+        }
+      ]
+    },
+    {
+      "event": "publishAssessmentData",
+      "handler": "sendAssessmentData",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "not: data?.selection || {}",
+          "code": "!(configurationId)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "source": "webserver/sockets/publish_assessment.js:215",
+          "how": "if",
+          "id": "publishAssessmentData.1"
+        }
+      ]
+    }
+  ],
+  "unknown": []
+}

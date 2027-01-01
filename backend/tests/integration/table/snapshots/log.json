@@ -1,0 +1,22 @@
+{
+  "file": "webserver/sockets/log.js",
+  "events": [
+    {
+      "event": "log",
+      "handler": "log",
+      "inputs": [
+        "data.level",
+        "data.message",
+        "data.meta"
+      ],
+      "rows": []
+    },
+    {
+      "event": "logGetAll",
+      "handler": "getAllLogs",
+      "inputs": [],
+      "rows": []
+    }
+  ],
+  "unknown": []
+}

@@ -1,0 +1,345 @@
+{
+  "file": "webserver/sockets/recorder.js",
+  "events": [
+    {
+      "event": "recorderStart",
+      "handler": "startRecording",
+      "inputs": [
+        "data.excludeEvents",
+        "data.name",
+        "data.participantSocketIds"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/recorder.js:140",
+          "how": "if",
+          "id": "recorderStart.1"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.participantSocketIds.length: not: participantSocketIds",
+          "code": "!(participantSocketIds)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:151",
+          "how": "if",
+          "id": "recorderStart.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.participantSocketIds.length: taken.length > 0",
+          "code": "(taken.length > 0)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:172",
+          "how": "if",
+          "id": "recorderStart.3"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.participantSocketIds.length: offline.length > 0",
+          "code": "(offline.length > 0)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:185",
+          "how": "if",
+          "id": "recorderStart.4"
+        }
+      ]
+    },
+    {
+      "event": "recorderStop",
+      "handler": "stopRecording",
+      "inputs": [
+        "data.socketId",
+        "data.status"
+      ],
+      "rows": [
+        {
+          "kind": "unknown + who",
+          "situation": "not: options, and a user who is not an admin",
+          "code": "!(options) && !(await this.isAdmin())",
+          "recognizers": [
+            null,
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/recorder.js:274",
+          "how": "if",
+          "id": "recorderStop.1"
+        },
+        {
+          "kind": "unknown + who",
+          "situation": "not: options.internal, and a user who is not an admin",
+          "code": "!(options.internal) && !(await this.isAdmin())",
+          "recognizers": [
+            null,
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/recorder.js:274",
+          "how": "if",
+          "id": "recorderStop.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.socketId: socketIdsToStop.length === 0",
+          "code": "(socketIdsToStop.length === 0)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:312",
+          "how": "if",
+          "id": "recorderStop.3"
+        }
+      ]
+    },
+    {
+      "event": "recordingGetTraces",
+      "handler": "getTraces",
+      "inputs": [
+        "data.id"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/recorder.js:393",
+          "how": "if",
+          "id": "recordingGetTraces.1"
+        },
+        {
+          "kind": "input",
+          "situation": "not: data",
+          "code": "!(data)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:396",
+          "how": "if",
+          "id": "recordingGetTraces.2"
+        },
+        {
+          "kind": "input",
+          "situation": "data.id is missing",
+          "code": "!(data.id)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:396",
+          "how": "if",
+          "id": "recordingGetTraces.3"
+        }
+      ]
+    },
+    {
+      "event": "recordingGetOnlineSessions",
+      "handler": "getOnlineSessions",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/recorder.js:413",
+          "how": "if",
+          "id": "recordingGetOnlineSessions.1"
+        }
+      ]
+    },
+    {
+      "event": "recordingGetPerfHealth",
+      "handler": "getPerfHealth",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/recorder.js:463",
+          "how": "if",
+          "id": "recordingGetPerfHealth.1"
+        }
+      ]
+    },
+    {
+      "event": "recordingGetPerfStats",
+      "handler": "getPerfStats",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/recorder.js:504",
+          "how": "if",
+          "id": "recordingGetPerfStats.1"
+        }
+      ]
+    },
+    {
+      "event": "recorderImport",
+      "handler": "importRecording",
+      "inputs": [
+        "data.recording",
+        "data.traces"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/recorder.js:564",
+          "how": "if",
+          "id": "recorderImport.1"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.recording: not: source",
+          "code": "!(source)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:571",
+          "how": "if",
+          "id": "recorderImport.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.recording: typeof source !== \"object\"",
+          "code": "(typeof source !== \"object\")",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:571",
+          "how": "if",
+          "id": "recorderImport.3"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.traces: not: Array.isArray(traces)",
+          "code": "!(Array.isArray(traces))",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:574",
+          "how": "if",
+          "id": "recorderImport.4"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.traces: not: t.action",
+          "code": "!(t.action)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:581",
+          "how": "if",
+          "id": "recorderImport.5"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.traces: t.direction !== true, and input data.traces: t.direction !== false",
+          "code": "(t.direction !== true) && (t.direction !== false)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:584",
+          "how": "if",
+          "id": "recorderImport.6"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.traces: not: t.startTime",
+          "code": "!(t.startTime)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:587",
+          "how": "if",
+          "id": "recorderImport.7"
+        }
+      ]
+    },
+    {
+      "event": "recorderDelete",
+      "handler": "removeRecording",
+      "inputs": [
+        "data.recordingId",
+        "data.traceIds"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/recorder.js:522",
+          "how": "if",
+          "id": "recorderDelete.1"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.recordingId: not: recordingId",
+          "code": "!(recordingId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:527",
+          "how": "if",
+          "id": "recorderDelete.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.traceIds: traceIds !== undefined, and input data.traceIds: not: Array.isArray(traceIds)",
+          "code": "(traceIds !== undefined) && !(Array.isArray(traceIds))",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "source": "webserver/sockets/recorder.js:532",
+          "how": "if",
+          "id": "recorderDelete.3"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    {
+      "event": "recorderStop",
+      "code": "!(options) && !(await this.isAdmin())",
+      "source": "webserver/sockets/recorder.js:274"
+    },
+    {
+      "event": "recorderStop",
+      "code": "!(options.internal) && !(await this.isAdmin())",
+      "source": "webserver/sockets/recorder.js:274"
+    }
+  ]
+}

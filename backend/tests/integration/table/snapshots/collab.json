@@ -1,0 +1,28 @@
+{
+  "file": "webserver/sockets/collab.js",
+  "events": [
+    {
+      "event": "collabUpdate",
+      "handler": "updateCollab",
+      "inputs": [
+        "data.collabId"
+      ],
+      "rows": [
+        {
+          "kind": "input + who",
+          "situation": "data.collabId is given, and data.collabId !== 0, and a user who may not change this collab",
+          "code": "(data.collabId) && (data.collabId !== 0) && (this.assertWriteAccess(\"collab\", data.collabId, options))",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "10-access-assert"
+          ],
+          "source": "webserver/sockets/collab.js:27",
+          "how": "call",
+          "id": "collabUpdate.1"
+        }
+      ]
+    }
+  ],
+  "unknown": []
+}

@@ -1,0 +1,416 @@
+{
+  "file": "webserver/sockets/study.js",
+  "events": [
+    {
+      "event": "studySaveAsTemplate",
+      "handler": "saveStudyAsTemplate",
+      "inputs": [
+        "data.onlyTemplate",
+        "data.replaceTemplateId",
+        "data.templateData"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.onlyTemplate is given, and data.templateData is given, and data.replaceTemplateId != null, and input data.replaceTemplateId: not: Number.isInteger(id)",
+          "code": "(data.onlyTemplate) && (data.templateData) && (data.replaceTemplateId != null) && !(Number.isInteger(id))",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input",
+            "30-input"
+          ],
+          "source": "webserver/sockets/study.js:106",
+          "how": "if",
+          "id": "studySaveAsTemplate.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.onlyTemplate is given, and data.templateData is given, and data.replaceTemplateId != null, and input data.replaceTemplateId: id <= 0",
+          "code": "(data.onlyTemplate) && (data.templateData) && (data.replaceTemplateId != null) && (id <= 0)",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input",
+            "30-input"
+          ],
+          "source": "webserver/sockets/study.js:106",
+          "how": "if",
+          "id": "studySaveAsTemplate.2"
+        },
+        {
+          "kind": "input + row",
+          "situation": "data.onlyTemplate is given, and data.templateData is given, and data.replaceTemplateId != null, and the study does not exist",
+          "code": "(data.onlyTemplate) && (data.templateData) && (data.replaceTemplateId != null) && !(oldTemplate)",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input",
+            "20-row-missing"
+          ],
+          "source": "webserver/sockets/study.js:114",
+          "how": "if",
+          "id": "studySaveAsTemplate.3"
+        },
+        {
+          "kind": "input + who",
+          "situation": "data.onlyTemplate is given, and data.templateData is given, and data.replaceTemplateId != null, and acting for another user (oldTemplate.userId), and a user without the right study.template.edit",
+          "code": "(data.onlyTemplate) && (data.templateData) && (data.replaceTemplateId != null) && !(await this.checkUserAccess(oldTemplate.userId)) && !(await this.hasAccess(\"study.template.edit\"))",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input",
+            "13-access-user",
+            "11-access-right"
+          ],
+          "source": "webserver/sockets/study.js:118",
+          "how": "if",
+          "id": "studySaveAsTemplate.4"
+        },
+        {
+          "kind": "input + row",
+          "situation": "data.onlyTemplate is given, and data.templateData is given, and the study exists, and input data.templateData: not: selectedSteps.length",
+          "code": "(data.onlyTemplate) && (data.templateData) && (oldTemplate) && !(selectedSteps.length)",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "20-row-missing",
+            "30-input"
+          ],
+          "source": "webserver/sockets/study.js:126",
+          "how": "if",
+          "id": "studySaveAsTemplate.5"
+        },
+        {
+          "kind": "input + who",
+          "situation": "not: data.onlyTemplate && data.templateData, and acting for another user (currentStudy.userId)",
+          "code": "!(data.onlyTemplate && data.templateData) && !(await this.checkUserAccess(currentStudy.userId))",
+          "recognizers": [
+            "30-input",
+            "13-access-user"
+          ],
+          "source": "webserver/sockets/study.js:156",
+          "how": "else",
+          "id": "studySaveAsTemplate.6"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context",
+          "code": "!(options.context)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studySaveAsTemplate.7"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context.stepDocuments",
+          "code": "!(options.context.stepDocuments)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studySaveAsTemplate.8"
+        },
+        {
+          "kind": "input + row + unknown",
+          "situation": "input data.stepType: createsHiddenDocument, and not: options.doNotDuplicate, and data.documentId === null, and data.documentId === null, and data.workflowStepId is given, and the workflow_step exists, and workflow_step.workflowStepDocument is set, and the workflow_step exists, and workflow_step.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR, and the study_step does not exist",
+          "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && (data.documentId === null) && (data.workflowStepId) && (workflowStep) && (workflowStep.workflowStepDocument) && (originalEntry) && (originalEntry.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR) && !(referencedStudyStep)",
+          "recognizers": [
+            "30-input",
+            null,
+            "30-input",
+            "30-input",
+            "30-input",
+            "20-row-missing",
+            "21-row-field",
+            "20-row-missing",
+            "21-row-field",
+            "20-row-missing"
+          ],
+          "source": "db/models/study_step.js:205",
+          "how": "if",
+          "id": "studySaveAsTemplate.9"
+        },
+        {
+          "kind": "input + row + unknown",
+          "situation": "input data.stepType: createsHiddenDocument, and not: options.doNotDuplicate, and data.documentId === null, and data.documentId === null, and data.workflowStepId is given, and the workflow_step exists, and workflow_step.workflowStepDocument is set, and the workflow_step exists, and workflow_step.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR, and the document does not exist",
+          "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && (data.documentId === null) && (data.workflowStepId) && (workflowStep) && (workflowStep.workflowStepDocument) && (originalEntry) && (originalEntry.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR) && !(referencedDocument)",
+          "recognizers": [
+            "30-input",
+            null,
+            "30-input",
+            "30-input",
+            "30-input",
+            "20-row-missing",
+            "21-row-field",
+            "20-row-missing",
+            "21-row-field",
+            "20-row-missing"
+          ],
+          "source": "db/models/study_step.js:213",
+          "how": "if",
+          "id": "studySaveAsTemplate.10"
+        },
+        {
+          "kind": "input + row + unknown",
+          "situation": "input data.stepType: createsHiddenDocument, and not: options.doNotDuplicate, and data.documentId === null, and not: data.documentId === null, and the document does not exist",
+          "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && !(data.documentId === null) && !(document)",
+          "recognizers": [
+            "30-input",
+            null,
+            "30-input",
+            "30-input",
+            "20-row-missing"
+          ],
+          "source": "db/models/study_step.js:268",
+          "how": "if",
+          "id": "studySaveAsTemplate.11"
+        },
+        {
+          "kind": "input + row + unknown",
+          "situation": "input data.stepType: createsHiddenDocument, and not: options.doNotDuplicate, and data.documentId === null, and not: data.documentId === null, and document.type !== expectedDocType",
+          "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && !(data.documentId === null) && (document.type !== expectedDocType)",
+          "recognizers": [
+            "30-input",
+            null,
+            "30-input",
+            "30-input",
+            "21-row-field"
+          ],
+          "source": "db/models/study_step.js:275",
+          "how": "if",
+          "id": "studySaveAsTemplate.12"
+        }
+      ]
+    },
+    {
+      "event": "studyCloseBulk",
+      "handler": "closeBulk",
+      "inputs": [
+        "data.notifySessions",
+        "data.progressId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user without the right frontend.dashboard.studies.canManageStudies",
+          "code": "!(hasPermission)",
+          "recognizers": [
+            "11-access-right (through a variable)"
+          ],
+          "source": "webserver/sockets/study.js:30",
+          "how": "if",
+          "id": "studyCloseBulk.1"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context",
+          "code": "!(options.context)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studyCloseBulk.2"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context.stepDocuments",
+          "code": "!(options.context.stepDocuments)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studyCloseBulk.3"
+        }
+      ]
+    },
+    {
+      "event": "studyOpenBulk",
+      "handler": "openBulk",
+      "inputs": [
+        "data.progressId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user without the right frontend.dashboard.studies.canManageStudies",
+          "code": "!(hasPermission)",
+          "recognizers": [
+            "11-access-right (through a variable)"
+          ],
+          "source": "webserver/sockets/study.js:30",
+          "how": "if",
+          "id": "studyOpenBulk.1"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context",
+          "code": "!(options.context)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studyOpenBulk.2"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context.stepDocuments",
+          "code": "!(options.context.stepDocuments)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studyOpenBulk.3"
+        }
+      ]
+    },
+    {
+      "event": "studyDeleteBulk",
+      "handler": "deleteBulk",
+      "inputs": [
+        "data.progressId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user without the right frontend.dashboard.studies.canManageStudies",
+          "code": "!(hasPermission)",
+          "recognizers": [
+            "11-access-right (through a variable)"
+          ],
+          "source": "webserver/sockets/study.js:30",
+          "how": "if",
+          "id": "studyDeleteBulk.1"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context",
+          "code": "!(options.context)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studyDeleteBulk.2"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context.stepDocuments",
+          "code": "!(options.context.stepDocuments)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studyDeleteBulk.3"
+        }
+      ]
+    },
+    {
+      "event": "studyClose",
+      "handler": "closeStudy",
+      "inputs": [
+        "data.notifySessions",
+        "data.studyId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.studyId is missing",
+          "code": "!(data.studyId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "source": "webserver/sockets/study.js:247",
+          "how": "if",
+          "id": "studyClose.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the study does not exist",
+          "code": "!(study)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "source": "webserver/sockets/study.js:252",
+          "how": "if",
+          "id": "studyClose.2"
+        },
+        {
+          "kind": "who",
+          "situation": "acting for another user (study.userId)",
+          "code": "!(await this.checkUserAccess(study.userId))",
+          "recognizers": [
+            "13-access-user"
+          ],
+          "source": "webserver/sockets/study.js:255",
+          "how": "if",
+          "id": "studyClose.3"
+        },
+        {
+          "kind": "row",
+          "situation": "study.closed is set",
+          "code": "(study.closed)",
+          "recognizers": [
+            "21-row-field"
+          ],
+          "source": "webserver/sockets/study.js:259",
+          "how": "if",
+          "id": "studyClose.4"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context",
+          "code": "!(options.context)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studyClose.5"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context.stepDocuments",
+          "code": "!(options.context.stepDocuments)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "studyClose.6"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    {
+      "event": "studySaveAsTemplate",
+      "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && (data.documentId === null) && (data.workflowStepId) && (workflowStep) && (workflowStep.workflowStepDocument) && (originalEntry) && (originalEntry.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR) && !(referencedStudyStep)",
+      "source": "db/models/study_step.js:205"
+    },
+    {
+      "event": "studySaveAsTemplate",
+      "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && (data.documentId === null) && (data.workflowStepId) && (workflowStep) && (workflowStep.workflowStepDocument) && (originalEntry) && (originalEntry.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR) && !(referencedDocument)",
+      "source": "db/models/study_step.js:213"
+    },
+    {
+      "event": "studySaveAsTemplate",
+      "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && !(data.documentId === null) && !(document)",
+      "source": "db/models/study_step.js:268"
+    },
+    {
+      "event": "studySaveAsTemplate",
+      "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && !(data.documentId === null) && (document.type !== expectedDocType)",
+      "source": "db/models/study_step.js:275"
+    }
+  ]
+}

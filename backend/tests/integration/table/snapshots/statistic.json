@@ -1,0 +1,43 @@
+{
+  "file": "webserver/sockets/statistic.js",
+  "events": [
+    {
+      "event": "statsGet",
+      "handler": "getStats",
+      "inputs": [
+        "data.userId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/statistic.js:77",
+          "how": "if",
+          "id": "statsGet.1"
+        }
+      ]
+    },
+    {
+      "event": "stats",
+      "handler": "addStats",
+      "inputs": [
+        "data.action",
+        "data.data"
+      ],
+      "rows": []
+    },
+    {
+      "event": "statsGetByUser",
+      "handler": "sendStatsByUser",
+      "inputs": [
+        "data.userId"
+      ],
+      "rows": []
+    }
+  ],
+  "unknown": []
+}

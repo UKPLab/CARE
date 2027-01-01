@@ -1,0 +1,208 @@
+{
+  "file": "webserver/sockets/submission.js",
+  "events": [
+    {
+      "event": "submissionAssignGroup",
+      "handler": "assignGroupToSubmissions",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "input + unknown",
+          "situation": "data, and TranslatableError.is(error)",
+          "code": "(isCopied) && (TranslatableError.is(error))",
+          "recognizers": [
+            "30-input (through a variable)",
+            null
+          ],
+          "source": "webserver/sockets/submission.js:35",
+          "how": "if",
+          "id": "submissionAssignGroup.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the submission does not exist",
+          "code": "!(originalSubmission)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "source": "db/models/submission.js:153",
+          "how": "if",
+          "id": "submissionAssignGroup.2"
+        },
+        {
+          "kind": "unknown",
+          "situation": "TranslatableError.is(error)",
+          "code": "(TranslatableError.is(error))",
+          "recognizers": [
+            null
+          ],
+          "source": "db/models/submission.js:202",
+          "how": "if",
+          "id": "submissionAssignGroup.3"
+        },
+        {
+          "kind": "row",
+          "situation": "the document does not exist",
+          "code": "!(originalDoc)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "source": "db/models/document.js:96",
+          "how": "if",
+          "id": "submissionAssignGroup.4"
+        },
+        {
+          "kind": "row",
+          "situation": "document.deleted && !document._previousDataValues.deleted, and document._previousDataValues.submissionId, through submissionId != null",
+          "code": "(becomingDeleted) && (submissionId != null)",
+          "recognizers": [
+            "21-row-field (through a variable)",
+            "21-row-field (through a variable)"
+          ],
+          "source": "db/models/document.js:439",
+          "how": "if",
+          "id": "submissionAssignGroup.5"
+        },
+        {
+          "kind": "row",
+          "situation": "document._previousDataValues.submissionId",
+          "code": "(unlinkingSubmission)",
+          "recognizers": [
+            "21-row-field (through a variable)"
+          ],
+          "source": "db/models/document.js:439",
+          "how": "if",
+          "id": "submissionAssignGroup.6"
+        }
+      ]
+    },
+    {
+      "event": "submissionDelete",
+      "handler": "deleteSubmission",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "row",
+          "situation": "the submission does not exist",
+          "code": "!(submission)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "source": "webserver/sockets/submission.js:70",
+          "how": "if",
+          "id": "submissionDelete.1"
+        },
+        {
+          "kind": "who",
+          "situation": "acting for another user (submission.userId)",
+          "code": "!(await this.checkUserAccess(submission.userId))",
+          "recognizers": [
+            "13-access-user"
+          ],
+          "source": "webserver/sockets/submission.js:73",
+          "how": "if",
+          "id": "submissionDelete.2"
+        },
+        {
+          "kind": "row",
+          "situation": "document.some(doc => Number(doc.studyUsageCount || 0) > 0)",
+          "code": "(isStudyLocked)",
+          "recognizers": [
+            "21-row-field (through a variable)"
+          ],
+          "source": "webserver/sockets/submission.js:89",
+          "how": "if",
+          "id": "submissionDelete.3"
+        },
+        {
+          "kind": "unknown",
+          "situation": "assignment.closed",
+          "code": "(assignment.closed)",
+          "recognizers": [
+            null
+          ],
+          "source": "db/models/assignment.js:159",
+          "how": "if",
+          "id": "submissionDelete.4"
+        },
+        {
+          "kind": "unknown",
+          "situation": "pastDeadline",
+          "code": "(pastDeadline)",
+          "recognizers": [
+            null
+          ],
+          "source": "db/models/assignment.js:159",
+          "how": "if",
+          "id": "submissionDelete.5"
+        },
+        {
+          "kind": "row",
+          "situation": "document.deleted && !document._previousDataValues.deleted, and document._previousDataValues.submissionId, through submissionId != null",
+          "code": "(becomingDeleted) && (submissionId != null)",
+          "recognizers": [
+            "21-row-field (through a variable)",
+            "21-row-field (through a variable)"
+          ],
+          "source": "db/models/document.js:439",
+          "how": "if",
+          "id": "submissionDelete.6"
+        },
+        {
+          "kind": "row",
+          "situation": "document._previousDataValues.submissionId",
+          "code": "(unlinkingSubmission)",
+          "recognizers": [
+            "21-row-field (through a variable)"
+          ],
+          "source": "db/models/document.js:439",
+          "how": "if",
+          "id": "submissionDelete.7"
+        }
+      ]
+    },
+    {
+      "event": "submissionPublishGrades",
+      "handler": "publishGrades",
+      "inputs": [
+        "data.grades",
+        "data.options"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "source": "webserver/sockets/submission.js:107",
+          "how": "if",
+          "id": "submissionPublishGrades.1"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    {
+      "event": "submissionAssignGroup",
+      "code": "(isCopied) && (TranslatableError.is(error))",
+      "source": "webserver/sockets/submission.js:35"
+    },
+    {
+      "event": "submissionAssignGroup",
+      "code": "(TranslatableError.is(error))",
+      "source": "db/models/submission.js:202"
+    },
+    {
+      "event": "submissionDelete",
+      "code": "(assignment.closed)",
+      "source": "db/models/assignment.js:159"
+    },
+    {
+      "event": "submissionDelete",
+      "code": "(pastDeadline)",
+      "source": "db/models/assignment.js:159"
+    }
+  ]
+}
