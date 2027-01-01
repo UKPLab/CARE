@@ -19,34 +19,59 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
    MetaModel methods, model hooks, and helpers imported with `require`.
 2. **Runs** (`lib/plan.js`, `explore.test.js`): for every candidate state and for "no row yet": **every
    socket event**, not only the ones the code reading links to the table, as every person in the scene
-   (`seeds.js`: the row's owner, another student, the study owner, an admin). The generic writer
-   `appDataUpdate` is also sent once per state column and value, once per column the table's hooks check
-   (such as `studyStepId`), once to make a row, and once per state column and value of every table whose
-   hooks write this table. Inputs are filled by fixed name rules (see `lib/plan.js`).
-3. **States** (rule decided 1 Jan 2027): a candidate becomes a state column only if something changes it
+   (`seeds.js`: the row's owner, another student, the study owner as a teacher, an admin; fresh people
+   for every event). The generic writer `appDataUpdate` is also sent once per state column and value, once
+   per column the table's hooks check (such as `studyStepId`), once to make a row, and once per state
+   column and value of every table whose hooks write this table. Inputs are filled by fixed name rules
+   (see `lib/plan.js`); every input without a rule is probed with each value the code compares it with
+   (`data.mode === "reopen"`, `switch`, `[...].includes(...)`, also written as `data?.x`) and with `true`.
+3. **What is recorded** (`lib/observe.js`): the row before and after (every column, JSON too), new rows,
+   other rows changed or removed, and every other table with rows made, changed or removed. Changes are
+   taken from a log that database triggers fill (test database only), so raw SQL and tables without
+   `updatedAt` are seen too. Ids in new or changed rows are named by what they point at ("userId=student",
+   "studyId=the study", "another row"), so a row given to the wrong person is a different arrow. Reads
+   are plain SQL, around the model cache. The login-session table `Sessions` is not watched: the session
+   store writes it at random moments.
+   **Scene variants**: for every event whose code checks a state column of a parent row (study closed,
+   study deleted), the runs are repeated with that parent in that state.
+4. **States** (rule decided 1 Jan 2027): a candidate becomes a state column only if something changes it
    after the row was made, seen in the code or seen when the server ran (writes by the generic writer do
    not count). Every other column is listed in the report with its reason.
-4. **Diagram** (`lib/diagram.js`): one arrow per from, to, event, kind and set of people. Arrow ids are
-   hashes, so an id does not change when other arrows change.
+5. **Diagram** (`lib/diagram.js`): an arrow for every run that changed anything, including refused runs
+   ("REFUSED BUT CHANGED") and crashes with every input filled, and for successful runs of an event about
+   the explored row that changed nothing ("answers, no change": who may read it). The arrow says what happened (state,
+   other columns, other rows, other tables) and who can do it. An arrow that happens the same way from
+   every state is drawn once, from "(every state)".
 
 ## What makes the run fail
 
-- The server changed something the code reading did not predict: a column, a new row, a removed row, or
-  other rows of the table for an event the code reading did not link to the table. Then the code reading
-  must be taught (`care-socket-table-parser` skill rules apply).
+- The server changed something the code reading did not predict: a column, a new row, a removed row,
+  other rows of the table (for an event the code reading did not link to the table), or removed other
+  rows. Then the code reading must be taught.
 - `approved/<table>.json` exists and the diagram differs: a new arrow, an approved arrow that is gone, a
-  person who gained or lost an arrow, or changed state columns. Someone must answer the new arrows.
-  Arrows answered "should not exist" are open rows for the code owner: they are saved as a hash only and
-  do not fail the run.
+  person who gained or lost an arrow, or changed state columns. Someone must answer the new arrows with
+  `approve.js`. Arrows answered "should not exist" or "not sure" are open rows: counted, not failing.
+- Until `approved/<table>.json` exists, only the first point fails (shadow mode).
+
+## Public repository
+
+The whole diagram can be made by anyone from the public code, so only one thing is secret: which arrows
+the maintainers think should not exist. Therefore:
+- `results/` is git-ignored and never uploaded by CI.
+- `approved/<table>.json` holds only ids and answers. The ids are HMAC-SHA256 with the secret
+  `STATES_KEY` (a GitHub Actions secret), so they cannot be recomputed from the public code.
+  `approve.js` refuses to save without the key, except with `--local` for a file that is never committed.
+- CI logs print only ids, never the person or the state.
+- Recommended: a CODEOWNERS rule so that only maintainers can approve changes to `approved/`.
 
 ## What the report lists (nothing is left out silently)
 
 - Events that were not run, with the reason (the scene has no row their inputs need, no rule for a value).
-- Inputs left out of each run, and events where no input was found.
-- Crashes and timeouts, split into "every input filled" and "the explorer left inputs out or found none".
-- Runs that were refused but still changed something.
-- Places the code reading could not follow: the depth limit (12; 20 finds the same), and write-like calls
-  on objects whose table is not known.
+- Inputs left out of each event, and events where no input was found.
+- Crashes where the explorer left inputs out (not in the diagram, may be the explorer's fault).
+- Places the code reading could not follow: the depth limit (12; 20 and 40 find the same), write-like
+  calls on objects whose table is not known, tables chosen at runtime, socket names that are not plain
+  strings, and writes through objects.
 
 ## Limits
 
@@ -55,7 +80,10 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
   are not read or run.
 - The scene is fixed per table: rows other than those in the recipe (documents, submissions, templates)
   do not exist, so events that need them are not run (they are listed).
+- Inputs without a name rule are probed only with the values the code compares them with, and `true`.
+  A value the code does not compare with (a number range, a text pattern) is not tried.
 - Values are abstract: a date is `empty` or `set`, so a rewrite of a set date shows as "rewrites start".
 - Seeds write rows without hooks, so the rows can be in states the interface would not make.
-- `results/` shows who may do what. CARE is public: do not commit `results/` or the words of an arrow
-  answered "should not exist". Tell the maintainer first.
+- Global data changed by one event (settings) can affect later events; such events show "touches setting".
+- Writes later than 25 ms after the reply (a timer) are counted for the next run.
+- It takes about 9 minutes for `study_session` (about 11,000 runs).

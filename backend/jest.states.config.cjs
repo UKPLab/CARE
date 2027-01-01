@@ -6,5 +6,5 @@ module.exports = {
     ...integration,
     testMatch: ["<rootDir>/tests/integration/states/**/*.test.js"],
     testPathIgnorePatterns: ["/node_modules/"],
-    testTimeout: 1800000,
+    testTimeout: 1500000,
 };

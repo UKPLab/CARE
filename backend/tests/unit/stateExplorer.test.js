@@ -42,7 +42,7 @@ describe("state explorer on example files", () => {
     test("every event is listed, and the generic writer once per state column and value", () => {
         const all = states.eventsOf("lamp");
         expect(all.filter((e) => !e.generic).map((e) => e.event).sort()).toEqual(
-            ["appDataUpdate", "lampAdd", "lampBreak", "lampList", "lampOff", "lampOn", "lampPaint", "lampRemove", "lampRepair", "lampThrowAway"]);
+            ["appDataUpdate", "lampAdd", "lampBreak", "lampList", "lampMood", "lampOff", "lampOn", "lampPaint", "lampRemove", "lampRepair", "lampSecret", "lampThrowAway"]);
         const generic = all.filter((e) => e.generic).map((e) => e.generic.create ? "make a row" : `${e.generic.column} ${e.generic.value}`);
         // The hook checks only state columns, so there is no extra "another value" run.
         expect(generic).toEqual(["on no", "on yes", "brokenAt empty", "brokenAt set", "boughtAt empty", "boughtAt set", "deleted no", "deleted yes", "make a row"]);
@@ -55,6 +55,31 @@ describe("state explorer on example files", () => {
         expect(code.inputsOf("lamp", "paint")).toEqual(["color", "lampId"]);
     });
 
+    test("finds the values the code compares inputs with, and probes them", () => {
+        expect(code.inputValuesOf("lamp", "mood")).toEqual({color: ["blue", "red"], level: [2], mode: ["party"]});
+        expect(code.inputsOf("lamp", "mood")).toEqual(["color", "lampId", "level", "mode"]);
+        const p = plan("lamp", ["lamp"]);
+        const labels = [...new Set(p.runs.filter((r) => r.event === "lampPaint").map((r) => r.label))];
+        expect(labels).toEqual(["lampPaint", "lampPaint (with color = true)"]);
+    });
+
+    test("reads optional chaining (data?.x) and probes its compared value", () => {
+        expect(code.inputsOf("lamp", "secret")).toEqual(["lampId", "override"]);
+        expect(code.inputValuesOf("lamp", "secret")).toEqual({override: ["now"]});
+        const labels = [...new Set(plan("lamp", ["lamp"]).runs.filter((r) => r.event === "lampSecret").map((r) => r.label))];
+        expect(labels).toEqual(["lampSecret", 'lampSecret (with override = "now")', "lampSecret (with override = true)"]);
+    });
+
+    test("ids in rows are named by what they point at", () => {
+        const {refName} = require("../integration/states/lib/observe.js");
+        const names = {users: {"7": "student", "9": "study owner"}, rows: {study: "3", study_session: "5"}};
+        expect(refName("userId", 7, names)).toBe("student");
+        expect(refName("userId", 8, names)).toBe("another row");
+        expect(refName("studyId", 3, names)).toBe("the study");
+        expect(refName("parentStudySessionId", 5, names)).toBe("the study_session");
+        expect(refName("studyId", null, names)).toBe("empty");
+    });
+
     test("the plan lists what it cannot run and what it leaves out", () => {
         const p = plan("lamp", ["lamp"]);
         expect(p.states).toHaveLength(1 + 2 ** 4); // no row yet + on, brokenAt, boughtAt, deleted (all checked)
@@ -62,17 +87,54 @@ describe("state explorer on example files", () => {
         expect(p.notRun).toEqual([]);
     });
 
-    test("the CI check finds a new arrow, a gone arrow, and a person who gained an arrow", () => {
-        const result = (who) => ({table: "lamp", stateColumns: [{column: "on"}], observations: [
-            {event: "lampOn", who, from: "on no", to: "on yes", reply: "success", crash: false, changed: ["on"], newRows: [], otherRowsChanged: 0, leftOut: []},
-        ]});
-        const d1 = diagram.build(result("owner"));
-        const approved = {columns: ["on"], arrows: d1.arrows.map((a) => ({hash: a.hash, key: a.key, answer: "allowed"}))};
-        expect(diagram.compare(d1, approved).problems).toEqual([]);
-        const d2 = diagram.build({...result("owner"), observations: [...result("owner").observations, ...result("stranger").observations]});
-        const problems = diagram.compare(d2, approved).problems;
-        expect(problems.some((x) => x.startsWith("new arrow"))).toBe(true);
-        expect(problems.some((x) => x.startsWith("approved arrow is gone"))).toBe(true);
+    test("observe: JSON columns, new rows, removed rows and other rows are all checked", () => {
+        const {observe, same} = require("../integration/states/lib/observe.js");
+        expect(same({a: 1}, {a: 2})).toBe(false);
+        expect(same(new Date(1), new Date(1))).toBe(true);
+        const stateOf = (row) => ({on: row.on ? "yes" : "no"});
+        const run = {label: "lampPaint", predicted: ["color"], payload: {}, leftOut: []};
+        const base = {run, who: "owner", stateOf, made: [], otherChanged: 0, otherRemoved: 0, tables: {}, reply: {success: true}, table: "lamp"};
+        const o1 = observe({...base, before: {id: 1, on: false, color: "red", config: {x: 1}}, after: {id: 1, on: false, color: "blue", config: {x: 2}}});
+        expect(o1.changed).toEqual(["color", "config"]);
+        expect(o1.unpredicted).toEqual(["config"]);
+        const o2 = observe({...base, before: {id: 1, on: false}, after: null, made: [{on: true}], otherChanged: 2, otherRemoved: 1});
+        expect(o2.unpredicted).toEqual(["(made a row)", "(removed the row)", "(removed other rows)"]);
+        const o3 = observe({...base, run: {...run, predicted: []}, before: {id: 1, on: false}, after: {id: 1, on: false}, otherChanged: 1});
+        expect(o3.unpredicted).toEqual(["(changed other rows)"]);
+    });
+
+    test("arrows: refused runs that changed data, crashes, and non-state columns are all arrows", () => {
+        const o = (x) => ({event: "lampOn", who: "owner", from: "on no", to: "on no", reply: "success", crash: false, changed: [], newRows: [],
+            otherRows: [], otherTables: [], leftOut: [], noInputs: false, ...x});
+        expect(diagram.kindOf(o({}), ["on"])).toBe(null);
+        expect(diagram.kindOf(o({to: "on yes"}), ["on"])).toBe("done");
+        expect(diagram.kindOf(o({reply: "errors.x", changed: ["color"]}), ["on"])).toBe("REFUSED BUT CHANGED; also changes color");
+        expect(diagram.kindOf(o({reply: "errors.server.unexpectedError", crash: true}), ["on"])).toBe("crash");
+        expect(diagram.kindOf(o({reply: "errors.server.unexpectedError", crash: true, leftOut: ["x"]}), ["on"])).toBe(null);
+        expect(diagram.kindOf(o({otherTables: ["user changed"]}), ["on"])).toBe("done; touches user changed");
+    });
+
+    test("the CI check: new arrow, gone arrow, a person who gained an arrow, columns, open rows, key", () => {
+        const obs = (who, to = "on yes") => ({event: "lampOn", who, from: "on no", to, reply: "success", crash: false, changed: ["on"], newRows: [],
+            otherRows: [], otherTables: [], leftOut: [], noInputs: false});
+        const build = (list) => diagram.build({table: "lamp", stateColumns: [{column: "on"}], observations: list});
+        const d1 = build([obs("owner")]);
+        const approve = (d, answer) => ({keyed: d.keyed, columns: d.columns, arrows: d.arrows.map((a) => ({hash: a.hash, answer}))});
+        expect(diagram.compare(d1, approve(d1, "allowed")).problems).toEqual([]);
+        // A second person can now do it: the old arrow is gone and a new one appears.
+        const p2 = diagram.compare(build([obs("owner"), obs("stranger")]), approve(d1, "allowed")).problems;
+        expect(p2.filter((x) => x.startsWith("new arrow")).length).toBe(1);
+        expect(p2.filter((x) => x.startsWith("approved arrow is gone")).length).toBe(1);
+        // Nothing happens any more: the approved arrow is gone.
+        expect(diagram.compare(build([]), approve(d1, "allowed")).problems).toEqual([expect.stringMatching(/^approved arrow is gone/)]);
+        // "should not exist" still happening: open, not failing. Gone: counted as fixed.
+        expect(diagram.compare(d1, approve(d1, "should not exist"))).toEqual({problems: [], open: 1, fixed: 0, notSure: 0});
+        expect(diagram.compare(build([]), approve(d1, "should not exist"))).toEqual({problems: [], open: 0, fixed: 1, notSure: 0});
+        expect(diagram.compare(d1, {...approve(d1, "allowed"), columns: ["on", "off"]}).problems[0]).toMatch(/^state columns changed/);
+        // An approval made with the secret key cannot be checked without it.
+        expect(diagram.compare(d1, {...approve(d1, "allowed"), keyed: true}).problems[0]).toMatch(/STATES_KEY/);
+        // With a key, ids cannot be recomputed from public information.
+        expect(diagram.hashOf("x", "secret")).not.toBe(diagram.hashOf("x", ""));
     });
 
     test("same input, same output, also after a fresh load", () => {

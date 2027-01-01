@@ -1,13 +1,13 @@
 /**
  * State explorer. For each table with a seed recipe: puts a row in every candidate state, sends EVERY
  * socket event (not only those the code reading links to the table), as every person in the scene, and
- * records what the real server did. The result is the state diagram of what CARE does today, not of what
- * it should do.
+ * records what the real server did: the row, other rows of the table, and every other table. The result
+ * is the state diagram of what CARE does today, not of what it should do.
  *
- * Writes results/<table>.json and results/<table>.md.
+ * Writes results/<table>.json, results/<table>.diagram.json and results/<table>.md (git-ignored).
  * Fails when:
  *   - the server changed something the code reading did not predict (the code reading must be taught), or
- *   - approved/<table>.json exists and the diagram differs from it (someone must approve the change).
+ *   - approved/<table>.json exists and the diagram differs from it (someone must answer the new arrows).
  *
  * Run with: make test-states   (only some tables: STATES_TABLES=study_session make test-states)
  */
@@ -16,25 +16,25 @@ const path = require("node:path");
 const {QueryTypes} = require("sequelize");
 const {startCare} = require("../helpers/care.js");
 const seeds = require("./seeds.js");
-const {plan, stateName} = require("./lib/plan.js");
+const {plan} = require("./lib/plan.js");
 const states = require("./lib/states.js");
 const diagram = require("./lib/diagram.js");
+const {observe} = require("./lib/observe.js");
+const report = require("./lib/report.js");
 
 const RESULTS = path.join(__dirname, "results");
 const APPROVED = path.join(__dirname, "approved");
-const IGNORED = new Set(["updatedAt", "createdAt"]);
-const EXCUSED = ["(any column)", "(more)", "(changed fields)"];
+const REPLY_TIMEOUT_MS = 5000; // the same as in helpers/care.js
+const SETTLE_MS = 25; // writes that run after the reply (setImmediate, afterCommit) land in the same run
 const tables = (process.env.STATES_TABLES ? process.env.STATES_TABLES.split(",") : Object.keys(seeds)).sort();
 
 const valueOf = (v) => (v === "set" ? new Date() : v === "empty" ? null : v === "yes" ? true : v === "no" ? false : v);
-const same = (a, b) => String(a instanceof Date ? a.valueOf() : a) === String(b instanceof Date ? b.valueOf() : b);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 describe.each(tables)("states of %s", (table) => {
     let care;
     let db;
-    const users = {};
-    const clients = {};
+    let watched; // tables with createdAt and updatedAt, other than the explored one
     const seed = seeds[table];
     const p = plan(table, seed.tables);
     const people = Object.keys(seed.people);
@@ -44,109 +44,131 @@ describe.each(tables)("states of %s", (table) => {
         return s;
     };
     // Reads go around the model cache: plain SQL.
-    const rowsWhere = (sql, replacements) => db.query(`SELECT * FROM "${table}" WHERE ${sql} ORDER BY id`, {replacements, type: QueryTypes.SELECT});
-
+    const select = (sql, replacements) => db.query(sql, {replacements, type: QueryTypes.SELECT});
+    const rowsWhere = (sql, replacements) => select(`SELECT * FROM "${table}" WHERE ${sql} ORDER BY id`, replacements);
+    const lastSeq = async () => (await select("SELECT coalesce(max(seq), 0)::bigint AS n FROM states_changes"))[0].n;
+    const changesSince = (seq) => select("SELECT tbl, op, row_id FROM states_changes WHERE seq > :seq ORDER BY seq", {seq});
     beforeAll(async () => {
         care = await startCare();
         db = care.models[table].sequelize;
-        for (const who of people) {
-            users[who] = await care.createUser(seed.people[who] || undefined);
-            clients[who] = await care.connect(users[who]);
+        // A change log filled by database triggers: sees every insert, update and delete, also by raw SQL
+        // and in tables without updatedAt. Test database only (make test-states recreates it).
+        // "Sessions" (login sessions) is left out: the session store writes it at random moments.
+        await db.query(`CREATE TABLE IF NOT EXISTS states_changes (seq bigserial PRIMARY KEY, tbl text, op text, row_id text);
+            CREATE OR REPLACE FUNCTION states_log() RETURNS trigger AS $$ BEGIN
+              INSERT INTO states_changes (tbl, op, row_id) VALUES (TG_TABLE_NAME, TG_OP,
+                CASE WHEN TG_OP = 'DELETE' THEN to_jsonb(OLD)->>'id' ELSE to_jsonb(NEW)->>'id' END);
+              RETURN NULL; END $$ LANGUAGE plpgsql;`);
+        watched = (await select(`SELECT table_name AS t FROM information_schema.tables WHERE table_schema = 'public'
+            AND table_type = 'BASE TABLE' AND table_name NOT IN ('states_changes', 'Sessions', 'SequelizeMeta') ORDER BY table_name`)).map((r) => r.t);
+        for (const t of watched) {
+            await db.query(`DROP TRIGGER IF EXISTS states_log ON "${t}"; CREATE TRIGGER states_log AFTER INSERT OR UPDATE OR DELETE ON "${t}" FOR EACH ROW EXECUTE FUNCTION states_log();`);
         }
     });
     afterAll(() => care?.stop());
 
     test("explore every state, event and person", async () => {
         const observations = [];
-        for (const run of p.runs) {
+        // Fresh people for every event, so that one event cannot change the people for the next one.
+        const labels = [...new Set(p.runs.map((r) => r.label))];
+        for (const label of labels) {
+            const users = {};
+            const clients = {};
             for (const who of people) {
-                const scene = await seed.make(care.models, users, run.state);
-                const rowOf = (t) => scene.rows[t];
-                const explored = scene.rows[table];
-                let payload = {};
-                if (run.payload.generic) {
-                    const g = run.payload.generic;
-                    if (g.create) {
-                        payload = {table, data: Object.fromEntries(g.parents.map((par) => [par.by, rowOf(par.table).id]))};
-                    } else {
-                        const row = rowOf(g.table);
-                        if (!row) continue; // "no row yet": nothing to update
-                        const value = g.valueFrom ? rowOf(g.valueFrom).id : valueOf(g.value);
-                        payload = {table: g.table, data: {id: row.id, [g.column]: value}};
-                    }
-                } else {
-                    for (const [input, how] of Object.entries(run.payload)) {
-                        let value;
-                        if (how.row) value = rowOf(how.row)?.id;
-                        if (how.rows) value = rowOf(how.rows) ? [rowOf(how.rows).id] : [];
-                        if (how.owner) value = how.owner === "list" ? [users[scene.owner[table]].id] : users[scene.owner[table]].id;
-                        const [head, tail] = input.split(".");
-                        if (tail) payload[head] = {...(payload[head] ?? {}), [tail]: value};
-                        else payload[head] = value;
-                    }
-                }
-                const before = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] : null;
-                await wait(2); // so that rows changed by this run have a later updatedAt than sentAt
-                const sentAt = new Date();
-                let reply;
-                try {
-                    reply = await clients[who].send(run.event, payload);
-                } catch (e) {
-                    reply = {success: false, key: "(no reply in time)"};
-                    await wait(1000); // let the event finish before the next scene
-                }
-                const after = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] ?? null : null;
-                const touched = await rowsWhere(`("updatedAt" >= :t OR "createdAt" >= :t)${explored ? " AND id <> :id" : ""}`, {t: sentAt, id: explored?.id ?? 0});
-                const made = touched.filter((r) => r.createdAt >= sentAt);
-                const otherChanged = touched.filter((r) => r.createdAt < sentAt);
-                const changed = before && after ? Object.keys(after).filter((k) => !IGNORED.has(k) && !same(before[k], after[k])).sort() : [];
-                const g = run.payload.generic;
-                const excused = (c) => run.predicted.includes(c) || EXCUSED.some((x) => run.predicted.includes(x))
-                    || (g && g.table === table && !g.create && c === g.column);
-                const unpredicted = changed.filter((c) => !excused(c));
-                if (made.length && !run.predicted.includes("(makes a row)") && !(g && g.create)) unpredicted.push("(made a row)");
-                if (explored && !after && !run.predicted.includes("(removes a row)")) unpredicted.push("(removed the row)");
-                if (otherChanged.length && !run.predicted.length && !(g && g.table === table)) unpredicted.push(`(changed ${otherChanged.length} other row(s))`);
-                observations.push({
-                    event: run.label, who,
-                    from: before ? stateName(stateOf(before)) : "no row yet",
-                    to: after ? stateName(stateOf(after)) : (explored ? "row removed" : "no row yet"),
-                    reply: reply?.success ? "success" : (reply?.key ?? (reply?.success === false ? "refused" : "no reply")),
-                    crash: reply?.key === "errors.server.unexpectedError" || reply?.key === "(no reply in time)",
-                    changed,
-                    newRows: made.map((r) => stateName(stateOf(r))).sort(),
-                    otherRowsChanged: otherChanged.length,
-                    leftOut: run.leftOut,
-                    unpredicted,
-                });
+                users[who] = await care.createUser(seed.people[who] || undefined);
+                clients[who] = await care.connect(users[who]);
             }
+            for (const run of p.runs.filter((r) => r.label === label)) {
+                for (const who of people) {
+                    const scene = await seed.make(care.models, users, run.state, run.parent);
+                    const rowOf = (t) => scene.rows[t];
+                    const explored = scene.rows[table];
+                    let payload = {};
+                    const g = run.payload.generic;
+                    if (g && g.create) {
+                        payload = {table, data: Object.fromEntries(g.parents.map((par) => [par.by, rowOf(par.table).id]))};
+                    } else if (g) {
+                        payload = {table: g.table, data: {id: rowOf(g.table).id, [g.column]: g.valueFrom ? rowOf(g.valueFrom).id : valueOf(g.value)}};
+                    } else {
+                        for (const [input, how] of Object.entries(run.payload)) {
+                            let value;
+                            if (how.row) value = rowOf(how.row)?.id;
+                            if (how.rows) value = rowOf(how.rows) ? [rowOf(how.rows).id] : [];
+                            if (how.owner) value = how.owner === "list" ? [users[scene.owner[table]].id] : users[scene.owner[table]].id;
+                            if ("value" in how) value = how.value;
+                            const [head, tail] = input.split(".");
+                            if (tail) payload[head] = {...(payload[head] ?? {}), [tail]: value};
+                            else payload[head] = value;
+                        }
+                    }
+                    const before = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] : null;
+                    const seq = await lastSeq();
+                    let reply;
+                    try {
+                        reply = await clients[who].send(run.event, payload);
+                        await wait(SETTLE_MS);
+                    } catch (e) {
+                        reply = {success: false, key: "(no reply in time)"};
+                        await wait(REPLY_TIMEOUT_MS + 1000); // let the event finish before the next run
+                    }
+                    const log = await changesSince(seq);
+                    const mine = log.filter((c) => c.tbl === table);
+                    const ids = (op) => [...new Set(mine.filter((c) => c.op === op).map((c) => c.row_id))].filter((id) => !explored || id !== String(explored.id));
+                    let after = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] ?? null : null;
+                    const madeIds = ids("INSERT").filter((id) => !ids("DELETE").includes(id));
+                    let made = madeIds.length ? await rowsWhere("id IN (:ids)", {ids: madeIds}) : [];
+                    if (!explored && made.length) { after = made[0]; made = made.slice(1); } // "no row yet": the first new row is the row
+                    const otherChanged = ids("UPDATE").filter((id) => !madeIds.includes(id) && !(after && id === String(after.id))).length;
+                    const otherRemoved = ids("DELETE").filter((id) => !madeIds.includes(id)).length;
+                    const tablesTouched = {};
+                    for (const c of log.filter((x) => x.tbl !== table)) {
+                        (tablesTouched[c.tbl] = tablesTouched[c.tbl] ?? []).push({INSERT: "made", UPDATE: "changed", DELETE: "removed"}[c.op]);
+                    }
+                    // Names for ids, so that "the copy belongs to the study owner" and "to someone else" differ.
+                    const names = {users: Object.fromEntries(Object.entries(users).map(([n, u]) => [String(u.id), n])),
+                        rows: Object.fromEntries(Object.entries(scene.rows).filter(([, r]) => r).map(([t, r]) => [t, String(r.id)]))};
+                    observations.push(observe({
+                        run, who, stateOf, before, after, made, otherChanged, otherRemoved, tables: tablesTouched, reply, table, names,
+                    }));
+                }
+            }
+            Object.values(clients).forEach((c) => c.close());
         }
         // Rule a): columns the server was seen changing count too, except through the generic writer.
         const observed = [...new Set(observations.filter((o) => !o.event.startsWith("appDataUpdate (") && o.reply === "success").flatMap((o) => o.changed))];
-        const finalStates = states.stateColumns(table, observed).states.filter((s) => p.columns.some((c) => c.column === s.column));
+        const final = states.stateColumns(table, observed);
         const result = {
             table,
             note: "What CARE does today, found by running it. Not what it should do.",
-            stateColumns: finalStates.map((c) => ({column: c.column, values: c.values, changedAt: c.changedAt, checkedAt: c.checkedAt})),
-            dropped: states.stateColumns(table, observed).dropped,
+            stateColumns: final.states.filter((s) => p.columns.some((c) => c.column === s.column))
+                .map((c) => ({column: c.column, values: c.values, changedAt: c.changedAt, checkedAt: c.checkedAt})),
+            dropped: final.dropped,
             gaps: [...new Set(states.scanAll().gaps.map((gp) => `${gp.where}: ${gp.what}`))].sort(),
             notRun: p.notRun,
+            runs: {planned: p.runs.length * people.length, observed: observations.length},
             observations: observations.sort((a, b) => `${a.event}|${a.who}|${a.from}`.localeCompare(`${b.event}|${b.who}|${b.from}`)),
         };
         const d = diagram.build(result);
         fs.mkdirSync(RESULTS, {recursive: true});
         fs.writeFileSync(path.join(RESULTS, `${table}.json`), `${JSON.stringify(result, null, 2)}\n`);
         fs.writeFileSync(path.join(RESULTS, `${table}.diagram.json`), `${JSON.stringify(d, null, 2)}\n`);
-        fs.writeFileSync(path.join(RESULTS, `${table}.md`), require("./lib/report.js").markdown(result, d));
+        fs.writeFileSync(path.join(RESULTS, `${table}.md`), report.markdown(result, d));
 
-        const missed = observations.filter((o) => o.unpredicted.length);
-        // In CI (public logs) the person and the state are left out.
-        expect(missed.map((o) => (process.env.CI ? `${o.event}: ${o.unpredicted.join(", ")}` : `${o.event} as ${o.who} from "${o.from}": ${o.unpredicted.join(", ")}`))).toEqual([]);
-
+        // All checks together, so that one failure does not hide the other.
+        const problems = [];
+        if (result.runs.planned !== result.runs.observed) problems.push(`planned ${result.runs.planned} runs, observed ${result.runs.observed}`);
+        for (const o of observations.filter((x) => x.unpredicted.length)) {
+            // In CI (public logs) the person and the state are left out.
+            problems.push(process.env.CI ? `not predicted: ${o.event}: ${o.unpredicted.join(", ")}` : `not predicted: ${o.event} as ${o.who} from "${o.from}": ${o.unpredicted.join(", ")}`);
+        }
         const approvedFile = path.join(APPROVED, `${table}.json`);
         if (fs.existsSync(approvedFile)) {
-            const {problems} = diagram.compare(d, JSON.parse(fs.readFileSync(approvedFile, "utf8")));
-            expect(problems).toEqual([]);
+            const c = diagram.compare(d, JSON.parse(fs.readFileSync(approvedFile, "utf8")));
+            problems.push(...c.problems);
+            console.log(`${table}: ${d.arrows.length} arrows, ${c.open} open (should not exist), ${c.fixed} fixed, ${c.notSure} not sure.`);
+        } else {
+            console.log(`${table}: ${d.arrows.length} arrows, not approved yet (no approved/${table}.json).`);
         }
-    }, 1800000);
+        expect([...new Set(problems)]).toEqual([]);
+    }, 1500000); // 25 min, inside the 30 min of the CI job
 });

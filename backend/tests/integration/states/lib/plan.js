@@ -11,7 +11,9 @@
  *   <table>Ids                -> [id of that row]
  *   userIds                   -> [id of the owner of the explored row]
  *   userId                    -> id of the owner of the explored row
- *   any other input           -> left out (listed); if it names a table the scene has no row of, the event is not run
+ *   any other input           -> left out (listed), and probed with every value the code compares it with
+ *                                (data.mode === "reopen"), and with true;
+ *                                if it names a table the scene has no row of, the event is not run
  * Generic writer: {table, data: {id, <column>: <value>}}; to make a row: {table, data: {<parent key>: <parent id>}}.
  */
 const code = require("./code.js");
@@ -27,7 +29,7 @@ function combinations(columns) {
     return out;
 }
 
-const stateName = (state) => (state ? Object.entries(state).map(([k, v]) => `${k} ${v}`).join(", ") || "(no state columns)" : "no row yet");
+const {stateName} = require("./observe.js");
 
 /**
  * @param {string} table the table to explore
@@ -58,6 +60,16 @@ function plan(table, sceneTables) {
         return {payload, missing, leftOut};
     };
 
+    // Scene variants: a state of a parent row (study closed, study deleted) for every event whose code checks
+    // that parent column. The default scene has every parent column empty / no.
+    const {checks} = states.scanAll();
+    const parentVariants = [];
+    for (const par of code.parentsOf(table).filter((x) => sceneTables.includes(x.table))) {
+        for (const c of states.stateColumns(par.table).states) {
+            const events = new Set(checks.filter((k) => k.table === par.table && k.column === c.column).map((k) => k.event));
+            parentVariants.push({table: par.table, column: c.column, value: c.values[1], events});
+        }
+    }
     const runs = [];
     const notRun = [];
     const stateList = [null, ...combinations(columns)];
@@ -90,8 +102,29 @@ function plan(table, sceneTables) {
             if (w.kind === "create") predicted.add("(makes a row)");
             if (w.kind === "destroy") predicted.add("(removes a row)");
         }
-        for (const state of stateList) {
-            runs.push({event: e.event, socket: e.socket, label, state, stateName: stateName(state), payload, leftOut, predicted: [...predicted].sort()});
+        // Inputs without a name rule are left out, so code behind them (if (data.mode === "reopen") ...) would
+        // never run. Probe each one with every value the code compares it with, and with true.
+        const variants = [{label, payload, leftOut}];
+        const compared = e.generic ? {} : code.inputValuesOf(e.socket, e.handler);
+        for (const input of leftOut.filter((x) => x !== "(no inputs found)")) {
+            const values = [...(compared[input] ?? []).filter((v) => v !== true), true];
+            for (const value of values) {
+                variants.push({label: `${label} (with ${input} = ${JSON.stringify(value)})`, payload: {...payload, [input]: {value}}, leftOut: leftOut.filter((x) => x !== input)});
+            }
+        }
+        // The same runs again in each parent scene variant whose column this event's code checks.
+        for (const pv of parentVariants.filter((x) => x.events.has(e.event))) {
+            for (const v of [...variants]) {
+                if (v.parent) continue;
+                variants.push({...v, label: `${v.label} [${pv.table} ${pv.column} ${pv.value}]`, parent: {[pv.table]: {[pv.column]: pv.value}}});
+            }
+        }
+        for (const v of variants) {
+            for (const state of stateList) {
+                // The generic writer can only update a row that exists: no "no row yet" run for it.
+                if (!state && e.generic && !e.generic.create && e.generic.table === table) continue;
+                runs.push({event: e.event, socket: e.socket, label: v.label, state, stateName: stateName(state), payload: v.payload, leftOut: v.leftOut, parent: v.parent ?? null, predicted: [...predicted].sort()});
+            }
         }
     }
     return {table, columns, states: stateList.map(stateName), runs, notRun};

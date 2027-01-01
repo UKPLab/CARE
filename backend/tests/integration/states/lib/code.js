@@ -245,7 +245,7 @@ function reach(socketName, handlerName, callbacks, start = null) {
     const depthOf = new Map(); // function -> smallest depth it was walked at
 
     const visit = (fn, scope) => {
-        const key = `${scope.src.file}:${fn.start}:${JSON.stringify(scope.paramRows ?? {})}:${scope.instanceOf ?? ""}`;
+        const key = `${scope.src.file}:${fn.start}:${scope.table ?? ""}:${scope.hookKind ?? ""}:${JSON.stringify(scope.paramRows ?? {})}:${scope.instanceOf ?? ""}`;
         if (scope.depth > MAX_DEPTH) { onGap({what: "depth limit reached, not followed further", where: `${scope.src.file}:${fn.loc.start.line}`}); return; }
         if (depthOf.has(key) && depthOf.get(key) <= scope.depth) return;
         depthOf.set(key, scope.depth);
@@ -338,6 +338,10 @@ function reach(socketName, handlerName, callbacks, start = null) {
                 if (obj.type === "MemberExpression" && !obj.computed && obj.property.name === "dataValues") obj = obj.object;
                 const col = n.left.computed ? n.left.property.value : n.left.property.name;
                 const t = rowOfNode(obj);
+                if (!t && obj.type === "MemberExpression" && !obj.computed && col && /^[a-z]\w*$/.test(col) && scope.instanceOf
+                    && identifiers(obj).some((id) => rowVars[id])) {
+                    onGap({what: `${textOf(s, n.left)} = ...: may write a row through an object`, where: where(n)});
+                }
                 if (t && col && col !== "dataValues") {
                     write(t, scope.instanceOf === t ? (scope.hookKind ?? "update") : "update",
                         scope.instanceOf === t ? "set in hook" : "set on row", {[col]: valueOf(s, n.right)}, n);
@@ -380,8 +384,21 @@ function reach(socketName, handlerName, callbacks, start = null) {
             const argRows = argRowsOf();
 
             // A table chosen at runtime: this.models[data.table]
-            if (/models\s*\[\s*[^"'`\s]/.test(objText) && (has(WRITES, name) && WRITES[name])) { onDynamic({method: name, kinds: WRITES[name], where: where(call)}); continue; }
-            // this.getSocket("DocumentSocket").method(...)
+            if (/models\s*\[\s*[^"'`\s]/.test(objText) && (has(WRITES, name) && WRITES[name])) {
+                onDynamic({method: name, kinds: WRITES[name], where: where(call)});
+                onGap({what: `${objText}.${name}(...): table chosen at runtime`, where: where(call)});
+                continue;
+            }
+            // super.method(...) in a model: MetaModel's method.
+            if (callee.object.type === "Super" && own && !(has(WRITES, name) && WRITES[name]) && metaSrc && has(metaSrc.index.methods, name)) {
+                visit(metaSrc.index.methods[name], {src: metaSrc, table: own, depth: scope.depth + 1, instanceOf: null, hookKind: null, paramRows: argRows});
+                continue;
+            }
+            // this.getSocket("DocumentSocket").method(...); a name that is not a plain string is a gap.
+            if (/^this\.getSocket\(/.test(objText) && !/^this\.getSocket\(\s*["'`]\w+["'`]\s*\)$/.test(objText)) {
+                onGap({what: `${objText}.${name}(...): socket name not known`, where: where(call)});
+                continue;
+            }
             const other = objText.match(/^this\.getSocket\(\s*["'`](\w+)["'`]\s*\)$/);
             if (other) {
                 const target = socketByClass(other[1]);
@@ -510,13 +527,19 @@ function inputsOf(socketName, handlerName) {
         if (!fn?.params[paramIndex] || depth > 3 || seen.has(`${fn.start}:${paramIndex}`)) return;
         seen.add(`${fn.start}:${paramIndex}`);
         const p = fn.params[paramIndex];
-        if (p.type === "ObjectPattern") { fromPattern(p, ""); return; }
-        const param = identifiers(p)[0];
+        let param = p.type === "ObjectPattern" ? null : identifiers(p)[0];
+        if (p.type === "ObjectPattern") {
+            fromPattern(p, "");
+            out.delete("(rest)");
+            const rest = p.properties.find((q) => q.type === "RestElement" && q.argument.type === "Identifier");
+            if (!rest) return;
+            param = rest.argument.name; // {a, ...rest}: rest.x is the input x
+        }
         walk(fn.body, (n) => {
-            if (n.type === "MemberExpression") {
+            if (n.type === "MemberExpression" || n.type === "OptionalMemberExpression") {
                 const chain = [];
                 let m = n;
-                while (m.type === "MemberExpression" && (m.computed ? m.property.type === "StringLiteral" : m.property.name)) {
+                while ((m.type === "MemberExpression" || m.type === "OptionalMemberExpression") && (m.computed ? m.property.type === "StringLiteral" : m.property.name)) {
                     chain.unshift(m.computed ? m.property.value : m.property.name); m = m.object;
                 }
                 while (chain.length && ARRAY.has(chain[chain.length - 1])) chain.pop();
@@ -534,4 +557,57 @@ function inputsOf(socketName, handlerName) {
     return all.filter((p) => !all.some((q) => q !== p && q.startsWith(`${p}.`)));
 }
 
-module.exports = {metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};
+/**
+ * The values a handler compares each input with: data.mode === "reopen", switch (data.kind) { case 2: },
+ * ["a", "b"].includes(data.x). Returns {"mode": ["reopen"], ...}. Used to probe inputs that have no name
+ * rule with exactly the values the code looks for. Follows the parameter like inputsOf (depth 3).
+ */
+function inputValuesOf(socketName, handlerName) {
+    const src = load(`webserver/sockets/${socketName}.js`);
+    const out = {};
+    const seen = new Set();
+    const literal = (n) => (n && ["StringLiteral", "NumericLiteral", "BooleanLiteral"].includes(n.type) ? n.value : undefined);
+    const add = (input, value) => { if (input && value !== undefined) (out[input] = out[input] ?? []).some((v) => v === value) || out[input].push(value); };
+    const visit = (fn, paramIndex, depth) => {
+        if (!fn?.params[paramIndex] || depth > 3 || seen.has(`${fn.start}:${paramIndex}`)) return;
+        seen.add(`${fn.start}:${paramIndex}`);
+        const p = fn.params[paramIndex];
+        const names = new Map(); // local variable -> input path
+        let param = p.type === "Identifier" ? p.name : null;
+        // {a, ...rest}: rest.x is the input x.
+        if (p.type === "ObjectPattern") for (const q of p.properties) {
+            if (q.type === "RestElement" && q.argument.type === "Identifier") param = q.argument.name;
+            else if (q.value?.type === "Identifier") names.set(q.value.name, keyName(q));
+        }
+        const chainOf = (n) => {
+            if (n?.type === "Identifier" && names.has(n.name)) return names.get(n.name);
+            const chain = [];
+            let m = n;
+            while ((m?.type === "MemberExpression" || m?.type === "OptionalMemberExpression") && (m.computed ? m.property.type === "StringLiteral" : m.property.name)) {
+                chain.unshift(m.computed ? m.property.value : m.property.name); m = m.object;
+            }
+            return m?.type === "Identifier" && m.name === param && chain.length ? chain.join(".") : null;
+        };
+        walk(fn.body, (n) => {
+            if (n.type === "VariableDeclarator" && n.id.type === "ObjectPattern" && n.init?.type === "Identifier" && n.init.name === param) {
+                for (const q of n.id.properties) if (q.value?.type === "Identifier") names.set(q.value.name, keyName(q));
+            }
+            if (n.type === "BinaryExpression" && /^(===|!==|==|!=)$/.test(n.operator)) {
+                add(chainOf(n.left), literal(n.right));
+                add(chainOf(n.right), literal(n.left));
+            }
+            if (n.type === "SwitchStatement") for (const c of n.cases) add(chainOf(n.discriminant), literal(c.test));
+            if (n.type === "CallExpression" && n.callee.type === "MemberExpression" && n.callee.property.name === "includes"
+                && n.callee.object.type === "ArrayExpression") for (const el of n.callee.object.elements) add(chainOf(n.arguments[0]), literal(el));
+            if (n.type === "CallExpression" && n.callee.type === "MemberExpression" && n.callee.object.type === "ThisExpression") {
+                const next = src.index.methods[n.callee.property.name];
+                n.arguments.forEach((a, i) => { if (a.type === "Identifier" && a.name === param) visit(next, i, depth + 1); });
+            }
+        });
+    };
+    visit(src?.index.methods[handlerName], 0, 0);
+    for (const k of Object.keys(out)) out[k].sort((a, b) => String(a).localeCompare(String(b)));
+    return out;
+}
+
+module.exports = {inputValuesOf, metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};

@@ -3,6 +3,8 @@
 const diagram = require("./diagram.js");
 
 function markdown(result, d) {
+    const leftOut = new Map();
+    for (const o of result.observations) if (o.leftOut.length || o.noInputs) leftOut.set(o.event, o.noInputs ? "(no inputs found)" : o.leftOut.join(", "));
     const lines = [
         `# States of ${result.table}`,
         "",
@@ -12,18 +14,15 @@ function markdown(result, d) {
         "",
         "```mermaid", diagram.mermaid(d), "```",
         "",
-        "| id | from | to | event | what | who |",
+        "| id | from | to | event | what happened | who |",
         "|---|---|---|---|---|---|",
-        ...d.arrows.map((a) => `| ${a.hash.slice(0, 6)} | ${a.from} | ${a.to} | ${a.event} | ${a.kind} | ${a.who.join(", ")} |`),
+        ...d.arrows.map((a) => `| ${a.id} | ${a.from} | ${a.to} | ${a.event} | ${a.kind} | ${a.who.join(", ")} |`),
         "",
-        `Crashes or no reply with every input filled: ${d.crashes.filter((c) => !c.inputsLeftOut).length}`,
-        ...[...new Set(d.crashes.filter((c) => !c.inputsLeftOut).map((c) => `- ${c.event}: ${c.reply}`))],
+        `Crashes where the explorer left inputs out (${d.explorerCrashes.length} runs; not in the diagram, may be the explorer's fault):`,
+        ...[...new Set(d.explorerCrashes.map((c) => `- ${c.event}: ${c.reply}, left out ${c.leftOut.join(", ")}`))],
         "",
-        `Crashes or no reply where the explorer left inputs out or found none (may be the explorer's fault): ${d.crashes.filter((c) => c.inputsLeftOut).length}`,
-        ...[...new Set(d.crashes.filter((c) => c.inputsLeftOut).map((c) => `- ${c.event}: ${c.reply}`))],
-        "",
-        `Refused, but something changed anyway: ${d.refusedButChanged.length}`,
-        ...d.refusedButChanged.map((c) => `- ${c.event} as ${c.who} from "${c.from}": ${c.changed.join(", ")}${c.newRows ? `, ${c.newRows} new row(s)` : ""}`),
+        `Inputs left out (${leftOut.size} events):`,
+        ...[...leftOut].map(([e, x]) => `- ${e}: ${x}`),
         "",
         `Not run (${result.notRun.length}):`,
         ...result.notRun.map((s) => `- ${s.event}: ${s.reason}`),

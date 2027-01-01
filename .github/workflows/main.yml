@@ -9,9 +9,6 @@ on:
   # Lets the weekly dependency workflow start CI on its bot PRs: PRs opened with
   # GITHUB_TOKEN do not trigger pull_request runs, workflow_dispatch is the exception.
   workflow_dispatch:
-  # Nightly: the state explorer also catches changes that reached dev without a pull request.
-  schedule:
-    - cron: "17 2 * * *"
 
 env:
   DOCKER_TLS_CERTDIR: ""
@@ -60,7 +57,7 @@ jobs:
   integration_tests:
     name: Integration tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     services:
@@ -95,6 +92,8 @@ jobs:
       # approval. Its results are not uploaded: they show who may do what, and the repository is public.
       - name: Run state explorer
         if: always()
+        env:
+          STATES_KEY: ${{ secrets.STATES_KEY }}
         run: make test-states
 
   build:

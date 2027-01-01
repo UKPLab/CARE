@@ -31,6 +31,14 @@ class LampSocket {
     async list(data, options) {
         return this.models["lamp"].working(options);
     }
+    async mood({level, ...rest}, options) {
+        if (rest.mode === "party" && ["red", "blue"].includes(rest.color)) return this.models["lamp"].updateById(rest.lampId, {on: true}, options);
+        switch (level) { case 2: return null; default: return null; }
+    }
+    async secret(data, options) {
+        if (data?.override === "now") return this.models["lamp"].updateById(data.lampId, {on: true}, options);
+        return null;
+    }
     async paint(data, options) {
         return this.models["lamp"].updateById(data.lampId, {color: data.color}, options);
     }
@@ -44,6 +52,8 @@ class LampSocket {
         this.createSocket("lampRepair", this.repair, {}, true);
         this.createSocket("lampList", this.list, {}, false);
         this.createSocket("lampPaint", this.paint, {}, true);
+        this.createSocket("lampMood", this.mood, {}, true);
+        this.createSocket("lampSecret", this.secret, {}, true);
     }
 }
 module.exports = LampSocket;

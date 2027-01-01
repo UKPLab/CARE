@@ -1,8 +1,15 @@
 "use strict";
 /**
- * Turns the explorer's observations into the state diagram: the final state columns (rule a) now also
- * counts columns the server was seen changing), one arrow per from, to, event and kind, the runs that
- * crashed, and the runs that were refused but still changed something. Same input, same output.
+ * Turns the explorer's observations into the state diagram, and compares it with the approved one.
+ *
+ * An arrow is one thing CARE does: from a state, an event, as a set of people, with what happened. Arrows
+ * are made for every run that changed anything, also when the server refused, and for crashes with every
+ * input filled. What happened includes changes to columns that are not states, new rows, other rows and
+ * other tables, so nothing the server did is left out of the approval.
+ *
+ * Arrow ids: HMAC-SHA256 of the arrow with the secret STATES_KEY (a CI secret). Without the key the ids
+ * are plain SHA-256, which anyone can recompute from the public code: fine for local use, never for
+ * committed files or public logs. Same input, same output.
  */
 const crypto = require("node:crypto");
 
@@ -13,81 +20,119 @@ function project(name, columns) {
     return columns.map((c) => `${c} ${parts[c]}`).join(", ") || "(no state columns)";
 }
 
-// The key includes who can do it: if another person gains an arrow, the key changes and CI asks again.
-const keyOf = (a) => `${a.from} | ${a.to} | ${a.event} | ${a.kind} | ${[...a.who].sort().join(" + ")}`;
-const baseKey = (a) => `${a.from} | ${a.to} | ${a.event} | ${a.kind}`;
-const hashOf = (a) => crypto.createHash("sha256").update(keyOf(a)).digest("hex").slice(0, 16);
+const keyOf = (a) => `${a.from} | ${a.to} | ${a.event} | ${a.kind} | ${a.who.join(" + ")}`;
+const hashOf = (text, key = process.env.STATES_KEY) => (key
+    ? crypto.createHmac("sha256", key).update(text).digest("hex")
+    : crypto.createHash("sha256").update(text).digest("hex"));
+
+/** What one observation did, as the arrow's kind, or null when it did nothing worth an arrow. */
+function kindOf(o, columns) {
+    const parts = [];
+    const from = project(o.from, columns);
+    const to = project(o.to, columns);
+    const stateCols = o.changed.filter((c) => columns.includes(c));
+    const otherCols = o.changed.filter((c) => !columns.includes(c));
+    if (from === to && stateCols.length) parts.push(`rewrites ${stateCols.join(", ")}`);
+    if (otherCols.length) parts.push(`also changes ${otherCols.join(", ")}`);
+    if (o.changedRefs?.length) parts.push(`now ${o.changedRefs.join(", ")}`);
+    if (o.madeRefs) parts.push(`belongs to ${o.madeRefs}`);
+    const rowText = (r) => { const i = r.indexOf(" ["); return i < 0 ? project(r, columns) : `${project(r.slice(0, i), columns)}${r.slice(i)}`; };
+    if (o.newRows.length) parts.push(`makes another row (${[...new Set(o.newRows.map(rowText))].join("; ")})`);
+    if (o.otherRows.length) parts.push(`${o.otherRows.join(" and ")} other rows`);
+    if (o.otherTables.length) parts.push(`touches ${o.otherTables.join(", ")}`);
+    const did = from !== to || parts.length > 0 || Boolean(o.madeRefs);
+    if (o.reply === "success") return did ? ["done", ...parts].join("; ") : (o.readsRow ? "answers, no change" : null);
+    if (o.crash && !o.leftOut.length) return [o.noInputs ? "crash (the explorer found no inputs)" : "crash", ...parts].join("; ");
+    if (did) return ["REFUSED BUT CHANGED", ...parts].join("; ");
+    return null;
+}
 
 /**
  * @param {Object} result the explorer's result (results/<table>.json)
- * @returns {{columns: string[], arrows: Array, crashes: Array, refusedButChanged: Array}}
  */
 function build(result) {
     const columns = result.stateColumns.map((s) => s.column);
     const arrows = new Map();
-    const crashes = [];
-    const refusedButChanged = [];
+    const explorerCrashes = [];
     for (const o of result.observations) {
-        // A crash counts as the server's own only when every input was filled. Otherwise the explorer sent too little.
-        if (o.crash) crashes.push({event: o.event, who: o.who, from: o.from, reply: o.reply, inputsLeftOut: o.leftOut.length > 0});
-        if (o.reply !== "success") {
-            if (o.changed.length || o.newRows.length || o.otherRowsChanged || o.to === "row removed") refusedButChanged.push({event: o.event, who: o.who, from: o.from, changed: o.changed, newRows: o.newRows.length});
-            continue;
-        }
-        const from = project(o.from, columns);
-        const to = project(o.to, columns);
-        const rewrites = from === to && o.changed.some((c) => columns.includes(c));
-        const add = (a) => {
-            const k = baseKey(a);
-            if (!arrows.has(k)) arrows.set(k, {...a, who: new Set()});
-            arrows.get(k).who.add(o.who);
-        };
-        if (from !== to) add({from, to, event: o.event, kind: "moves"});
-        else if (rewrites) add({from, to, event: o.event, kind: `rewrites ${o.changed.filter((c) => columns.includes(c)).join(", ")}`});
-        for (const r of o.newRows) add({from, to: project(r, columns), event: o.event, kind: "makes another row"});
-        if (o.otherRowsChanged) add({from, to: from, event: o.event, kind: `changes ${o.otherRowsChanged} other row(s)`});
+        if (o.crash && o.leftOut.length) explorerCrashes.push({event: o.event, who: o.who, from: o.from, reply: o.reply, leftOut: o.leftOut});
+        const kind = kindOf(o, columns);
+        if (!kind) continue;
+        const a = {from: project(o.from, columns), to: project(o.to, columns), event: o.event, kind};
+        const k = `${a.from} | ${a.to} | ${a.event} | ${a.kind}`;
+        if (!arrows.has(k)) arrows.set(k, {...a, who: new Set()});
+        arrows.get(k).who.add(o.who);
     }
-    const list = [...arrows.values()].map((a) => ({...a, who: [...a.who].sort()}))
-        .sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
-    list.forEach((a) => { a.key = keyOf(a); a.hash = hashOf(a); });
-    return {columns, arrows: list, crashes, refusedButChanged};
+    let list = [...arrows.values()].map((a) => ({...a, who: [...a.who].sort()}));
+    // An arrow that leaves the state as it is, and happens the same way from every state the event was
+    // run from, is drawn once, from "(every state)". The states it covers are still all checked.
+    const fromsOf = new Map();
+    for (const o of result.observations) {
+        const f = project(o.from, columns);
+        if (!fromsOf.has(o.event)) fromsOf.set(o.event, new Set());
+        fromsOf.get(o.event).add(f);
+    }
+    const groups = new Map();
+    for (const a of list) {
+        if (a.from !== a.to) continue;
+        const k = `${a.event} | ${a.kind} | ${a.who.join(" + ")}`;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(a);
+    }
+    for (const g of groups.values()) {
+        const all = fromsOf.get(g[0].event);
+        if (g.length > 1 && g.length === all.size && g.every((a) => all.has(a.from))) {
+            list = list.filter((a) => !g.includes(a));
+            list.push({...g[0], from: "(every state)", to: "(every state)"});
+        }
+    }
+    list.sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
+    for (const a of list) { a.key = keyOf(a); a.hash = hashOf(a.key); }
+    // Short ids: at least 8 characters, longer where two arrows would share one.
+    let len = 8;
+    while (new Set(list.map((a) => a.hash.slice(0, len))).size < list.length) len++;
+    for (const a of list) a.id = a.hash.slice(0, len);
+    return {columns, arrows: list, explorerCrashes, keyed: Boolean(process.env.STATES_KEY)};
 }
 
-/** Mermaid text of the diagram. Arrows carry their hash as id, so ids stay the same when others change. */
+/** Mermaid text of the diagram. */
 function mermaid(d) {
     const ids = new Map();
     const node = (name) => { if (!ids.has(name)) ids.set(name, `s${ids.size}`); return ids.get(name); };
     const lines = [];
     for (const a of d.arrows) {
-        const from = a.from === "no row yet" ? "[*]" : node(a.from);
-        const to = a.to === "row removed" ? "[*]" : node(a.to);
-        const kind = a.kind === "moves" ? "" : ` (${a.kind})`;
-        lines.push(`    ${from} --> ${to} : ${a.hash.slice(0, 6)} ${a.event}${kind}`);
+        const from = a.from === "no row yet" ? "[*]" : node(a.from === "(every state)" ? "(every state)" : a.from);
+        const to = a.to === "row removed" || a.to === "no row yet" ? "[*]" : node(a.to);
+        lines.push(`    ${from} --> ${to} : ${a.id} ${a.event}${a.kind === "done" ? "" : ` (${a.kind})`}`);
     }
     const names = [...ids].map(([name, id]) => `    ${id} : ${name}`);
     return ["stateDiagram-v2", ...names, ...lines].join("\n");
 }
 
 /**
- * Compares the diagram with the approved one (approved/<table>.json). Returns the differences that make
- * CI fail. Arrows answered "should not exist" are kept as hash only (CARE is public) and do not fail:
- * they are open rows for the code owner, like test.todo.
+ * Compares the diagram with approved/<table>.json. Every difference is a problem: a new arrow, an
+ * approved arrow that is gone, changed state columns. Arrows answered "should not exist" or "not sure"
+ * that still happen are open rows (like test.todo): counted, not failing.
  */
 function compare(d, approved) {
-    // In CI (public logs) only the arrow id is printed. Run make test-states locally to see the arrow.
-    const show = (a) => (process.env.CI ? `${a.hash.slice(0, 6)} (${a.event ?? "arrow"})` : `${a.hash.slice(0, 6)} ${a.key}`);
     const problems = [];
-    if (JSON.stringify(approved.columns) !== JSON.stringify(d.columns)) {
-        problems.push(`state columns changed: approved ${approved.columns.join(", ")}, now ${d.columns.join(", ")}`);
+    if (approved.keyed !== d.keyed) {
+        problems.push(approved.keyed ? "the approval was made with STATES_KEY, but it is not set here (it is a CI secret)" : "the approval was made without STATES_KEY: approve again with the key");
+        return {problems, open: 0, fixed: 0, notSure: 0};
     }
+    if (JSON.stringify(approved.columns) !== JSON.stringify(d.columns)) {
+        problems.push(`state columns changed: approved ${approved.columns.join(", ") || "(none)"}, now ${d.columns.join(", ") || "(none)"}`);
+    }
+    // In CI (public logs) only ids are printed. Locally the arrow is printed too.
+    const show = (a) => (process.env.CI ? a.hash.slice(0, 12) : `${a.hash.slice(0, 12)} ${a.key}`);
     const known = new Map(approved.arrows.map((a) => [a.hash, a]));
     for (const a of d.arrows) if (!known.has(a.hash)) problems.push(`new arrow, not approved yet: ${show(a)}`);
     const now = new Set(d.arrows.map((a) => a.hash));
-    for (const a of approved.arrows) {
-        if (!now.has(a.hash) && a.answer !== "should not exist") problems.push(`approved arrow is gone: ${a.key ? show({...a, event: a.key.split(" | ")[2]}) : a.hash.slice(0, 6)}`);
-    }
+    for (const a of approved.arrows) if (!now.has(a.hash) && a.answer === "allowed") problems.push(`approved arrow is gone: ${a.hash.slice(0, 12)}`);
     const open = approved.arrows.filter((a) => a.answer === "should not exist" && now.has(a.hash)).length;
-    return {problems, open};
+    const fixed = approved.arrows.filter((a) => a.answer === "should not exist" && !now.has(a.hash)).length;
+    const notSure = approved.arrows.filter((a) => a.answer === "not sure" && now.has(a.hash)).length;
+    return {problems, open, fixed, notSure};
 }
 
-module.exports = {build, mermaid, compare, project, hashOf};
+module.exports = {build, mermaid, compare, project, hashOf, kindOf};

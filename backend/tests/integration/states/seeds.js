@@ -26,14 +26,16 @@ module.exports = {
         /** Tables that have a row in every scene. */
         tables: ["study", "study_step", "study_session"],
         /** People in every scene, with their roles. The first one owns the explored row. */
-        people: {"student": "", "other student": "", "study owner": "", "admin": "admin"},
+        people: {"student": "student", "other student": "student", "study owner": "teacher", "admin": "admin"},
         /**
          * @param {Object} models database models
          * @param {Object} users the people, by name
          * @param {Object|null} state column values, or null for "no row yet"
+         * @param {Object|null} parent states of parent rows, e.g. {study: {closed: "set"}}
          */
-        async make(models, users, state) {
-            const study = await createStudy(models, {userId: users["study owner"].id});
+        async make(models, users, state, parent = null) {
+            // parent: {study: {closed: "set"}} for the scene variants (see lib/plan.js).
+            const study = await createStudy(models, {userId: users["study owner"].id, ...(parent?.study ? values(parent.study) : {})});
             const step = await models.study_step.findOne({where: {studyId: study.id}, raw: true});
             const session = state
                 ? await createSession(models, {studyId: study.id, userId: users.student.id, ...values(state)})
