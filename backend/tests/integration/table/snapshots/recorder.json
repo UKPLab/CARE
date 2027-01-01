@@ -65,11 +65,11 @@
       ],
       "rows": [
         {
-          "kind": "unknown + who",
-          "situation": "not: options, and a user who is not an admin",
+          "kind": "input + who",
+          "situation": "called without options, and a user who is not an admin",
           "code": "!(options) && !(await this.isAdmin())",
           "recognizers": [
-            null,
+            "32-options-flag",
             "12-access-admin"
           ],
           "source": "webserver/sockets/recorder.js:274",
@@ -77,11 +77,11 @@
           "id": "recorderStop.1"
         },
         {
-          "kind": "unknown + who",
-          "situation": "not: options.internal, and a user who is not an admin",
+          "kind": "input + who",
+          "situation": "called without options.internal, and a user who is not an admin",
           "code": "!(options.internal) && !(await this.isAdmin())",
           "recognizers": [
-            null,
+            "32-options-flag",
             "12-access-admin"
           ],
           "source": "webserver/sockets/recorder.js:274",
@@ -330,16 +330,5 @@
       ]
     }
   ],
-  "unknown": [
-    {
-      "event": "recorderStop",
-      "code": "!(options) && !(await this.isAdmin())",
-      "source": "webserver/sockets/recorder.js:274"
-    },
-    {
-      "event": "recorderStop",
-      "code": "!(options.internal) && !(await this.isAdmin())",
-      "source": "webserver/sockets/recorder.js:274"
-    }
-  ]
+  "unknown": []
 }

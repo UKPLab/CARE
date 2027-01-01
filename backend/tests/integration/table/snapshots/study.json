@@ -116,12 +116,12 @@
           "id": "studySaveAsTemplate.8"
         },
         {
-          "kind": "input + row + unknown",
-          "situation": "input data.stepType: createsHiddenDocument, and not: options.doNotDuplicate, and data.documentId === null, and data.documentId === null, and data.workflowStepId is given, and the workflow_step exists, and workflow_step.workflowStepDocument is set, and the workflow_step exists, and workflow_step.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR, and the study_step does not exist",
+          "kind": "input + row",
+          "situation": "input data.stepType: createsHiddenDocument, and called without options.doNotDuplicate, and data.documentId === null, and data.documentId === null, and data.workflowStepId is given, and the workflow_step exists, and workflow_step.workflowStepDocument is set, and the workflow_step exists, and workflow_step.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR, and the study_step does not exist",
           "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && (data.documentId === null) && (data.workflowStepId) && (workflowStep) && (workflowStep.workflowStepDocument) && (originalEntry) && (originalEntry.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR) && !(referencedStudyStep)",
           "recognizers": [
             "30-input",
-            null,
+            "32-options-flag",
             "30-input",
             "30-input",
             "30-input",
@@ -136,12 +136,12 @@
           "id": "studySaveAsTemplate.9"
         },
         {
-          "kind": "input + row + unknown",
-          "situation": "input data.stepType: createsHiddenDocument, and not: options.doNotDuplicate, and data.documentId === null, and data.documentId === null, and data.workflowStepId is given, and the workflow_step exists, and workflow_step.workflowStepDocument is set, and the workflow_step exists, and workflow_step.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR, and the document does not exist",
+          "kind": "input + row",
+          "situation": "input data.stepType: createsHiddenDocument, and called without options.doNotDuplicate, and data.documentId === null, and data.documentId === null, and data.workflowStepId is given, and the workflow_step exists, and workflow_step.workflowStepDocument is set, and the workflow_step exists, and workflow_step.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR, and the document does not exist",
           "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && (data.documentId === null) && (data.workflowStepId) && (workflowStep) && (workflowStep.workflowStepDocument) && (originalEntry) && (originalEntry.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR) && !(referencedDocument)",
           "recognizers": [
             "30-input",
-            null,
+            "32-options-flag",
             "30-input",
             "30-input",
             "30-input",
@@ -156,12 +156,12 @@
           "id": "studySaveAsTemplate.10"
         },
         {
-          "kind": "input + row + unknown",
-          "situation": "input data.stepType: createsHiddenDocument, and not: options.doNotDuplicate, and data.documentId === null, and not: data.documentId === null, and the document does not exist",
+          "kind": "input + row",
+          "situation": "input data.stepType: createsHiddenDocument, and called without options.doNotDuplicate, and data.documentId === null, and not: data.documentId === null, and the document does not exist",
           "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && !(data.documentId === null) && !(document)",
           "recognizers": [
             "30-input",
-            null,
+            "32-options-flag",
             "30-input",
             "30-input",
             "20-row-missing"
@@ -171,12 +171,12 @@
           "id": "studySaveAsTemplate.11"
         },
         {
-          "kind": "input + row + unknown",
-          "situation": "input data.stepType: createsHiddenDocument, and not: options.doNotDuplicate, and data.documentId === null, and not: data.documentId === null, and document.type !== expectedDocType",
+          "kind": "input + row",
+          "situation": "input data.stepType: createsHiddenDocument, and called without options.doNotDuplicate, and data.documentId === null, and not: data.documentId === null, and document.type !== expectedDocType",
           "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && !(data.documentId === null) && (document.type !== expectedDocType)",
           "recognizers": [
             "30-input",
-            null,
+            "32-options-flag",
             "30-input",
             "30-input",
             "21-row-field"
@@ -391,26 +391,5 @@
       ]
     }
   ],
-  "unknown": [
-    {
-      "event": "studySaveAsTemplate",
-      "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && (data.documentId === null) && (data.workflowStepId) && (workflowStep) && (workflowStep.workflowStepDocument) && (originalEntry) && (originalEntry.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR) && !(referencedStudyStep)",
-      "source": "db/models/study_step.js:205"
-    },
-    {
-      "event": "studySaveAsTemplate",
-      "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && (data.documentId === null) && (data.workflowStepId) && (workflowStep) && (workflowStep.workflowStepDocument) && (originalEntry) && (originalEntry.stepType === StudyStep.stepTypes.STEP_TYPE_EDITOR) && !(referencedDocument)",
-      "source": "db/models/study_step.js:213"
-    },
-    {
-      "event": "studySaveAsTemplate",
-      "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && !(data.documentId === null) && !(document)",
-      "source": "db/models/study_step.js:268"
-    },
-    {
-      "event": "studySaveAsTemplate",
-      "code": "(createsHiddenDocument) && !(options.doNotDuplicate) && (data.documentId === null) && !(data.documentId === null) && (document.type !== expectedDocType)",
-      "source": "db/models/study_step.js:275"
-    }
-  ]
+  "unknown": []
 }
