@@ -13,6 +13,14 @@
           "recognizers": [
             "12-access-admin"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
           "source": "webserver/sockets/replayer.js:55",
           "how": "if",
           "id": "replayRun.1"
@@ -24,6 +32,20 @@
           "recognizers": [
             "30-input (through a variable)",
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data",
+              "code": "(hasIds)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data",
+              "code": "(hasSessions)",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/replayer.js:74",
           "how": "if",
@@ -37,6 +59,20 @@
             "30-input (through a variable)",
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data",
+              "code": "!(hasIds)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "not: data",
+              "code": "!(hasSessions)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/replayer.js:77",
           "how": "if",
           "id": "replayRun.3"
@@ -48,6 +84,20 @@
           "recognizers": [
             "30-input (through a variable)",
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through singleLevel !== null",
+              "code": "(singleLevel !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data, through not: Number.isInteger(singleLevel)",
+              "code": "!(Number.isInteger(singleLevel))",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/replayer.js:80",
           "how": "if",
@@ -61,6 +111,20 @@
             "30-input (through a variable)",
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through Number.isInteger(singleLevel)",
+              "code": "(Number.isInteger(singleLevel))",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data, through singleLevel < 1",
+              "code": "(singleLevel < 1)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/replayer.js:83",
           "how": "if",
           "id": "replayRun.5"
@@ -72,6 +136,20 @@
           "recognizers": [
             "30-input (through a variable)",
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through Number.isInteger(singleLevel)",
+              "code": "(Number.isInteger(singleLevel))",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data, through singleLevel > MAX_CONCURRENCY",
+              "code": "(singleLevel > MAX_CONCURRENCY)",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/replayer.js:83",
           "how": "if",
@@ -85,6 +163,20 @@
             "30-input (through a variable)",
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through singleLevel === null",
+              "code": "(singleLevel === null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data, through not: Number.isInteger(maxIterations)",
+              "code": "!(Number.isInteger(maxIterations))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/replayer.js:86",
           "how": "if",
           "id": "replayRun.7"
@@ -96,6 +188,20 @@
           "recognizers": [
             "30-input (through a variable)",
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through singleLevel === null",
+              "code": "(singleLevel === null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data, through maxIterations < 1",
+              "code": "(maxIterations < 1)",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/replayer.js:86",
           "how": "if",
@@ -109,6 +215,20 @@
             "30-input (through a variable)",
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through singleLevel === null",
+              "code": "(singleLevel === null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data, through maxIterations > MAX_ITERATIONS",
+              "code": "(maxIterations > MAX_ITERATIONS)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/replayer.js:86",
           "how": "if",
           "id": "replayRun.9"
@@ -119,6 +239,14 @@
           "code": "(pool.sessions.length === 0)",
           "recognizers": [
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through pool.sessions.length === 0",
+              "code": "(pool.sessions.length === 0)",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/replayer.js:96",
           "how": "if",
@@ -132,6 +260,20 @@
             "30-input (through a variable)",
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through singleLevel === null",
+              "code": "(singleLevel === null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data, through peakConcurrency > MAX_CONCURRENCY",
+              "code": "(peakConcurrency > MAX_CONCURRENCY)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/replayer.js:106",
           "how": "if",
           "id": "replayRun.11"
@@ -142,6 +284,14 @@
           "code": "!(Number.isInteger(concurrency))",
           "recognizers": [
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: Number.isInteger(concurrency)",
+              "code": "!(Number.isInteger(concurrency))",
+              "recognizer": null
+            }
           ],
           "source": "webserver/sockets/replayer.js:366",
           "how": "if",
@@ -154,6 +304,14 @@
           "recognizers": [
             null
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "concurrency < 1",
+              "code": "(concurrency < 1)",
+              "recognizer": null
+            }
+          ],
           "source": "webserver/sockets/replayer.js:366",
           "how": "if",
           "id": "replayRun.13"
@@ -164,6 +322,14 @@
           "code": "(concurrency > MAX_CONCURRENCY)",
           "recognizers": [
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "concurrency > MAX_CONCURRENCY",
+              "code": "(concurrency > MAX_CONCURRENCY)",
+              "recognizer": null
+            }
           ],
           "source": "webserver/sockets/replayer.js:366",
           "how": "if",
@@ -176,6 +342,20 @@
           "recognizers": [
             null,
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "(levelFailed || latencyExceeded) && !continueOnFailure",
+              "code": "((levelFailed || latencyExceeded) && !continueOnFailure)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "notifyOnStop",
+              "code": "(notifyOnStop)",
+              "recognizer": null
+            }
           ],
           "source": "webserver/sockets/replayer.js:457",
           "how": "if",

@@ -14,6 +14,20 @@
             "30-input",
             "15-access-helper"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.data: isExistingRow",
+              "code": "(isExistingRow)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user for whom assertWriteAccess(data.table, data.data.id, options) passes",
+              "code": "(this.assertWriteAccess(data.table, data.data.id, options))",
+              "recognizer": "15-access-helper"
+            }
+          ],
           "source": "webserver/sockets/app.js:83",
           "how": "call",
           "id": "appDataUpdate.1"
@@ -27,6 +41,26 @@
             "13-access-user",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "\"userId\" in data.data",
+              "code": "(\"userId\" in data.data)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "acting for another user (data.data.userId)",
+              "code": "!(await this.checkUserAccess(data.data.userId))",
+              "recognizer": "13-access-user"
+            },
+            {
+              "kind": "input",
+              "situation": "not: this.models[data.table].foreignOwner",
+              "code": "!(this.models[data.table].foreignOwner)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/app.js:104",
           "how": "if",
           "id": "appDataUpdate.2"
@@ -38,6 +72,20 @@
           "recognizers": [
             "30-input",
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.table: field.required",
+              "code": "(field.required)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "not: field.key in data.data",
+              "code": "!(field.key in data.data)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/app.js:112",
           "how": "if",
@@ -51,6 +99,20 @@
             "30-input",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.table: field.required",
+              "code": "(field.required)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.data[field.key] === null",
+              "code": "(data.data[field.key] === null)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/app.js:112",
           "how": "if",
           "id": "appDataUpdate.4"
@@ -63,6 +125,20 @@
             "30-input",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.table: field.required",
+              "code": "(field.required)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.data[field.key] === \"\"",
+              "code": "(data.data[field.key] === \"\")",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/app.js:112",
           "how": "if",
           "id": "appDataUpdate.5"
@@ -73,6 +149,14 @@
           "code": "!(newEntry)",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.table: not: newEntry",
+              "code": "!(newEntry)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/app.js:149",
           "how": "if",
@@ -96,6 +180,14 @@
           "recognizers": [
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.models[data?.table], through not: model?.autoTable",
+              "code": "!(model?.autoTable)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/app.js:229",
           "how": "if",
           "id": "appData.1"
@@ -117,6 +209,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.table: not: record",
+              "code": "!(record)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/app.js:359",
           "how": "if",
           "id": "appDataByHash.1"
@@ -127,6 +227,14 @@
           "code": "(result.length === 0)",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.table: result.length === 0",
+              "code": "(result.length === 0)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/app.js:370",
           "how": "if",
@@ -149,6 +257,14 @@
           "code": "!(data.table)",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.table is missing",
+              "code": "!(data.table)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/app.js:394",
           "how": "if",
@@ -192,6 +308,14 @@
           "recognizers": [
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data || {}",
+              "code": "!(column)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/app.js:692",
           "how": "if",
           "id": "queryTableDistinct.1"
@@ -202,6 +326,14 @@
           "code": "(typeof column !== \"string\")",
           "recognizers": [
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data || {}, through typeof column !== \"string\"",
+              "code": "(typeof column !== \"string\")",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/app.js:692",
           "how": "if",
@@ -214,6 +346,14 @@
           "recognizers": [
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data || {}, through not: distinctColumns.includes(column)",
+              "code": "!(distinctColumns.includes(column))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/app.js:700",
           "how": "if",
           "id": "queryTableDistinct.3"
@@ -224,6 +364,14 @@
           "code": "!(scope.allowedAttributeNames.includes(column))",
           "recognizers": [
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data || {}, through not: scope.allowedAttributeNames.includes(column)",
+              "code": "!(scope.allowedAttributeNames.includes(column))",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/app.js:700",
           "how": "if",
@@ -253,6 +401,26 @@
             "30-input (through a variable)",
             "12-access-admin",
             "11-access-right"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through key === \"app.locale\"",
+              "code": "(key === \"app.locale\")",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            },
+            {
+              "kind": "who",
+              "situation": "a user with the right frontend.preferences.disableLanguageSelection",
+              "code": "(await this.hasAccess(\"frontend.preferences.disableLanguageSelection\"))",
+              "recognizer": "11-access-right"
+            }
           ],
           "source": "webserver/sockets/app.js:745",
           "how": "if",

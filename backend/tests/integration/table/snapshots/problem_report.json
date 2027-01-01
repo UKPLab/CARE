@@ -13,6 +13,14 @@
           "recognizers": [
             null
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: config.enabled",
+              "code": "!(config.enabled)",
+              "recognizer": null
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:51",
           "how": "if",
           "id": "problemReportConfig.1"
@@ -32,6 +40,14 @@
           "code": "!(config.enabled)",
           "recognizers": [
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: config.enabled",
+              "code": "!(config.enabled)",
+              "recognizer": null
+            }
           ],
           "source": "webserver/sockets/problem_report.js:51",
           "how": "if",
@@ -54,6 +70,14 @@
           "recognizers": [
             null
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: config.enabled",
+              "code": "!(config.enabled)",
+              "recognizer": null
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:51",
           "how": "if",
           "id": "problemReportSubmit.1"
@@ -65,6 +89,20 @@
           "recognizers": [
             "30-input",
             "14-access-owner (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.databaseHealthCapturedAt: expectedCapturedAt !== undefined",
+              "code": "(expectedCapturedAt !== undefined)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: not databaseHealthCache.get(this.userId, clientRequestId)",
+              "code": "!(cached)",
+              "recognizer": "14-access-owner (through a variable)"
+            }
           ],
           "source": "webserver/sockets/problem_report.js:153",
           "how": "if",
@@ -78,6 +116,20 @@
             "30-input",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.databaseHealthCapturedAt: expectedCapturedAt !== undefined",
+              "code": "(expectedCapturedAt !== undefined)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.databaseHealthCapturedAt: cached.snapshot.capturedAt !== expectedCapturedAt",
+              "code": "(cached.snapshot.capturedAt !== expectedCapturedAt)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:153",
           "how": "if",
           "id": "problemReportSubmit.3"
@@ -89,6 +141,14 @@
           "recognizers": [
             "14-access-owner"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "another user: await model.countSince(this.userId, since, {transaction: options.transaction}) >= config.reportsPerHour",
+              "code": "(await model.countSince(this.userId, since, {transaction: options.transaction}) >= config.reportsPerHour)",
+              "recognizer": "14-access-owner"
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:240",
           "how": "if",
           "id": "problemReportSubmit.4"
@@ -99,6 +159,14 @@
           "code": "(failedWrite)",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.attachments: failedWrite",
+              "code": "(failedWrite)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/problem_report.js:268",
           "how": "if",
@@ -121,6 +189,14 @@
           "recognizers": [
             "12-access-admin"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:305",
           "how": "if",
           "id": "problemReportGetAll.1"
@@ -141,6 +217,14 @@
           "recognizers": [
             "12-access-admin"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:326",
           "how": "if",
           "id": "problemReportExportPage.1"
@@ -152,6 +236,20 @@
           "recognizers": [
             "30-input (through a variable)",
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.beforeId ?? null, through beforeId !== null",
+              "code": "(beforeId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data?.beforeId ?? null, through not: isPositiveInt4(beforeId)",
+              "code": "!(isPositiveInt4(beforeId))",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/problem_report.js:330",
           "how": "if",
@@ -173,6 +271,14 @@
           "recognizers": [
             "12-access-admin"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:352",
           "how": "if",
           "id": "problemReportAttachmentGet.1"
@@ -183,6 +289,14 @@
           "code": "(typeof attachmentId !== \"string\")",
           "recognizers": [
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.attachmentId, through typeof attachmentId !== \"string\"",
+              "code": "(typeof attachmentId !== \"string\")",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/problem_report.js:357",
           "how": "if",
@@ -195,6 +309,14 @@
           "recognizers": [
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.attachmentId, through not: model.ATTACHMENT_ID_PATTERN.test(attachmentId)",
+              "code": "!(model.ATTACHMENT_ID_PATTERN.test(attachmentId))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:357",
           "how": "if",
           "id": "problemReportAttachmentGet.3"
@@ -206,6 +328,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.reportId: not: filePath",
+              "code": "!(filePath)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:363",
           "how": "if",
           "id": "problemReportAttachmentGet.4"
@@ -216,6 +346,14 @@
           "code": "(err?.code === \"ENOENT\")",
           "recognizers": [
             "50-outside"
+          ],
+          "parts": [
+            {
+              "kind": "outside",
+              "situation": "a call failed: err?.code === \"ENOENT\"",
+              "code": "(err?.code === \"ENOENT\")",
+              "recognizer": "50-outside"
+            }
           ],
           "source": "webserver/sockets/problem_report.js:370",
           "how": "if",
@@ -235,6 +373,14 @@
           "recognizers": [
             "12-access-admin"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:389",
           "how": "if",
           "id": "problemReportDelete.1"
@@ -246,6 +392,14 @@
           "recognizers": [
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.id, through not: isPositiveInt4(reportId)",
+              "code": "!(isPositiveInt4(reportId))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/problem_report.js:393",
           "how": "if",
           "id": "problemReportDelete.2"
@@ -256,6 +410,14 @@
           "code": "(removed === null)",
           "recognizers": [
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.id, through removed === null",
+              "code": "(removed === null)",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/problem_report.js:399",
           "how": "if",

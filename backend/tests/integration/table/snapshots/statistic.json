@@ -15,6 +15,14 @@
           "recognizers": [
             "12-access-admin"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
           "source": "webserver/sockets/statistic.js:77",
           "how": "if",
           "id": "statsGet.1"

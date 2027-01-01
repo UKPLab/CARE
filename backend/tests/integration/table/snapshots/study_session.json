@@ -15,6 +15,14 @@
           "recognizers": [
             "13-access-user"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "acting for another user (study.userId)",
+              "code": "!(await this.checkUserAccess(study.userId))",
+              "recognizer": "13-access-user"
+            }
+          ],
           "source": "webserver/sockets/study_session.js:26",
           "how": "else",
           "id": "studySessionSubscribe.1"
@@ -46,6 +54,26 @@
             "30-input",
             "10-access-assert"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.studySessionId is given",
+              "code": "(data.studySessionId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.studySessionId !== 0",
+              "code": "(data.studySessionId !== 0)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who may not change this study_session",
+              "code": "(this.assertWriteAccess(\"study_session\", data.studySessionId, options))",
+              "recognizer": "10-access-assert"
+            }
+          ],
           "source": "webserver/sockets/study_session.js:48",
           "how": "call",
           "id": "studySessionStart.1"
@@ -59,6 +87,26 @@
             "30-input",
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.studySessionId is given",
+              "code": "(data.studySessionId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.studySessionId !== 0",
+              "code": "(data.studySessionId !== 0)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the study_session does not exist",
+              "code": "!(existing)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/study_session.js:50",
           "how": "if",
           "id": "studySessionStart.2"
@@ -69,6 +117,14 @@
           "code": "!(study)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study does not exist",
+              "code": "!(study)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "db/models/study.js:245",
           "how": "else",
@@ -81,6 +137,20 @@
           "recognizers": [
             "20-row-missing",
             "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study exists",
+              "code": "(study)",
+              "recognizer": "20-row-missing"
+            },
+            {
+              "kind": "row",
+              "situation": "study.closed is set",
+              "code": "(study.closed)",
+              "recognizer": "21-row-field"
+            }
           ],
           "source": "db/models/study.js:246",
           "how": "if",
@@ -96,6 +166,32 @@
             "21-row-field",
             "22-row-date"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study exists",
+              "code": "(study)",
+              "recognizer": "20-row-missing"
+            },
+            {
+              "kind": "row",
+              "situation": "study.multipleSubmit is false",
+              "code": "!(study.multipleSubmit)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.end is set",
+              "code": "(study.end)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.end compared with now: new Date(study.end) < new Date()",
+              "code": "(new Date(study.end) < new Date())",
+              "recognizer": "22-row-date"
+            }
+          ],
           "source": "db/models/study.js:249",
           "how": "if",
           "id": "studySessionStart.5"
@@ -108,6 +204,26 @@
             "21-row-field",
             "21-row-field",
             "23-row-count"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.limitSessions !== null",
+              "code": "(study.limitSessions !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.limitSessions > 0",
+              "code": "(study.limitSessions > 0)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "number of study_session rows: totalExistingSessionCount >= study.limitSessions",
+              "code": "(totalExistingSessionCount >= study.limitSessions)",
+              "recognizer": "23-row-count"
+            }
           ],
           "source": "db/models/study_session.js:301",
           "how": "if",
@@ -122,6 +238,26 @@
             "21-row-field",
             "23-row-count"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.limitSessionsPerUser !== null",
+              "code": "(study.limitSessionsPerUser !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.limitSessionsPerUser > 0",
+              "code": "(study.limitSessionsPerUser > 0)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "number of study_session rows: existingSessionCountPerUser >= study.limitSessionsPerUser",
+              "code": "(existingSessionCountPerUser >= study.limitSessionsPerUser)",
+              "recognizer": "23-row-count"
+            }
+          ],
           "source": "db/models/study_session.js:310",
           "how": "if",
           "id": "studySessionStart.7"
@@ -133,6 +269,20 @@
           "recognizers": [
             "21-row-field",
             "22-row-date"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.closed is set",
+              "code": "(study.closed)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.end compared with now: Date.now() > new Date(study.end)",
+              "code": "(Date.now() > new Date(study.end))",
+              "recognizer": "22-row-date"
+            }
           ],
           "source": "db/models/study_session.js:315",
           "how": "if",
@@ -146,6 +296,20 @@
             "21-row-field",
             "22-row-date"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.start !== null",
+              "code": "(study.start !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.start compared with now: new Date() < new Date(study.start)",
+              "code": "(new Date() < new Date(study.start))",
+              "recognizer": "22-row-date"
+            }
+          ],
           "source": "db/models/study_session.js:318",
           "how": "if",
           "id": "studySessionStart.9"
@@ -156,6 +320,14 @@
           "code": "!(firstStep)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study_step does not exist",
+              "code": "!(firstStep)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "db/models/study_step.js:80",
           "how": "if",
@@ -177,6 +349,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.studySessionId is missing",
+              "code": "!(data.studySessionId)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/study_session.js:182",
           "how": "if",
           "id": "studySessionFinish.1"
@@ -187,6 +367,14 @@
           "code": "(this.assertWriteAccess(\"study_session\", data.studySessionId, options))",
           "recognizers": [
             "10-access-assert"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who may not change this study_session",
+              "code": "(this.assertWriteAccess(\"study_session\", data.studySessionId, options))",
+              "recognizer": "10-access-assert"
+            }
           ],
           "source": "webserver/sockets/study_session.js:186",
           "how": "call",
@@ -199,6 +387,14 @@
           "recognizers": [
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study_session does not exist",
+              "code": "!(session)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/study_session.js:188",
           "how": "if",
           "id": "studySessionFinish.3"
@@ -209,6 +405,14 @@
           "code": "(session.end)",
           "recognizers": [
             "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study_session.end is set",
+              "code": "(session.end)",
+              "recognizer": "21-row-field"
+            }
           ],
           "source": "webserver/sockets/study_session.js:192",
           "how": "if",
@@ -222,6 +426,20 @@
             "20-row-missing",
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study exists",
+              "code": "(study)",
+              "recognizer": "20-row-missing"
+            },
+            {
+              "kind": "row",
+              "situation": "study.closed is set",
+              "code": "(study.closed)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/study_session.js:197",
           "how": "if",
           "id": "studySessionFinish.5"
@@ -232,6 +450,14 @@
           "code": "!(study)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study does not exist",
+              "code": "!(study)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "db/models/study.js:245",
           "how": "else",
@@ -246,6 +472,32 @@
             "21-row-field",
             "21-row-field",
             "22-row-date"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study exists",
+              "code": "(study)",
+              "recognizer": "20-row-missing"
+            },
+            {
+              "kind": "row",
+              "situation": "study.multipleSubmit is false",
+              "code": "!(study.multipleSubmit)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.end is set",
+              "code": "(study.end)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.end compared with now: new Date(study.end) < new Date()",
+              "code": "(new Date(study.end) < new Date())",
+              "recognizer": "22-row-date"
+            }
           ],
           "source": "db/models/study.js:249",
           "how": "if",
@@ -268,6 +520,14 @@
           "recognizers": [
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study_session does not exist",
+              "code": "!(sourceSession)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/study_session.js:266",
           "how": "if",
           "id": "studySessionCopy.1"
@@ -278,6 +538,14 @@
           "code": "(this.assertWriteAccess(\"study\", sourceSession.studyId, options))",
           "recognizers": [
             "10-access-assert"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who may not change this study",
+              "code": "(this.assertWriteAccess(\"study\", sourceSession.studyId, options))",
+              "recognizer": "10-access-assert"
+            }
           ],
           "source": "webserver/sockets/study_session.js:270",
           "how": "call",
@@ -290,6 +558,14 @@
           "recognizers": [
             "31-internal-context"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "internal call without options.context",
+              "code": "!(options.context)",
+              "recognizer": "31-internal-context"
+            }
+          ],
           "source": "db/models/study.js:867",
           "how": "if",
           "id": "studySessionCopy.3"
@@ -301,6 +577,14 @@
           "recognizers": [
             "31-internal-context"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "internal call without options.context.stepDocuments",
+              "code": "!(options.context.stepDocuments)",
+              "recognizer": "31-internal-context"
+            }
+          ],
           "source": "db/models/study.js:867",
           "how": "if",
           "id": "studySessionCopy.4"
@@ -311,6 +595,14 @@
           "code": "!(study)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study does not exist",
+              "code": "!(study)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "db/models/study_session.js:293",
           "how": "if",
@@ -325,6 +617,26 @@
             "21-row-field",
             "23-row-count"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.limitSessions !== null",
+              "code": "(study.limitSessions !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.limitSessions > 0",
+              "code": "(study.limitSessions > 0)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "number of study_session rows: totalExistingSessionCount >= study.limitSessions",
+              "code": "(totalExistingSessionCount >= study.limitSessions)",
+              "recognizer": "23-row-count"
+            }
+          ],
           "source": "db/models/study_session.js:301",
           "how": "if",
           "id": "studySessionCopy.6"
@@ -338,6 +650,26 @@
             "21-row-field",
             "23-row-count"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.limitSessionsPerUser !== null",
+              "code": "(study.limitSessionsPerUser !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.limitSessionsPerUser > 0",
+              "code": "(study.limitSessionsPerUser > 0)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "number of study_session rows: existingSessionCountPerUser >= study.limitSessionsPerUser",
+              "code": "(existingSessionCountPerUser >= study.limitSessionsPerUser)",
+              "recognizer": "23-row-count"
+            }
+          ],
           "source": "db/models/study_session.js:310",
           "how": "if",
           "id": "studySessionCopy.7"
@@ -349,6 +681,20 @@
           "recognizers": [
             "21-row-field",
             "22-row-date"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.closed is set",
+              "code": "(study.closed)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.end compared with now: Date.now() > new Date(study.end)",
+              "code": "(Date.now() > new Date(study.end))",
+              "recognizer": "22-row-date"
+            }
           ],
           "source": "db/models/study_session.js:315",
           "how": "if",
@@ -362,6 +708,20 @@
             "21-row-field",
             "22-row-date"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.start !== null",
+              "code": "(study.start !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.start compared with now: new Date() < new Date(study.start)",
+              "code": "(new Date() < new Date(study.start))",
+              "recognizer": "22-row-date"
+            }
+          ],
           "source": "db/models/study_session.js:318",
           "how": "if",
           "id": "studySessionCopy.9"
@@ -372,6 +732,14 @@
           "code": "!(firstStep)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study_step does not exist",
+              "code": "!(firstStep)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "db/models/study_step.js:80",
           "how": "if",

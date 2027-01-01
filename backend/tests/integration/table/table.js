@@ -6,6 +6,7 @@
  *
  *   node tests/integration/table/table.js study_session                  all events
  *   node tests/integration/table/table.js study_session studySessionFinish   one event
+ *   node tests/integration/table/table.js study_session studySessionFinish --json   for agents
  *   node tests/integration/table/table.js --unknown                      conditions no recognizer names, all files
  *   node tests/integration/table/table.js --update-snapshots             save the output of all files (see README.md)
  */
@@ -38,6 +39,20 @@ if (args.includes("--update-snapshots")) {
     console.log(`Saved ${socketNames().length} snapshots. Check the changes with: git diff -- ${path.relative(process.cwd(), SNAPSHOTS)}`);
 } else if (args.includes("--unknown")) {
     for (const name of socketNames()) for (const u of buildTable(name).unknown) console.log(`${name}.js  ${u.event}: ${u.code}  (${u.source})`);
+} else if (args[0] && args.includes("--json")) {
+    const [name, onlyEvent] = args.filter((a) => !a.startsWith("--"));
+    const table = buildTable(name);
+    console.log(JSON.stringify({
+        about: "One object per situation in which the code refuses. Write one plain sentence per row: who does "
+            + "what, in which situation. Use every part, add nothing, keep the id, and do not say what should happen.",
+        file: table.file,
+        events: table.events.filter((e) => !onlyEvent || e.event === onlyEvent).map((e) => ({
+            event: e.event, inputs: e.inputs,
+            rows: [{id: `${e.event}.0`, kind: "normal", parts: [{kind: "normal", situation: "none of the other situations"}]},
+                ...e.rows.map((r) => ({id: r.id, kind: r.kind, source: r.source, parts: r.parts}))],
+        })),
+        unknown: table.unknown,
+    }, null, 2));
 } else if (args[0]) {
     console.log(markdown(buildTable(args[0]), args[1]));
 } else {

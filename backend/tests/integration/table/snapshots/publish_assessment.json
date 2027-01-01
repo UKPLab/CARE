@@ -13,6 +13,14 @@
           "recognizers": [
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: positiveInt(data?.configurationId)",
+              "code": "!(configurationId)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/publish_assessment.js:85",
           "how": "if",
           "id": "publishAssessmentWorkflows.1"
@@ -30,6 +38,14 @@
           "code": "!(configurationId)",
           "recognizers": [
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data?.selection || {}",
+              "code": "!(configurationId)",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/publish_assessment.js:215",
           "how": "if",

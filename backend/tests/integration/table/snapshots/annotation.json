@@ -15,6 +15,14 @@
           "recognizers": [
             "15-access-helper"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(anno.documentId) fails",
+              "code": "!(await this.checkDocumentAccess(anno.documentId))",
+              "recognizer": "15-access-helper"
+            }
+          ],
           "source": "webserver/sockets/annotation.js:247",
           "how": "if",
           "id": "annotationGet.1"
@@ -44,6 +52,26 @@
             "30-input",
             "13-access-user"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.annotationId is given",
+              "code": "(data.annotationId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.annotationId !== 0",
+              "code": "(data.annotationId !== 0)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "acting for another user (origAnnotation.userId)",
+              "code": "!(await this.checkUserAccess(origAnnotation.userId))",
+              "recognizer": "13-access-user"
+            }
+          ],
           "source": "webserver/sockets/annotation.js:294",
           "how": "if",
           "id": "annotationUpdate.1"
@@ -62,6 +90,14 @@
           "recognizers": [
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "positiveInt(data?.documentId), through documentId === null",
+              "code": "(documentId === null)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/annotation.js:344",
           "how": "if",
           "id": "annotationGetByDocument.1"
@@ -72,6 +108,14 @@
           "code": "!(await this.checkDocumentAccess(documentId))",
           "recognizers": [
             "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(documentId) fails",
+              "code": "!(await this.checkDocumentAccess(documentId))",
+              "recognizer": "15-access-helper"
+            }
           ],
           "source": "webserver/sockets/annotation.js:347",
           "how": "if",
@@ -93,6 +137,14 @@
           "recognizers": [
             null
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: documentSocket",
+              "code": "!(documentSocket)",
+              "recognizer": null
+            }
+          ],
           "source": "webserver/sockets/annotation.js:367",
           "how": "if",
           "id": "annotationEmbed.1"
@@ -103,6 +155,14 @@
           "code": "!(Number.isInteger(data.documentId))",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: Number.isInteger(data.documentId)",
+              "code": "!(Number.isInteger(data.documentId))",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/annotation.js:372",
           "how": "if",
@@ -115,6 +175,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.documentId <= 0",
+              "code": "(data.documentId <= 0)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/annotation.js:372",
           "how": "if",
           "id": "annotationEmbed.3"
@@ -125,6 +193,14 @@
           "code": "!(fs.existsSync(filePath))",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.documentId: not: fs.existsSync(filePath)",
+              "code": "!(fs.existsSync(filePath))",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/annotation.js:387",
           "how": "if",

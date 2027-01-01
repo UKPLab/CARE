@@ -181,6 +181,8 @@ function walkFunction(fn, scope, event, state) {
             situation: named.map((n) => n.situation).join(", and "),
             code: named.map((n) => `${n.negate ? "!" : ""}(${n.text})`).join(" && "),
             recognizers: named.map((n) => n.recognizer),
+            // The same row split into its conditions, for agents (table.js --json).
+            parts: named.map((n) => ({kind: n.kind, situation: n.situation, code: `${n.negate ? "!" : ""}(${n.text})`, recognizer: n.recognizer})),
             source: `${src.file}:${line}`,
             how,
         });

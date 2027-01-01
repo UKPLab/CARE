@@ -14,6 +14,20 @@
             "30-input (through a variable)",
             null
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data",
+              "code": "(isCopied)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "unknown",
+              "situation": "TranslatableError.is(error)",
+              "code": "(TranslatableError.is(error))",
+              "recognizer": null
+            }
+          ],
           "source": "webserver/sockets/submission.js:35",
           "how": "if",
           "id": "submissionAssignGroup.1"
@@ -24,6 +38,14 @@
           "code": "!(originalSubmission)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the submission does not exist",
+              "code": "!(originalSubmission)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "db/models/submission.js:153",
           "how": "if",
@@ -36,6 +58,14 @@
           "recognizers": [
             null
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "TranslatableError.is(error)",
+              "code": "(TranslatableError.is(error))",
+              "recognizer": null
+            }
+          ],
           "source": "db/models/submission.js:202",
           "how": "if",
           "id": "submissionAssignGroup.3"
@@ -46,6 +76,14 @@
           "code": "!(originalDoc)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(originalDoc)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "db/models/document.js:96",
           "how": "if",
@@ -59,6 +97,20 @@
             "21-row-field (through a variable)",
             "21-row-field (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted && !document._previousDataValues.deleted",
+              "code": "(becomingDeleted)",
+              "recognizer": "21-row-field (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId, through submissionId != null",
+              "code": "(submissionId != null)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
           "source": "db/models/document.js:439",
           "how": "if",
           "id": "submissionAssignGroup.5"
@@ -69,6 +121,14 @@
           "code": "(unlinkingSubmission)",
           "recognizers": [
             "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId",
+              "code": "(unlinkingSubmission)",
+              "recognizer": "21-row-field (through a variable)"
+            }
           ],
           "source": "db/models/document.js:439",
           "how": "if",
@@ -88,6 +148,14 @@
           "recognizers": [
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the submission does not exist",
+              "code": "!(submission)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/submission.js:70",
           "how": "if",
           "id": "submissionDelete.1"
@@ -98,6 +166,14 @@
           "code": "!(await this.checkUserAccess(submission.userId))",
           "recognizers": [
             "13-access-user"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "acting for another user (submission.userId)",
+              "code": "!(await this.checkUserAccess(submission.userId))",
+              "recognizer": "13-access-user"
+            }
           ],
           "source": "webserver/sockets/submission.js:73",
           "how": "if",
@@ -110,6 +186,14 @@
           "recognizers": [
             "21-row-field (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.some(doc => Number(doc.studyUsageCount || 0) > 0)",
+              "code": "(isStudyLocked)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/submission.js:89",
           "how": "if",
           "id": "submissionDelete.3"
@@ -121,6 +205,14 @@
           "recognizers": [
             null
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "assignment.closed",
+              "code": "(assignment.closed)",
+              "recognizer": null
+            }
+          ],
           "source": "db/models/assignment.js:159",
           "how": "if",
           "id": "submissionDelete.4"
@@ -131,6 +223,14 @@
           "code": "(pastDeadline)",
           "recognizers": [
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "pastDeadline",
+              "code": "(pastDeadline)",
+              "recognizer": null
+            }
           ],
           "source": "db/models/assignment.js:159",
           "how": "if",
@@ -144,6 +244,20 @@
             "21-row-field (through a variable)",
             "21-row-field (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted && !document._previousDataValues.deleted",
+              "code": "(becomingDeleted)",
+              "recognizer": "21-row-field (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId, through submissionId != null",
+              "code": "(submissionId != null)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
           "source": "db/models/document.js:439",
           "how": "if",
           "id": "submissionDelete.6"
@@ -154,6 +268,14 @@
           "code": "(unlinkingSubmission)",
           "recognizers": [
             "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId",
+              "code": "(unlinkingSubmission)",
+              "recognizer": "21-row-field (through a variable)"
+            }
           ],
           "source": "db/models/document.js:439",
           "how": "if",
@@ -175,6 +297,14 @@
           "code": "!(await this.isAdmin())",
           "recognizers": [
             "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
           ],
           "source": "webserver/sockets/submission.js:107",
           "how": "if",

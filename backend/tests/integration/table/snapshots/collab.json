@@ -17,6 +17,26 @@
             "30-input",
             "10-access-assert"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.collabId is given",
+              "code": "(data.collabId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.collabId !== 0",
+              "code": "(data.collabId !== 0)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who may not change this collab",
+              "code": "(this.assertWriteAccess(\"collab\", data.collabId, options))",
+              "recognizer": "10-access-assert"
+            }
+          ],
           "source": "webserver/sockets/collab.js:27",
           "how": "call",
           "id": "collabUpdate.1"

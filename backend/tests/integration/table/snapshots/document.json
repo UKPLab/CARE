@@ -15,6 +15,14 @@
           "recognizers": [
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(document)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
           "id": "documentGetByHash.1"
@@ -26,6 +34,14 @@
           "recognizers": [
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted is true",
+              "code": "(document.deleted)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
           "id": "documentGetByHash.2"
@@ -36,6 +52,14 @@
           "code": "!(await this.checkDocumentAccess(document.id))",
           "recognizers": [
             "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(document.id) fails",
+              "code": "!(await this.checkDocumentAccess(document.id))",
+              "recognizer": "15-access-helper"
+            }
           ],
           "source": "webserver/sockets/document.js:147",
           "how": "if",
@@ -49,6 +73,26 @@
             null,
             "21-row-field",
             "40-file"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "checkFile",
+              "code": "(checkFile)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "document.type === this.models['document'].docTypes.DOC_TYPE_PDF",
+              "code": "(document.type === this.models['document'].docTypes.DOC_TYPE_PDF)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "file",
+              "situation": "the file is missing: fs.existsSync(filePath)",
+              "code": "!(fs.existsSync(filePath))",
+              "recognizer": "40-file"
+            }
           ],
           "source": "webserver/sockets/document.js:155",
           "how": "if",
@@ -70,6 +114,14 @@
           "recognizers": [
             "13-access-user"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "acting for another user (doc.userId)",
+              "code": "!(await this.checkUserAccess(doc.userId))",
+              "recognizer": "13-access-user"
+            }
+          ],
           "source": "webserver/sockets/document.js:818",
           "how": "else",
           "id": "documentPublish.1"
@@ -82,6 +134,20 @@
             "21-row-field (through a variable)",
             "21-row-field (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted && !document._previousDataValues.deleted",
+              "code": "(becomingDeleted)",
+              "recognizer": "21-row-field (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId, through submissionId != null",
+              "code": "(submissionId != null)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
           "source": "db/models/document.js:439",
           "how": "if",
           "id": "documentPublish.2"
@@ -92,6 +158,14 @@
           "code": "(unlinkingSubmission)",
           "recognizers": [
             "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId",
+              "code": "(unlinkingSubmission)",
+              "recognizer": "21-row-field (through a variable)"
+            }
           ],
           "source": "db/models/document.js:439",
           "how": "if",
@@ -135,6 +209,14 @@
           "recognizers": [
             "15-access-helper"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(doc.id) fails",
+              "code": "!(await this.checkDocumentAccess(doc.id))",
+              "recognizer": "15-access-helper"
+            }
+          ],
           "source": "webserver/sockets/document.js:519",
           "how": "else",
           "id": "documentGetDeltas.1"
@@ -147,6 +229,26 @@
             "15-access-helper",
             "21-row-field",
             "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(doc.id) passes",
+              "code": "(await this.checkDocumentAccess(doc.id))",
+              "recognizer": "15-access-helper"
+            },
+            {
+              "kind": "row",
+              "situation": "not: document.type === this.models['document'].docTypes.DOC_TYPE_HTML",
+              "code": "!(doc.type === this.models['document'].docTypes.DOC_TYPE_HTML)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "not: document.type === this.models['document'].docTypes.DOC_TYPE_MODAL",
+              "code": "!(doc.type === this.models['document'].docTypes.DOC_TYPE_MODAL)",
+              "recognizer": "21-row-field"
+            }
           ],
           "source": "webserver/sockets/document.js:520",
           "how": "else",
@@ -170,6 +272,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.documentId is missing",
+              "code": "!(data.documentId)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:671",
           "how": "if",
           "id": "documentGetData.1"
@@ -180,6 +290,14 @@
           "code": "!(document)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(document)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
@@ -192,6 +310,14 @@
           "recognizers": [
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted is true",
+              "code": "(document.deleted)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
           "id": "documentGetData.3"
@@ -202,6 +328,14 @@
           "code": "!(await this.checkDocumentAccess(document.id))",
           "recognizers": [
             "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(document.id) fails",
+              "code": "!(await this.checkDocumentAccess(document.id))",
+              "recognizer": "15-access-helper"
+            }
           ],
           "source": "webserver/sockets/document.js:147",
           "how": "if",
@@ -216,6 +350,26 @@
             "21-row-field",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "checkFile",
+              "code": "(checkFile)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "document.type === this.models['document'].docTypes.DOC_TYPE_PDF",
+              "code": "(document.type === this.models['document'].docTypes.DOC_TYPE_PDF)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.documentId: not: fs.existsSync(filePath)",
+              "code": "!(fs.existsSync(filePath))",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:155",
           "how": "if",
           "id": "documentGetData.5"
@@ -228,6 +382,26 @@
             "30-input (through a variable)",
             "30-input (through a variable)",
             "40-file"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.validateDocument(data['documentId'], 'id', true), through not: document.type === this.models['document'].docTypes.DOC_TYPE_HTML",
+              "code": "!(document.type === this.models['document'].docTypes.DOC_TYPE_HTML)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "this.validateDocument(data['documentId'], 'id', true), through not: document.type === this.models['document'].docTypes.DOC_TYPE_MODAL",
+              "code": "!(document.type === this.models['document'].docTypes.DOC_TYPE_MODAL)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "file",
+              "situation": "the file is missing: fs.existsSync(filePath)",
+              "code": "!(fs.existsSync(filePath))",
+              "recognizer": "40-file"
+            }
           ],
           "source": "webserver/sockets/document.js:1646",
           "how": "if",
@@ -253,6 +427,26 @@
             "30-input (through a variable)",
             "40-file"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.validateDocument(data['documentId'], 'id', true), through not: document.type === this.models['document'].docTypes.DOC_TYPE_HTML",
+              "code": "!(document.type === this.models['document'].docTypes.DOC_TYPE_HTML)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "this.validateDocument(data['documentId'], 'id', true), through not: document.type === this.models['document'].docTypes.DOC_TYPE_MODAL",
+              "code": "!(document.type === this.models['document'].docTypes.DOC_TYPE_MODAL)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "file",
+              "situation": "the file is missing: fs.existsSync(filePath)",
+              "code": "!(fs.existsSync(filePath))",
+              "recognizer": "40-file"
+            }
+          ],
           "source": "webserver/sockets/document.js:1646",
           "how": "if",
           "id": "documentGet.1"
@@ -263,6 +457,14 @@
           "code": "!(document)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(document)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
@@ -275,6 +477,14 @@
           "recognizers": [
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted is true",
+              "code": "(document.deleted)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
           "id": "documentGet.3"
@@ -285,6 +495,14 @@
           "code": "!(await this.checkDocumentAccess(document.id))",
           "recognizers": [
             "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(document.id) fails",
+              "code": "!(await this.checkDocumentAccess(document.id))",
+              "recognizer": "15-access-helper"
+            }
           ],
           "source": "webserver/sockets/document.js:147",
           "how": "if",
@@ -298,6 +516,26 @@
             null,
             "21-row-field",
             "40-file"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "checkFile",
+              "code": "(checkFile)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "document.type === this.models['document'].docTypes.DOC_TYPE_PDF",
+              "code": "(document.type === this.models['document'].docTypes.DOC_TYPE_PDF)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "file",
+              "situation": "the file is missing: fs.existsSync(filePath)",
+              "code": "!(fs.existsSync(filePath))",
+              "recognizer": "40-file"
+            }
           ],
           "source": "webserver/sockets/document.js:155",
           "how": "if",
@@ -330,6 +568,14 @@
           "recognizers": [
             "11-access-right"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user without the right frontend.dashboard.documents.upload",
+              "code": "!(await this.hasAccess(\"frontend.dashboard.documents.upload\"))",
+              "recognizer": "11-access-right"
+            }
+          ],
           "source": "webserver/sockets/document.js:172",
           "how": "if",
           "id": "documentAdd.1"
@@ -343,6 +589,26 @@
             "14-access-owner",
             "13-access-user"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.userId is given",
+              "code": "(data.userId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: data.userId !== this.userId",
+              "code": "(data.userId !== this.userId)",
+              "recognizer": "14-access-owner"
+            },
+            {
+              "kind": "who",
+              "situation": "acting for another user (data.userId)",
+              "code": "!(await this.checkUserAccess(data.userId))",
+              "recognizer": "13-access-user"
+            }
+          ],
           "source": "webserver/sockets/document.js:176",
           "how": "if",
           "id": "documentAdd.2"
@@ -354,6 +620,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data['file']",
+              "code": "!(data['file'])",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:204",
           "how": "if",
           "id": "documentAdd.3"
@@ -364,6 +638,14 @@
           "code": "!([\".pdf\", \".delta\", \".json\", \".zip\"].includes(fileType))",
           "recognizers": [
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data['name'].substring(data['name'].lastIndexOf(\".\")).toLowerCase(), through not: [\".pdf\", \".delta\", \".json\", \".zip\"].includes(fileType)",
+              "code": "!([\".pdf\", \".delta\", \".json\", \".zip\"].includes(fileType))",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/document.js:209",
           "how": "if",
@@ -378,6 +660,32 @@
             "30-input (through a variable)",
             "30-input (through a variable)",
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data['name'].substring(data['name'].lastIndexOf(\".\")).toLowerCase(), through not: fileType === \".delta\"",
+              "code": "!(fileType === \".delta\")",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data['name'].substring(data['name'].lastIndexOf(\".\")).toLowerCase(), through not: fileType === \".zip\"",
+              "code": "!(fileType === \".zip\")",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data['name'].substring(data['name'].lastIndexOf(\".\")).toLowerCase(), through fileType === \".pdf\"",
+              "code": "(fileType === \".pdf\")",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.file: not: file",
+              "code": "!(file)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:279",
           "how": "if",
@@ -401,6 +709,14 @@
           "recognizers": [
             "12-access-admin"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
           "source": "webserver/sockets/document.js:1898",
           "how": "if",
           "id": "documentReplaceFile.1"
@@ -411,6 +727,14 @@
           "code": "!(data)",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data",
+              "code": "!(data)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:1902",
           "how": "if",
@@ -423,6 +747,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.file is missing",
+              "code": "!(data.file)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:1902",
           "how": "if",
           "id": "documentReplaceFile.3"
@@ -433,6 +765,14 @@
           "code": "!(data.documentId)",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.documentId is missing",
+              "code": "!(data.documentId)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:1906",
           "how": "if",
@@ -445,6 +785,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.name is missing",
+              "code": "!(data.name)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:1910",
           "how": "if",
           "id": "documentReplaceFile.5"
@@ -455,6 +803,14 @@
           "code": "(typeof data.name !== \"string\")",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "typeof data.name !== \"string\"",
+              "code": "(typeof data.name !== \"string\")",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:1910",
           "how": "if",
@@ -467,6 +823,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.documentId: not: expectedExtension",
+              "code": "!(expectedExtension)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:1921",
           "how": "if",
           "id": "documentReplaceFile.7"
@@ -477,6 +841,14 @@
           "code": "(fileExtension !== expectedExtension)",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.name.substring: fileExtension !== expectedExtension",
+              "code": "(fileExtension !== expectedExtension)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:1926",
           "how": "if",
@@ -489,6 +861,14 @@
           "recognizers": [
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(document)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
           "id": "documentReplaceFile.9"
@@ -500,6 +880,14 @@
           "recognizers": [
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted is true",
+              "code": "(document.deleted)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
           "id": "documentReplaceFile.10"
@@ -510,6 +898,14 @@
           "code": "!(await this.checkDocumentAccess(document.id))",
           "recognizers": [
             "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(document.id) fails",
+              "code": "!(await this.checkDocumentAccess(document.id))",
+              "recognizer": "15-access-helper"
+            }
           ],
           "source": "webserver/sockets/document.js:147",
           "how": "if",
@@ -524,6 +920,26 @@
             "21-row-field",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "checkFile",
+              "code": "(checkFile)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "document.type === this.models['document'].docTypes.DOC_TYPE_PDF",
+              "code": "(document.type === this.models['document'].docTypes.DOC_TYPE_PDF)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.documentId: not: fs.existsSync(filePath)",
+              "code": "!(fs.existsSync(filePath))",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:155",
           "how": "if",
           "id": "documentReplaceFile.12"
@@ -534,6 +950,14 @@
           "code": "!(file)",
           "recognizers": [
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: file",
+              "code": "!(file)",
+              "recognizer": null
+            }
           ],
           "source": "webserver/sockets/document.js:2006",
           "how": "if",
@@ -553,6 +977,14 @@
           "recognizers": [
             "13-access-user"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "acting for another user (doc.userId)",
+              "code": "!(await this.checkUserAccess(doc.userId))",
+              "recognizer": "13-access-user"
+            }
+          ],
           "source": "webserver/sockets/document.js:415",
           "how": "if",
           "id": "documentUpdate.1"
@@ -565,6 +997,20 @@
             "21-row-field (through a variable)",
             "21-row-field (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted && !document._previousDataValues.deleted",
+              "code": "(becomingDeleted)",
+              "recognizer": "21-row-field (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId, through submissionId != null",
+              "code": "(submissionId != null)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
           "source": "db/models/document.js:439",
           "how": "if",
           "id": "documentUpdate.2"
@@ -575,6 +1021,14 @@
           "code": "(unlinkingSubmission)",
           "recognizers": [
             "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId",
+              "code": "(unlinkingSubmission)",
+              "recognizer": "21-row-field (through a variable)"
+            }
           ],
           "source": "db/models/document.js:439",
           "how": "if",
@@ -609,6 +1063,20 @@
             "30-input",
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.assignmentId: assignmentId",
+              "code": "(assignmentId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the assignment does not exist",
+              "code": "!(assignment)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/document.js:966",
           "how": "if",
           "id": "documentDownloadMoodleSubmissions.1"
@@ -619,6 +1087,14 @@
           "code": "!(validationResult.success)",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.validationConfigurationId: not: validationResult.success",
+              "code": "!(validationResult.success)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:983",
           "how": "if",
@@ -631,6 +1107,20 @@
           "recognizers": [
             "30-input",
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.validationConfigurationId: not: validationResult.success",
+              "code": "!(validationResult.success)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.validationConfigurationId: validationResult.params",
+              "code": "(validationResult.params)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:984",
           "how": "if",
@@ -646,6 +1136,32 @@
             "21-row-field",
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.assignmentId: assignmentId",
+              "code": "(assignmentId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the assignment exists",
+              "code": "(assignment)",
+              "recognizer": "20-row-missing"
+            },
+            {
+              "kind": "row",
+              "situation": "assignment.maxRevisions !== -1",
+              "code": "(assignment.maxRevisions !== -1)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "submission.length >= assignment.maxRevisions + 1",
+              "code": "(assignmentSubmissions.length >= assignment.maxRevisions + 1)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:1000",
           "how": "if",
           "id": "documentDownloadMoodleSubmissions.4"
@@ -657,6 +1173,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data['file']",
+              "code": "!(data['file'])",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:204",
           "how": "if",
           "id": "documentDownloadMoodleSubmissions.5"
@@ -667,6 +1191,14 @@
           "code": "!([\".pdf\", \".delta\", \".json\", \".zip\"].includes(fileType))",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.file: not: [\".pdf\", \".delta\", \".json\", \".zip\"].includes(fileType)",
+              "code": "!([\".pdf\", \".delta\", \".json\", \".zip\"].includes(fileType))",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:209",
           "how": "if",
@@ -681,6 +1213,32 @@
             "30-input",
             "30-input",
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.file: not: fileType === \".delta\"",
+              "code": "!(fileType === \".delta\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.file: not: fileType === \".zip\"",
+              "code": "!(fileType === \".zip\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.file: fileType === \".pdf\"",
+              "code": "(fileType === \".pdf\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.file: not: file",
+              "code": "!(file)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:279",
           "how": "if",
@@ -703,6 +1261,14 @@
           "recognizers": [
             "12-access-admin"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
           "source": "webserver/sockets/document.js:1870",
           "how": "if",
           "id": "documentPublishReviewLinks.1"
@@ -724,6 +1290,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.key: not: key.trim()",
+              "code": "!(key.trim())",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:2101",
           "how": "if",
           "id": "documentDataSave.1"
@@ -736,6 +1310,20 @@
             "30-input (through a variable)",
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.parseDocumentDataContext(data), through studySessionId !== null",
+              "code": "(studySessionId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "the study_session does not exist",
+              "code": "!(studySession)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/document.js:2113",
           "how": "if",
           "id": "documentDataSave.2"
@@ -747,6 +1335,20 @@
           "recognizers": [
             "30-input (through a variable)",
             "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.parseDocumentDataContext(data), through studySessionId !== null",
+              "code": "(studySessionId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "study_session.deleted is true",
+              "code": "(studySession.deleted)",
+              "recognizer": "21-row-field"
+            }
           ],
           "source": "webserver/sockets/document.js:2113",
           "how": "if",
@@ -761,6 +1363,26 @@
             "14-access-owner (through a variable)",
             "12-access-admin (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.parseDocumentDataContext(data), through studySessionId !== null",
+              "code": "(studySessionId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: not Number(studySession.userId) === Number(this.userId)",
+              "code": "!(isSessionOwner)",
+              "recognizer": "14-access-owner (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(isAdmin)",
+              "recognizer": "12-access-admin (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/document.js:2117",
           "how": "if",
           "id": "documentDataSave.4"
@@ -772,6 +1394,20 @@
           "recognizers": [
             "30-input (through a variable)",
             "12-access-admin (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.parseDocumentDataContext(data), through not: studySessionId !== null",
+              "code": "!(studySessionId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(isAdmin)",
+              "recognizer": "12-access-admin (through a variable)"
+            }
           ],
           "source": "webserver/sockets/document.js:2120",
           "how": "if",
@@ -788,6 +1424,38 @@
             "12-access-admin (through a variable)",
             "14-access-owner (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document_data.findByConflictTuple finds something",
+              "code": "(existingRow)",
+              "recognizer": "24-row-helper"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.key: existingRow.userId != null",
+              "code": "(existingRow.userId != null)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: Number(existingRow.userId) !== Number(this.userId)",
+              "code": "(Number(existingRow.userId) !== Number(this.userId))",
+              "recognizer": "14-access-owner"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(isAdmin)",
+              "recognizer": "12-access-admin (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: not Boolean( studySession && studySession.parentStudySessionId != null && Number(studySession.userId) === Number(this.userId) )",
+              "code": "!(isDuplicatedOwnSession)",
+              "recognizer": "14-access-owner (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/document.js:2151",
           "how": "if",
           "id": "documentDataSave.6"
@@ -798,6 +1466,14 @@
           "code": "!(documentId)",
           "recognizers": [
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: positiveInt(data?.documentId)",
+              "code": "!(documentId)",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/document.js:1715",
           "how": "if",
@@ -811,6 +1487,20 @@
             "30-input",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.studySessionId: hasStudySessionId",
+              "code": "(hasStudySessionId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.studySessionId: not: studySessionId",
+              "code": "!(studySessionId)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:1721",
           "how": "if",
           "id": "documentDataSave.8"
@@ -823,6 +1513,20 @@
             "30-input",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.studyStepId: hasStudyStepId",
+              "code": "(hasStudyStepId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.studyStepId: not: studyStepId",
+              "code": "!(studyStepId)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:1727",
           "how": "if",
           "id": "documentDataSave.9"
@@ -833,6 +1537,14 @@
           "code": "!(document)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(document)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
@@ -845,6 +1557,14 @@
           "recognizers": [
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted is true",
+              "code": "(document.deleted)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
           "id": "documentDataSave.11"
@@ -855,6 +1575,14 @@
           "code": "!(await this.checkDocumentAccess(document.id))",
           "recognizers": [
             "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(document.id) fails",
+              "code": "!(await this.checkDocumentAccess(document.id))",
+              "recognizer": "15-access-helper"
+            }
           ],
           "source": "webserver/sockets/document.js:147",
           "how": "if",
@@ -869,6 +1597,26 @@
             "21-row-field",
             "40-file"
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "checkFile",
+              "code": "(checkFile)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "document.type === this.models['document'].docTypes.DOC_TYPE_PDF",
+              "code": "(document.type === this.models['document'].docTypes.DOC_TYPE_PDF)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "file",
+              "situation": "the file is missing: fs.existsSync(filePath)",
+              "code": "!(fs.existsSync(filePath))",
+              "recognizer": "40-file"
+            }
+          ],
           "source": "webserver/sockets/document.js:155",
           "how": "if",
           "id": "documentDataSave.13"
@@ -880,6 +1628,20 @@
           "recognizers": [
             null,
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "studyStepId !== null",
+              "code": "(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "the study_step does not exist",
+              "code": "!(studyStep)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "webserver/sockets/document.js:1749",
           "how": "if",
@@ -893,6 +1655,20 @@
             null,
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "studyStepId !== null",
+              "code": "(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.deleted is true",
+              "code": "(studyStep.deleted)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:1749",
           "how": "if",
           "id": "documentDataSave.15"
@@ -904,6 +1680,20 @@
           "recognizers": [
             null,
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "studyStepId !== null",
+              "code": "(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "Number(studyStep.documentId) !== documentId",
+              "code": "(Number(studyStep.documentId) !== documentId)",
+              "recognizer": null
+            }
           ],
           "source": "webserver/sockets/document.js:1752",
           "how": "if",
@@ -918,6 +1708,26 @@
             null,
             null
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "studyStepId !== null",
+              "code": "(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "studySession",
+              "code": "(studySession)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "Number(studyStep.studyId) !== Number(studySession.studyId)",
+              "code": "(Number(studyStep.studyId) !== Number(studySession.studyId))",
+              "recognizer": null
+            }
+          ],
           "source": "webserver/sockets/document.js:1755",
           "how": "if",
           "id": "documentDataSave.17"
@@ -931,6 +1741,32 @@
             null,
             null,
             "24-row-helper"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: studyStepId !== null",
+              "code": "!(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "studySession",
+              "code": "(studySession)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "not: allowUnsteppedAnyDoc",
+              "code": "!(allowUnsteppedAnyDoc)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.findByStudyAndDocument finds nothing",
+              "code": "!(matchingStep)",
+              "recognizer": "24-row-helper"
+            }
           ],
           "source": "webserver/sockets/document.js:1764",
           "how": "if",
@@ -955,6 +1791,32 @@
             "30-input",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.key !== undefined",
+              "code": "(data?.key !== undefined)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data?.key !== null",
+              "code": "(data?.key !== null)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data?.key !== \"\"",
+              "code": "(data?.key !== \"\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "typeof data.key !== \"string\"",
+              "code": "(typeof data.key !== \"string\")",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:1790",
           "how": "if",
           "id": "documentDataGet.1"
@@ -967,6 +1829,20 @@
             "30-input (through a variable)",
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.parseDocumentDataContext(data), through studySessionId !== null",
+              "code": "(studySessionId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "the study_session does not exist",
+              "code": "!(studySession)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/document.js:1803",
           "how": "if",
           "id": "documentDataGet.2"
@@ -978,6 +1854,20 @@
           "recognizers": [
             "30-input (through a variable)",
             "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.parseDocumentDataContext(data), through studySessionId !== null",
+              "code": "(studySessionId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "study_session.deleted is true",
+              "code": "(studySession.deleted)",
+              "recognizer": "21-row-field"
+            }
           ],
           "source": "webserver/sockets/document.js:1803",
           "how": "if",
@@ -994,6 +1884,38 @@
             "14-access-owner (through a variable)",
             "14-access-owner (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.parseDocumentDataContext(data), through studySessionId !== null",
+              "code": "(studySessionId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: not Number(studySession.userId) === Number(this.userId)",
+              "code": "!(isSessionOwner)",
+              "recognizer": "14-access-owner (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "a user without the right frontend.dashboard.studies.fullAccess",
+              "code": "!(hasFullStudyAccess)",
+              "recognizer": "11-access-right (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: not Boolean( study && !study.deleted && (study.createdByUserId != null ? Number(study.createdByUserId) === Number(this.userId) : Number(study.userId) === Number(this.userId)) )",
+              "code": "!(isStudyCreator)",
+              "recognizer": "14-access-owner (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: not Boolean( study && !study.deleted && study.createdByUserId != null && Number(study.userId) === Number(this.userId) && (study.closed != null || studySession.end != null) )",
+              "code": "!(isAssignmentOwnerAfterReview)",
+              "recognizer": "14-access-owner (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/document.js:1824",
           "how": "if",
           "id": "documentDataGet.4"
@@ -1006,6 +1928,20 @@
             "30-input (through a variable)",
             "11-access-right (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "this.parseDocumentDataContext(data), through not: studySessionId !== null",
+              "code": "!(studySessionId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "a user without the right frontend.dashboard.studies.fullAccess",
+              "code": "!(hasFullStudyAccess)",
+              "recognizer": "11-access-right (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/document.js:1828",
           "how": "if",
           "id": "documentDataGet.5"
@@ -1016,6 +1952,14 @@
           "code": "!(documentId)",
           "recognizers": [
             "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: positiveInt(data?.documentId)",
+              "code": "!(documentId)",
+              "recognizer": "30-input (through a variable)"
+            }
           ],
           "source": "webserver/sockets/document.js:1715",
           "how": "if",
@@ -1029,6 +1973,20 @@
             "30-input",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.studySessionId: hasStudySessionId",
+              "code": "(hasStudySessionId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.studySessionId: not: studySessionId",
+              "code": "!(studySessionId)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:1721",
           "how": "if",
           "id": "documentDataGet.7"
@@ -1041,6 +1999,20 @@
             "30-input",
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.studyStepId: hasStudyStepId",
+              "code": "(hasStudyStepId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.studyStepId: not: studyStepId",
+              "code": "!(studyStepId)",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:1727",
           "how": "if",
           "id": "documentDataGet.8"
@@ -1051,6 +2023,14 @@
           "code": "!(document)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(document)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
@@ -1063,6 +2043,14 @@
           "recognizers": [
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted is true",
+              "code": "(document.deleted)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:142",
           "how": "if",
           "id": "documentDataGet.10"
@@ -1073,6 +2061,14 @@
           "code": "!(await this.checkDocumentAccess(document.id))",
           "recognizers": [
             "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(document.id) fails",
+              "code": "!(await this.checkDocumentAccess(document.id))",
+              "recognizer": "15-access-helper"
+            }
           ],
           "source": "webserver/sockets/document.js:147",
           "how": "if",
@@ -1087,6 +2083,26 @@
             "21-row-field",
             "40-file"
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "checkFile",
+              "code": "(checkFile)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "document.type === this.models['document'].docTypes.DOC_TYPE_PDF",
+              "code": "(document.type === this.models['document'].docTypes.DOC_TYPE_PDF)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "file",
+              "situation": "the file is missing: fs.existsSync(filePath)",
+              "code": "!(fs.existsSync(filePath))",
+              "recognizer": "40-file"
+            }
+          ],
           "source": "webserver/sockets/document.js:155",
           "how": "if",
           "id": "documentDataGet.12"
@@ -1098,6 +2114,20 @@
           "recognizers": [
             null,
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "studyStepId !== null",
+              "code": "(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "the study_step does not exist",
+              "code": "!(studyStep)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "webserver/sockets/document.js:1749",
           "how": "if",
@@ -1111,6 +2141,20 @@
             null,
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "studyStepId !== null",
+              "code": "(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.deleted is true",
+              "code": "(studyStep.deleted)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:1749",
           "how": "if",
           "id": "documentDataGet.14"
@@ -1122,6 +2166,20 @@
           "recognizers": [
             null,
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "studyStepId !== null",
+              "code": "(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "Number(studyStep.documentId) !== documentId",
+              "code": "(Number(studyStep.documentId) !== documentId)",
+              "recognizer": null
+            }
           ],
           "source": "webserver/sockets/document.js:1752",
           "how": "if",
@@ -1136,6 +2194,26 @@
             null,
             null
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "studyStepId !== null",
+              "code": "(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "studySession",
+              "code": "(studySession)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "Number(studyStep.studyId) !== Number(studySession.studyId)",
+              "code": "(Number(studyStep.studyId) !== Number(studySession.studyId))",
+              "recognizer": null
+            }
+          ],
           "source": "webserver/sockets/document.js:1755",
           "how": "if",
           "id": "documentDataGet.16"
@@ -1149,6 +2227,32 @@
             null,
             null,
             "24-row-helper"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: studyStepId !== null",
+              "code": "!(studyStepId !== null)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "studySession",
+              "code": "(studySession)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "not: allowUnsteppedAnyDoc",
+              "code": "!(allowUnsteppedAnyDoc)",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.findByStudyAndDocument finds nothing",
+              "code": "!(matchingStep)",
+              "recognizer": "24-row-helper"
+            }
           ],
           "source": "webserver/sockets/document.js:1764",
           "how": "if",
@@ -1172,6 +2276,20 @@
             "21-row-field",
             "21-row-field"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "not: document.type === this.models['document'].docTypes.DOC_TYPE_HTML",
+              "code": "!(doc.type === this.models['document'].docTypes.DOC_TYPE_HTML)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "not: document.type === this.models['document'].docTypes.DOC_TYPE_MODAL",
+              "code": "!(doc.type === this.models['document'].docTypes.DOC_TYPE_MODAL)",
+              "recognizer": "21-row-field"
+            }
+          ],
           "source": "webserver/sockets/document.js:616",
           "how": "else",
           "id": "documentClose.1"
@@ -1183,6 +2301,20 @@
           "recognizers": [
             "21-row-field",
             "50-outside"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.type === this.models['document'].docTypes.DOC_TYPE_HTML || doc.type === this.models['document'].docTypes.DOC_TYPE_MODAL",
+              "code": "(doc.type === this.models['document'].docTypes.DOC_TYPE_HTML || doc.type === this.models['document'].docTypes.DOC_TYPE_MODAL)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "outside",
+              "situation": "a call failed: err.code !== 'ENOENT'",
+              "code": "(err.code !== 'ENOENT')",
+              "recognizer": "50-outside"
+            }
           ],
           "source": "webserver/sockets/document.js:631",
           "how": "if",
@@ -1218,6 +2350,14 @@
           "recognizers": [
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through not: result.success",
+              "code": "!(result.success)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/document.js:1242",
           "how": "if",
           "id": "documentUploadSingleSubmission.1"
@@ -1230,6 +2370,20 @@
             "30-input (through a variable)",
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data, through not: result.success",
+              "code": "!(result.success)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data, through result.params",
+              "code": "(result.params)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/document.js:1243",
           "how": "if",
           "id": "documentUploadSingleSubmission.2"
@@ -1241,6 +2395,20 @@
           "recognizers": [
             "30-input (through a variable)",
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data",
+              "code": "(assignmentId)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "the assignment does not exist",
+              "code": "!(assignment)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "webserver/sockets/document.js:1272",
           "how": "if",
@@ -1258,6 +2426,44 @@
             "20-row-missing (through a variable)",
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data",
+              "code": "(assignmentId)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "assignment.maxRevisions !== null",
+              "code": "(assignment.maxRevisions !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "assignment.maxRevisions !== undefined",
+              "code": "(assignment.maxRevisions !== undefined)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "assignment.maxRevisions !== -1",
+              "code": "(assignment.maxRevisions !== -1)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "the submission exists",
+              "code": "(previousSubmissionId)",
+              "recognizer": "20-row-missing (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data, through chainDepth >= assignment.maxRevisions + 1",
+              "code": "(chainDepth >= assignment.maxRevisions + 1)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/document.js:1321",
           "how": "if",
           "id": "documentUploadSingleSubmission.4"
@@ -1269,6 +2475,14 @@
           "recognizers": [
             "20-row-missing"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the assignment does not exist",
+              "code": "!(assignment)",
+              "recognizer": "20-row-missing"
+            }
+          ],
           "source": "webserver/sockets/document.js:1425",
           "how": "if",
           "id": "documentUploadSingleSubmission.5"
@@ -1279,6 +2493,14 @@
           "code": "!(oldSubmission)",
           "recognizers": [
             "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the submission does not exist",
+              "code": "!(oldSubmission)",
+              "recognizer": "20-row-missing"
+            }
           ],
           "source": "webserver/sockets/document.js:1449",
           "how": "if",
@@ -1292,6 +2514,20 @@
             "14-access-owner (through a variable)",
             "11-access-right (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "another user: not this.userId === oldSubmission.userId",
+              "code": "!(isOwner)",
+              "recognizer": "14-access-owner (through a variable)"
+            },
+            {
+              "kind": "who",
+              "situation": "a user without the right frontend.dashboard.assignments.replaceDeleteSubmissions",
+              "code": "!(hasRight)",
+              "recognizer": "11-access-right (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/document.js:1456",
           "how": "if",
           "id": "documentUploadSingleSubmission.7"
@@ -1302,6 +2538,14 @@
           "code": "(hasStudyLinkedDocument)",
           "recognizers": [
             "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.some( (document) => Number(document.studyUsageCount || 0) > 0 )",
+              "code": "(hasStudyLinkedDocument)",
+              "recognizer": "21-row-field (through a variable)"
+            }
           ],
           "source": "webserver/sockets/document.js:1471",
           "how": "if",
@@ -1314,6 +2558,14 @@
           "recognizers": [
             null
           ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "assignment.closed",
+              "code": "(assignment.closed)",
+              "recognizer": null
+            }
+          ],
           "source": "db/models/assignment.js:159",
           "how": "if",
           "id": "documentUploadSingleSubmission.9"
@@ -1324,6 +2576,14 @@
           "code": "(pastDeadline)",
           "recognizers": [
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "pastDeadline",
+              "code": "(pastDeadline)",
+              "recognizer": null
+            }
           ],
           "source": "db/models/assignment.js:159",
           "how": "if",
@@ -1337,6 +2597,20 @@
             "21-row-field (through a variable)",
             "21-row-field (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document.deleted && !document._previousDataValues.deleted",
+              "code": "(becomingDeleted)",
+              "recognizer": "21-row-field (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId, through submissionId != null",
+              "code": "(submissionId != null)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
           "source": "db/models/document.js:439",
           "how": "if",
           "id": "documentUploadSingleSubmission.11"
@@ -1347,6 +2621,14 @@
           "code": "(unlinkingSubmission)",
           "recognizers": [
             "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "document._previousDataValues.submissionId",
+              "code": "(unlinkingSubmission)",
+              "recognizer": "21-row-field (through a variable)"
+            }
           ],
           "source": "db/models/document.js:439",
           "how": "if",
@@ -1359,6 +2641,14 @@
           "recognizers": [
             "30-input"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data['file']",
+              "code": "!(data['file'])",
+              "recognizer": "30-input"
+            }
+          ],
           "source": "webserver/sockets/document.js:204",
           "how": "if",
           "id": "documentUploadSingleSubmission.13"
@@ -1369,6 +2659,14 @@
           "code": "!([\".pdf\", \".delta\", \".json\", \".zip\"].includes(fileType))",
           "recognizers": [
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.file: not: [\".pdf\", \".delta\", \".json\", \".zip\"].includes(fileType)",
+              "code": "!([\".pdf\", \".delta\", \".json\", \".zip\"].includes(fileType))",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:209",
           "how": "if",
@@ -1383,6 +2681,32 @@
             "30-input",
             "30-input",
             "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.file: not: fileType === \".delta\"",
+              "code": "!(fileType === \".delta\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.file: not: fileType === \".zip\"",
+              "code": "!(fileType === \".zip\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.file: fileType === \".pdf\"",
+              "code": "(fileType === \".pdf\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.file: not: file",
+              "code": "!(file)",
+              "recognizer": "30-input"
+            }
           ],
           "source": "webserver/sockets/document.js:279",
           "how": "if",

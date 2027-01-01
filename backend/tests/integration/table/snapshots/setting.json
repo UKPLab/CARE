@@ -13,6 +13,14 @@
           "recognizers": [
             "12-access-admin"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
           "source": "webserver/sockets/setting.js:40",
           "how": "if",
           "id": "settingGetData.1"
@@ -30,6 +38,14 @@
           "code": "!(await this.isAdmin())",
           "recognizers": [
             "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
           ],
           "source": "webserver/sockets/setting.js:58",
           "how": "if",
@@ -50,6 +66,14 @@
           "code": "!(await this.isAdmin())",
           "recognizers": [
             "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
           ],
           "source": "webserver/sockets/setting.js:101",
           "how": "if",

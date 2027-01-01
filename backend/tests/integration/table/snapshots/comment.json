@@ -15,6 +15,14 @@
           "recognizers": [
             "15-access-helper"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(comment.documentId) fails",
+              "code": "!(await this.checkDocumentAccess(comment.documentId))",
+              "recognizer": "15-access-helper"
+            }
+          ],
           "source": "webserver/sockets/comment.js:105",
           "how": "if",
           "id": "commentGet.1"
@@ -36,6 +44,20 @@
             "21-row-field",
             "13-access-user"
           ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "comment.userId === await this.models['user'].getUserIdByName(\"Bot\")",
+              "code": "(origComment.userId === await this.models['user'].getUserIdByName(\"Bot\"))",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "who",
+              "situation": "acting for another user (parentComment.userId)",
+              "code": "!(await this.checkUserAccess(parentComment.userId))",
+              "recognizer": "13-access-user"
+            }
+          ],
           "source": "webserver/sockets/comment.js:30",
           "how": "if",
           "id": "commentUpdate.1"
@@ -47,6 +69,20 @@
           "recognizers": [
             "21-row-field",
             "13-access-user"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "not: comment.userId === await this.models['user'].getUserIdByName(\"Bot\")",
+              "code": "!(origComment.userId === await this.models['user'].getUserIdByName(\"Bot\"))",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "who",
+              "situation": "acting for another user (origComment.userId)",
+              "code": "!(await this.checkUserAccess(origComment.userId))",
+              "recognizer": "13-access-user"
+            }
           ],
           "source": "webserver/sockets/comment.js:33",
           "how": "if",
@@ -61,6 +97,26 @@
             "30-input",
             "13-access-user"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.userId !== undefined",
+              "code": "(data.userId !== undefined)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.userId === 'Bot'",
+              "code": "(data.userId === 'Bot')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "acting for another user (parentComment.userId)",
+              "code": "!(await this.checkUserAccess(parentComment.userId))",
+              "recognizer": "13-access-user"
+            }
+          ],
           "source": "webserver/sockets/comment.js:61",
           "how": "if",
           "id": "commentUpdate.3"
@@ -73,6 +129,26 @@
             "30-input",
             "30-input",
             "13-access-user"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.userId !== undefined",
+              "code": "(data.userId !== undefined)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "not: data.userId === 'Bot'",
+              "code": "!(data.userId === 'Bot')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "acting for another user (data.userId)",
+              "code": "!(await this.checkUserAccess(data.userId))",
+              "recognizer": "13-access-user"
+            }
           ],
           "source": "webserver/sockets/comment.js:67",
           "how": "if",
@@ -92,6 +168,14 @@
           "recognizers": [
             "30-input (through a variable)"
           ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "positiveInt(data?.documentId), through documentId === null",
+              "code": "(documentId === null)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
           "source": "webserver/sockets/comment.js:149",
           "how": "if",
           "id": "commentGetByDocument.1"
@@ -103,6 +187,14 @@
           "recognizers": [
             "15-access-helper"
           ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(documentId) fails",
+              "code": "!(await this.checkDocumentAccess(documentId))",
+              "recognizer": "15-access-helper"
+            }
+          ],
           "source": "webserver/sockets/comment.js:152",
           "how": "if",
           "id": "commentGetByDocument.2"
@@ -113,6 +205,14 @@
           "code": "!(annotationSocket)",
           "recognizers": [
             null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: annotationSocket",
+              "code": "!(annotationSocket)",
+              "recognizer": null
+            }
           ],
           "source": "webserver/sockets/comment.js:157",
           "how": "if",
