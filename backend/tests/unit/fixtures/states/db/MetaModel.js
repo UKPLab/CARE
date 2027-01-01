@@ -6,5 +6,12 @@ class MetaModel {
         }
         return this.update(data, {where: {id}});
     }
+    static async deleteById(id, options = {}) {
+        const {force = false, ...rest} = options;
+        if (force) {
+            return this.destroyById(id, rest);
+        }
+        return this.updateById(id, {deleted: true}, rest);
+    }
 }
 module.exports = MetaModel;

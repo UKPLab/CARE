@@ -16,6 +16,7 @@
     "test:unit:ci": "npm run test:unit -- --ci --coverage --json --outputFile=coverage/unit/test-results.json",
     "test:integration": "cross-env NODE_ENV=test DISABLE_LOGGING=true jest --config jest.integration.config.cjs --runInBand --silent --forceExit",
     "test:integration:ci": "npm run test:integration -- --ci --verbose --coverage --json --outputFile=coverage/integration/test-results.json",
+    "test:states": "cross-env NODE_ENV=test DISABLE_LOGGING=true jest --config jest.states.config.cjs --runInBand --silent --forceExit",
     "test_rpc": "cross-env NODE_ENV=test DISABLE_LOGGING=false jest --silent=false --forceExit --testTimeout=10000  --runInBand  --testPathPattern=tests/rpcs -- ",
     "test_doh": "cross-env NODE_ENV=test jest  --detectOpenHandles --testTimeout=10000",
     "pretest": "cross-env NODE_ENV=test npm run db_migrate:reset",

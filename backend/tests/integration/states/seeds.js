@@ -1,8 +1,8 @@
 "use strict";
 /**
  * How to put a row of a table into a given state, for the state explorer.
- * One small recipe per table. The recipe only makes rows; it decides nothing about what should happen.
- * Tables without a recipe are listed as "not explored yet".
+ * One small recipe per table. A recipe only makes rows; it decides nothing about what should happen.
+ * Tables without a recipe are not explored (the explorer says so).
  */
 const {createStudy, createSession} = require("../helpers/studies.js");
 
@@ -23,26 +23,24 @@ function values(state) {
 
 module.exports = {
     study_session: {
-        // The people in the scene: the student owns the session, the study owner owns the study.
-        people: ["student", "study owner"],
+        /** Tables that have a row in every scene. */
+        tables: ["study", "study_step", "study_session"],
+        /** People in every scene, with their roles. The first one owns the explored row. */
+        people: {"student": "", "other student": "", "study owner": "", "admin": "admin"},
         /**
          * @param {Object} models database models
-         * @param {Object} users {student, "study owner"}
+         * @param {Object} users the people, by name
          * @param {Object|null} state column values, or null for "no row yet"
-         * @returns {Promise<{rows: Object, find: function(): Promise<Object|null>}>}
          */
         async make(models, users, state) {
             const study = await createStudy(models, {userId: users["study owner"].id});
+            const step = await models.study_step.findOne({where: {studyId: study.id}, raw: true});
             const session = state
                 ? await createSession(models, {studyId: study.id, userId: users.student.id, ...values(state)})
                 : null;
             return {
-                rows: {study, study_session: session},
-                owner: {study_session: "student", study: "study owner"},
-                // The row after the event: the same session, or the first new one in this study.
-                find: () => (session
-                    ? models.study_session.findByPk(session.id, {raw: true})
-                    : models.study_session.findOne({where: {studyId: study.id}, order: [["id", "ASC"]], raw: true})),
+                rows: {study: study.get({plain: true}), study_step: step, study_session: session?.get({plain: true}) ?? null},
+                owner: {study_session: "student", study: "study owner", study_step: "study owner"},
             };
         },
     },

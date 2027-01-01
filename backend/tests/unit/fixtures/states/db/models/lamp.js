@@ -1,7 +1,13 @@
-// Example only. Expected states: on (changed by lampOn/lampOff, checked), brokenAt (changed by lampBreak,
-// checked), deleted (changed by lampRemove, checked in a where). Not states: color (text),
-// boughtAt (date, checked but only set when made), dusty (yes/no, changed but never checked).
+// Example only. Expected states: on (changed by lampOn/lampOff, checked), brokenAt (changed by lampBreak
+// and the helper, checked), boughtAt (checked, and changed by the beforeUpdate hook through an alias),
+// deleted (changed by lampRemove, checked in a where). Not states: color (text), dusty (yes/no, changed
+// but never checked), deletedAt (changed with deleted, never checked).
 const MetaModel = require("../MetaModel.js");
+
+function markDusty(lamp) {
+    lamp.dusty = true;
+}
+
 module.exports = (sequelize, DataTypes) => {
     class Lamp extends MetaModel {
         static async working(options) {
@@ -17,6 +23,17 @@ module.exports = (sequelize, DataTypes) => {
         deleted: DataTypes.BOOLEAN,
         deletedAt: DataTypes.DATE,
         updatedAt: DataTypes.DATE,
-    }, {sequelize, modelName: "lamp", tableName: "lamp"});
+    }, {
+        sequelize, modelName: "lamp", tableName: "lamp", hooks: {
+            // A hook given by name, and a hook that writes through an alias when the lamp is switched on.
+            beforeCreate: markDusty,
+            beforeUpdate: async (lamp, options) => {
+                const same = lamp;
+                if (same._previousDataValues.on !== same.on && same.on) {
+                    same.boughtAt = same.boughtAt ?? new Date();
+                }
+            },
+        },
+    });
     return Lamp;
 };

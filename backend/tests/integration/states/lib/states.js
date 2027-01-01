@@ -1,17 +1,17 @@
 "use strict";
 /**
- * Works out the states of one table from the code, and the events that can change them.
+ * Works out the states of one table from the code, and lists every event to try on it.
  *
- * Rule for a state column (decided by Ita, 1 Jan 2027): a column is a state only if
- *   a) something changes it after the row was created (an update, a delete, or a hook during an update), and
- *   b) some check reads it (an if, a ?: or a where-filter on rows of this table).
- * Columns that are only changed by the generic writer (appDataUpdate) do not count for a): it can write
- * almost every column. Only the date, yes/no and fixed-list columns are looked at.
+ * Rule for a state column (decided by Ita, 1 Jan 2027): a date or yes/no column is a state only if
+ *   a) something changes it after the row was made (seen in the code, or seen when the server ran), and
+ *   b) some check reads it (an if, ?:, while, switch, comparison, && / || / !, or a where-filter).
+ * Writes by the generic writer (appDataUpdate) do not count for a): it can write almost every column.
  */
 const code = require("./code.js");
 
 const FRAMEWORK = new Set(["id", "createdAt", "updatedAt"]);
 const KINDS = {DATE: ["empty", "set"], DATEONLY: ["empty", "set"], BOOLEAN: ["no", "yes"]};
+const uniq = (list) => [...new Set(list)].sort();
 
 let cache = null;
 /** One pass over every event in every socket file. */
@@ -20,89 +20,127 @@ function scanAll() {
     const writes = [];
     const checks = [];
     const dynamic = [];
-    for (const e of code.events()) {
+    const gaps = [];
+    const all = code.events();
+    for (const e of all) {
         code.reach(e.socket, e.handler, {
-            onWrite: (w) => writes.push({...w, socket: e.socket, event: e.event, handler: e.handler}),
+            onWrite: (w) => writes.push({...w, socket: e.socket, event: e.event}),
             onCheck: (c) => checks.push({...c, socket: e.socket, event: e.event}),
             onDynamic: (d) => dynamic.push({...d, socket: e.socket, event: e.event, handler: e.handler}),
+            onGap: (g) => gaps.push({...g, event: e.event}),
         });
     }
-    cache = {writes, checks, dynamic};
+    cache = {events: all, writes, checks, dynamic, gaps};
     return cache;
 }
 
-/** What a hook chain does when the generic writer changes a row of `table`. */
-function hookWrites(table, kind) {
+/** What the hooks of `table` reach when the generic writer changes a row of it. */
+function hookReach(table, kind) {
     const writes = [];
     const checks = [];
     code.reachHooks(table, kind, {onWrite: (w) => writes.push(w), onCheck: (c) => checks.push(c), onDynamic: () => {}});
     return {writes, checks};
 }
 
-const uniq = (list) => [...new Set(list)].sort();
-
-/** The states of a table: which columns count, and why the others do not. */
-function stateColumns(table) {
-    const {writes, checks} = scanAll();
-    const types = code.columnsOf(table);
-    const changedBy = {};
+/** Date and yes/no columns that some check reads: the columns that can become states. */
+function candidates(table) {
+    const {checks} = scanAll();
+    const hooks = ["create", "update", "destroy"].flatMap((k) => hookReach(table, k).checks);
     const readBy = {};
-    for (const w of writes) {
+    for (const c of [...checks, ...hooks]) if (c.table === table) (readBy[c.column] = readBy[c.column] ?? []).push(c.where);
+    return Object.entries(code.columnsOf(table))
+        .filter(([col, type]) => !FRAMEWORK.has(col) && KINDS[type])
+        .map(([col, type]) => ({column: col, type, values: KINDS[type], checkedAt: uniq(readBy[col] ?? [])}));
+}
+
+/**
+ * The states of a table. `observed` lists columns the server was seen changing (from the first pass of
+ * the explorer); they count for rule a) like writes found in the code.
+ */
+function stateColumns(table, observed = []) {
+    const {writes} = scanAll();
+    const changedBy = {};
+    const hookWrites = ["update"].flatMap((k) => hookReach(table, k).writes);
+    for (const w of [...writes, ...hookWrites]) {
         if (w.table !== table || w.kind !== "update" || !w.columns) continue;
         for (const col of Object.keys(w.columns)) (changedBy[col] = changedBy[col] ?? []).push(w.where);
     }
-    for (const c of checks) if (c.table === table) (readBy[c.column] = readBy[c.column] ?? []).push(c.where);
+    for (const col of observed) (changedBy[col] = changedBy[col] ?? []).push("(seen when the server ran)");
     const states = [];
     const dropped = [];
-    for (const [col, type] of Object.entries(types)) {
-        if (FRAMEWORK.has(col) || !KINDS[type]) continue;
-        const a = uniq(changedBy[col] ?? []);
-        const b = uniq(readBy[col] ?? []);
-        if (a.length && b.length) states.push({column: col, type, values: KINDS[type], changedAt: a, checkedAt: b});
-        else dropped.push({column: col, type, reason: !a.length && !b.length ? "never changed after creation, never checked"
-            : !a.length ? "never changed after creation (only set when the row is made)" : "never checked", changedAt: a, checkedAt: b});
+    for (const c of candidates(table)) {
+        const a = uniq(changedBy[c.column] ?? []);
+        if (a.length && c.checkedAt.length) states.push({...c, changedAt: a});
+        else dropped.push({column: c.column, type: c.type, changedAt: a, checkedAt: c.checkedAt,
+            reason: !a.length && !c.checkedAt.length ? "no change after creation and no check found"
+                : !a.length ? "no change after creation found (only set when the row is made)" : "no check found"});
+    }
+    for (const [col, type] of Object.entries(code.columnsOf(table))) {
+        if (!FRAMEWORK.has(col) && !KINDS[type]) dropped.push({column: col, type, changedAt: [], checkedAt: [], reason: `not looked at (type ${type})`});
     }
     return {states, dropped};
 }
 
 /**
- * The events that can change this table, with what the code says they write.
- * The generic writer is listed once per state column and value, and once per parent table whose hooks
- * write this table.
+ * Every event to try on this table: every socket event (not only those the code reading links to the
+ * table), each with the writes to this table that the code reading predicts. Plus the generic writer:
+ * once per state column and value, once per column that the table's hooks check, once to make a row, and
+ * once per state column and value of every table whose hooks write this table.
  */
-function eventsOf(table) {
-    const {writes, dynamic} = scanAll();
-    const {states} = stateColumns(table);
-    const byEvent = new Map();
+function eventsOf(table, observed = []) {
+    const {events: all, writes, dynamic} = scanAll();
+    const {states} = stateColumns(table, observed);
+    const predicted = new Map();
     for (const w of writes) {
         if (w.table !== table) continue;
         const key = `${w.socket}/${w.event}`;
-        if (!byEvent.has(key)) byEvent.set(key, {socket: w.socket, event: w.event, handler: w.handler, writes: []});
-        byEvent.get(key).writes.push({kind: w.kind, method: w.method, columns: w.columns, where: w.where});
+        if (!predicted.has(key)) predicted.set(key, []);
+        predicted.get(key).push({kind: w.kind, method: w.method, columns: w.columns, where: w.where});
     }
-    const list = [...byEvent.values()].sort((x, y) => `${x.socket}/${x.event}`.localeCompare(`${y.socket}/${y.event}`));
+    const list = all.map((e) => ({socket: e.socket, event: e.event, handler: e.handler, writes: predicted.get(`${e.socket}/${e.event}`) ?? []}))
+        .sort((x, y) => `${x.socket}/${x.event}`.localeCompare(`${y.socket}/${y.event}`));
 
-    const generic = dynamic.find((d) => d.event === "appDataUpdate");
-    if (generic) {
-        for (const s of states) {
-            for (const value of s.values) {
-                const columns = {[s.column]: value, ...(code.metaSideEffects()[s.column] ?? {})};
-                list.push({socket: generic.socket, event: generic.event, handler: generic.handler, generic: {table, column: s.column, value},
-                    writes: [{kind: "update", method: "generic", columns, where: generic.where}]});
-            }
+    const generic = dynamic.filter((d) => d.event === "appDataUpdate");
+    const genericUpdate = generic.find((d) => d.kinds.includes("update"));
+    const genericCreate = generic.find((d) => d.kinds.includes("create"));
+    if (!genericUpdate) return list;
+    const g = (target, column, value, extra = {}) => ({socket: genericUpdate.socket, event: genericUpdate.event, handler: genericUpdate.handler,
+        generic: {table: target, column, value, ...extra}});
+    const sideEffects = (column) => code.metaModel().sideEffects[column] ?? {};
+
+    // 1. The state columns themselves.
+    for (const s of states) {
+        for (const value of s.values) {
+            const hw = hookReach(table, "update").writes.filter((w) => w.table === table);
+            list.push({...g(table, s.column, value), writes: [{kind: "update", method: "generic", columns: {[s.column]: value, ...(value === "empty" || value === "no" ? {} : sideEffects(s.column))}, where: genericUpdate.where}, ...hw]});
         }
-        for (const p of code.parentsOf(table)) {
-            const parent = stateColumns(p.table).states;
-            for (const s of parent) {
-                const hw = hookWrites(p.table, "update").writes.filter((w) => w.table === table);
-                if (!hw.length) continue;
-                const value = s.values[1];
-                list.push({socket: generic.socket, event: generic.event, handler: generic.handler, generic: {table: p.table, column: s.column, value, parentBy: p.by},
-                    writes: hw.map((w) => ({kind: w.kind, method: w.method, columns: w.columns, where: w.where}))});
+    }
+    // 2. Other columns that this table's update hooks check (for example studyStepId): changing them runs the hook.
+    const hookChecked = uniq(hookReach(table, "update").checks.filter((c) => c.table === table).map((c) => c.column))
+        .filter((col) => !FRAMEWORK.has(col) && !states.some((s) => s.column === col) && col in code.columnsOf(table));
+    for (const col of hookChecked) {
+        const hw = hookReach(table, "update").writes.filter((w) => w.table === table);
+        list.push({...g(table, col, "another value", {hookChecked: true}), writes: [{kind: "update", method: "generic", columns: {[col]: "any"}, where: genericUpdate.where}, ...hw]});
+    }
+    // 3. Making a row through the generic writer.
+    if (genericCreate) {
+        const hw = hookReach(table, "create").writes.filter((w) => w.table === table);
+        list.push({socket: genericCreate.socket, event: genericCreate.event, handler: genericCreate.handler, generic: {table, create: true},
+            writes: [{kind: "create", method: "generic", columns: null, where: genericCreate.where}, ...hw]});
+    }
+    // 4. Other tables whose hooks write this table (cascades), for each of their state columns and values.
+    for (const other of code.models()) {
+        if (other === table) continue;
+        const hw = hookReach(other, "update").writes.filter((w) => w.table === table);
+        if (!hw.length) continue;
+        const otherStates = stateColumns(other).states;
+        for (const s of otherStates) {
+            for (const value of s.values) {
+                list.push({...g(other, s.column, value, {cascade: true}), writes: hw.map((w) => ({kind: w.kind, method: w.method, columns: w.columns, where: w.where}))});
             }
         }
     }
     return list;
 }
 
-module.exports = {stateColumns, eventsOf, scanAll};
+module.exports = {candidates, stateColumns, eventsOf, scanAll};

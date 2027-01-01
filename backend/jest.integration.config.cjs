@@ -3,6 +3,8 @@
 module.exports = {
     testEnvironment: "node",
     testMatch: ["<rootDir>/tests/integration/**/*.test.js"],
+    // The state explorer has its own command (make test-states), see jest.states.config.cjs.
+    testPathIgnorePatterns: ["/node_modules/", "<rootDir>/tests/integration/states/"],
     testTimeout: 15000,
     coverageDirectory: "coverage/integration",
     collectCoverageFrom: ["webserver/sockets/**/*.js"],
