@@ -317,6 +317,10 @@ describe("state explorer on example files", () => {
         expect(kinds["recorderImport [after recorderStart]"]).toMatch(/^done; touches trace made/);
     });
 
+    test("memory in module variables that the code changes is listed", () => {
+        expect(code.moduleMemory()).toEqual([{where: "webserver/sockets/lamp.js:3", name: "switches"}]);
+    });
+
     test("same input, same output, also after a fresh load", () => {
         const once = JSON.stringify([states.stateColumns("lamp"), states.eventsOf("lamp"), plan("lamp", ["lamp"])]);
         jest.resetModules();

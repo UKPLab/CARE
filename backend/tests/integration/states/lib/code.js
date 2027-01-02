@@ -228,6 +228,43 @@ function constantOf(node) {
     return obj ? constants()[`${obj}.${node.property.name}`] : undefined;
 }
 
+/**
+ * State kept in a variable of a module (not on the server object): top-level variables of the socket files,
+ * models and server files that the code changes (.set, .add, .push, .delete, x.y = ..., x[...] = ..., or a
+ * new value for a let). The explorer cannot watch these, so the report lists them.
+ * @returns {Array<{where: string, name: string}>}
+ */
+function moduleMemory() {
+    const files = [...socketNames().map((n) => `webserver/sockets/${n}.js`), ...models().map((t) => `db/models/${t}.js`),
+        "webserver/Server.js", "webserver/Socket.js", "db/MetaModel.js"];
+    const out = [];
+    for (const file of files) {
+        const src = load(file);
+        if (!src) continue;
+        const top = [];
+        for (const st of src.ast.program.body) {
+            if (st.type !== "VariableDeclaration") continue;
+            for (const d of st.declarations) if (d.id.type === "Identifier") top.push({name: d.id.name, kind: st.kind, line: d.loc.start.line});
+        }
+        for (const v of top) {
+            let changed = false;
+            walk(src.ast, (n) => {
+                if (changed) return false;
+                if (n.type === "CallExpression" && n.callee.type === "MemberExpression" && n.callee.object.type === "Identifier"
+                    && n.callee.object.name === v.name && /^(set|add|push|delete|clear|splice|pop|shift|unshift)$/.test(n.callee.property.name ?? "")) changed = true;
+                if (n.type === "AssignmentExpression") {
+                    const l = n.left;
+                    if (l.type === "MemberExpression" && l.object.type === "Identifier" && l.object.name === v.name) changed = true;
+                    if (l.type === "Identifier" && l.name === v.name && v.kind === "let") changed = true;
+                }
+                if (n.type === "UpdateExpression" && n.argument.type === "Identifier" && n.argument.name === v.name) changed = true;
+            });
+            if (changed) out.push({where: `${file}:${v.line}`, name: v.name});
+        }
+    }
+    return out;
+}
+
 /** The source text of a handler method of a socket file ("" if not found). */
 function handlerText(socketName, handlerName) {
     const src = load(`webserver/sockets/${socketName}.js`);
@@ -708,4 +745,4 @@ function inputValuesOf(socketName, handlerName) {
     return out;
 }
 
-module.exports = {allowedValuesOf, constants, constantOf, handlerText, inputValuesOf, metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};
+module.exports = {allowedValuesOf, moduleMemory, constants, constantOf, handlerText, inputValuesOf, metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};

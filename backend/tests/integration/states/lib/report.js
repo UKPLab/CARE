@@ -31,6 +31,7 @@ function markdown(result, d) {
             + (result.memory?.dropped.length ? ` Dropped because their answer changes by itself: ${result.memory.dropped.join(", ")}.` : ""),
         `Server memory: every field of the server object is looked at before and after every run.`
             + (result.memory?.serverFieldsDropped?.length ? ` Dropped because they change by themselves: ${result.memory.serverFieldsDropped.join(", ")}.` : ""),
+        `Memory in module variables (not watched): ${result.memory?.notWatched?.join(", ") || "(none)"}.`,
         `Pairs: events that keep state in memory were sent first, then every other event of the same socket file (${result.runs?.pairs ?? 0} runs, "[after ...]").`,
         "",
         "Columns that are not states:",

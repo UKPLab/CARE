@@ -1,5 +1,6 @@
 // Example only.
 const {fixLamp} = require("../../utils/lampHelper.js");
+const switches = new Map(); // memory in a module variable: counted per lamp
 
 class LampSocket {
     async add(data, options) {
@@ -9,6 +10,7 @@ class LampSocket {
         const lamp = await this.models["lamp"].getById(data.lampId);
         if (lamp.brokenAt) throw new Error("broken");
         if (!lamp.boughtAt) throw new Error("not bought");
+        switches.set(data.lampId, (switches.get(data.lampId) ?? 0) + 1);
         return this.models["lamp"].updateById(data.lampId, {on: true}, options);
     }
     async turnOff({lampId}, options) {

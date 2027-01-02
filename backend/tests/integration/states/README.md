@@ -137,7 +137,9 @@ nightly run, which has the secret, still checks it); the check for unpredicted w
 - Text and number columns: their states are the declared values, or what the code compares them with
   (texts, numbers, and named model constants shown by name, for example `document.type` DOC_TYPE_PDF,
   DOC_TYPE_HTML, DOC_TYPE_MODAL), plus "(other value)" and "empty". Ids are never states.
-- Memory kept outside the server object (in a variable of a module) is not seen.
+- Memory kept outside the server object, in a variable of a module, is not watched. The code reading lists
+  every such variable that the code changes in the report (in CARE today: `loopDelay` in `recorder.js`, the
+  perf monitor's timer).
 - Memory that only an earlier event sets up (for example stopping a recording that `recorderStart`
   started) is not reached: each run starts from the scene, not from another event's result.
 - HTTP routes (`lib/routes.js`) are sent with a fresh login per run, with no code-reading prediction:
