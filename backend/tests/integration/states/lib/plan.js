@@ -61,6 +61,7 @@ function plan(table, sceneTables) {
             else if (byField) payload[input] = {field: byField, column: tail};
             else if (whole) payload[input] = {whole};
             else if (byIds) payload[input] = {rows: byIds};
+            else if (input === "id") payload[input] = {row: table}; // a bare id: the explored row
             else if (/^(\w*S|s)ocketIds$/.test(head) && !tail) payload[input] = {socket: "list"}; // the owner's open socket
             else if (/^(\w*S|s)ocketId$/.test(head) && !tail) payload[input] = {socket: "one"};
             else if (input === "userIds") payload[input] = {owner: "list"};

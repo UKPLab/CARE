@@ -63,9 +63,16 @@ function build(result) {
     const columns = result.stateColumns.map((s) => s.column);
     const arrows = new Map();
     const explorerCrashes = [];
+    // Who is refused, per run label: a success of someone else is worth an arrow even when nothing changed
+    // and the reply shows no row (who may read what, for example a list of online sessions).
+    const refused = new Map();
+    for (const o of result.observations) {
+        if (o.reply !== "success" && !o.crash) (refused.get(o.event) ?? refused.set(o.event, new Set()).get(o.event)).add(o.who);
+    }
     for (const o of result.observations) {
         if (o.crash && o.leftOut.length) explorerCrashes.push({event: o.event, who: o.who, from: o.from, reply: o.reply, leftOut: o.leftOut});
-        const kind = kindOf(o, columns);
+        let kind = kindOf(o, columns);
+        if (!kind && o.reply === "success" && [...(refused.get(o.event) ?? [])].some((w) => w !== o.who)) kind = "answers (others are refused)";
         if (!kind) continue;
         const a = {from: project(o.from, columns), to: project(o.to, columns), event: o.event, kind};
         const k = `${a.from} | ${a.to} | ${a.event} | ${a.kind}`;
