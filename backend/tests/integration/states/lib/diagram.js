@@ -15,7 +15,7 @@ const crypto = require("node:crypto");
 
 /** Keep only the final state columns in a state name such as "start set, end empty, deleted no". */
 function project(name, columns) {
-    if (name === "no row yet" || name === "row removed") return name;
+    if (name === "no row yet" || name === "row removed" || name === "(every state)") return name;
     const parts = Object.fromEntries(name.split(", ").map((p) => { const i = p.lastIndexOf(" "); return [p.slice(0, i), p.slice(i + 1)]; }));
     return columns.map((c) => `${c} ${parts[c]}`).join(", ") || "(no state columns)";
 }
@@ -41,6 +41,7 @@ function kindOf(o, columns) {
     if (o.otherRows.length) parts.push(`${o.otherRows.join(" and ")} other rows`);
     if (o.otherTables.length) parts.push(`touches ${o.otherTables.join(", ")}`);
     const did = from !== to || parts.length > 0 || Boolean(o.madeRefs);
+    if (o.late) return ["writes later than the reply", ...parts].join("; ");
     if (o.reply === "success") return did ? ["done", ...parts].join("; ") : (o.readsRow ? "answers, no change" : null);
     if (o.crash && !o.leftOut.length) return [o.noInputs ? "crash (the explorer found no inputs)" : "crash", ...parts].join("; ");
     if (did) return ["REFUSED BUT CHANGED", ...parts].join("; ");
@@ -67,7 +68,7 @@ function build(result) {
     // An arrow that leaves the state as it is, and happens the same way from every state the event was
     // run from, is drawn once, from "(every state)". The states it covers are still all checked.
     const fromsOf = new Map();
-    for (const o of result.observations) {
+    for (const o of result.observations.filter((x) => !x.late)) {
         const f = project(o.from, columns);
         if (!fromsOf.has(o.event)) fromsOf.set(o.event, new Set());
         fromsOf.get(o.event).add(f);

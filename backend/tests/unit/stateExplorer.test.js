@@ -112,6 +112,7 @@ describe("state explorer on example files", () => {
         expect(diagram.kindOf(o({reply: "errors.server.unexpectedError", crash: true}), ["on"])).toBe("crash");
         expect(diagram.kindOf(o({reply: "errors.server.unexpectedError", crash: true, leftOut: ["x"]}), ["on"])).toBe(null);
         expect(diagram.kindOf(o({otherTables: ["user changed"]}), ["on"])).toBe("done; touches user changed");
+        expect(diagram.kindOf(o({late: true, from: "(every state)", to: "(every state)", otherTables: ["mail made"]}), ["on"])).toBe("writes later than the reply; touches mail made");
     });
 
     test("the CI check: new arrow, gone arrow, a person who gained an arrow, columns, open rows, key", () => {

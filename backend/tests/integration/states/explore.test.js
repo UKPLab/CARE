@@ -26,6 +26,8 @@ const RESULTS = path.join(__dirname, "results");
 const APPROVED = path.join(__dirname, "approved");
 const REPLY_TIMEOUT_MS = 5000; // the same as in helpers/care.js
 const SETTLE_MS = 25; // writes that run after the reply (setImmediate, afterCommit) land in the same run
+const QUIET_MS = 300; // after all runs of an event: the change log must be quiet this long ...
+const MAX_LATE_MS = 3000; // ... waiting at most this long, for writes that come later
 const tables = (process.env.STATES_TABLES ? process.env.STATES_TABLES.split(",") : Object.keys(seeds)).sort();
 
 const valueOf = (v) => (v === "set" ? new Date() : v === "empty" ? null : v === "yes" ? true : v === "no" ? false : v);
@@ -132,6 +134,25 @@ describe.each(tables)("states of %s", (table) => {
                     }));
                 }
             }
+            // Writes that come later than SETTLE_MS (timers, background work): wait until the change log has
+            // been quiet for QUIET_MS (at most MAX_LATE_MS) and give what came as one more arrow of this event.
+            const afterRuns = await lastSeq();
+            for (let waited = 0, seen = afterRuns; waited < MAX_LATE_MS; waited += QUIET_MS) {
+                await wait(QUIET_MS);
+                const n = await lastSeq();
+                if (n === seen) break;
+                seen = n;
+            }
+            const late = (await changesSince(afterRuns)).filter((c) => c.tbl !== "states_changes");
+            if (late.length) {
+                const tablesTouched = {};
+                for (const c of late) (tablesTouched[c.tbl] = tablesTouched[c.tbl] ?? []).push({INSERT: "made", UPDATE: "changed", DELETE: "removed"}[c.op]);
+                observations.push({
+                    event: label, who: "(later, anyone)", from: "(every state)", to: "(every state)", reply: "success", crash: false, changed: [], newRows: [],
+                    otherRows: [], otherTables: Object.keys(tablesTouched).sort().map((t) => `${t} ${[...new Set(tablesTouched[t])].sort().join("+")}`),
+                    changedRefs: [], madeRefs: "", readsRow: false, leftOut: [], noInputs: false, unpredicted: [], late: true,
+                });
+            }
             Object.values(clients).forEach((c) => c.close());
         }
         // Rule a): columns the server was seen changing count too, except through the generic writer.
@@ -145,7 +166,7 @@ describe.each(tables)("states of %s", (table) => {
             dropped: final.dropped,
             gaps: [...new Set(states.scanAll().gaps.map((gp) => `${gp.where}: ${gp.what}`))].sort(),
             notRun: p.notRun,
-            runs: {planned: p.runs.length * people.length, observed: observations.length},
+            runs: {planned: p.runs.length * people.length, observed: observations.filter((o) => !o.late).length},
             observations: observations.sort((a, b) => `${a.event}|${a.who}|${a.from}`.localeCompare(`${b.event}|${b.who}|${b.from}`)),
         };
         const d = diagram.build(result);
