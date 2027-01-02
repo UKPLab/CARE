@@ -13,6 +13,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const {buildTable, socketNames} = require("./parser.js");
+const {sentence} = require("./say.js");
 
 const SNAPSHOTS = path.join(__dirname, "snapshots");
 const args = process.argv.slice(2);
@@ -22,8 +23,8 @@ function markdown(table, onlyEvent) {
     for (const e of table.events.filter((x) => !onlyEvent || x.event === onlyEvent)) {
         out.push(`## ${e.event}`, "", `Message fields: ${e.inputs.join(", ") || "none"}`, "");
         out.push("| id | kind | situation | should | where |", "|---|---|---|---|---|");
-        out.push(`| ${e.event}.0 | normal | none of the situations below | | |`);
-        for (const r of e.rows) out.push(`| ${r.id} | ${r.kind} | ${r.situation.replace(/\|/g, "\\|")} | | ${r.source} |`);
+        out.push(`| ${e.event}.0 | normal | ${sentence({kind: "normal"})} | | |`);
+        for (const r of e.rows) out.push(`| ${r.id} | ${r.kind} | ${sentence(r).replace(/\|/g, "\\|")} | | ${r.source} |`);
         out.push("");
     }
     if (table.unknown.length) {
@@ -43,13 +44,14 @@ if (args.includes("--update-snapshots")) {
     const [name, onlyEvent] = args.filter((a) => !a.startsWith("--"));
     const table = buildTable(name);
     console.log(JSON.stringify({
-        about: "One object per situation in which the code refuses. Write one plain sentence per row: who does "
-            + "what, in which situation. Use every part, add nothing, keep the id, and do not say what should happen.",
+        about: "One object per situation in which the code refuses. `sentence` is the row in plain words, made by "
+            + "fixed rules (say.js): show it as it is. Only where it still holds code, reword that part, add nothing, "
+            + "keep the id, and do not say what should happen.",
         file: table.file,
         events: table.events.filter((e) => !onlyEvent || e.event === onlyEvent).map((e) => ({
             event: e.event, inputs: e.inputs,
-            rows: [{id: `${e.event}.0`, kind: "normal", parts: [{kind: "normal", situation: "none of the other situations"}]},
-                ...e.rows.map((r) => ({id: r.id, kind: r.kind, source: r.source, parts: r.parts}))],
+            rows: [{id: `${e.event}.0`, kind: "normal", sentence: sentence({kind: "normal"}), parts: [{kind: "normal", situation: "none of the other situations"}]},
+                ...e.rows.map((r) => ({id: r.id, kind: r.kind, sentence: sentence(r), source: r.source, parts: r.parts}))],
         })),
         unknown: table.unknown,
     }, null, 2));

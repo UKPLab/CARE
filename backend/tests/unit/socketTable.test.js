@@ -44,3 +44,36 @@ describe("socket table parser", () => {
         expect(saved).toEqual(socketNames());
     });
 });
+
+describe("plain sentences for table rows (say.js)", () => {
+    const {sentence, hasCode} = require("../integration/table/say.js");
+    const {buildTable, socketNames} = require("../integration/table/parser.js");
+
+    test("fixed rules: known parts in words, nothing added", () => {
+        const row = (...situations) => ({kind: "input", parts: situations.map((s) => ({situation: s}))});
+        expect(sentence(row("a user who is not an admin"))).toBe("A user who is not an admin.");
+        expect(sentence(row("input data.traces: not: t.action"))).toBe("Traces in the message: an item's action is missing.");
+        expect(sentence(row("data.templateId is missing"))).toBe("The message has no template id.");
+        expect(sentence(row("study.closed is set", "the study_step does not exist"))).toBe("The study's closed is set, and the study_step does not exist.");
+        expect(sentence(row('input data.recording: typeof source !== "object"'))).toBe("Recording in the message: source is not an object.");
+        // A callback the rules cannot read stays as code, so nothing is hidden.
+        expect(hasCode(sentence(row("not: docs.find((d) => d.type === PDF)")))).toBe(true);
+    });
+
+    test("every row of every socket file gets a sentence, the same twice; at most 5% keep code", () => {
+        let rows = 0;
+        let withCode = 0;
+        for (const name of socketNames()) {
+            for (const e of buildTable(name).events) {
+                for (const r of e.rows) {
+                    const s = sentence(r);
+                    expect(s).toMatch(/^\S.*\.$/);
+                    expect(sentence(r)).toBe(s);
+                    rows++;
+                    if (hasCode(s)) withCode++;
+                }
+            }
+        }
+        expect(withCode / rows).toBeLessThanOrEqual(0.05);
+    });
+});
