@@ -8,6 +8,7 @@ for each arrow whether it should exist, and CI then checks that the diagram stay
 make test-states                                   # full run (about 30 min), writes results/<table>.{json,md,diagram.json}
 make test-states SHARD=2/4                         # part 2 of 4 only (CI runs the 4 parts in parallel)
 STATES_ONLY='^studySessionFinish' make test-states # only some events, to try one quickly
+STATES_TABLES=recording make test-states           # any table, also one without its own recipe
 node tests/integration/states/diagram.js study_session          # the report with the Mermaid diagram
 node tests/integration/states/diagram.js study_session --json   # the arrows, for agents
 node tests/integration/states/approve.js study_session answers.json --by "Name"   # save the answers
@@ -15,14 +16,18 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
 
 ## How it works
 
-1. **Candidates** (`lib/states.js`): every date or yes/no column of the table that some check reads
+1. **Candidates** (`lib/states.js`): every text column whose allowed values the model declares
+   (`DataTypes.ENUM(...)` or `validate: {isIn: [...]}`, for example `recording.status`), with those values
+   as its states, and every date or yes/no column of the table that some check reads
    (an `if`, `?:`, `while`, `switch`, comparison, `&&`/`||`/`!`, a `where` filter, or a key lookup such as
    `getAllByKey("deleted", ...)`), found in every socket event, the methods it reaches, model methods,
    MetaModel methods, model hooks, and helpers imported with `require`.
 2. **Runs** (`lib/plan.js`, `explore.test.js`): for every candidate state and for "no row yet": **every
    socket event** and **every HTTP route** (read from `webserver/routes`), not only the ones the code reading links to the table, as every person in the scene
    (`seeds.js`: the row's owner, another student, the study owner as a teacher, an admin; fresh people
-   for every event). The generic writer `appDataUpdate` is also sent once per state column and value, once
+   for every event). A table without its own recipe gets one from the schema (`fromSchema` in `seeds.js`):
+   the filler makes the row and its parents, the student owns it. CI and the nightly run explore the
+   tables with their own recipe; any other table can be explored locally with `STATES_TABLES`. The generic writer `appDataUpdate` is also sent once per state column and value, once
    per column the table's hooks check (such as `studyStepId`), once to make a row, and once per state
    column and value of every table whose hooks write this table. Inputs are filled by fixed name rules
    (see `lib/plan.js`). Inputs are those the handler reads and those the frontend sends with the event
@@ -54,6 +59,12 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
    carries a scene row or a person's user row, the arrow says so ("shows the study", "sends: admin gets
    study_sessionRefresh: the study_session"). A refused run that still showed a row is "REFUSED BUT
    SHOWED". So who may see what is approved like who may change what.
+
+**Memory.** Some state lives only in the server's memory (for example running recordings). Read events of
+the socket files that write the table, with no inputs and no writes (for `recording`:
+`recordingGetOnlineSessions`, `recordingGetPerfHealth`, `recordingGetPerfStats`), are asked by an extra
+admin before and after every run. If the answer changed, the arrow says "changes memory (... answers
+differently)". A read event whose answer changes by itself (clocks, timers) is dropped and listed.
 
 ## What makes the run fail
 
@@ -109,7 +120,12 @@ nightly run, which has the secret, still checks it); the check for unpredicted w
 
 ## Limits
 
-- Only tables with a recipe in `seeds.js` are explored (now: `study_session`).
+- CI explores only tables with their own recipe in `seeds.js` (now: `study_session`). Other tables are
+  explored locally with a recipe from the schema, which knows no rules about parents (one plain row each).
+- Text columns count as states only when the model declares their values; values the code only compares
+  with are not read yet.
+- Memory that only an earlier event sets up (for example stopping a recording that `recorderStart`
+  started) is not reached: each run starts from the scene, not from another event's result.
 - HTTP routes (`lib/routes.js`) are sent with a fresh login per run, with no code-reading prediction:
   any change they make to the explored table fails as "not predicted", changes elsewhere are arrows.
   Background jobs on a long timer, and checks in the frontend or in services, are not read or run.

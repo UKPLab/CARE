@@ -61,6 +61,8 @@ function plan(table, sceneTables) {
             else if (byField) payload[input] = {field: byField, column: tail};
             else if (whole) payload[input] = {whole};
             else if (byIds) payload[input] = {rows: byIds};
+            else if (/^(\w*S|s)ocketIds$/.test(head) && !tail) payload[input] = {socket: "list"}; // the owner's open socket
+            else if (/^(\w*S|s)ocketId$/.test(head) && !tail) payload[input] = {socket: "one"};
             else if (input === "userIds") payload[input] = {owner: "list"};
             else if (input === "userId") payload[input] = {owner: "one"};
             else if (tableNamed(head)) missing.push(`${input} (a ${tableNamed(head)} row)`);
@@ -180,7 +182,13 @@ function plan(table, sceneTables) {
             }
         }
     }
-    return {table, columns, states: stateList.map(stateName), runs, notRun};
+    // Memory probes: read events (no inputs, no writes) of the socket files that write this table.
+    const {writes: allWrites} = states.scanAll();
+    const writers = new Set(allWrites.filter((w) => w.table === table).map((w) => w.socket));
+    const writing = new Set(allWrites.map((w) => `${w.socket}/${w.event}`));
+    const memoryProbes = states.scanAll().events.filter((e) => writers.has(e.socket) && e.event !== "appDataUpdate"
+        && !writing.has(`${e.socket}/${e.event}`) && code.inputsOf(e.socket, e.handler).length === 0).map((e) => e.event).sort();
+    return {table, columns, states: stateList.map(stateName), runs, notRun, memoryProbes};
 }
 
 

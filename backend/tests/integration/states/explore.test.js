@@ -97,9 +97,26 @@ describe.each(tables)("states of %s", (table) => {
 
     test("explore every state, event and person", async () => {
         const observations = [];
+        // Memory: some state lives only in the server's memory (running recordings, claims). Read events of
+        // the socket files that write this table, with no inputs and no writes, are asked before and after
+        // every run by an extra admin ("memory watcher"). A changed answer is part of the arrow. A probe whose
+        // answer changes with nothing sent in between (timers, clocks) is dropped and listed in the report.
+        const watcher = await care.connect(await care.createUser("admin"));
+        const volatile = new Set();
+        const probeAll = async () => {
+            const out = {};
+            for (const e of p.memoryProbes) {
+                if (volatile.has(e)) continue;
+                try { out[e] = JSON.stringify(await watcher.send(e, {})); } catch { out[e] = "(no reply)"; }
+            }
+            return out;
+        };
         // Fresh people for every event, so that one event cannot change the people for the next one.
         const labels = [...new Set(p.runs.map((r) => r.label))];
-        for (const label of labels) {
+        const memoryEvents = []; // events that keep state in memory, with a run and person that succeeded
+        // All runs of one event. With `pre`, every run first sends that memory-keeping event (as the person
+        // it succeeded with, on the same scene): pairs such as recorderStart, then recorderStop.
+        const exploreLabel = async (label, pre = null) => {
             const users = {};
             const clients = {};
             const isHttp = label.startsWith("HTTP ");
@@ -107,89 +124,132 @@ describe.each(tables)("states of %s", (table) => {
                 users[who] = await care.createUser(seed.people[who] || undefined);
                 clients[who] = isHttp ? await care.http(users[who]) : await care.connect(users[who]);
             }
-            for (const run of p.runs.filter((r) => r.label === label)) {
-                for (const who of people) {
-                    const scene = await seed.make(care.models, users, run.state, run.parent, run.needs);
-                    const rowOf = (t) => scene.rows[t];
-                    const explored = scene.rows[table];
-                    let payload = {};
-                    const g = run.payload.generic;
-                    const valueFor = (how) => {
-                        if (how.row) return rowOf(how.row)?.id;
-                        if (how.rows) return rowOf(how.rows) ? [rowOf(how.rows).id] : [];
-                        if (how.field) return rowOf(how.field)?.[how.column];
-                        if (how.whole) return rowOf(how.whole);
-                        if (how.owner) return how.owner === "list" ? [users[scene.owner[table]].id] : users[scene.owner[table]].id;
-                        if ("value" in how) return how.value;
-                        return undefined;
+            if (p.memoryProbes.length) {
+                const a = await probeAll();
+                await wait(SETTLE_MS);
+                const b = await probeAll();
+                for (const e of Object.keys(a)) if (a[e] !== b[e]) volatile.add(e);
+            }
+            // One run: a fresh scene, the event sent by `who`, and what the server did.
+            const once = async (run, who) => {
+                const scene = await seed.make(care.models, users, run.state, run.parent, run.needs);
+                const rowOf = (t) => scene.rows[t];
+                const explored = scene.rows[table];
+                let payload = {};
+                const g = run.payload.generic;
+                const valueFor = (how) => {
+                    if (how.row) return rowOf(how.row)?.id;
+                    if (how.rows) return rowOf(how.rows) ? [rowOf(how.rows).id] : [];
+                    if (how.field) return rowOf(how.field)?.[how.column];
+                    if (how.whole) return rowOf(how.whole);
+                    if (how.owner) return how.owner === "list" ? [users[scene.owner[table]].id] : users[scene.owner[table]].id;
+                    if (how.socket) {
+                        const sid = clients[scene.owner[table]]?.id?.();
+                        return how.socket === "list" ? (sid ? [sid] : []) : sid;
+                    }
+                    if ("value" in how) return how.value;
+                    return undefined;
+                };
+                if (run.payload.http) {
+                    const h = run.payload.http;
+                    payload = {
+                        path: h.path.replace(/:(\w+)/g, (_, k) => encodeURIComponent(String(valueFor(h.params[k])))),
+                        body: Object.fromEntries(Object.entries(h.body).map(([k, how]) => [k, valueFor(how)])),
+                        query: Object.fromEntries(Object.entries(h.query).map(([k, how]) => [k, valueFor(how)])),
                     };
+                } else if (g && g.create) {
+                    payload = {table, data: Object.fromEntries(g.parents.map((par) => [par.by, rowOf(par.table).id]))};
+                } else if (g) {
+                    payload = {table: g.table, data: {id: rowOf(g.table).id, [g.column]: g.valueFrom ? rowOf(g.valueFrom).id : valueOf(g.value)}};
+                } else {
+                    for (const [input, how] of Object.entries(run.payload)) {
+                        const value = valueFor(how);
+                        const [head, tail] = input.split(".");
+                        if (tail) payload[head] = {...(payload[head] ?? {}), [tail]: value};
+                        else payload[head] = value;
+                    }
+                }
+                if (pre) {
+                    const pp = {};
+                    for (const [input, how] of Object.entries(pre.run.payload)) {
+                        const [head, tail] = input.split(".");
+                        if (tail) pp[head] = {...(pp[head] ?? {}), [tail]: valueFor(how)};
+                        else pp[head] = valueFor(how);
+                    }
+                    try { await clients[pre.who].send(pre.run.event, pp); } catch { /* its own runs report it */ }
+                    await wait(SETTLE_MS);
+                }
+                // A fresh login per HTTP run (a route such as /auth/logout ends the login it is sent with),
+                // made before the change log is read, so that the login's own writes are not counted.
+                if (run.payload.http) { clients[who] = await care.http(users[who]); await wait(SETTLE_MS); }
+                const before = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] : null;
+                const seq = await lastSeq();
+                const memBefore = p.memoryProbes.length ? await probeAll() : {};
+                // Everything the server pushes to any of the people during this run.
+                const recorders = isHttp ? {} : Object.fromEntries(people.map((x) => [x, clients[x].record()]));
+                let reply;
+                try {
                     if (run.payload.http) {
-                        const h = run.payload.http;
-                        payload = {
-                            path: h.path.replace(/:(\w+)/g, (_, k) => encodeURIComponent(String(valueFor(h.params[k])))),
-                            body: Object.fromEntries(Object.entries(h.body).map(([k, how]) => [k, valueFor(how)])),
-                            query: Object.fromEntries(Object.entries(h.query).map(([k, how]) => [k, valueFor(how)])),
-                        };
-                    } else if (g && g.create) {
-                        payload = {table, data: Object.fromEntries(g.parents.map((par) => [par.by, rowOf(par.table).id]))};
-                    } else if (g) {
-                        payload = {table: g.table, data: {id: rowOf(g.table).id, [g.column]: g.valueFrom ? rowOf(g.valueFrom).id : valueOf(g.value)}};
+                        const res = await clients[who][run.payload.http.method.toLowerCase()](payload.path).query(payload.query).send(payload.body).timeout(REPLY_TIMEOUT_MS);
+                        reply = res.status < 400 ? {success: true, data: res.body} : {success: false, key: `HTTP ${res.status}${typeof res.body?.message === "string" ? ` ${res.body.message}` : ""}`, data: res.body};
+                        if (res.status >= 500) reply.key = "errors.server.unexpectedError";
                     } else {
-                        for (const [input, how] of Object.entries(run.payload)) {
-                            let value;
-                            if (how.row) value = rowOf(how.row)?.id;
-                            if (how.rows) value = rowOf(how.rows) ? [rowOf(how.rows).id] : [];
-                            if (how.field) value = rowOf(how.field)?.[how.column];
-                            if (how.whole) value = rowOf(how.whole);
-                            if (how.owner) value = how.owner === "list" ? [users[scene.owner[table]].id] : users[scene.owner[table]].id;
-                            if ("value" in how) value = how.value;
-                            const [head, tail] = input.split(".");
-                            if (tail) payload[head] = {...(payload[head] ?? {}), [tail]: value};
-                            else payload[head] = value;
+                        reply = await clients[who].send(run.event, payload);
+                    }
+                    await wait(SETTLE_MS);
+                } catch (e) {
+                    reply = {success: false, key: "(no reply in time)"};
+                    await wait(REPLY_TIMEOUT_MS + 1000); // let the event finish before the next run
+                }
+                const pushed = Object.fromEntries(Object.entries(recorders).map(([x, r]) => { r.stop(); return [x, r.events]; }));
+                const memAfter = p.memoryProbes.length ? await probeAll() : {};
+                const memory = Object.keys(memBefore).filter((e) => !volatile.has(e) && e in memAfter && memBefore[e] !== memAfter[e]).sort();
+                const log = await changesSince(seq);
+                const mine = log.filter((c) => c.tbl === table);
+                const ids = (op) => [...new Set(mine.filter((c) => c.op === op).map((c) => c.row_id))].filter((id) => !explored || id !== String(explored.id));
+                let after = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] ?? null : null;
+                const madeIds = ids("INSERT").filter((id) => !ids("DELETE").includes(id));
+                let made = madeIds.length ? await rowsWhere("id IN (:ids)", {ids: madeIds}) : [];
+                if (!explored && made.length) { after = made[0]; made = made.slice(1); } // "no row yet": the first new row is the row
+                const otherChanged = ids("UPDATE").filter((id) => !madeIds.includes(id) && !(after && id === String(after.id))).length;
+                const otherRemoved = ids("DELETE").filter((id) => !madeIds.includes(id)).length;
+                const tablesTouched = {};
+                for (const c of log.filter((x) => x.tbl !== table)) {
+                    (tablesTouched[c.tbl] = tablesTouched[c.tbl] ?? []).push({INSERT: "made", UPDATE: "changed", DELETE: "removed"}[c.op]);
+                }
+                // Names for ids, so that "the copy belongs to the study owner" and "to someone else" differ.
+                const names = {users: Object.fromEntries(Object.entries(users).map(([n, u]) => [String(u.id), n])),
+                    rows: Object.fromEntries(Object.entries(scene.rows).filter(([, r]) => r).map(([t, r]) => [t, String(r.id)]))};
+                return observe({
+                    run, who, stateOf, before, after, made, otherChanged, otherRemoved, tables: tablesTouched, reply, table, names,
+                    sceneRows: scene.rows, pushed, memory,
+                });
+            };
+            // Memory kept by the event: after its first success, the same run once more with a fresh scene (new
+            // rows, same people and sockets). The database cannot explain a different answer then, because the
+            // rows are new: the event keeps state in the server's memory. From then on the people get fresh
+            // sockets before every run of this event, so that one run cannot change the next one.
+            let keepsMemory = Boolean(pre);
+            let retried = isHttp || Boolean(pre);
+            const freshSockets = async () => {
+                for (const who of people) { clients[who].close(); clients[who] = await care.connect(users[who]); }
+            };
+            for (const plain of p.runs.filter((r) => r.label === label)) {
+                const run = pre ? {...plain, label: `${plain.label} [after ${pre.run.label}]`} : plain;
+                for (const who of people) {
+                    if (keepsMemory) await freshSockets();
+                    const o = await once(run, who);
+                    if (!retried && o.reply === "success") {
+                        retried = true;
+                        const again = await once(run, who);
+                        if (again.reply !== o.reply) {
+                            keepsMemory = true;
+                            // One pair run per event (not per input variant of it).
+                            if (!memoryEvents.some((m) => m.run.event === run.event)) memoryEvents.push({run, who});
+                            o.memory = [...o.memory, `a second try with new rows gets ${again.reply}`];
                         }
                     }
-                    // A fresh login per HTTP run (a route such as /auth/logout ends the login it is sent with),
-                    // made before the change log is read, so that the login's own writes are not counted.
-                    if (run.payload.http) { clients[who] = await care.http(users[who]); await wait(SETTLE_MS); }
-                    const before = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] : null;
-                    const seq = await lastSeq();
-                    // Everything the server pushes to any of the people during this run.
-                    const recorders = isHttp ? {} : Object.fromEntries(people.map((x) => [x, clients[x].record()]));
-                    let reply;
-                    try {
-                        if (run.payload.http) {
-                            const res = await clients[who][run.payload.http.method.toLowerCase()](payload.path).query(payload.query).send(payload.body).timeout(REPLY_TIMEOUT_MS);
-                            reply = res.status < 400 ? {success: true, data: res.body} : {success: false, key: `HTTP ${res.status}${typeof res.body?.message === "string" ? ` ${res.body.message}` : ""}`, data: res.body};
-                            if (res.status >= 500) reply.key = "errors.server.unexpectedError";
-                        } else {
-                            reply = await clients[who].send(run.event, payload);
-                        }
-                        await wait(SETTLE_MS);
-                    } catch (e) {
-                        reply = {success: false, key: "(no reply in time)"};
-                        await wait(REPLY_TIMEOUT_MS + 1000); // let the event finish before the next run
-                    }
-                    const pushed = Object.fromEntries(Object.entries(recorders).map(([x, r]) => { r.stop(); return [x, r.events]; }));
-                    const log = await changesSince(seq);
-                    const mine = log.filter((c) => c.tbl === table);
-                    const ids = (op) => [...new Set(mine.filter((c) => c.op === op).map((c) => c.row_id))].filter((id) => !explored || id !== String(explored.id));
-                    let after = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] ?? null : null;
-                    const madeIds = ids("INSERT").filter((id) => !ids("DELETE").includes(id));
-                    let made = madeIds.length ? await rowsWhere("id IN (:ids)", {ids: madeIds}) : [];
-                    if (!explored && made.length) { after = made[0]; made = made.slice(1); } // "no row yet": the first new row is the row
-                    const otherChanged = ids("UPDATE").filter((id) => !madeIds.includes(id) && !(after && id === String(after.id))).length;
-                    const otherRemoved = ids("DELETE").filter((id) => !madeIds.includes(id)).length;
-                    const tablesTouched = {};
-                    for (const c of log.filter((x) => x.tbl !== table)) {
-                        (tablesTouched[c.tbl] = tablesTouched[c.tbl] ?? []).push({INSERT: "made", UPDATE: "changed", DELETE: "removed"}[c.op]);
-                    }
-                    // Names for ids, so that "the copy belongs to the study owner" and "to someone else" differ.
-                    const names = {users: Object.fromEntries(Object.entries(users).map(([n, u]) => [String(u.id), n])),
-                        rows: Object.fromEntries(Object.entries(scene.rows).filter(([, r]) => r).map(([t, r]) => [t, String(r.id)]))};
-                    observations.push(observe({
-                        run, who, stateOf, before, after, made, otherChanged, otherRemoved, tables: tablesTouched, reply, table, names,
-                        sceneRows: scene.rows, pushed,
-                    }));
+                    observations.push(o);
                 }
             }
             // Writes that come later than SETTLE_MS (timers, background work): wait until the change log has
@@ -212,6 +272,13 @@ describe.each(tables)("states of %s", (table) => {
                 });
             }
             if (!isHttp) Object.values(clients).forEach((c) => c.close());
+        };
+        for (const label of labels) await exploreLabel(label);
+        // Pairs: each memory-keeping event, then every other event of the same socket file.
+        for (const m of memoryEvents) {
+            for (const label of labels.filter((l) => l !== m.run.label && p.runs.some((r) => r.label === l && r.socket === m.run.socket))) {
+                await exploreLabel(label, m);
+            }
         }
         // Rule a): columns the server was seen changing count too, except through the generic writer.
         const observed = [...new Set(observations.filter((o) => !o.event.startsWith("appDataUpdate (") && o.reply === "success").flatMap((o) => o.changed))];
@@ -224,7 +291,9 @@ describe.each(tables)("states of %s", (table) => {
             dropped: final.dropped,
             gaps: [...new Set(states.scanAll().gaps.map((gp) => `${gp.where}: ${gp.what}`))].sort(),
             notRun: p.notRun,
-            runs: {planned: p.runs.length * people.length, observed: observations.filter((o) => !o.late).length},
+            memory: {probes: p.memoryProbes, dropped: [...volatile].sort()},
+            runs: {planned: p.runs.length * people.length, observed: observations.filter((o) => !o.late && !o.event.includes(" [after ")).length,
+                pairs: observations.filter((o) => o.event.includes(" [after ")).length},
             observations: observations.sort((a, b) => `${a.event}|${a.who}|${a.from}`.localeCompare(`${b.event}|${b.who}|${b.from}`)),
         };
         const d = diagram.build(result);

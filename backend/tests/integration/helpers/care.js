@@ -64,6 +64,8 @@ async function startCare() {
             await once(socket, "ready", {signal: AbortSignal.timeout(TIMEOUT_MS)});
             return {
                 send: (event, data) => socket.timeout(TIMEOUT_MS).emitWithAck(event, data),
+                /** The id the server knows this socket by (for inputs such as participantSocketIds). */
+                id: () => socket.id,
 
                 /**
                  * Start recording every event the server pushes to this socket.

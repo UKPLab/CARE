@@ -40,6 +40,7 @@ function kindOf(o, columns) {
     if (o.newRows.length) parts.push(`makes another row (${[...new Set(o.newRows.map(rowText))].join("; ")})`);
     if (o.otherRows.length) parts.push(`${o.otherRows.join(" and ")} other rows`);
     if (o.otherTables.length) parts.push(`touches ${o.otherTables.join(", ")}`);
+    if (o.memory?.length) parts.push(`changes memory (${o.memory.join("; ")})`);
     const did = from !== to || parts.length > 0 || Boolean(o.madeRefs);
     // Reading: what the sender got back, and what others were sent. Who may see what is approved too.
     const reads = [];

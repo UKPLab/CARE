@@ -78,7 +78,7 @@ const stateName = (state) => (state ? Object.entries(state).map(([k, v]) => `${k
  * @param {string} o.table          the explored table
  */
 function observe({run, who, stateOf, before, after, made, otherChanged, otherRemoved, tables, reply, table, names = {users: {}, rows: {}},
-    sceneRows = {}, pushed = {}}) {
+    sceneRows = {}, pushed = {}, memory = []}) {
     const g = run.payload.generic;
     const changed = before && after ? Object.keys(after).filter((k) => !IGNORED.has(k) && !same(before[k], after[k])).sort() : [];
     const excused = (c) => run.predicted.includes(c) || WILDCARDS.some((x) => run.predicted.includes(x))
@@ -106,6 +106,8 @@ function observe({run, who, stateOf, before, after, made, otherChanged, otherRem
         madeRefs: !before && after ? refsOf(after, names) : "",
         // The event was about this row: a success without a change is still worth an arrow (reading).
         readsRow: Object.values(run.payload).some((p) => p && p.row === table),
+        // Read events whose answer changed during the run: state in the server's memory changed.
+        memory,
         // What the sender got back, and what every person was sent (pushed), as scene rows and people.
         shows: shownIn(reply, names, sceneRows),
         sent: Object.keys(pushed).sort().flatMap((person) => {

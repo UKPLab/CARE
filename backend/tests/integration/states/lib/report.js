@@ -27,6 +27,10 @@ function markdown(result, d) {
         `Not run (${result.notRun.length}):`,
         ...result.notRun.map((s) => `- ${s.event}: ${s.reason}`),
         "",
+        `Memory: read events asked before and after every run: ${result.memory?.probes.join(", ") || "(none)"}.`
+            + (result.memory?.dropped.length ? ` Dropped because their answer changes by itself: ${result.memory.dropped.join(", ")}.` : ""),
+        `Pairs: events that keep state in memory were sent first, then every other event of the same socket file (${result.runs?.pairs ?? 0} runs, "[after ...]").`,
+        "",
         "Columns that are not states:",
         ...result.dropped.map((s) => `- ${s.column}: ${s.reason}`),
         "",
