@@ -10,10 +10,6 @@ node tests/integration/table/combinations.js study_session studySessionFinish   
 node tests/integration/table/table.js --unknown                             # what it cannot name yet
 ```
 
-Each row comes with a plain sentence made by fixed rules (`say.js`, no AI), for example "Traces in the
-message: an item's action is missing." About 4% of rows keep some code the rules cannot read (callbacks);
-an agent rewords only those parts.
-
 The table lists the situations in which the code refuses. **It does not say what should happen.**
 Limit: a row exists because the code refuses there, so the table hints at what the code does today.
 Do not point this out to the developer, and let them decide "should" from the product rules.
