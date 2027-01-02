@@ -1,0 +1,446 @@
+{
+  "file": "webserver/sockets/problem_report.js",
+  "events": [
+    {
+      "event": "problemReportConfig",
+      "handler": "getReportConfig",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "unknown",
+          "situation": "not: config.enabled",
+          "code": "!(config.enabled)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: config.enabled",
+              "code": "!(config.enabled)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:51",
+          "how": "if",
+          "id": "problemReportConfig.1"
+        }
+      ]
+    },
+    {
+      "event": "problemReportPrepare",
+      "handler": "prepareDetails",
+      "inputs": [
+        "data.clientRequestId"
+      ],
+      "rows": [
+        {
+          "kind": "unknown",
+          "situation": "not: config.enabled",
+          "code": "!(config.enabled)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: config.enabled",
+              "code": "!(config.enabled)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:51",
+          "how": "if",
+          "id": "problemReportPrepare.1"
+        }
+      ]
+    },
+    {
+      "event": "problemReportSubmit",
+      "handler": "submitReport",
+      "inputs": [
+        "data.clientRequestId",
+        "data.databaseHealthCapturedAt"
+      ],
+      "rows": [
+        {
+          "kind": "unknown",
+          "situation": "not: config.enabled",
+          "code": "!(config.enabled)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: config.enabled",
+              "code": "!(config.enabled)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:51",
+          "how": "if",
+          "id": "problemReportSubmit.1"
+        },
+        {
+          "kind": "input + who",
+          "situation": "input data.databaseHealthCapturedAt: expectedCapturedAt !== undefined, and another user: not databaseHealthCache.get(this.userId, clientRequestId)",
+          "code": "(expectedCapturedAt !== undefined) && !(cached)",
+          "recognizers": [
+            "30-input",
+            "14-access-owner (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.databaseHealthCapturedAt: expectedCapturedAt !== undefined",
+              "code": "(expectedCapturedAt !== undefined)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: not databaseHealthCache.get(this.userId, clientRequestId)",
+              "code": "!(cached)",
+              "recognizer": "14-access-owner (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:153",
+          "how": "if",
+          "id": "problemReportSubmit.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.databaseHealthCapturedAt: expectedCapturedAt !== undefined, and input data.databaseHealthCapturedAt: cached.snapshot.capturedAt !== expectedCapturedAt",
+          "code": "(expectedCapturedAt !== undefined) && (cached.snapshot.capturedAt !== expectedCapturedAt)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.databaseHealthCapturedAt: expectedCapturedAt !== undefined",
+              "code": "(expectedCapturedAt !== undefined)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.databaseHealthCapturedAt: cached.snapshot.capturedAt !== expectedCapturedAt",
+              "code": "(cached.snapshot.capturedAt !== expectedCapturedAt)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:153",
+          "how": "if",
+          "id": "problemReportSubmit.3"
+        },
+        {
+          "kind": "who",
+          "situation": "another user: await model.countSince(this.userId, since, {transaction: options.transaction}) >= config.reportsPerHour",
+          "code": "(await model.countSince(this.userId, since, {transaction: options.transaction}) >= config.reportsPerHour)",
+          "recognizers": [
+            "14-access-owner"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "another user: await model.countSince(this.userId, since, {transaction: options.transaction}) >= config.reportsPerHour",
+              "code": "(await model.countSince(this.userId, since, {transaction: options.transaction}) >= config.reportsPerHour)",
+              "recognizer": "14-access-owner"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:240",
+          "how": "if",
+          "id": "problemReportSubmit.4"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.attachments: failedWrite",
+          "code": "(failedWrite)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.attachments: failedWrite",
+              "code": "(failedWrite)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:268",
+          "how": "if",
+          "id": "problemReportSubmit.5"
+        }
+      ]
+    },
+    {
+      "event": "problemReportGetAll",
+      "handler": "getAllReports",
+      "inputs": [
+        "data.limit",
+        "data.page"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:305",
+          "how": "if",
+          "id": "problemReportGetAll.1"
+        }
+      ]
+    },
+    {
+      "event": "problemReportExportPage",
+      "handler": "getExportPage",
+      "inputs": [
+        "data.limit"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:326",
+          "how": "if",
+          "id": "problemReportExportPage.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.beforeId ?? null, through beforeId !== null, and data?.beforeId ?? null, through not: isPositiveInt4(beforeId)",
+          "code": "(beforeId !== null) && !(isPositiveInt4(beforeId))",
+          "recognizers": [
+            "30-input (through a variable)",
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.beforeId ?? null, through beforeId !== null",
+              "code": "(beforeId !== null)",
+              "recognizer": "30-input (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "data?.beforeId ?? null, through not: isPositiveInt4(beforeId)",
+              "code": "!(isPositiveInt4(beforeId))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:330",
+          "how": "if",
+          "id": "problemReportExportPage.2"
+        }
+      ]
+    },
+    {
+      "event": "problemReportAttachmentGet",
+      "handler": "getAttachment",
+      "inputs": [
+        "data.reportId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:352",
+          "how": "if",
+          "id": "problemReportAttachmentGet.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.attachmentId, through typeof attachmentId !== \"string\"",
+          "code": "(typeof attachmentId !== \"string\")",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.attachmentId, through typeof attachmentId !== \"string\"",
+              "code": "(typeof attachmentId !== \"string\")",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:357",
+          "how": "if",
+          "id": "problemReportAttachmentGet.2"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.attachmentId, through not: model.ATTACHMENT_ID_PATTERN.test(attachmentId)",
+          "code": "!(model.ATTACHMENT_ID_PATTERN.test(attachmentId))",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.attachmentId, through not: model.ATTACHMENT_ID_PATTERN.test(attachmentId)",
+              "code": "!(model.ATTACHMENT_ID_PATTERN.test(attachmentId))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:357",
+          "how": "if",
+          "id": "problemReportAttachmentGet.3"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.reportId: not: filePath",
+          "code": "!(filePath)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.reportId: not: filePath",
+              "code": "!(filePath)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:363",
+          "how": "if",
+          "id": "problemReportAttachmentGet.4"
+        },
+        {
+          "kind": "outside",
+          "situation": "a call failed: err?.code === \"ENOENT\"",
+          "code": "(err?.code === \"ENOENT\")",
+          "recognizers": [
+            "50-outside"
+          ],
+          "parts": [
+            {
+              "kind": "outside",
+              "situation": "a call failed: err?.code === \"ENOENT\"",
+              "code": "(err?.code === \"ENOENT\")",
+              "recognizer": "50-outside"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:370",
+          "how": "if",
+          "id": "problemReportAttachmentGet.5"
+        }
+      ]
+    },
+    {
+      "event": "problemReportDelete",
+      "handler": "deleteReport",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:389",
+          "how": "if",
+          "id": "problemReportDelete.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.id, through not: isPositiveInt4(reportId)",
+          "code": "!(isPositiveInt4(reportId))",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.id, through not: isPositiveInt4(reportId)",
+              "code": "!(isPositiveInt4(reportId))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:393",
+          "how": "if",
+          "id": "problemReportDelete.2"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.id, through removed === null",
+          "code": "(removed === null)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.id, through removed === null",
+              "code": "(removed === null)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/problem_report.js:399",
+          "how": "if",
+          "id": "problemReportDelete.3"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    {
+      "event": "problemReportConfig",
+      "code": "!(config.enabled)",
+      "source": "webserver/sockets/problem_report.js:51"
+    },
+    {
+      "event": "problemReportPrepare",
+      "code": "!(config.enabled)",
+      "source": "webserver/sockets/problem_report.js:51"
+    },
+    {
+      "event": "problemReportSubmit",
+      "code": "!(config.enabled)",
+      "source": "webserver/sockets/problem_report.js:51"
+    }
+  ]
+}

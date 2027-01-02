@@ -1,0 +1,41 @@
+# Runs the state explorer every night on the default branch, so that changes which reached it without a
+# pull request (or whose pull request skipped CI) are caught too. See backend/tests/integration/states/README.md.
+name: State explorer (nightly)
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  states:
+    name: State explorer
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    services:
+      # Same image and settings as in docker-compose.yml
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pin npm version
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
+      # Its results are not uploaded: they show who may do what, and the repository is public.
+      - name: Run state explorer
+        env:
+          STATES_KEY: ${{ secrets.STATES_KEY }}
+        run: make test-states

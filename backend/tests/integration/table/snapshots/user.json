@@ -1,0 +1,850 @@
+{
+  "file": "webserver/sockets/user.js",
+  "events": [
+    {
+      "event": "userGetByRole",
+      "handler": "getUsersByRole",
+      "inputs": [
+        "data.role"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user for whom hasAccess(rightToFetch) fails",
+          "code": "!(await this.hasAccess(rightToFetch))",
+          "recognizers": [
+            "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user for whom hasAccess(rightToFetch) fails",
+              "code": "!(await this.hasAccess(rightToFetch))",
+              "recognizer": "15-access-helper"
+            }
+          ],
+          "source": "webserver/sockets/user.js:132",
+          "how": "if",
+          "id": "userGetByRole.1"
+        }
+      ]
+    },
+    {
+      "event": "userGetRight",
+      "handler": "getUserRights",
+      "inputs": [
+        "data.userId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "acting for another user (data.userId)",
+          "code": "!(await this.checkUserAccess(data.userId))",
+          "recognizers": [
+            "13-access-user"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "acting for another user (data.userId)",
+              "code": "!(await this.checkUserAccess(data.userId))",
+              "recognizer": "13-access-user"
+            }
+          ],
+          "source": "webserver/sockets/user.js:509",
+          "how": "if",
+          "id": "userGetRight.1"
+        }
+      ]
+    },
+    {
+      "event": "userUpdateDetails",
+      "handler": "updateUserDetails",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:117",
+          "how": "if",
+          "id": "userUpdateDetails.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the user does not exist",
+          "code": "!(existingUser)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the user does not exist",
+              "code": "!(existingUser)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "db/models/user.js:398",
+          "how": "if",
+          "id": "userUpdateDetails.2"
+        }
+      ]
+    },
+    {
+      "event": "userResetPwd",
+      "handler": "resetUserPwd",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "an admin, and another user: userId !== this.userId",
+          "code": "(!(await this.isAdmin()) || this.userId === userId) && (userId !== this.userId)",
+          "recognizers": [
+            "12-access-admin",
+            "14-access-owner"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "an admin",
+              "code": "(!(await this.isAdmin()) || this.userId === userId)",
+              "recognizer": "12-access-admin"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: userId !== this.userId",
+              "code": "(userId !== this.userId)",
+              "recognizer": "14-access-owner"
+            }
+          ],
+          "source": "webserver/sockets/user.js:463",
+          "how": "if",
+          "id": "userResetPwd.1"
+        },
+        {
+          "kind": "row + who",
+          "situation": "an admin, and not: user.passwordHash === hashedOldPassword",
+          "code": "(!(await this.isAdmin()) || this.userId === userId) && !(iscorrectPassword)",
+          "recognizers": [
+            "12-access-admin",
+            "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "an admin",
+              "code": "(!(await this.isAdmin()) || this.userId === userId)",
+              "recognizer": "12-access-admin"
+            },
+            {
+              "kind": "row",
+              "situation": "not: user.passwordHash === hashedOldPassword",
+              "code": "!(iscorrectPassword)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/user.js:471",
+          "how": "if",
+          "id": "userResetPwd.2"
+        },
+        {
+          "kind": "unknown",
+          "situation": "updatedRowsCount === 0",
+          "code": "(updatedRowsCount === 0)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "updatedRowsCount === 0",
+              "code": "(updatedRowsCount === 0)",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/user.js:538",
+          "how": "if",
+          "id": "userResetPwd.3"
+        },
+        {
+          "kind": "unknown",
+          "situation": "typeof pwd !== \"string\"",
+          "code": "(typeof pwd !== \"string\")",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "typeof pwd !== \"string\"",
+              "code": "(typeof pwd !== \"string\")",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/user.js:505",
+          "how": "if",
+          "id": "userResetPwd.4"
+        },
+        {
+          "kind": "unknown",
+          "situation": "pwd.length < 8",
+          "code": "(pwd.length < 8)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "pwd.length < 8",
+              "code": "(pwd.length < 8)",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/user.js:505",
+          "how": "if",
+          "id": "userResetPwd.5"
+        },
+        {
+          "kind": "unknown",
+          "situation": "/^\\s*$/.test(pwd)",
+          "code": "(/^\\s*$/.test(pwd))",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "/^\\s*$/.test(pwd)",
+              "code": "(/^\\s*$/.test(pwd))",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/user.js:508",
+          "how": "if",
+          "id": "userResetPwd.6"
+        },
+        {
+          "kind": "unknown",
+          "situation": "/[\\x00-\\x1F\\x7F]/.test(pwd)",
+          "code": "(/[\\x00-\\x1F\\x7F]/.test(pwd))",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "/[\\x00-\\x1F\\x7F]/.test(pwd)",
+              "code": "(/[\\x00-\\x1F\\x7F]/.test(pwd))",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/user.js:511",
+          "how": "if",
+          "id": "userResetPwd.7"
+        },
+        {
+          "kind": "unknown",
+          "situation": "[...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF)",
+          "code": "([...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF))",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "[...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF)",
+              "code": "([...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF))",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/user.js:514",
+          "how": "if",
+          "id": "userResetPwd.8"
+        }
+      ]
+    },
+    {
+      "event": "userGetDetails",
+      "handler": "getUserDetails",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:97",
+          "how": "if",
+          "id": "userGetDetails.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the user_role_matching does not exist",
+          "code": "!(user)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the user_role_matching does not exist",
+              "code": "!(user)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "db/models/user.js:370",
+          "how": "if",
+          "id": "userGetDetails.2"
+        }
+      ]
+    },
+    {
+      "event": "userConsentUpdate",
+      "handler": "updateUserConsent",
+      "inputs": [
+        "data.acceptDataSharing",
+        "data.acceptStats",
+        "data.acceptTerms"
+      ],
+      "rows": [
+        {
+          "kind": "row",
+          "situation": "the user does not exist",
+          "code": "!(user)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the user does not exist",
+              "code": "!(user)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/user.js:392",
+          "how": "if",
+          "id": "userConsentUpdate.1"
+        }
+      ]
+    },
+    {
+      "event": "userBulkCreate",
+      "handler": "bulkCreateUsers",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:276",
+          "how": "if",
+          "id": "userBulkCreate.1"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: typeof pwd !== \"string\"",
+          "code": "(typeof pwd !== \"string\")",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: typeof pwd !== \"string\"",
+              "code": "(typeof pwd !== \"string\")",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:505",
+          "how": "if",
+          "id": "userBulkCreate.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: pwd.length < 8",
+          "code": "(pwd.length < 8)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: pwd.length < 8",
+              "code": "(pwd.length < 8)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:505",
+          "how": "if",
+          "id": "userBulkCreate.3"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: /^\\s*$/.test(pwd)",
+          "code": "(/^\\s*$/.test(pwd))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: /^\\s*$/.test(pwd)",
+              "code": "(/^\\s*$/.test(pwd))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:508",
+          "how": "if",
+          "id": "userBulkCreate.4"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: /[\\x00-\\x1F\\x7F]/.test(pwd)",
+          "code": "(/[\\x00-\\x1F\\x7F]/.test(pwd))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: /[\\x00-\\x1F\\x7F]/.test(pwd)",
+              "code": "(/[\\x00-\\x1F\\x7F]/.test(pwd))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:511",
+          "how": "if",
+          "id": "userBulkCreate.5"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: [...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF)",
+          "code": "([...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: [...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF)",
+              "code": "([...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:514",
+          "how": "if",
+          "id": "userBulkCreate.6"
+        }
+      ]
+    },
+    {
+      "event": "userMoodleUserGetAll",
+      "handler": "getUsersFromCourse",
+      "inputs": [
+        "data.apiKey",
+        "data.apiUrl",
+        "data.courseID"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:157",
+          "how": "if",
+          "id": "userMoodleUserGetAll.1"
+        }
+      ]
+    },
+    {
+      "event": "userCheckExistsByMail",
+      "handler": "checkUsersExists",
+      "inputs": [
+        "data.map"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:185",
+          "how": "if",
+          "id": "userCheckExistsByMail.1"
+        }
+      ]
+    },
+    {
+      "event": "userCreate",
+      "handler": "createUser",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:77",
+          "how": "if",
+          "id": "userCreate.1"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: typeof pwd !== \"string\"",
+          "code": "(typeof pwd !== \"string\")",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: typeof pwd !== \"string\"",
+              "code": "(typeof pwd !== \"string\")",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:505",
+          "how": "if",
+          "id": "userCreate.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: pwd.length < 8",
+          "code": "(pwd.length < 8)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: pwd.length < 8",
+              "code": "(pwd.length < 8)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:505",
+          "how": "if",
+          "id": "userCreate.3"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: /^\\s*$/.test(pwd)",
+          "code": "(/^\\s*$/.test(pwd))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: /^\\s*$/.test(pwd)",
+              "code": "(/^\\s*$/.test(pwd))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:508",
+          "how": "if",
+          "id": "userCreate.4"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: /[\\x00-\\x1F\\x7F]/.test(pwd)",
+          "code": "(/[\\x00-\\x1F\\x7F]/.test(pwd))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: /[\\x00-\\x1F\\x7F]/.test(pwd)",
+              "code": "(/[\\x00-\\x1F\\x7F]/.test(pwd))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:511",
+          "how": "if",
+          "id": "userCreate.5"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.password: [...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF)",
+          "code": "([...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.password: [...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF)",
+              "code": "([...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "db/models/user.js:514",
+          "how": "if",
+          "id": "userCreate.6"
+        }
+      ]
+    },
+    {
+      "event": "userPublishMoodle",
+      "handler": "userPublishMoodle",
+      "inputs": [
+        "data.options"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:208",
+          "how": "if",
+          "id": "userPublishMoodle.1"
+        }
+      ]
+    },
+    {
+      "event": "userGetRoleBasedRights",
+      "handler": "getRoleRights",
+      "inputs": [
+        "data.roleId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:520",
+          "how": "if",
+          "id": "userGetRoleBasedRights.1"
+        }
+      ]
+    },
+    {
+      "event": "userGetAllRights",
+      "handler": "getAllRights",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:531",
+          "how": "if",
+          "id": "userGetAllRights.1"
+        }
+      ]
+    },
+    {
+      "event": "userAssignRoleRights",
+      "handler": "assignRoleRights",
+      "inputs": [
+        "data.deletedRights",
+        "data.newRights",
+        "data.roleId"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:552",
+          "how": "if",
+          "id": "userAssignRoleRights.1"
+        }
+      ]
+    },
+    {
+      "event": "userMonitorSubscribe",
+      "handler": "subscribeToUserMonitor",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:632",
+          "how": "if",
+          "id": "userMonitorSubscribe.1"
+        }
+      ]
+    },
+    {
+      "event": "userMonitorUnsubscribe",
+      "handler": "unsubscribeFromUserMonitor",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/user.js:644",
+          "how": "if",
+          "id": "userMonitorUnsubscribe.1"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    {
+      "event": "userResetPwd",
+      "code": "(updatedRowsCount === 0)",
+      "source": "db/models/user.js:538"
+    },
+    {
+      "event": "userResetPwd",
+      "code": "(typeof pwd !== \"string\")",
+      "source": "db/models/user.js:505"
+    },
+    {
+      "event": "userResetPwd",
+      "code": "(pwd.length < 8)",
+      "source": "db/models/user.js:505"
+    },
+    {
+      "event": "userResetPwd",
+      "code": "(/^\\s*$/.test(pwd))",
+      "source": "db/models/user.js:508"
+    },
+    {
+      "event": "userResetPwd",
+      "code": "(/[\\x00-\\x1F\\x7F]/.test(pwd))",
+      "source": "db/models/user.js:511"
+    },
+    {
+      "event": "userResetPwd",
+      "code": "([...pwd].some((c) => (c.codePointAt(0) || 0) > 0xFFFF))",
+      "source": "db/models/user.js:514"
+    }
+  ]
+}

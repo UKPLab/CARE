@@ -1,0 +1,2625 @@
+{
+  "file": "webserver/sockets/template.js",
+  "events": [
+    {
+      "event": "templateAdd",
+      "handler": "createTemplate",
+      "inputs": [
+        "data.content",
+        "data.defaultLanguage",
+        "data.description",
+        "data.name",
+        "data.public",
+        "data.type"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data?.content === undefined",
+          "code": "(data?.content === undefined)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.content === undefined",
+              "code": "(data?.content === undefined)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:111",
+          "how": "if",
+          "id": "templateAdd.1"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: payload?.name",
+          "code": "!(payload?.name)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: payload?.name",
+              "code": "!(payload?.name)",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/template.js:124",
+          "how": "if",
+          "id": "templateAdd.2"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: payload.description",
+          "code": "!(payload.description)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: payload.description",
+              "code": "!(payload.description)",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/template.js:124",
+          "how": "if",
+          "id": "templateAdd.3"
+        },
+        {
+          "kind": "unknown",
+          "situation": "payload.type == null",
+          "code": "(payload.type == null)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "payload.type == null",
+              "code": "(payload.type == null)",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/template.js:124",
+          "how": "if",
+          "id": "templateAdd.4"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: allTemplateTypes.includes(type)",
+          "code": "!(allTemplateTypes.includes(type))",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: allTemplateTypes.includes(type)",
+              "code": "!(allTemplateTypes.includes(type))",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/template.js:128",
+          "how": "if",
+          "id": "templateAdd.5"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: isAdmin, and emailTemplateTypes.includes(type)",
+          "code": "!(isAdmin) && (emailTemplateTypes.includes(type))",
+          "recognizers": [
+            null,
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: isAdmin",
+              "code": "!(isAdmin)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "emailTemplateTypes.includes(type)",
+              "code": "(emailTemplateTypes.includes(type))",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/template.js:131",
+          "how": "if",
+          "id": "templateAdd.6"
+        }
+      ]
+    },
+    {
+      "event": "templateGetContent",
+      "handler": "getContent",
+      "inputs": [
+        "data.language",
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:151",
+          "how": "if",
+          "id": "templateGetContent.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.language is missing",
+          "code": "!(data.language)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.language is missing",
+              "code": "!(data.language)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:152",
+          "how": "if",
+          "id": "templateGetContent.2"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(template)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(template)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:155",
+          "how": "if",
+          "id": "templateGetContent.3"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.templateId: not: isOwner, and input data.templateId: not: isPublicFromOthers",
+          "code": "!(isOwner) && !(isPublicFromOthers)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isOwner",
+              "code": "!(isOwner)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isPublicFromOthers",
+              "code": "!(isPublicFromOthers)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:164",
+          "how": "if",
+          "id": "templateGetContent.4"
+        },
+        {
+          "kind": "input + who",
+          "situation": "a user who is not an admin, and input data.templateId: isEmailType",
+          "code": "!(isAdmin) && (isEmailType)",
+          "recognizers": [
+            "12-access-admin (through a variable)",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(isAdmin)",
+              "recognizer": "12-access-admin (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: isEmailType",
+              "code": "(isEmailType)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:167",
+          "how": "if",
+          "id": "templateGetContent.5"
+        }
+      ]
+    },
+    {
+      "event": "templateGetLanguages",
+      "handler": "getLanguages",
+      "inputs": [
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:432",
+          "how": "if",
+          "id": "templateGetLanguages.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(template)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(template)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:435",
+          "how": "if",
+          "id": "templateGetLanguages.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.templateId: not: isOwner, and input data.templateId: not: isPublicFromOthers",
+          "code": "!(isOwner) && !(isPublicFromOthers)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isOwner",
+              "code": "!(isOwner)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isPublicFromOthers",
+              "code": "!(isPublicFromOthers)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:440",
+          "how": "if",
+          "id": "templateGetLanguages.3"
+        },
+        {
+          "kind": "input + who",
+          "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type), and a user who is not an admin",
+          "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type)) && !(await this.isAdmin())",
+          "recognizers": [
+            "30-input",
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/template.js:443",
+          "how": "if",
+          "id": "templateGetLanguages.4"
+        }
+      ]
+    },
+    {
+      "event": "templateEditContent",
+      "handler": "editContent",
+      "inputs": [
+        "data.language",
+        "data.ops",
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:241",
+          "how": "if",
+          "id": "templateEditContent.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.language is missing",
+          "code": "!(data.language)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.language is missing",
+              "code": "!(data.language)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:242",
+          "how": "if",
+          "id": "templateEditContent.2"
+        },
+        {
+          "kind": "input",
+          "situation": "data.ops is missing",
+          "code": "!(data.ops)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.ops is missing",
+              "code": "!(data.ops)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:243",
+          "how": "if",
+          "id": "templateEditContent.3"
+        },
+        {
+          "kind": "input",
+          "situation": "not: Array.isArray(data.ops)",
+          "code": "!(Array.isArray(data.ops))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: Array.isArray(data.ops)",
+              "code": "!(Array.isArray(data.ops))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:243",
+          "how": "if",
+          "id": "templateEditContent.4"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(template)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(template)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:248",
+          "how": "if",
+          "id": "templateEditContent.5"
+        },
+        {
+          "kind": "who",
+          "situation": "another user: template.userId !== this.userId",
+          "code": "(template.userId !== this.userId)",
+          "recognizers": [
+            "14-access-owner"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "another user: template.userId !== this.userId",
+              "code": "(template.userId !== this.userId)",
+              "recognizer": "14-access-owner"
+            }
+          ],
+          "source": "webserver/sockets/template.js:253",
+          "how": "if",
+          "id": "templateEditContent.6"
+        },
+        {
+          "kind": "row",
+          "situation": "template.sourceId is set",
+          "code": "(template.sourceId)",
+          "recognizers": [
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template.sourceId is set",
+              "code": "(template.sourceId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "webserver/sockets/template.js:258",
+          "how": "if",
+          "id": "templateEditContent.7"
+        },
+        {
+          "kind": "input + who",
+          "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type), and a user who is not an admin",
+          "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type)) && !(await this.isAdmin())",
+          "recognizers": [
+            "30-input",
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/template.js:262",
+          "how": "if",
+          "id": "templateEditContent.8"
+        }
+      ]
+    },
+    {
+      "event": "templateAddLanguageContent",
+      "handler": "addContent",
+      "inputs": [
+        "data.content",
+        "data.language",
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:469",
+          "how": "if",
+          "id": "templateAddLanguageContent.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.language is missing",
+          "code": "!(data.language)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.language is missing",
+              "code": "!(data.language)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:470",
+          "how": "if",
+          "id": "templateAddLanguageContent.2"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(template)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(template)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:473",
+          "how": "if",
+          "id": "templateAddLanguageContent.3"
+        },
+        {
+          "kind": "who",
+          "situation": "another user: template.userId !== this.userId",
+          "code": "(template.userId !== this.userId)",
+          "recognizers": [
+            "14-access-owner"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "another user: template.userId !== this.userId",
+              "code": "(template.userId !== this.userId)",
+              "recognizer": "14-access-owner"
+            }
+          ],
+          "source": "webserver/sockets/template.js:476",
+          "how": "if",
+          "id": "templateAddLanguageContent.4"
+        },
+        {
+          "kind": "input + who",
+          "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type), and a user who is not an admin",
+          "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type)) && !(await this.isAdmin())",
+          "recognizers": [
+            "30-input",
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/template.js:479",
+          "how": "if",
+          "id": "templateAddLanguageContent.5"
+        }
+      ]
+    },
+    {
+      "event": "templateClose",
+      "handler": "closeTemplate",
+      "inputs": [
+        "data.language",
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:722",
+          "how": "if",
+          "id": "templateClose.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.language is missing",
+          "code": "!(data.language)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.language is missing",
+              "code": "!(data.language)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:723",
+          "how": "if",
+          "id": "templateClose.2"
+        },
+        {
+          "kind": "input + who",
+          "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type), and a user who is not an admin",
+          "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type)) && !(await this.isAdmin())",
+          "recognizers": [
+            "30-input",
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/template.js:728",
+          "how": "if",
+          "id": "templateClose.3"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.templateId: edits.length === 0, and input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type), and input data.templateId: missing.length > 0",
+          "code": "(edits.length === 0) && (this.models[\"template\"].emailTemplateTypes.includes(template.type)) && (missing.length > 0)",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: edits.length === 0",
+              "code": "(edits.length === 0)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: missing.length > 0",
+              "code": "(missing.length > 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:654",
+          "how": "if",
+          "id": "templateClose.4"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type), and input data.templateId: missing.length > 0",
+          "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type)) && (missing.length > 0)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: missing.length > 0",
+              "code": "(missing.length > 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:678",
+          "how": "if",
+          "id": "templateClose.5"
+        },
+        {
+          "kind": "unknown",
+          "situation": "duplicates.length > 0",
+          "code": "(duplicates.length > 0)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "duplicates.length > 0",
+              "code": "(duplicates.length > 0)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/template.js:600",
+          "how": "if",
+          "id": "templateClose.6"
+        },
+        {
+          "kind": "unknown",
+          "situation": "optionDuplicates.length > 0",
+          "code": "(optionDuplicates.length > 0)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "optionDuplicates.length > 0",
+              "code": "(optionDuplicates.length > 0)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/template.js:606",
+          "how": "if",
+          "id": "templateClose.7"
+        }
+      ]
+    },
+    {
+      "event": "templateDiscardDrafts",
+      "handler": "discardDrafts",
+      "inputs": [
+        "data.language",
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:751",
+          "how": "if",
+          "id": "templateDiscardDrafts.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.language is missing",
+          "code": "!(data.language)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.language is missing",
+              "code": "!(data.language)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:752",
+          "how": "if",
+          "id": "templateDiscardDrafts.2"
+        }
+      ]
+    },
+    {
+      "event": "templatePlaceholderAdd",
+      "handler": "addPlaceholder",
+      "inputs": [
+        "data.placeholderKey",
+        "data.placeholderLabel",
+        "data.placeholderType",
+        "data.required",
+        "data.templateType"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/template.js:298",
+          "how": "if",
+          "id": "templatePlaceholderAdd.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.templateType is missing",
+          "code": "!(data.templateType)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateType is missing",
+              "code": "!(data.templateType)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:299",
+          "how": "if",
+          "id": "templatePlaceholderAdd.2"
+        },
+        {
+          "kind": "input",
+          "situation": "not: this.models[\"template\"].allTemplateTypes.includes(data.templateType)",
+          "code": "!(this.models[\"template\"].allTemplateTypes.includes(data.templateType))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: this.models[\"template\"].allTemplateTypes.includes(data.templateType)",
+              "code": "!(this.models[\"template\"].allTemplateTypes.includes(data.templateType))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:299",
+          "how": "if",
+          "id": "templatePlaceholderAdd.3"
+        },
+        {
+          "kind": "input",
+          "situation": "data.placeholderKey is missing",
+          "code": "!(data.placeholderKey)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.placeholderKey is missing",
+              "code": "!(data.placeholderKey)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:302",
+          "how": "if",
+          "id": "templatePlaceholderAdd.4"
+        },
+        {
+          "kind": "input",
+          "situation": "data.placeholderLabel is missing",
+          "code": "!(data.placeholderLabel)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.placeholderLabel is missing",
+              "code": "!(data.placeholderLabel)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:302",
+          "how": "if",
+          "id": "templatePlaceholderAdd.5"
+        },
+        {
+          "kind": "input",
+          "situation": "data.placeholderType is missing",
+          "code": "!(data.placeholderType)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.placeholderType is missing",
+              "code": "!(data.placeholderType)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:302",
+          "how": "if",
+          "id": "templatePlaceholderAdd.6"
+        }
+      ]
+    },
+    {
+      "event": "templatePlaceholderUpdate",
+      "handler": "updatePlaceholder",
+      "inputs": [
+        "data.id",
+        "data.placeholderLabel",
+        "data.placeholderType",
+        "data.required"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/template.js:334",
+          "how": "if",
+          "id": "templatePlaceholderUpdate.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.id is missing",
+          "code": "!(data.id)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.id is missing",
+              "code": "!(data.id)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:335",
+          "how": "if",
+          "id": "templatePlaceholderUpdate.2"
+        },
+        {
+          "kind": "unknown",
+          "situation": "Object.keys(updateData).length === 0",
+          "code": "(Object.keys(updateData).length === 0)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "Object.keys(updateData).length === 0",
+              "code": "(Object.keys(updateData).length === 0)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/template.js:342",
+          "how": "if",
+          "id": "templatePlaceholderUpdate.3"
+        }
+      ]
+    },
+    {
+      "event": "templatePlaceholderGetAll",
+      "handler": "getAllPlaceholders",
+      "inputs": [
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:365",
+          "how": "if",
+          "id": "templatePlaceholderGetAll.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(template)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(template)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:368",
+          "how": "if",
+          "id": "templatePlaceholderGetAll.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.templateId: not: isOwner, and input data.templateId: not: isPublicFromOthers",
+          "code": "!(isOwner) && !(isPublicFromOthers)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isOwner",
+              "code": "!(isOwner)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isPublicFromOthers",
+              "code": "!(isPublicFromOthers)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:376",
+          "how": "if",
+          "id": "templatePlaceholderGetAll.3"
+        },
+        {
+          "kind": "input + who",
+          "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type), and a user who is not an admin",
+          "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type)) && !(await this.isAdmin())",
+          "recognizers": [
+            "30-input",
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/template.js:379",
+          "how": "if",
+          "id": "templatePlaceholderGetAll.4"
+        }
+      ]
+    },
+    {
+      "event": "templatePlaceholderGetUsed",
+      "handler": "getUsedPlaceholders",
+      "inputs": [
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:404",
+          "how": "if",
+          "id": "templatePlaceholderGetUsed.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(template)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(template)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:407",
+          "how": "if",
+          "id": "templatePlaceholderGetUsed.2"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.templateId: not: isOwner, and input data.templateId: not: isPublicFromOthers",
+          "code": "!(isOwner) && !(isPublicFromOthers)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isOwner",
+              "code": "!(isOwner)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isPublicFromOthers",
+              "code": "!(isPublicFromOthers)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:413",
+          "how": "if",
+          "id": "templatePlaceholderGetUsed.3"
+        }
+      ]
+    },
+    {
+      "event": "templateResolve",
+      "handler": "resolveTemplatePlaceholders",
+      "inputs": [
+        "data.context",
+        "data.format",
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:536",
+          "how": "if",
+          "id": "templateResolve.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.context is missing",
+          "code": "!(data.context)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.context is missing",
+              "code": "!(data.context)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:537",
+          "how": "if",
+          "id": "templateResolve.2"
+        },
+        {
+          "kind": "input",
+          "situation": "typeof data.context !== 'object'",
+          "code": "(typeof data.context !== 'object')",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "typeof data.context !== 'object'",
+              "code": "(typeof data.context !== 'object')",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:537",
+          "how": "if",
+          "id": "templateResolve.3"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(template)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(template)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:541",
+          "how": "if",
+          "id": "templateResolve.4"
+        },
+        {
+          "kind": "input + who",
+          "situation": "a user who is not an admin, and input data.templateId: isEmailTemplate",
+          "code": "!(isAdmin) && (isEmailTemplate)",
+          "recognizers": [
+            "12-access-admin (through a variable)",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(isAdmin)",
+              "recognizer": "12-access-admin (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: isEmailTemplate",
+              "code": "(isEmailTemplate)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:549",
+          "how": "if",
+          "id": "templateResolve.5"
+        },
+        {
+          "kind": "input + who",
+          "situation": "a user who is not an admin, and input data.templateId: not: isOwner, and input data.templateId: not: isPublicFromOthers",
+          "code": "!(isAdmin) && !(isOwner) && !(isPublicFromOthers)",
+          "recognizers": [
+            "12-access-admin (through a variable)",
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(isAdmin)",
+              "recognizer": "12-access-admin (through a variable)"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isOwner",
+              "code": "!(isOwner)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: not: isPublicFromOthers",
+              "code": "!(isPublicFromOthers)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:552",
+          "how": "if",
+          "id": "templateResolve.6"
+        },
+        {
+          "kind": "input + who",
+          "situation": "input data.context: context.documentId, and a user for whom checkDocumentAccess(context.documentId) fails",
+          "code": "(context.documentId) && !(await this.checkDocumentAccess(context.documentId))",
+          "recognizers": [
+            "30-input",
+            "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.context: context.documentId",
+              "code": "(context.documentId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(context.documentId) fails",
+              "code": "!(await this.checkDocumentAccess(context.documentId))",
+              "recognizer": "15-access-helper"
+            }
+          ],
+          "source": "webserver/sockets/template.js:40",
+          "how": "if",
+          "id": "templateResolve.7"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.context: context.studyStepId, and the study_step does not exist",
+          "code": "(context.studyStepId) && !(studyStep)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.context: context.studyStepId",
+              "code": "(context.studyStepId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the study_step does not exist",
+              "code": "!(studyStep)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:46",
+          "how": "if",
+          "id": "templateResolve.8"
+        },
+        {
+          "kind": "input + row + who",
+          "situation": "input data.context: context.studyStepId, and study_step.documentId is set, and a user for whom checkDocumentAccess(studyStep.documentId) fails",
+          "code": "(context.studyStepId) && (studyStep.documentId) && !(await this.checkDocumentAccess(studyStep.documentId))",
+          "recognizers": [
+            "30-input",
+            "21-row-field",
+            "15-access-helper"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.context: context.studyStepId",
+              "code": "(context.studyStepId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.documentId is set",
+              "code": "(studyStep.documentId)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "who",
+              "situation": "a user for whom checkDocumentAccess(studyStep.documentId) fails",
+              "code": "!(await this.checkDocumentAccess(studyStep.documentId))",
+              "recognizer": "15-access-helper"
+            }
+          ],
+          "source": "webserver/sockets/template.js:50",
+          "how": "if",
+          "id": "templateResolve.9"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.context: context.studyStepId, and study_step.documentId is set, and input data.context: context.documentId, and study_step.documentId !== context.documentId",
+          "code": "(context.studyStepId) && (studyStep.documentId) && (context.documentId) && (studyStep.documentId !== context.documentId)",
+          "recognizers": [
+            "30-input",
+            "21-row-field",
+            "30-input",
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.context: context.studyStepId",
+              "code": "(context.studyStepId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.documentId is set",
+              "code": "(studyStep.documentId)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.context: context.documentId",
+              "code": "(context.documentId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.documentId !== context.documentId",
+              "code": "(studyStep.documentId !== context.documentId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "webserver/sockets/template.js:53",
+          "how": "if",
+          "id": "templateResolve.10"
+        },
+        {
+          "kind": "input + row + who",
+          "situation": "input data.context: context.studyStepId, and study_step.documentId is empty, and input data.context: not: context.studySessionId, and a user without the right frontend.dashboard.studies.fullAccess",
+          "code": "(context.studyStepId) && !(studyStep.documentId) && !(context.studySessionId) && !(hasStepAccess)",
+          "recognizers": [
+            "30-input",
+            "21-row-field",
+            "30-input",
+            "11-access-right (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.context: context.studyStepId",
+              "code": "(context.studyStepId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.documentId is empty",
+              "code": "!(studyStep.documentId)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.context: not: context.studySessionId",
+              "code": "!(context.studySessionId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user without the right frontend.dashboard.studies.fullAccess",
+              "code": "!(hasStepAccess)",
+              "recognizer": "11-access-right (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:64",
+          "how": "if",
+          "id": "templateResolve.11"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.context: context.studySessionId, and the study_session does not exist",
+          "code": "(context.studySessionId) && !(studySession)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.context: context.studySessionId",
+              "code": "(context.studySessionId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the study_session does not exist",
+              "code": "!(studySession)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:72",
+          "how": "if",
+          "id": "templateResolve.12"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.context: context.studySessionId, and input data.context: not: hasSessionAccess",
+          "code": "(context.studySessionId) && !(hasSessionAccess)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.context: context.studySessionId",
+              "code": "(context.studySessionId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.context: not: hasSessionAccess",
+              "code": "!(hasSessionAccess)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:85",
+          "how": "if",
+          "id": "templateResolve.13"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.context: context.studySessionId, and study_step.studyId is set, and study_session.studyId !== studyStep.studyId",
+          "code": "(context.studySessionId) && (studyStep?.studyId) && (studySession.studyId !== studyStep.studyId)",
+          "recognizers": [
+            "30-input",
+            "21-row-field",
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.context: context.studySessionId",
+              "code": "(context.studySessionId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.studyId is set",
+              "code": "(studyStep?.studyId)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study_session.studyId !== studyStep.studyId",
+              "code": "(studySession.studyId !== studyStep.studyId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "webserver/sockets/template.js:89",
+          "how": "if",
+          "id": "templateResolve.14"
+        }
+      ]
+    },
+    {
+      "event": "templateCopy",
+      "handler": "copyTemplate",
+      "inputs": [
+        "data.detachTemplateId",
+        "data.force",
+        "data.sourceTemplateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.sourceTemplateId is missing",
+          "code": "!(data.sourceTemplateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.sourceTemplateId is missing",
+              "code": "!(data.sourceTemplateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:804",
+          "how": "if",
+          "id": "templateCopy.1"
+        },
+        {
+          "kind": "input + who",
+          "situation": "a user who is not an admin, and input data.sourceTemplateId: this.models[\"template\"].emailTemplateTypes.includes(source?.type)",
+          "code": "!(await this.isAdmin()) && (this.models[\"template\"].emailTemplateTypes.includes(source?.type))",
+          "recognizers": [
+            "12-access-admin",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.sourceTemplateId: this.models[\"template\"].emailTemplateTypes.includes(source?.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(source?.type))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:807",
+          "how": "if",
+          "id": "templateCopy.2"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(source)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(source)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "db/models/template.js:326",
+          "how": "if",
+          "id": "templateCopy.3"
+        },
+        {
+          "kind": "row",
+          "situation": "template.public is false",
+          "code": "!(source.public)",
+          "recognizers": [
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template.public is false",
+              "code": "!(source.public)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "db/models/template.js:329",
+          "how": "if",
+          "id": "templateCopy.4"
+        },
+        {
+          "kind": "row",
+          "situation": "template.userId === userId",
+          "code": "(source.userId === userId)",
+          "recognizers": [
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template.userId === userId",
+              "code": "(source.userId === userId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "db/models/template.js:332",
+          "how": "if",
+          "id": "templateCopy.5"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.force: not: overrides.force, and the template exists",
+          "code": "!(overrides.force) && (existing)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.force: not: overrides.force",
+              "code": "!(overrides.force)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the template exists",
+              "code": "(existing)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "db/models/template.js:342",
+          "how": "if",
+          "id": "templateCopy.6"
+        },
+        {
+          "kind": "row",
+          "situation": "template.sourceId is empty",
+          "code": "!(copy.sourceId)",
+          "recognizers": [
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template.sourceId is empty",
+              "code": "!(copy.sourceId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "db/models/template.js:559",
+          "how": "if",
+          "id": "templateCopy.7"
+        }
+      ]
+    },
+    {
+      "event": "templateDetach",
+      "handler": "detachTemplate",
+      "inputs": [
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:778",
+          "how": "if",
+          "id": "templateDetach.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(copy)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(copy)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:781",
+          "how": "if",
+          "id": "templateDetach.2"
+        },
+        {
+          "kind": "who",
+          "situation": "another user: copy.userId !== this.userId",
+          "code": "(copy.userId !== this.userId)",
+          "recognizers": [
+            "14-access-owner"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "another user: copy.userId !== this.userId",
+              "code": "(copy.userId !== this.userId)",
+              "recognizer": "14-access-owner"
+            }
+          ],
+          "source": "webserver/sockets/template.js:782",
+          "how": "if",
+          "id": "templateDetach.3"
+        },
+        {
+          "kind": "row",
+          "situation": "template.sourceId is empty",
+          "code": "!(copy.sourceId)",
+          "recognizers": [
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template.sourceId is empty",
+              "code": "!(copy.sourceId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "webserver/sockets/template.js:783",
+          "how": "if",
+          "id": "templateDetach.4"
+        }
+      ]
+    },
+    {
+      "event": "templateUpdateFromSource",
+      "handler": "updateFromSource",
+      "inputs": [
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:842",
+          "how": "if",
+          "id": "templateUpdateFromSource.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(copy)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(copy)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:845",
+          "how": "if",
+          "id": "templateUpdateFromSource.2"
+        },
+        {
+          "kind": "who",
+          "situation": "another user: copy.userId !== this.userId",
+          "code": "(copy.userId !== this.userId)",
+          "recognizers": [
+            "14-access-owner"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "another user: copy.userId !== this.userId",
+              "code": "(copy.userId !== this.userId)",
+              "recognizer": "14-access-owner"
+            }
+          ],
+          "source": "webserver/sockets/template.js:846",
+          "how": "if",
+          "id": "templateUpdateFromSource.3"
+        },
+        {
+          "kind": "input + who",
+          "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(copy.type), and a user who is not an admin",
+          "code": "(this.models[\"template\"].emailTemplateTypes.includes(copy.type)) && !(await this.isAdmin())",
+          "recognizers": [
+            "30-input",
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(copy.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(copy.type))",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/template.js:847",
+          "how": "if",
+          "id": "templateUpdateFromSource.4"
+        },
+        {
+          "kind": "row",
+          "situation": "template.sourceId is empty",
+          "code": "!(copy.sourceId)",
+          "recognizers": [
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template.sourceId is empty",
+              "code": "!(copy.sourceId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "db/models/template.js:470",
+          "how": "if",
+          "id": "templateUpdateFromSource.5"
+        },
+        {
+          "kind": "row",
+          "situation": "template.deleted is true",
+          "code": "(source.deleted)",
+          "recognizers": [
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template.deleted is true",
+              "code": "(source.deleted)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "db/models/template.js:475",
+          "how": "if",
+          "id": "templateUpdateFromSource.6"
+        }
+      ]
+    },
+    {
+      "event": "templateDelete",
+      "handler": "deleteTemplate",
+      "inputs": [
+        "data.templateId"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.templateId is missing",
+          "code": "!(data.templateId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.templateId is missing",
+              "code": "!(data.templateId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:868",
+          "how": "if",
+          "id": "templateDelete.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the template does not exist",
+          "code": "!(template)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the template does not exist",
+              "code": "!(template)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/template.js:871",
+          "how": "if",
+          "id": "templateDelete.2"
+        },
+        {
+          "kind": "who",
+          "situation": "another user: template.userId !== this.userId",
+          "code": "(template.userId !== this.userId)",
+          "recognizers": [
+            "14-access-owner"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "another user: template.userId !== this.userId",
+              "code": "(template.userId !== this.userId)",
+              "recognizer": "14-access-owner"
+            }
+          ],
+          "source": "webserver/sockets/template.js:875",
+          "how": "if",
+          "id": "templateDelete.3"
+        },
+        {
+          "kind": "input + row",
+          "situation": "template.public is true, and input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+          "code": "(template.public) && (this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+          "recognizers": [
+            "21-row-field",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template.public is true",
+              "code": "(template.public)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/template.js:879",
+          "how": "if",
+          "id": "templateDelete.4"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type), and setting.length > 0",
+          "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type)) && (usedBySettings.length > 0)",
+          "recognizers": [
+            "30-input",
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.templateId: this.models[\"template\"].emailTemplateTypes.includes(template.type)",
+              "code": "(this.models[\"template\"].emailTemplateTypes.includes(template.type))",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "setting.length > 0",
+              "code": "(usedBySettings.length > 0)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "webserver/sockets/template.js:892",
+          "how": "if",
+          "id": "templateDelete.5"
+        },
+        {
+          "kind": "row",
+          "situation": "template._previousDataValues is set, and template._previousDataValues.public === true, and template.public === false",
+          "code": "(template._previousDataValues) && (template._previousDataValues.public === true) && (template.public === false)",
+          "recognizers": [
+            "21-row-field",
+            "21-row-field",
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template._previousDataValues is set",
+              "code": "(template._previousDataValues)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "template._previousDataValues.public === true",
+              "code": "(template._previousDataValues.public === true)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "template.public === false",
+              "code": "(template.public === false)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "db/models/template.js:598",
+          "how": "if",
+          "id": "templateDelete.6"
+        },
+        {
+          "kind": "row",
+          "situation": "template.userId !== callerUserId",
+          "code": "(template.userId !== callerUserId)",
+          "recognizers": [
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template.userId !== callerUserId",
+              "code": "(template.userId !== callerUserId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "db/models/template.js:625",
+          "how": "if",
+          "id": "templateDelete.7"
+        },
+        {
+          "kind": "row + unknown",
+          "situation": "emailTemplateTypes.includes(template.type), and user_role_matching.isAdminInUserRoles finds nothing",
+          "code": "(emailTemplateTypes.includes(template.type)) && !(isAdmin)",
+          "recognizers": [
+            null,
+            "24-row-helper"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "emailTemplateTypes.includes(template.type)",
+              "code": "(emailTemplateTypes.includes(template.type))",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "user_role_matching.isAdminInUserRoles finds nothing",
+              "code": "!(isAdmin)",
+              "recognizer": "24-row-helper"
+            }
+          ],
+          "source": "db/models/template.js:632",
+          "how": "if",
+          "id": "templateDelete.8"
+        },
+        {
+          "kind": "row",
+          "situation": "template._previousDataValues?.sourceId, through prevSourceId != null, and template.sourceId is set, through nextSourceId != null",
+          "code": "(prevSourceId != null) && (nextSourceId != null)",
+          "recognizers": [
+            "21-row-field (through a variable)",
+            "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "template._previousDataValues?.sourceId, through prevSourceId != null",
+              "code": "(prevSourceId != null)",
+              "recognizer": "21-row-field (through a variable)"
+            },
+            {
+              "kind": "row",
+              "situation": "template.sourceId is set, through nextSourceId != null",
+              "code": "(nextSourceId != null)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
+          "source": "db/models/template.js:640",
+          "how": "if",
+          "id": "templateDelete.9"
+        }
+      ]
+    },
+    {
+      "event": "templateExport",
+      "handler": "exportTemplates",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "input + who",
+          "situation": "data?.templateId, and another user: Template.findOwnedWithContent( this.userId, isAdmin, data?.templateId, options ), through templates.length === 0",
+          "code": "(data?.templateId) && (templates.length === 0)",
+          "recognizers": [
+            "30-input",
+            "14-access-owner (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.templateId",
+              "code": "(data?.templateId)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "who",
+              "situation": "another user: Template.findOwnedWithContent( this.userId, isAdmin, data?.templateId, options ), through templates.length === 0",
+              "code": "(templates.length === 0)",
+              "recognizer": "14-access-owner (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:925",
+          "how": "if",
+          "id": "templateExport.1"
+        }
+      ]
+    },
+    {
+      "event": "templateImport",
+      "handler": "importTemplate",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data?.template_content ?? [], through not: Array.isArray(contents)",
+          "code": "!(Array.isArray(contents))",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.template_content ?? [], through not: Array.isArray(contents)",
+              "code": "!(Array.isArray(contents))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:968",
+          "how": "if",
+          "id": "templateImport.1"
+        },
+        {
+          "kind": "input",
+          "situation": "not: data?.template_content ?? []",
+          "code": "!(row)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data?.template_content ?? []",
+              "code": "!(row)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:975",
+          "how": "if",
+          "id": "templateImport.2"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.template_content ?? [], through typeof row.language !== \"string\"",
+          "code": "(typeof row.language !== \"string\")",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.template_content ?? [], through typeof row.language !== \"string\"",
+              "code": "(typeof row.language !== \"string\")",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:975",
+          "how": "if",
+          "id": "templateImport.3"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.template_content ?? [], through row.language === \"\"",
+          "code": "(row.language === \"\")",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.template_content ?? [], through row.language === \"\"",
+              "code": "(row.language === \"\")",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:975",
+          "how": "if",
+          "id": "templateImport.4"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.template_content ?? [], through not: row.content",
+          "code": "!(row.content)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.template_content ?? [], through not: row.content",
+              "code": "!(row.content)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:978",
+          "how": "if",
+          "id": "templateImport.5"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.template_content ?? [], through not: Array.isArray(row.content.ops)",
+          "code": "!(Array.isArray(row.content.ops))",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.template_content ?? [], through not: Array.isArray(row.content.ops)",
+              "code": "!(Array.isArray(row.content.ops))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:978",
+          "how": "if",
+          "id": "templateImport.6"
+        },
+        {
+          "kind": "input",
+          "situation": "data?.template_content ?? [], through seen.has(row.language)",
+          "code": "(seen.has(row.language))",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data?.template_content ?? [], through seen.has(row.language)",
+              "code": "(seen.has(row.language))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:981",
+          "how": "if",
+          "id": "templateImport.7"
+        },
+        {
+          "kind": "input + unknown",
+          "situation": "rows.length > 0, and data?.defaultLanguage || rows[0]?.language || \"en\", through not: seen.has(defaultLanguage)",
+          "code": "(rows.length > 0) && !(seen.has(defaultLanguage))",
+          "recognizers": [
+            null,
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "rows.length > 0",
+              "code": "(rows.length > 0)",
+              "recognizer": null
+            },
+            {
+              "kind": "input",
+              "situation": "data?.defaultLanguage || rows[0]?.language || \"en\", through not: seen.has(defaultLanguage)",
+              "code": "!(seen.has(defaultLanguage))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/template.js:989",
+          "how": "if",
+          "id": "templateImport.8"
+        },
+        {
+          "kind": "input",
+          "situation": "{ name: data?.name, description: data?.description, type: data?.type, }, through not: payload?.name",
+          "code": "!(payload?.name)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "{ name: data?.name, description: data?.description, type: data?.type, }, through not: payload?.name",
+              "code": "!(payload?.name)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "db/models/template.js:124",
+          "how": "if",
+          "id": "templateImport.9"
+        },
+        {
+          "kind": "input",
+          "situation": "{ name: data?.name, description: data?.description, type: data?.type, }, through not: payload.description",
+          "code": "!(payload.description)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "{ name: data?.name, description: data?.description, type: data?.type, }, through not: payload.description",
+              "code": "!(payload.description)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "db/models/template.js:124",
+          "how": "if",
+          "id": "templateImport.10"
+        },
+        {
+          "kind": "input",
+          "situation": "{ name: data?.name, description: data?.description, type: data?.type, }, through payload.type == null",
+          "code": "(payload.type == null)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "{ name: data?.name, description: data?.description, type: data?.type, }, through payload.type == null",
+              "code": "(payload.type == null)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "db/models/template.js:124",
+          "how": "if",
+          "id": "templateImport.11"
+        },
+        {
+          "kind": "input",
+          "situation": "{ name: data?.name, description: data?.description, type: data?.type, }, through not: allTemplateTypes.includes(type)",
+          "code": "!(allTemplateTypes.includes(type))",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "{ name: data?.name, description: data?.description, type: data?.type, }, through not: allTemplateTypes.includes(type)",
+              "code": "!(allTemplateTypes.includes(type))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "db/models/template.js:128",
+          "how": "if",
+          "id": "templateImport.12"
+        },
+        {
+          "kind": "input + unknown",
+          "situation": "not: isAdmin, and { name: data?.name, description: data?.description, type: data?.type, }, through emailTemplateTypes.includes(type)",
+          "code": "!(isAdmin) && (emailTemplateTypes.includes(type))",
+          "recognizers": [
+            null,
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: isAdmin",
+              "code": "!(isAdmin)",
+              "recognizer": null
+            },
+            {
+              "kind": "input",
+              "situation": "{ name: data?.name, description: data?.description, type: data?.type, }, through emailTemplateTypes.includes(type)",
+              "code": "(emailTemplateTypes.includes(type))",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "db/models/template.js:131",
+          "how": "if",
+          "id": "templateImport.13"
+        },
+        {
+          "kind": "unknown",
+          "situation": "duplicates.length > 0",
+          "code": "(duplicates.length > 0)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "duplicates.length > 0",
+              "code": "(duplicates.length > 0)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/template.js:600",
+          "how": "if",
+          "id": "templateImport.14"
+        },
+        {
+          "kind": "unknown",
+          "situation": "optionDuplicates.length > 0",
+          "code": "(optionDuplicates.length > 0)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "optionDuplicates.length > 0",
+              "code": "(optionDuplicates.length > 0)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/template.js:606",
+          "how": "if",
+          "id": "templateImport.15"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    {
+      "event": "templateAdd",
+      "code": "!(payload?.name)",
+      "source": "db/models/template.js:124"
+    },
+    {
+      "event": "templateAdd",
+      "code": "!(payload.description)",
+      "source": "db/models/template.js:124"
+    },
+    {
+      "event": "templateAdd",
+      "code": "(payload.type == null)",
+      "source": "db/models/template.js:124"
+    },
+    {
+      "event": "templateAdd",
+      "code": "!(allTemplateTypes.includes(type))",
+      "source": "db/models/template.js:128"
+    },
+    {
+      "event": "templateAdd",
+      "code": "!(isAdmin) && (emailTemplateTypes.includes(type))",
+      "source": "db/models/template.js:131"
+    },
+    {
+      "event": "templateClose",
+      "code": "(duplicates.length > 0)",
+      "source": "webserver/sockets/template.js:600"
+    },
+    {
+      "event": "templateClose",
+      "code": "(optionDuplicates.length > 0)",
+      "source": "webserver/sockets/template.js:606"
+    },
+    {
+      "event": "templatePlaceholderUpdate",
+      "code": "(Object.keys(updateData).length === 0)",
+      "source": "webserver/sockets/template.js:342"
+    },
+    {
+      "event": "templateDelete",
+      "code": "(emailTemplateTypes.includes(template.type)) && !(isAdmin)",
+      "source": "db/models/template.js:632"
+    },
+    {
+      "event": "templateImport",
+      "code": "(rows.length > 0) && !(seen.has(defaultLanguage))",
+      "source": "webserver/sockets/template.js:989"
+    },
+    {
+      "event": "templateImport",
+      "code": "!(isAdmin) && (emailTemplateTypes.includes(type))",
+      "source": "db/models/template.js:131"
+    },
+    {
+      "event": "templateImport",
+      "code": "(duplicates.length > 0)",
+      "source": "webserver/sockets/template.js:600"
+    },
+    {
+      "event": "templateImport",
+      "code": "(optionDuplicates.length > 0)",
+      "source": "webserver/sockets/template.js:606"
+    }
+  ]
+}

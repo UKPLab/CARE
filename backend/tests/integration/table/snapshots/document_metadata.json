@@ -1,0 +1,337 @@
+{
+  "file": "webserver/sockets/document_metadata.js",
+  "events": [
+    {
+      "event": "documentPreviewMetadataImport",
+      "handler": "previewMetadataImport",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "input data.targetType: targetType !== \"assignment\"",
+          "code": "(targetType !== \"assignment\")",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.targetType: targetType !== \"assignment\"",
+              "code": "(targetType !== \"assignment\")",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:115",
+          "how": "if",
+          "id": "documentPreviewMetadataImport.1"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.assignmentId: not: assignmentId",
+          "code": "!(assignmentId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.assignmentId: not: assignmentId",
+              "code": "!(assignmentId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:120",
+          "how": "if",
+          "id": "documentPreviewMetadataImport.2"
+        },
+        {
+          "kind": "row",
+          "situation": "the assignment does not exist",
+          "code": "!(assignment)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the assignment does not exist",
+              "code": "!(assignment)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:125",
+          "how": "if",
+          "id": "documentPreviewMetadataImport.3"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.primaryKeyMapping: not: primaryKeyMapping.sourceField",
+          "code": "!(primaryKeyMapping.sourceField)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.primaryKeyMapping: not: primaryKeyMapping.sourceField",
+              "code": "!(primaryKeyMapping.sourceField)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:132",
+          "how": "if",
+          "id": "documentPreviewMetadataImport.4"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.primaryKeyMapping: not: [\"extId\", \"email\"].includes(primaryKeyMapping.targetField)",
+          "code": "!([\"extId\", \"email\"].includes(primaryKeyMapping.targetField))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.primaryKeyMapping: not: [\"extId\", \"email\"].includes(primaryKeyMapping.targetField)",
+              "code": "!([\"extId\", \"email\"].includes(primaryKeyMapping.targetField))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:135",
+          "how": "if",
+          "id": "documentPreviewMetadataImport.5"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.rows: rows.length === 0",
+          "code": "(rows.length === 0)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.rows: rows.length === 0",
+              "code": "(rows.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:140",
+          "how": "if",
+          "id": "documentPreviewMetadataImport.6"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.mappings: mappings.length === 0",
+          "code": "(mappings.length === 0)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.mappings: mappings.length === 0",
+              "code": "(mappings.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:146",
+          "how": "if",
+          "id": "documentPreviewMetadataImport.7"
+        },
+        {
+          "kind": "unknown",
+          "situation": "assignment.closed",
+          "code": "(assignment.closed)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "assignment.closed",
+              "code": "(assignment.closed)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:36",
+          "how": "if",
+          "id": "documentPreviewMetadataImport.8"
+        }
+      ]
+    },
+    {
+      "event": "documentImportMetadata",
+      "handler": "importMetadata",
+      "inputs": [
+        "data.fileName"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "input data.targetType: targetType !== \"assignment\"",
+          "code": "(targetType !== \"assignment\")",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.targetType: targetType !== \"assignment\"",
+              "code": "(targetType !== \"assignment\")",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:115",
+          "how": "if",
+          "id": "documentImportMetadata.1"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.assignmentId: not: assignmentId",
+          "code": "!(assignmentId)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.assignmentId: not: assignmentId",
+              "code": "!(assignmentId)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:120",
+          "how": "if",
+          "id": "documentImportMetadata.2"
+        },
+        {
+          "kind": "row",
+          "situation": "the assignment does not exist",
+          "code": "!(assignment)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the assignment does not exist",
+              "code": "!(assignment)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:125",
+          "how": "if",
+          "id": "documentImportMetadata.3"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.primaryKeyMapping: not: primaryKeyMapping.sourceField",
+          "code": "!(primaryKeyMapping.sourceField)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.primaryKeyMapping: not: primaryKeyMapping.sourceField",
+              "code": "!(primaryKeyMapping.sourceField)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:132",
+          "how": "if",
+          "id": "documentImportMetadata.4"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.primaryKeyMapping: not: [\"extId\", \"email\"].includes(primaryKeyMapping.targetField)",
+          "code": "!([\"extId\", \"email\"].includes(primaryKeyMapping.targetField))",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.primaryKeyMapping: not: [\"extId\", \"email\"].includes(primaryKeyMapping.targetField)",
+              "code": "!([\"extId\", \"email\"].includes(primaryKeyMapping.targetField))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:135",
+          "how": "if",
+          "id": "documentImportMetadata.5"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.rows: rows.length === 0",
+          "code": "(rows.length === 0)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.rows: rows.length === 0",
+              "code": "(rows.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:140",
+          "how": "if",
+          "id": "documentImportMetadata.6"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.mappings: mappings.length === 0",
+          "code": "(mappings.length === 0)",
+          "recognizers": [
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.mappings: mappings.length === 0",
+              "code": "(mappings.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:146",
+          "how": "if",
+          "id": "documentImportMetadata.7"
+        },
+        {
+          "kind": "unknown",
+          "situation": "assignment.closed",
+          "code": "(assignment.closed)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "assignment.closed",
+              "code": "(assignment.closed)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/document_metadata.js:36",
+          "how": "if",
+          "id": "documentImportMetadata.8"
+        }
+      ]
+    }
+  ],
+  "unknown": [
+    {
+      "event": "documentPreviewMetadataImport",
+      "code": "(assignment.closed)",
+      "source": "webserver/sockets/document_metadata.js:36"
+    },
+    {
+      "event": "documentImportMetadata",
+      "code": "(assignment.closed)",
+      "source": "webserver/sockets/document_metadata.js:36"
+    }
+  ]
+}

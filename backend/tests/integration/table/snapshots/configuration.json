@@ -1,0 +1,101 @@
+{
+  "file": "webserver/sockets/configuration.js",
+  "events": [
+    {
+      "event": "configurationUpdate",
+      "handler": "updateConfiguration",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "not: data",
+          "code": "!(configurationId)",
+          "recognizers": [
+            "30-input (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data",
+              "code": "!(configurationId)",
+              "recognizer": "30-input (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/configuration.js:26",
+          "how": "if",
+          "id": "configurationUpdate.1"
+        },
+        {
+          "kind": "row",
+          "situation": "the configuration does not exist",
+          "code": "!(existingConfig)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the configuration does not exist",
+              "code": "!(existingConfig)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/configuration.js:37",
+          "how": "if",
+          "id": "configurationUpdate.2"
+        },
+        {
+          "kind": "who",
+          "situation": "a user who may not change this configuration",
+          "code": "(this.assertWriteAccess(\"configuration\", configurationId, options))",
+          "recognizers": [
+            "10-access-assert"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who may not change this configuration",
+              "code": "(this.assertWriteAccess(\"configuration\", configurationId, options))",
+              "recognizer": "10-access-assert"
+            }
+          ],
+          "source": "webserver/sockets/configuration.js:42",
+          "how": "call",
+          "id": "configurationUpdate.3"
+        }
+      ]
+    },
+    {
+      "event": "configurationAdd",
+      "handler": "createConfiguration",
+      "inputs": [
+        "data.content",
+        "data.description",
+        "data.name",
+        "data.type"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/configuration.js:66",
+          "how": "if",
+          "id": "configurationAdd.1"
+        }
+      ]
+    }
+  ],
+  "unknown": []
+}

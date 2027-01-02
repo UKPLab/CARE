@@ -1,0 +1,1781 @@
+{
+  "file": "webserver/sockets/assignment.js",
+  "events": [
+    {
+      "event": "assignmentCreateSingle",
+      "handler": "createAssignmentSingle",
+      "inputs": [
+        "data.assignmentType",
+        "data.selectedAssignments"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "input data.workflowMapping: targetWorkflowStepId !== 'previousSubmission', and input data.workflowMapping: not: /^[1-9]\\d*$/.test(String(targetWorkflowStepId))",
+          "code": "(targetWorkflowStepId !== 'previousSubmission') && !(/^[1-9]\\d*$/.test(String(targetWorkflowStepId)))",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: targetWorkflowStepId !== 'previousSubmission'",
+              "code": "(targetWorkflowStepId !== 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: /^[1-9]\\d*$/.test(String(targetWorkflowStepId))",
+              "code": "!(/^[1-9]\\d*$/.test(String(targetWorkflowStepId)))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1026",
+          "how": "if",
+          "id": "assignmentCreateSingle.1"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission', and input data.selectedAssignments: previousSubmissionId === null",
+          "code": "(targetWorkflowStepId === 'previousSubmission') && (previousSubmissionId === null)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission'",
+              "code": "(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.selectedAssignments: previousSubmissionId === null",
+              "code": "(previousSubmissionId === null)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1032",
+          "how": "if",
+          "id": "assignmentCreateSingle.2"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission', and the submission does not exist",
+          "code": "(targetWorkflowStepId === 'previousSubmission') && !(originalSubmission)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission'",
+              "code": "(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the submission does not exist",
+              "code": "!(originalSubmission)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1041",
+          "how": "if",
+          "id": "assignmentCreateSingle.3"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission', and the document does not exist",
+          "code": "(targetWorkflowStepId === 'previousSubmission') && !(document)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission'",
+              "code": "(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(document)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1063",
+          "how": "if",
+          "id": "assignmentCreateSingle.4"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission', and the study_step does not exist",
+          "code": "!(targetWorkflowStepId === 'previousSubmission') && !(sourceStudyStep)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission'",
+              "code": "!(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the study_step does not exist",
+              "code": "!(sourceStudyStep)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1077",
+          "how": "if",
+          "id": "assignmentCreateSingle.5"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission', and study_step.documentId is empty",
+          "code": "!(targetWorkflowStepId === 'previousSubmission') && !(sourceStudyStep.documentId)",
+          "recognizers": [
+            "30-input",
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission'",
+              "code": "!(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.documentId is empty",
+              "code": "!(sourceStudyStep.documentId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1077",
+          "how": "if",
+          "id": "assignmentCreateSingle.6"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission', and the document does not exist",
+          "code": "!(targetWorkflowStepId === 'previousSubmission') && !(originalDocument)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission'",
+              "code": "!(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(originalDocument)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1085",
+          "how": "if",
+          "id": "assignmentCreateSingle.7"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission', and study_step.stepType === this.models['study_step'].stepTypes.STEP_TYPE_DIALOGUE, and the study_session does not exist",
+          "code": "!(targetWorkflowStepId === 'previousSubmission') && (sourceStudyStep.stepType === this.models['study_step'].stepTypes.STEP_TYPE_DIALOGUE) && !(sourceSession)",
+          "recognizers": [
+            "30-input",
+            "21-row-field",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission'",
+              "code": "!(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.stepType === this.models['study_step'].stepTypes.STEP_TYPE_DIALOGUE",
+              "code": "(sourceStudyStep.stepType === this.models['study_step'].stepTypes.STEP_TYPE_DIALOGUE)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "the study_session does not exist",
+              "code": "!(sourceSession)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1142",
+          "how": "if",
+          "id": "assignmentCreateSingle.8"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: cache.assignments.get(assignmentId)",
+          "code": "!(cache.assignments.get(assignmentId))",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: cache.assignments.get(assignmentId)",
+              "code": "!(cache.assignments.get(assignmentId))",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:952",
+          "how": "if",
+          "id": "assignmentCreateSingle.9"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: submissions",
+          "code": "!(submissions)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: submissions",
+              "code": "!(submissions)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:958",
+          "how": "if",
+          "id": "assignmentCreateSingle.10"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: matching.length === 1, and matching.length > 1",
+          "code": "!(matching.length === 1) && (matching.length > 1)",
+          "recognizers": [
+            null,
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: matching.length === 1",
+              "code": "!(matching.length === 1)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "matching.length > 1",
+              "code": "(matching.length > 1)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:964",
+          "how": "if",
+          "id": "assignmentCreateSingle.11"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: matching.length === 1, and not: matching.length > 1, and authors.length !== 1",
+          "code": "!(matching.length === 1) && !(matching.length > 1) && (authors.length !== 1)",
+          "recognizers": [
+            null,
+            null,
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: matching.length === 1",
+              "code": "!(matching.length === 1)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "not: matching.length > 1",
+              "code": "!(matching.length > 1)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "authors.length !== 1",
+              "code": "(authors.length !== 1)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:969",
+          "how": "if",
+          "id": "assignmentCreateSingle.12"
+        },
+        {
+          "kind": "row",
+          "situation": "the submission does not exist",
+          "code": "!(submission)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the submission does not exist",
+              "code": "!(submission)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:978",
+          "how": "if",
+          "id": "assignmentCreateSingle.13"
+        },
+        {
+          "kind": "row + unknown",
+          "situation": "sourceType === \"document\", and not: document.find(document => document.type === DOC_TYPE_PDF)",
+          "code": "(sourceType === \"document\") && !(pdf)",
+          "recognizers": [
+            null,
+            "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "sourceType === \"document\"",
+              "code": "(sourceType === \"document\")",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "not: document.find(document => document.type === DOC_TYPE_PDF)",
+              "code": "!(pdf)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:987",
+          "how": "if",
+          "id": "assignmentCreateSingle.14"
+        },
+        {
+          "kind": "row + unknown",
+          "situation": "sourceType === \"submission\", and not: document.some(document => document.type === DOC_TYPE_ZIP)",
+          "code": "(sourceType === \"submission\") && !(documents.some(document => document.type === DOC_TYPE_ZIP))",
+          "recognizers": [
+            null,
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "sourceType === \"submission\"",
+              "code": "(sourceType === \"submission\")",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "not: document.some(document => document.type === DOC_TYPE_ZIP)",
+              "code": "!(documents.some(document => document.type === DOC_TYPE_ZIP))",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:988",
+          "how": "if",
+          "id": "assignmentCreateSingle.15"
+        },
+        {
+          "kind": "unknown",
+          "situation": "TranslatableError.is(error)",
+          "code": "(TranslatableError.is(error))",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "TranslatableError.is(error)",
+              "code": "(TranslatableError.is(error))",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/submission.js:202",
+          "how": "if",
+          "id": "assignmentCreateSingle.16"
+        },
+        {
+          "kind": "row",
+          "situation": "the document does not exist",
+          "code": "!(originalDoc)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(originalDoc)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "db/models/document.js:96",
+          "how": "if",
+          "id": "assignmentCreateSingle.17"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context",
+          "code": "!(options.context)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "internal call without options.context",
+              "code": "!(options.context)",
+              "recognizer": "31-internal-context"
+            }
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "assignmentCreateSingle.18"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context.stepDocuments",
+          "code": "!(options.context.stepDocuments)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "internal call without options.context.stepDocuments",
+              "code": "!(options.context.stepDocuments)",
+              "recognizer": "31-internal-context"
+            }
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "assignmentCreateSingle.19"
+        }
+      ]
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "handler": "createAssignmentBulk",
+      "inputs": [
+        "data.assignmentType",
+        "data.documents",
+        "data.emailTemplateId",
+        "data.enableEmailNotification",
+        "data.mode",
+        "data.progressId",
+        "data.reviewerSelection",
+        "data.roleSelection",
+        "data.selectedAssignments",
+        "data.selectedReviewer",
+        "data.template"
+      ],
+      "rows": [
+        {
+          "kind": "input",
+          "situation": "data.mode === \"role\", and input data.roleSelection: userQueue.length === 0",
+          "code": "(data.mode === \"role\") && (userQueue.length === 0)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.mode === \"role\"",
+              "code": "(data.mode === \"role\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.roleSelection: userQueue.length === 0",
+              "code": "(userQueue.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:411",
+          "how": "if",
+          "id": "assignmentCreateBulk.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.mode === \"role\", and input data.selectedAssignments.map: neededAssignments > shuffledAssignments.length",
+          "code": "(data.mode === \"role\") && (neededAssignments > shuffledAssignments.length)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.mode === \"role\"",
+              "code": "(data.mode === \"role\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.selectedAssignments.map: neededAssignments > shuffledAssignments.length",
+              "code": "(neededAssignments > shuffledAssignments.length)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:416",
+          "how": "if",
+          "id": "assignmentCreateBulk.2"
+        },
+        {
+          "kind": "input",
+          "situation": "data.mode === \"role\", and input data.selectedAssignments.map: shuffledAssignments.filter((assignment) => assignment.userId !== user.id).length < neededAssignments",
+          "code": "(data.mode === \"role\") && (shuffledAssignments.filter((assignment) => assignment.userId !== user.id).length < neededAssignments)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.mode === \"role\"",
+              "code": "(data.mode === \"role\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.selectedAssignments.map: shuffledAssignments.filter((assignment) => assignment.userId !== user.id).length < neededAssignments",
+              "code": "(shuffledAssignments.filter((assignment) => assignment.userId !== user.id).length < neededAssignments)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:421",
+          "how": "if",
+          "id": "assignmentCreateBulk.3"
+        },
+        {
+          "kind": "input + unknown",
+          "situation": "data.mode === \"role\", and not: newAssignment, and not: swapped",
+          "code": "(data.mode === \"role\") && !(newAssignment) && !(swapped)",
+          "recognizers": [
+            "30-input",
+            null,
+            null
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.mode === \"role\"",
+              "code": "(data.mode === \"role\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "unknown",
+              "situation": "not: newAssignment",
+              "code": "!(newAssignment)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "not: swapped",
+              "code": "!(swapped)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:494",
+          "how": "if",
+          "id": "assignmentCreateBulk.4"
+        },
+        {
+          "kind": "input",
+          "situation": "data.mode === \"role\", and input data.selectedAssignments.map: not: assignment",
+          "code": "(data.mode === \"role\") && !(assignment)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.mode === \"role\"",
+              "code": "(data.mode === \"role\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.selectedAssignments.map: not: assignment",
+              "code": "!(assignment)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:529",
+          "how": "if",
+          "id": "assignmentCreateBulk.5"
+        },
+        {
+          "kind": "input + unknown",
+          "situation": "not: data.mode === \"role\", and data.mode === \"reviewer\", and not: assigned, and not: swapped",
+          "code": "!(data.mode === \"role\") && (data.mode === \"reviewer\") && !(assigned) && !(swapped)",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            null,
+            null
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data.mode === \"role\"",
+              "code": "!(data.mode === \"role\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.mode === \"reviewer\"",
+              "code": "(data.mode === \"reviewer\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "unknown",
+              "situation": "not: assigned",
+              "code": "!(assigned)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "not: swapped",
+              "code": "!(swapped)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:626",
+          "how": "if",
+          "id": "assignmentCreateBulk.6"
+        },
+        {
+          "kind": "input",
+          "situation": "not: data.mode === \"role\", and not: data.mode === \"reviewer\", and not: data.mode === \"session_user\"",
+          "code": "!(data.mode === \"role\") && !(data.mode === \"reviewer\") && !(data.mode === \"session_user\")",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data.mode === \"role\"",
+              "code": "!(data.mode === \"role\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "not: data.mode === \"reviewer\"",
+              "code": "!(data.mode === \"reviewer\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "not: data.mode === \"session_user\"",
+              "code": "!(data.mode === \"session_user\")",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:665",
+          "how": "else",
+          "id": "assignmentCreateBulk.7"
+        },
+        {
+          "kind": "input",
+          "situation": "not: data.mode === \"role\", and not: data.mode === \"reviewer\", and data.mode === \"session_user\", and input data.selectedReviewer.find: not: reviewer",
+          "code": "!(data.mode === \"role\") && !(data.mode === \"reviewer\") && (data.mode === \"session_user\") && !(reviewer)",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data.mode === \"role\"",
+              "code": "!(data.mode === \"role\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "not: data.mode === \"reviewer\"",
+              "code": "!(data.mode === \"reviewer\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.mode === \"session_user\"",
+              "code": "(data.mode === \"session_user\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.selectedReviewer.find: not: reviewer",
+              "code": "!(reviewer)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:675",
+          "how": "if",
+          "id": "assignmentCreateBulk.8"
+        },
+        {
+          "kind": "input",
+          "situation": "not: data.mode === \"role\", and not: data.mode === \"reviewer\", and data.mode === \"session_user\", and input data.selectedAssignments.map: not: assignment",
+          "code": "!(data.mode === \"role\") && !(data.mode === \"reviewer\") && (data.mode === \"session_user\") && !(assignment)",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "not: data.mode === \"role\"",
+              "code": "!(data.mode === \"role\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "not: data.mode === \"reviewer\"",
+              "code": "!(data.mode === \"reviewer\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.mode === \"session_user\"",
+              "code": "(data.mode === \"session_user\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.selectedAssignments.map: not: assignment",
+              "code": "!(assignment)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:695",
+          "how": "if",
+          "id": "assignmentCreateBulk.9"
+        },
+        {
+          "kind": "who",
+          "situation": "a user without the right frontend.dashboard.studies.addBulkAssignments",
+          "code": "!(await this.hasAccess(\"frontend.dashboard.studies.addBulkAssignments\"))",
+          "recognizers": [
+            "11-access-right"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user without the right frontend.dashboard.studies.addBulkAssignments",
+              "code": "!(await this.hasAccess(\"frontend.dashboard.studies.addBulkAssignments\"))",
+              "recognizer": "11-access-right"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:250",
+          "how": "if",
+          "id": "assignmentCreateBulk.10"
+        },
+        {
+          "kind": "input",
+          "situation": "data.assignmentType === \"study_session\", and data.assignmentSelection is given, and input data.assignmentSelection: sessionIds.length === 0",
+          "code": "(data.assignmentType === \"study_session\") && (data.assignmentSelection) && (sessionIds.length === 0)",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.assignmentType === \"study_session\"",
+              "code": "(data.assignmentType === \"study_session\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.assignmentSelection is given",
+              "code": "(data.assignmentSelection)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.assignmentSelection: sessionIds.length === 0",
+              "code": "(sessionIds.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:259",
+          "how": "if",
+          "id": "assignmentCreateBulk.11"
+        },
+        {
+          "kind": "input",
+          "situation": "data.assignmentType === \"submission\", and data.assignmentSelection is missing",
+          "code": "(data.assignmentType === \"submission\") && !(data.assignmentSelection)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.assignmentType === \"submission\"",
+              "code": "(data.assignmentType === \"submission\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.assignmentSelection is missing",
+              "code": "!(data.assignmentSelection)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:282",
+          "how": "if",
+          "id": "assignmentCreateBulk.12"
+        },
+        {
+          "kind": "input",
+          "situation": "data.assignmentType === \"submission\", and input data.assignmentSelection: submissionIds.length === 0",
+          "code": "(data.assignmentType === \"submission\") && (submissionIds.length === 0)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.assignmentType === \"submission\"",
+              "code": "(data.assignmentType === \"submission\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.assignmentSelection: submissionIds.length === 0",
+              "code": "(submissionIds.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:286",
+          "how": "if",
+          "id": "assignmentCreateBulk.13"
+        },
+        {
+          "kind": "input",
+          "situation": "data.reviewerQuerySelection is given, and input data.reviewerQuerySelection: userIds.length === 0",
+          "code": "(data.reviewerQuerySelection) && (userIds.length === 0)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.reviewerQuerySelection is given",
+              "code": "(data.reviewerQuerySelection)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.reviewerQuerySelection: userIds.length === 0",
+              "code": "(userIds.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:312",
+          "how": "if",
+          "id": "assignmentCreateBulk.14"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.workflowMapping: targetWorkflowStepId !== 'previousSubmission', and input data.workflowMapping: not: /^[1-9]\\d*$/.test(String(targetWorkflowStepId))",
+          "code": "(targetWorkflowStepId !== 'previousSubmission') && !(/^[1-9]\\d*$/.test(String(targetWorkflowStepId)))",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: targetWorkflowStepId !== 'previousSubmission'",
+              "code": "(targetWorkflowStepId !== 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: /^[1-9]\\d*$/.test(String(targetWorkflowStepId))",
+              "code": "!(/^[1-9]\\d*$/.test(String(targetWorkflowStepId)))",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1026",
+          "how": "if",
+          "id": "assignmentCreateBulk.15"
+        },
+        {
+          "kind": "input",
+          "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission', and input data.selectedAssignments: previousSubmissionId === null",
+          "code": "(targetWorkflowStepId === 'previousSubmission') && (previousSubmissionId === null)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission'",
+              "code": "(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.selectedAssignments: previousSubmissionId === null",
+              "code": "(previousSubmissionId === null)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1032",
+          "how": "if",
+          "id": "assignmentCreateBulk.16"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission', and the submission does not exist",
+          "code": "(targetWorkflowStepId === 'previousSubmission') && !(originalSubmission)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission'",
+              "code": "(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the submission does not exist",
+              "code": "!(originalSubmission)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1041",
+          "how": "if",
+          "id": "assignmentCreateBulk.17"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission', and the document does not exist",
+          "code": "(targetWorkflowStepId === 'previousSubmission') && !(document)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: targetWorkflowStepId === 'previousSubmission'",
+              "code": "(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(document)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1063",
+          "how": "if",
+          "id": "assignmentCreateBulk.18"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission', and the study_step does not exist",
+          "code": "!(targetWorkflowStepId === 'previousSubmission') && !(sourceStudyStep)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission'",
+              "code": "!(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the study_step does not exist",
+              "code": "!(sourceStudyStep)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1077",
+          "how": "if",
+          "id": "assignmentCreateBulk.19"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission', and study_step.documentId is empty",
+          "code": "!(targetWorkflowStepId === 'previousSubmission') && !(sourceStudyStep.documentId)",
+          "recognizers": [
+            "30-input",
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission'",
+              "code": "!(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.documentId is empty",
+              "code": "!(sourceStudyStep.documentId)",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1077",
+          "how": "if",
+          "id": "assignmentCreateBulk.20"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission', and the document does not exist",
+          "code": "!(targetWorkflowStepId === 'previousSubmission') && !(originalDocument)",
+          "recognizers": [
+            "30-input",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission'",
+              "code": "!(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(originalDocument)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1085",
+          "how": "if",
+          "id": "assignmentCreateBulk.21"
+        },
+        {
+          "kind": "input + row",
+          "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission', and study_step.stepType === this.models['study_step'].stepTypes.STEP_TYPE_DIALOGUE, and the study_session does not exist",
+          "code": "!(targetWorkflowStepId === 'previousSubmission') && (sourceStudyStep.stepType === this.models['study_step'].stepTypes.STEP_TYPE_DIALOGUE) && !(sourceSession)",
+          "recognizers": [
+            "30-input",
+            "21-row-field",
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "input data.workflowMapping: not: targetWorkflowStepId === 'previousSubmission'",
+              "code": "!(targetWorkflowStepId === 'previousSubmission')",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "row",
+              "situation": "study_step.stepType === this.models['study_step'].stepTypes.STEP_TYPE_DIALOGUE",
+              "code": "(sourceStudyStep.stepType === this.models['study_step'].stepTypes.STEP_TYPE_DIALOGUE)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "the study_session does not exist",
+              "code": "!(sourceSession)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:1142",
+          "how": "if",
+          "id": "assignmentCreateBulk.22"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: cache.assignments.get(assignmentId)",
+          "code": "!(cache.assignments.get(assignmentId))",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: cache.assignments.get(assignmentId)",
+              "code": "!(cache.assignments.get(assignmentId))",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:952",
+          "how": "if",
+          "id": "assignmentCreateBulk.23"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: submissions",
+          "code": "!(submissions)",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: submissions",
+              "code": "!(submissions)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:958",
+          "how": "if",
+          "id": "assignmentCreateBulk.24"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: matching.length === 1, and matching.length > 1",
+          "code": "!(matching.length === 1) && (matching.length > 1)",
+          "recognizers": [
+            null,
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: matching.length === 1",
+              "code": "!(matching.length === 1)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "matching.length > 1",
+              "code": "(matching.length > 1)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:964",
+          "how": "if",
+          "id": "assignmentCreateBulk.25"
+        },
+        {
+          "kind": "unknown",
+          "situation": "not: matching.length === 1, and not: matching.length > 1, and authors.length !== 1",
+          "code": "!(matching.length === 1) && !(matching.length > 1) && (authors.length !== 1)",
+          "recognizers": [
+            null,
+            null,
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "not: matching.length === 1",
+              "code": "!(matching.length === 1)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "not: matching.length > 1",
+              "code": "!(matching.length > 1)",
+              "recognizer": null
+            },
+            {
+              "kind": "unknown",
+              "situation": "authors.length !== 1",
+              "code": "(authors.length !== 1)",
+              "recognizer": null
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:969",
+          "how": "if",
+          "id": "assignmentCreateBulk.26"
+        },
+        {
+          "kind": "row",
+          "situation": "the submission does not exist",
+          "code": "!(submission)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the submission does not exist",
+              "code": "!(submission)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:978",
+          "how": "if",
+          "id": "assignmentCreateBulk.27"
+        },
+        {
+          "kind": "row + unknown",
+          "situation": "sourceType === \"document\", and not: document.find(document => document.type === DOC_TYPE_PDF)",
+          "code": "(sourceType === \"document\") && !(pdf)",
+          "recognizers": [
+            null,
+            "21-row-field (through a variable)"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "sourceType === \"document\"",
+              "code": "(sourceType === \"document\")",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "not: document.find(document => document.type === DOC_TYPE_PDF)",
+              "code": "!(pdf)",
+              "recognizer": "21-row-field (through a variable)"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:987",
+          "how": "if",
+          "id": "assignmentCreateBulk.28"
+        },
+        {
+          "kind": "row + unknown",
+          "situation": "sourceType === \"submission\", and not: document.some(document => document.type === DOC_TYPE_ZIP)",
+          "code": "(sourceType === \"submission\") && !(documents.some(document => document.type === DOC_TYPE_ZIP))",
+          "recognizers": [
+            null,
+            "21-row-field"
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "sourceType === \"submission\"",
+              "code": "(sourceType === \"submission\")",
+              "recognizer": null
+            },
+            {
+              "kind": "row",
+              "situation": "not: document.some(document => document.type === DOC_TYPE_ZIP)",
+              "code": "!(documents.some(document => document.type === DOC_TYPE_ZIP))",
+              "recognizer": "21-row-field"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:988",
+          "how": "if",
+          "id": "assignmentCreateBulk.29"
+        },
+        {
+          "kind": "unknown",
+          "situation": "TranslatableError.is(error)",
+          "code": "(TranslatableError.is(error))",
+          "recognizers": [
+            null
+          ],
+          "parts": [
+            {
+              "kind": "unknown",
+              "situation": "TranslatableError.is(error)",
+              "code": "(TranslatableError.is(error))",
+              "recognizer": null
+            }
+          ],
+          "source": "db/models/submission.js:202",
+          "how": "if",
+          "id": "assignmentCreateBulk.30"
+        },
+        {
+          "kind": "row",
+          "situation": "the document does not exist",
+          "code": "!(originalDoc)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the document does not exist",
+              "code": "!(originalDoc)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "db/models/document.js:96",
+          "how": "if",
+          "id": "assignmentCreateBulk.31"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context",
+          "code": "!(options.context)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "internal call without options.context",
+              "code": "!(options.context)",
+              "recognizer": "31-internal-context"
+            }
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "assignmentCreateBulk.32"
+        },
+        {
+          "kind": "input",
+          "situation": "internal call without options.context.stepDocuments",
+          "code": "!(options.context.stepDocuments)",
+          "recognizers": [
+            "31-internal-context"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "internal call without options.context.stepDocuments",
+              "code": "!(options.context.stepDocuments)",
+              "recognizer": "31-internal-context"
+            }
+          ],
+          "source": "db/models/study.js:867",
+          "how": "if",
+          "id": "assignmentCreateBulk.33"
+        }
+      ]
+    },
+    {
+      "event": "assignmentBulkResolveSelection",
+      "handler": "resolveBulkSelectionForClient",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user without the right frontend.dashboard.studies.addBulkAssignments",
+          "code": "!(await this.hasAccess(\"frontend.dashboard.studies.addBulkAssignments\"))",
+          "recognizers": [
+            "11-access-right"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user without the right frontend.dashboard.studies.addBulkAssignments",
+              "code": "!(await this.hasAccess(\"frontend.dashboard.studies.addBulkAssignments\"))",
+              "recognizer": "11-access-right"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:250",
+          "how": "if",
+          "id": "assignmentBulkResolveSelection.1"
+        },
+        {
+          "kind": "input",
+          "situation": "data.assignmentType === \"study_session\", and data.assignmentSelection is given, and input data.assignmentSelection: sessionIds.length === 0",
+          "code": "(data.assignmentType === \"study_session\") && (data.assignmentSelection) && (sessionIds.length === 0)",
+          "recognizers": [
+            "30-input",
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.assignmentType === \"study_session\"",
+              "code": "(data.assignmentType === \"study_session\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.assignmentSelection is given",
+              "code": "(data.assignmentSelection)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.assignmentSelection: sessionIds.length === 0",
+              "code": "(sessionIds.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:259",
+          "how": "if",
+          "id": "assignmentBulkResolveSelection.2"
+        },
+        {
+          "kind": "input",
+          "situation": "data.assignmentType === \"submission\", and data.assignmentSelection is missing",
+          "code": "(data.assignmentType === \"submission\") && !(data.assignmentSelection)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.assignmentType === \"submission\"",
+              "code": "(data.assignmentType === \"submission\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "data.assignmentSelection is missing",
+              "code": "!(data.assignmentSelection)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:282",
+          "how": "if",
+          "id": "assignmentBulkResolveSelection.3"
+        },
+        {
+          "kind": "input",
+          "situation": "data.assignmentType === \"submission\", and input data.assignmentSelection: submissionIds.length === 0",
+          "code": "(data.assignmentType === \"submission\") && (submissionIds.length === 0)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.assignmentType === \"submission\"",
+              "code": "(data.assignmentType === \"submission\")",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.assignmentSelection: submissionIds.length === 0",
+              "code": "(submissionIds.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:286",
+          "how": "if",
+          "id": "assignmentBulkResolveSelection.4"
+        },
+        {
+          "kind": "input",
+          "situation": "data.reviewerQuerySelection is given, and input data.reviewerQuerySelection: userIds.length === 0",
+          "code": "(data.reviewerQuerySelection) && (userIds.length === 0)",
+          "recognizers": [
+            "30-input",
+            "30-input"
+          ],
+          "parts": [
+            {
+              "kind": "input",
+              "situation": "data.reviewerQuerySelection is given",
+              "code": "(data.reviewerQuerySelection)",
+              "recognizer": "30-input"
+            },
+            {
+              "kind": "input",
+              "situation": "input data.reviewerQuerySelection: userIds.length === 0",
+              "code": "(userIds.length === 0)",
+              "recognizer": "30-input"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:312",
+          "how": "if",
+          "id": "assignmentBulkResolveSelection.5"
+        }
+      ]
+    },
+    {
+      "event": "assignmentAdd",
+      "handler": "addReviewerRequest",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "row",
+          "situation": "the study does not exist",
+          "code": "!(study)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study does not exist",
+              "code": "!(study)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:179",
+          "how": "if",
+          "id": "assignmentAdd.1"
+        },
+        {
+          "kind": "who",
+          "situation": "acting for another user (study.userId)",
+          "code": "!(await this.checkUserAccess(study.userId))",
+          "recognizers": [
+            "13-access-user"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "acting for another user (study.userId)",
+              "code": "!(await this.checkUserAccess(study.userId))",
+              "recognizer": "13-access-user"
+            }
+          ],
+          "source": "webserver/sockets/assignment.js:182",
+          "how": "if",
+          "id": "assignmentAdd.2"
+        },
+        {
+          "kind": "row",
+          "situation": "study.limitSessions !== null, and study.limitSessions > 0, and number of study_session rows: totalExistingSessionCount >= study.limitSessions",
+          "code": "(study.limitSessions !== null) && (study.limitSessions > 0) && (totalExistingSessionCount >= study.limitSessions)",
+          "recognizers": [
+            "21-row-field",
+            "21-row-field",
+            "23-row-count"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.limitSessions !== null",
+              "code": "(study.limitSessions !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.limitSessions > 0",
+              "code": "(study.limitSessions > 0)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "number of study_session rows: totalExistingSessionCount >= study.limitSessions",
+              "code": "(totalExistingSessionCount >= study.limitSessions)",
+              "recognizer": "23-row-count"
+            }
+          ],
+          "source": "db/models/study_session.js:301",
+          "how": "if",
+          "id": "assignmentAdd.3"
+        },
+        {
+          "kind": "row",
+          "situation": "study.limitSessionsPerUser !== null, and study.limitSessionsPerUser > 0, and number of study_session rows: existingSessionCountPerUser >= study.limitSessionsPerUser",
+          "code": "(study.limitSessionsPerUser !== null) && (study.limitSessionsPerUser > 0) && (existingSessionCountPerUser >= study.limitSessionsPerUser)",
+          "recognizers": [
+            "21-row-field",
+            "21-row-field",
+            "23-row-count"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.limitSessionsPerUser !== null",
+              "code": "(study.limitSessionsPerUser !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.limitSessionsPerUser > 0",
+              "code": "(study.limitSessionsPerUser > 0)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "number of study_session rows: existingSessionCountPerUser >= study.limitSessionsPerUser",
+              "code": "(existingSessionCountPerUser >= study.limitSessionsPerUser)",
+              "recognizer": "23-row-count"
+            }
+          ],
+          "source": "db/models/study_session.js:310",
+          "how": "if",
+          "id": "assignmentAdd.4"
+        },
+        {
+          "kind": "row",
+          "situation": "study.closed is set, and study.end compared with now: Date.now() > new Date(study.end)",
+          "code": "(study.closed) && (Date.now() > new Date(study.end))",
+          "recognizers": [
+            "21-row-field",
+            "22-row-date"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.closed is set",
+              "code": "(study.closed)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.end compared with now: Date.now() > new Date(study.end)",
+              "code": "(Date.now() > new Date(study.end))",
+              "recognizer": "22-row-date"
+            }
+          ],
+          "source": "db/models/study_session.js:315",
+          "how": "if",
+          "id": "assignmentAdd.5"
+        },
+        {
+          "kind": "row",
+          "situation": "study.start !== null, and study.start compared with now: new Date() < new Date(study.start)",
+          "code": "(study.start !== null) && (new Date() < new Date(study.start))",
+          "recognizers": [
+            "21-row-field",
+            "22-row-date"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "study.start !== null",
+              "code": "(study.start !== null)",
+              "recognizer": "21-row-field"
+            },
+            {
+              "kind": "row",
+              "situation": "study.start compared with now: new Date() < new Date(study.start)",
+              "code": "(new Date() < new Date(study.start))",
+              "recognizer": "22-row-date"
+            }
+          ],
+          "source": "db/models/study_session.js:318",
+          "how": "if",
+          "id": "assignmentAdd.6"
+        },
+        {
+          "kind": "row",
+          "situation": "the study_step does not exist",
+          "code": "!(firstStep)",
+          "recognizers": [
+            "20-row-missing"
+          ],
+          "parts": [
+            {
+              "kind": "row",
+              "situation": "the study_step does not exist",
+              "code": "!(firstStep)",
+              "recognizer": "20-row-missing"
+            }
+          ],
+          "source": "db/models/study_step.js:80",
+          "how": "if",
+          "id": "assignmentAdd.7"
+        }
+      ]
+    },
+    {
+      "event": "assignmentGetInfo",
+      "handler": "getAssignmentInfoFromCourse",
+      "inputs": [
+        "data.options"
+      ],
+      "rows": []
+    }
+  ],
+  "unknown": [
+    {
+      "event": "assignmentCreateSingle",
+      "code": "!(cache.assignments.get(assignmentId))",
+      "source": "webserver/sockets/assignment.js:952"
+    },
+    {
+      "event": "assignmentCreateSingle",
+      "code": "!(submissions)",
+      "source": "webserver/sockets/assignment.js:958"
+    },
+    {
+      "event": "assignmentCreateSingle",
+      "code": "!(matching.length === 1) && (matching.length > 1)",
+      "source": "webserver/sockets/assignment.js:964"
+    },
+    {
+      "event": "assignmentCreateSingle",
+      "code": "!(matching.length === 1) && !(matching.length > 1) && (authors.length !== 1)",
+      "source": "webserver/sockets/assignment.js:969"
+    },
+    {
+      "event": "assignmentCreateSingle",
+      "code": "(sourceType === \"document\") && !(pdf)",
+      "source": "webserver/sockets/assignment.js:987"
+    },
+    {
+      "event": "assignmentCreateSingle",
+      "code": "(sourceType === \"submission\") && !(documents.some(document => document.type === DOC_TYPE_ZIP))",
+      "source": "webserver/sockets/assignment.js:988"
+    },
+    {
+      "event": "assignmentCreateSingle",
+      "code": "(TranslatableError.is(error))",
+      "source": "db/models/submission.js:202"
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "code": "(data.mode === \"role\") && !(newAssignment) && !(swapped)",
+      "source": "webserver/sockets/assignment.js:494"
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "code": "!(data.mode === \"role\") && (data.mode === \"reviewer\") && !(assigned) && !(swapped)",
+      "source": "webserver/sockets/assignment.js:626"
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "code": "!(cache.assignments.get(assignmentId))",
+      "source": "webserver/sockets/assignment.js:952"
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "code": "!(submissions)",
+      "source": "webserver/sockets/assignment.js:958"
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "code": "!(matching.length === 1) && (matching.length > 1)",
+      "source": "webserver/sockets/assignment.js:964"
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "code": "!(matching.length === 1) && !(matching.length > 1) && (authors.length !== 1)",
+      "source": "webserver/sockets/assignment.js:969"
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "code": "(sourceType === \"document\") && !(pdf)",
+      "source": "webserver/sockets/assignment.js:987"
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "code": "(sourceType === \"submission\") && !(documents.some(document => document.type === DOC_TYPE_ZIP))",
+      "source": "webserver/sockets/assignment.js:988"
+    },
+    {
+      "event": "assignmentCreateBulk",
+      "code": "(TranslatableError.is(error))",
+      "source": "db/models/submission.js:202"
+    }
+  ]
+}

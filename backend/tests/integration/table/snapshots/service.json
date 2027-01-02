@@ -1,0 +1,43 @@
+{
+  "file": "webserver/sockets/service.js",
+  "events": [
+    {
+      "event": "serviceConnect",
+      "handler": "connectService",
+      "inputs": [
+        "data.data",
+        "data.service"
+      ],
+      "rows": []
+    },
+    {
+      "event": "serviceDisconnect",
+      "handler": "disconnectService",
+      "inputs": [
+        "data.data",
+        "data.service"
+      ],
+      "rows": []
+    },
+    {
+      "event": "serviceRequest",
+      "handler": "requestService",
+      "inputs": [
+        "data.data",
+        "data.service"
+      ],
+      "rows": []
+    },
+    {
+      "event": "serviceCommand",
+      "handler": "serviceCommand",
+      "inputs": [
+        "data.command",
+        "data.data",
+        "data.service"
+      ],
+      "rows": []
+    }
+  ],
+  "unknown": []
+}

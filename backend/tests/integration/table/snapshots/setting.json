@@ -1,0 +1,86 @@
+{
+  "file": "webserver/sockets/setting.js",
+  "events": [
+    {
+      "event": "settingGetData",
+      "handler": "sendSettings",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/setting.js:40",
+          "how": "if",
+          "id": "settingGetData.1"
+        }
+      ]
+    },
+    {
+      "event": "settingSave",
+      "handler": "saveSettings",
+      "inputs": [],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/setting.js:58",
+          "how": "if",
+          "id": "settingSave.1"
+        }
+      ]
+    },
+    {
+      "event": "mailSendTest",
+      "handler": "mailSendTest",
+      "inputs": [
+        "data.to"
+      ],
+      "rows": [
+        {
+          "kind": "who",
+          "situation": "a user who is not an admin",
+          "code": "!(await this.isAdmin())",
+          "recognizers": [
+            "12-access-admin"
+          ],
+          "parts": [
+            {
+              "kind": "who",
+              "situation": "a user who is not an admin",
+              "code": "!(await this.isAdmin())",
+              "recognizer": "12-access-admin"
+            }
+          ],
+          "source": "webserver/sockets/setting.js:101",
+          "how": "if",
+          "id": "mailSendTest.1"
+        }
+      ]
+    }
+  ],
+  "unknown": []
+}
