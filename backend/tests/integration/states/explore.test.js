@@ -342,5 +342,5 @@ describe.each(tables)("states of %s", (table) => {
             process.stdout.write(`\n${table}: ${d.arrows.length} arrows, not approved yet (no approved/${table}.json).\n`);
         }
         expect([...new Set(problems)]).toEqual([]);
-    }, 2700000); // 45 min, inside the 60 min of the CI job
+    }, 5400000); // 90 min, inside the 120 min of the nightly job
 });

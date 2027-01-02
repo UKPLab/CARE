@@ -142,6 +142,15 @@ function plan(table, sceneTables) {
                 variants.push({label: `${label} (with ${input} = ${JSON.stringify(value)})`, payload: {...payload, [input]: {value}}, leftOut: leftOut.filter((x) => x !== input)});
             }
         }
+        // Inputs filled by a name rule may be optional: an event can do something else without them
+        // (recorderDelete with traceIds deletes traces, without them the whole recording). So the event is
+        // also sent once with each of them left out.
+        if (!e.generic) {
+            for (const input of Object.keys(payload).filter((i) => !("value" in payload[i])).sort()) {
+                const {[input]: _, ...rest} = payload;
+                variants.push({label: `${label} (without ${input})`, payload: rest, leftOut});
+            }
+        }
         // The same runs again in each parent scene variant whose column this event's code checks.
         for (const pv of parentVariants.filter((x) => x.events.has(e.event))) {
             for (const v of [...variants]) {

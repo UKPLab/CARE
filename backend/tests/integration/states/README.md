@@ -60,6 +60,10 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
    study_sessionRefresh: the study_session"). A refused run that still showed a row is "REFUSED BUT
    SHOWED". So who may see what is approved like who may change what.
 
+**Optional inputs.** Inputs filled by a name rule may be optional: an event can do something else without
+them (`recorderDelete` with `traceIds` deletes those traces, without them the whole recording). Every event
+is also sent once with each of them left out ("(without traceIds)").
+
 **Memory.** Some state lives only in the server's memory (for example running recordings). The explorer
 runs the server in its own process, so it looks at the server object directly: every field
 (`server.activeRecordings`, `server.cache`, ...) is described before and after every run (keys, texts,
@@ -150,4 +154,4 @@ nightly run, which has the secret, still checks it); the check for unpredicted w
 - Writes later than 25 ms after the reply are caught once per event: after its last run the explorer waits
   until the change log is quiet for 300 ms (at most 3 s) and makes them one arrow "writes later than the
   reply". Which person or state caused them is not known then. Jobs on a long timer (minutes) are not reached.
-- It takes about 35 minutes for `study_session` (about 27,000 runs, plus pairs).
+- It takes about 45 minutes for `study_session` (about 35,000 runs, plus pairs); each of the 4 CI parts about 11.

@@ -11,7 +11,7 @@ jobs:
   states:
     name: State explorer
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
     services:

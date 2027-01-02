@@ -96,7 +96,7 @@ the study owner, an admin). It shows what CARE does today, not what it should do
 
 .. code-block:: bash
 
-    make test-states                                  # full run, about 35 minutes
+    make test-states                                  # full run, about 45 minutes
     make test-states SHARD=2/4                        # one of the 4 parts that CI runs
     STATES_TABLES=recording make test-states          # any other table, locally
     STATES_ONLY='^recorderImport( |$)' make test-states   # one event, to try it quickly

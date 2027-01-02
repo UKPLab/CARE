@@ -67,14 +67,14 @@ describe("state explorer on example files", () => {
         const labels = [...new Set(p.runs.filter((r) => r.event === "lampPaint").map((r) => r.label))];
         // color: the value the frontend sends, then true. brush.size: an input only the frontend sends.
         expect(labels).toEqual(["lampPaint", "lampPaint (with brush.size = 2)", "lampPaint (with brush.size = true)",
-            'lampPaint (with color = "green")', "lampPaint (with color = true)"]);
+            'lampPaint (with color = "green")', "lampPaint (with color = true)", "lampPaint (without lampId)"]);
     });
 
     test("reads optional chaining (data?.x) and probes its compared value", () => {
         expect(code.inputsOf("lamp", "secret")).toEqual(["lampId", "override"]);
         expect(code.inputValuesOf("lamp", "secret")).toEqual({override: ["now"]});
         const labels = [...new Set(plan("lamp", ["lamp"]).runs.filter((r) => r.event === "lampSecret").map((r) => r.label))];
-        expect(labels).toEqual(["lampSecret", 'lampSecret (with override = "now")', "lampSecret (with override = true)"]);
+        expect(labels).toEqual(["lampSecret", 'lampSecret (with override = "now")', "lampSecret (with override = true)", "lampSecret (without lampId)"]);
     });
 
     test("ids in rows are named by what they point at", () => {
