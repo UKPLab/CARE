@@ -301,6 +301,22 @@ describe("state explorer on example files", () => {
         expect(memory.snapshot(server)).toEqual(memory.snapshot(server));
     });
 
+    test("pair runs: writes of the still running earlier event are not the later event's", () => {
+        const obs = (event, reply, otherTables) => ({event, who: "student", from: "a", to: "a", reply, crash: false, changed: [], newRows: [],
+            otherRows: [], otherTables, changedRefs: [], madeRefs: "", readsRow: false, leftOut: [], noInputs: false, unpredicted: [], shows: [], sent: [], memory: []});
+        const d = diagram.build({stateColumns: [], observations: [
+            obs("recorderDelete", "errors.users.adminAccessRequired", []),
+            obs("recorderDelete [after recorderStart]", "errors.users.adminAccessRequired", ["trace made"]),
+            obs("recorderImport", "errors.users.adminAccessRequired", []),
+            obs("recorderImport [after recorderStart]", "success", ["trace made"]),
+        ]});
+        const kinds = Object.fromEntries(d.arrows.map((a) => [a.event, a.kind]));
+        // Same answer as without recorderStart: the trace is the recording's, not a refused change.
+        expect(kinds["recorderDelete [after recorderStart]"]).toBe("refused; while recorderStart is active: touches trace made");
+        // A different answer: a real effect of the pair, shown as it is.
+        expect(kinds["recorderImport [after recorderStart]"]).toMatch(/^done; touches trace made/);
+    });
+
     test("same input, same output, also after a fresh load", () => {
         const once = JSON.stringify([states.stateColumns("lamp"), states.eventsOf("lamp"), plan("lamp", ["lamp"])]);
         jest.resetModules();
