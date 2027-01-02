@@ -21,6 +21,7 @@ const states = require("./lib/states.js");
 const diagram = require("./lib/diagram.js");
 const {observe} = require("./lib/observe.js");
 const report = require("./lib/report.js");
+const memoryOf = require("./lib/memory.js");
 
 const RESULTS = path.join(__dirname, "results");
 const APPROVED = path.join(__dirname, "approved");
@@ -103,6 +104,9 @@ describe.each(tables)("states of %s", (table) => {
         // answer changes with nothing sent in between (timers, clocks) is dropped and listed in the report.
         const watcher = await care.connect(await care.createUser("admin"));
         const volatile = new Set();
+        // The server's own memory (server.<field>), looked at directly. Fields that change by themselves
+        // (seen while nothing was sent) are dropped, like volatile read events.
+        const volatileFields = new Set();
         const probeAll = async () => {
             const out = {};
             for (const e of p.memoryProbes) {
@@ -129,6 +133,11 @@ describe.each(tables)("states of %s", (table) => {
                 await wait(SETTLE_MS);
                 const b = await probeAll();
                 for (const e of Object.keys(a)) if (a[e] !== b[e]) volatile.add(e);
+            }
+            {
+                const a = memoryOf.snapshot(care.server);
+                await wait(SETTLE_MS);
+                for (const f of memoryOf.changed(a, memoryOf.snapshot(care.server))) volatileFields.add(f);
             }
             // One run: a fresh scene, the event sent by `who`, and what the server did.
             const once = async (run, who) => {
@@ -185,6 +194,7 @@ describe.each(tables)("states of %s", (table) => {
                 const before = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] : null;
                 const seq = await lastSeq();
                 const memBefore = p.memoryProbes.length ? await probeAll() : {};
+                const serverBefore = memoryOf.snapshot(care.server);
                 // Everything the server pushes to any of the people during this run.
                 const recorders = isHttp ? {} : Object.fromEntries(people.map((x) => [x, clients[x].record()]));
                 let reply;
@@ -203,7 +213,10 @@ describe.each(tables)("states of %s", (table) => {
                 }
                 const pushed = Object.fromEntries(Object.entries(recorders).map(([x, r]) => { r.stop(); return [x, r.events]; }));
                 const memAfter = p.memoryProbes.length ? await probeAll() : {};
-                const memory = Object.keys(memBefore).filter((e) => !volatile.has(e) && e in memAfter && memBefore[e] !== memAfter[e]).sort();
+                const memory = Object.keys(memBefore).filter((e) => !volatile.has(e) && e in memAfter && memBefore[e] !== memAfter[e]).sort()
+                    .map((e) => `${e} answers differently`);
+                const serverAfter = memoryOf.snapshot(care.server);
+                for (const f of memoryOf.changed(serverBefore, serverAfter)) if (!volatileFields.has(f)) memory.push(`server.${f} changed`);
                 const log = await changesSince(seq);
                 const mine = log.filter((c) => c.tbl === table);
                 const ids = (op) => [...new Set(mine.filter((c) => c.op === op).map((c) => c.row_id))].filter((id) => !explored || id !== String(explored.id));
@@ -291,7 +304,7 @@ describe.each(tables)("states of %s", (table) => {
             dropped: final.dropped,
             gaps: [...new Set(states.scanAll().gaps.map((gp) => `${gp.where}: ${gp.what}`))].sort(),
             notRun: p.notRun,
-            memory: {probes: p.memoryProbes, dropped: [...volatile].sort()},
+            memory: {probes: p.memoryProbes, dropped: [...volatile].sort(), serverFieldsDropped: [...volatileFields].sort()},
             runs: {planned: p.runs.length * people.length, observed: observations.filter((o) => !o.late && !o.event.includes(" [after ")).length,
                 pairs: observations.filter((o) => o.event.includes(" [after ")).length},
             observations: observations.sort((a, b) => `${a.event}|${a.who}|${a.from}`.localeCompare(`${b.event}|${b.who}|${b.from}`)),

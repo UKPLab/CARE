@@ -265,6 +265,20 @@ describe("state explorer on example files", () => {
         expect(c.find((x) => x.column === "color")).toEqual(expect.objectContaining({type: "TEXT", values: ["gold", "(other value)"]}));
     });
 
+    test("server memory: shapes of the server's own fields, numbers and class objects left out", () => {
+        const memory = require("../integration/states/lib/memory.js");
+        class Socket {}
+        const server = {activeRecordings: {}, db: new Socket(), started: Date.now(), cache: new Map()};
+        const a = memory.snapshot(server);
+        server.started += 1000; // a number (time, counter): not a change
+        server.db.extra = 1; // inside a class object: not looked at
+        expect(memory.changed(a, memory.snapshot(server))).toEqual([]);
+        server.activeRecordings.s1 = {claimedAt: 5, recordingId: null, recorder: new Socket()};
+        server.cache.set("k", 1);
+        expect(memory.changed(a, memory.snapshot(server))).toEqual(["activeRecordings", "cache"]);
+        expect(memory.snapshot(server)).toEqual(memory.snapshot(server));
+    });
+
     test("same input, same output, also after a fresh load", () => {
         const once = JSON.stringify([states.stateColumns("lamp"), states.eventsOf("lamp"), plan("lamp", ["lamp"])]);
         jest.resetModules();

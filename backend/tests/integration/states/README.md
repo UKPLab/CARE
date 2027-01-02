@@ -60,7 +60,11 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
    study_sessionRefresh: the study_session"). A refused run that still showed a row is "REFUSED BUT
    SHOWED". So who may see what is approved like who may change what.
 
-**Memory.** Some state lives only in the server's memory (for example running recordings). Read events of
+**Memory.** Some state lives only in the server's memory (for example running recordings). The explorer
+runs the server in its own process, so it looks at the server object directly: every field
+(`server.activeRecordings`, `server.cache`, ...) is described before and after every run (keys, texts,
+sizes; numbers and class objects are left out), and a changed field is part of the arrow
+("server.activeRecordings changed"). Fields that change by themselves are dropped and listed. Also, read events of
 the socket files that write the table, with no inputs and no writes (for `recording`:
 `recordingGetOnlineSessions`, `recordingGetPerfHealth`, `recordingGetPerfStats`), are asked by an extra
 admin before and after every run. If the answer changed, the arrow says "changes memory (... answers
@@ -123,8 +127,9 @@ nightly run, which has the secret, still checks it); the check for unpredicted w
 
 - CI explores only tables with their own recipe in `seeds.js` (now: `study_session`). Other tables are
   explored locally with a recipe from the schema, which knows no rules about parents (one plain row each).
-- Text columns count as states only when the model declares their values; values the code only compares
-  with are not read yet.
+- Text columns: their states are the declared values, or the texts the code compares them with, plus
+  "(other value)". Numbers a column is compared with (for example `document.type === 2`) are not states.
+- Memory kept outside the server object (in a variable of a module) is not seen.
 - Memory that only an earlier event sets up (for example stopping a recording that `recorderStart`
   started) is not reached: each run starts from the scene, not from another event's result.
 - HTTP routes (`lib/routes.js`) are sent with a fresh login per run, with no code-reading prediction:

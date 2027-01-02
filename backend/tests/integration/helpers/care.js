@@ -32,6 +32,8 @@ async function startCare() {
 
     return {
         models,
+        /** The running server object, for tools that look at its memory (the state explorer). */
+        server,
 
         /**
          * Create a user. Every user has the role "user"; add more with roles, e.g. "teacher,mentor".
