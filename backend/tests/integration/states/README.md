@@ -77,6 +77,18 @@ the maintainers think should not exist. Therefore:
 - CI logs print only ids, never the person or the state.
 - Recommended: a CODEOWNERS rule so that only maintainers can approve changes to `approved/`.
 
+## Setting up the approval check (maintainers, once)
+
+1. Make a key: `openssl rand -hex 32`. Keep it in the team's password manager.
+2. Add it as the GitHub Actions secret `STATES_KEY` (Settings, Secrets and variables, Actions).
+3. Give it to the people who may approve diagrams. They run `approve.js` with `STATES_KEY` set.
+4. Add a CODEOWNERS line so that only maintainers can approve changes to the answers:
+   `/backend/tests/integration/states/approved/ @<maintainer-handle>`, and turn on "Require review from
+   Code Owners" for `dev`.
+
+Pull requests from forks get no secrets. There the approval check is skipped with a notice (the
+nightly run, which has the secret, still checks it); the check for unpredicted writes still runs.
+
 ## What the report lists (nothing is left out silently)
 
 - Events that were not run, with the reason (the scene has no row their inputs need, no rule for a value).

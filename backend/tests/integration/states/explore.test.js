@@ -220,8 +220,12 @@ describe.each(tables)("states of %s", (table) => {
             problems.push(process.env.CI ? `not predicted: ${o.event}: ${o.unpredicted.join(", ")}` : `not predicted: ${o.event} as ${o.who} from "${o.from}": ${o.unpredicted.join(", ")}`);
         }
         const approvedFile = path.join(APPROVED, `${table}.json`);
-        if (fs.existsSync(approvedFile)) {
-            const c = diagram.compare(d, JSON.parse(fs.readFileSync(approvedFile, "utf8")));
+        const approvedData = fs.existsSync(approvedFile) ? JSON.parse(fs.readFileSync(approvedFile, "utf8")) : null;
+        if (approvedData && approvedData.keyed && !process.env.STATES_KEY && process.env.CI) {
+            // A pull request from a fork gets no secrets: skip the approval check, the nightly run does it.
+            process.stdout.write(`\n${table}: approval check skipped (STATES_KEY is not available here, e.g. a pull request from a fork).\n`);
+        } else if (approvedData) {
+            const c = diagram.compare(d, approvedData);
             problems.push(...c.problems);
             // stdout, not console.log: jest --silent hides console.log.
             process.stdout.write(`\n${table}: ${d.arrows.length} arrows, ${c.open} open (should not exist), ${c.fixed} fixed, ${c.notSure} not sure.\n`);
