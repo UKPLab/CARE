@@ -93,7 +93,7 @@ test-integration: backend/node_modules/.uptodate $(UTILS_MODULES_UPTODATE)
 # State explorer: every socket event on every state of a table, against a real server. See backend/tests/integration/states/README.md.
 # SHARD=i/n runs only part i of n (CI runs 4 parts in parallel); without it, the full run.
 test-states: backend/node_modules/.uptodate $(UTILS_MODULES_UPTODATE)
-	cd backend && npm run pretest && STATES_SHARD=$(SHARD) npm run test:states
+	cd backend && npm run pretest && STATES_SHARD=$(or $(SHARD),$(STATES_SHARD)) npm run test:states
 
 .PHONY: lint
 lint: frontend/node_modules/.uptodate backend/node_modules/.uptodate $(UTILS_MODULES_UPTODATE)

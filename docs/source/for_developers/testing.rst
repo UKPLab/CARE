@@ -87,6 +87,26 @@ services (NLP and RPC) are not started.
 Server output is hidden. To see it, run in ``backend/`` with the variables of
 ``.env``: ``npm run test:integration -- --silent=false``.
 
+State explorer
+--------------
+
+The state explorer draws the state diagram of a table by running every socket event
+and HTTP route in every state of a row, as four people (the owner, another student,
+the study owner, an admin). It shows what CARE does today, not what it should do.
+
+.. code-block:: bash
+
+    make test-states                                  # full run, about 35 minutes
+    make test-states SHARD=2/4                        # one of the 4 parts that CI runs
+    STATES_TABLES=recording make test-states          # any other table, locally
+    STATES_ONLY='^recorderImport( |$)' make test-states   # one event, to try it quickly
+
+Results are written to ``backend/tests/integration/states/results/`` (git-ignored:
+they show who may do what, and the repository is public). Developers answer each
+arrow with ``approve.js``, which needs the secret ``STATES_KEY``; CI then fails when
+the diagram changes without a new approval. The first approval of a table needs a
+full run. Details: ``backend/tests/integration/states/README.md``.
+
 Reports (optional)
 ------------------
 

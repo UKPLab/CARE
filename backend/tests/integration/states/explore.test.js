@@ -212,10 +212,12 @@ describe.each(tables)("states of %s", (table) => {
                     await wait(REPLY_TIMEOUT_MS + 1000); // let the event finish before the next run
                 }
                 const pushed = Object.fromEntries(Object.entries(recorders).map(([x, r]) => { r.stop(); return [x, r.events]; }));
+                // The server's memory is looked at before the watcher asks its read events, so that they are
+                // never inside the window that is compared.
+                const serverAfter = memoryOf.snapshot(care.server);
                 const memAfter = p.memoryProbes.length ? await probeAll() : {};
                 const memory = Object.keys(memBefore).filter((e) => !volatile.has(e) && e in memAfter && memBefore[e] !== memAfter[e]).sort()
                     .map((e) => `${e} answers differently`);
-                const serverAfter = memoryOf.snapshot(care.server);
                 for (const f of memoryOf.changed(serverBefore, serverAfter)) if (!volatileFields.has(f)) memory.push(`server.${f} changed`);
                 const log = await changesSince(seq);
                 const mine = log.filter((c) => c.tbl === table);

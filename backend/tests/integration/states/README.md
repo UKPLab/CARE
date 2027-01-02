@@ -7,7 +7,7 @@ for each arrow whether it should exist, and CI then checks that the diagram stay
 ```
 make test-states                                   # full run (about 30 min), writes results/<table>.{json,md,diagram.json}
 make test-states SHARD=2/4                         # part 2 of 4 only (CI runs the 4 parts in parallel)
-STATES_ONLY='^studySessionFinish' make test-states # only some events, to try one quickly
+STATES_ONLY='^studySessionFinish( |$)' make test-states # one event (and its variants), to try it quickly
 STATES_TABLES=recording make test-states           # any table, also one without its own recipe
 node tests/integration/states/diagram.js study_session          # the report with the Mermaid diagram
 node tests/integration/states/diagram.js study_session --json   # the arrows, for agents
@@ -84,6 +84,9 @@ differently)". A read event whose answer changes by itself (clocks, timers) is d
   `approve.js ... --accept-refusals <event>`.
 - Until `approved/<table>.json` exists, only the first point fails (shadow mode).
 
+The first approval of a table needs a full run (`approve.js` refuses a part). Approved files keep only
+keys of events and labels (HMAC), never event names.
+
 `approve.js` keeps earlier answers, saves arrows nobody answered yet as "not sure", and re-saves the
 refusals only of the events that were answered. After a part of the run (`STATES_ONLY`, `SHARD`) it
 replaces only the arrows of the events that ran, and keeps the approved state columns.
@@ -119,7 +122,7 @@ nightly run, which has the secret, still checks it); the check for unpredicted w
 - Events that were not run, with the reason (the scene has no row their inputs need, no rule for a value).
 - Inputs left out of each event, and events where no input was found.
 - Crashes where the explorer left inputs out (not in the diagram, may be the explorer's fault).
-- Places the code reading could not follow: the depth limit (12; 20 and 40 find the same), write-like
+- Places the code reading could not follow: the depth limit (12; 20 finds the same), write-like
   calls on objects whose table is not known, tables chosen at runtime, socket names that are not plain
   strings, and writes through objects.
 
@@ -146,4 +149,4 @@ nightly run, which has the secret, still checks it); the check for unpredicted w
 - Writes later than 25 ms after the reply are caught once per event: after its last run the explorer waits
   until the change log is quiet for 300 ms (at most 3 s) and makes them one arrow "writes later than the
   reply". Which person or state caused them is not known then. Jobs on a long timer (minutes) are not reached.
-- It takes about 32 minutes for `study_session` (about 27,000 runs).
+- It takes about 35 minutes for `study_session` (about 27,000 runs, plus pairs).

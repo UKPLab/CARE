@@ -66,8 +66,15 @@ function fromSchema(table) {
             const more = await fill(db, extra.filter((t) => needs.includes(t)), {rows, ownerId});
             const failed = [...made.failed, ...more.failed];
             if (failed.length) throw new Error(`scene rows could not be made: ${JSON.stringify(failed)}`);
+            // The study belongs to the study owner, as in the study_session recipe, so that "study owner" means it.
+            if (rows.study && table !== "study") {
+                await db.query(`UPDATE "study" SET "userId" = :uid WHERE id = :id`, {replacements: {uid: users["study owner"].id, id: rows.study.id}});
+                rows.study.userId = users["study owner"].id;
+            }
             if (!state) rows[table] = null;
-            return {rows, owner: Object.fromEntries([table, ...parents, ...extra].map((t) => [t, "student"]))};
+            const owner = Object.fromEntries([table, ...parents, ...extra].map((t) => [t, "student"]));
+            if (table !== "study") { owner.study = "study owner"; owner.study_step = "study owner"; }
+            return {rows, owner};
         },
     };
 }
