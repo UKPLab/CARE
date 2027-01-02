@@ -103,4 +103,4 @@ the maintainers think should not exist. Therefore:
 - Writes later than 25 ms after the reply are caught once per event: after its last run the explorer waits
   until the change log is quiet for 300 ms (at most 3 s) and makes them one arrow "writes later than the
   reply". Which person or state caused them is not known then. Jobs on a long timer (minutes) are not reached.
-- It takes about 25-30 minutes for `study_session` (about 25,000 runs).
+- It takes about 32 minutes for `study_session` (about 27,000 runs).
