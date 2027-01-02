@@ -130,8 +130,9 @@ nightly run, which has the secret, still checks it); the check for unpredicted w
 
 - CI explores only tables with their own recipe in `seeds.js` (now: `study_session`). Other tables are
   explored locally with a recipe from the schema, which knows no rules about parents (one plain row each).
-- Text columns: their states are the declared values, or the texts the code compares them with, plus
-  "(other value)". Numbers a column is compared with (for example `document.type === 2`) are not states.
+- Text and number columns: their states are the declared values, or what the code compares them with
+  (texts, numbers, and named model constants shown by name, for example `document.type` DOC_TYPE_PDF,
+  DOC_TYPE_HTML, DOC_TYPE_MODAL), plus "(other value)" and "empty". Ids are never states.
 - Memory kept outside the server object (in a variable of a module) is not seen.
 - Memory that only an earlier event sets up (for example stopping a recording that `recorderStart`
   started) is not reached: each run starts from the scene, not from another event's result.

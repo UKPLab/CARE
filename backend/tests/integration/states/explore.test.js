@@ -58,7 +58,9 @@ describe.each(tables)("states of %s", (table) => {
         const s = {};
         for (const c of p.columns) {
             s[c.column] = c.type === "BOOLEAN" ? (row[c.column] ? "yes" : "no")
-                : c.type === "TEXT" ? (c.values.includes(row[c.column]) ? row[c.column] : row[c.column] == null ? "empty" : "(other value)")
+                : c.type === "TEXT" ? (row[c.column] == null ? "empty"
+                    : c.raw ? (Object.entries(c.raw).find(([name, v]) => name !== "(other value)" && v === row[c.column])?.[0] ?? "(other value)")
+                        : c.values.includes(row[c.column]) ? row[c.column] : "(other value)")
                     : (row[c.column] == null ? "empty" : "set");
         }
         return s;
@@ -169,7 +171,7 @@ describe.each(tables)("states of %s", (table) => {
                 } else if (g && g.create) {
                     payload = {table, data: Object.fromEntries(g.parents.map((par) => [par.by, rowOf(par.table).id]))};
                 } else if (g) {
-                    payload = {table: g.table, data: {id: rowOf(g.table).id, [g.column]: g.valueFrom ? rowOf(g.valueFrom).id : valueOf(g.value)}};
+                    payload = {table: g.table, data: {id: rowOf(g.table).id, [g.column]: g.valueFrom ? rowOf(g.valueFrom).id : valueOf(states.rawValue(g.table, g.column, g.value))}};
                 } else {
                     for (const [input, how] of Object.entries(run.payload)) {
                         const value = valueFor(how);

@@ -15,6 +15,7 @@ class LampSocket {
         const lamp = await this.models["lamp"].getById(lampId);
         if (!lamp.on) throw new Error("already off");
         if (lamp.color === "gold") throw new Error("too precious"); // a text compared in code: color is a state
+        if (lamp.size === this.models["lamp"].sizes.BIG) throw new Error("too big"); // a named constant
         return this.models["lamp"].updateById(lampId, {on: false}, options);
     }
     async smash(data, options) {

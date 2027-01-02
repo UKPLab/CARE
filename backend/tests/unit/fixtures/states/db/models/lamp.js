@@ -6,6 +6,8 @@ const MetaModel = require("../MetaModel.js");
 
 // A text column with declared values (a candidate state with the values off, dim, bright).
 const MODES = ["off", "dim", "bright"];
+// Named constants a check compares a number column with (size: SMALL, BIG, plus other and empty).
+const sizes = Object.freeze({SMALL: 1, BIG: 2});
 
 function markDusty(lamp) {
     lamp.dusty = true;
@@ -13,6 +15,7 @@ function markDusty(lamp) {
 
 module.exports = (sequelize, DataTypes) => {
     class Lamp extends MetaModel {
+        static sizes = sizes;
         static async working(options) {
             return this.findAll({where: {deleted: false}, ...options});
         }
@@ -24,6 +27,7 @@ module.exports = (sequelize, DataTypes) => {
         dusty: DataTypes.BOOLEAN,
         color: DataTypes.STRING,
         mode: {type: DataTypes.STRING, validate: {isIn: [MODES]}},
+        size: DataTypes.INTEGER,
         deleted: DataTypes.BOOLEAN,
         deletedAt: DataTypes.DATE,
         updatedAt: DataTypes.DATE,

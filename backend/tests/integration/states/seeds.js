@@ -7,6 +7,7 @@
 const {createStudy, createSession} = require("../helpers/studies.js");
 const {fill} = require("./lib/filler.js");
 const code = require("./lib/code.js");
+const {rawState} = require("./lib/states.js");
 
 // Rows of other tables in every scene, made from the database schema (lib/filler.js), so that events
 // whose inputs need them (documentId, submissionId, ...) are run too.
@@ -55,7 +56,7 @@ function fromSchema(table) {
             if (state) {
                 const mine = await fill(db, [table], {rows, ownerId});
                 made = {made: [...made.made, ...mine.made], failed: [...made.failed, ...mine.failed]};
-                const v = values(state);
+                const v = values(rawState(table, state));
                 if (rows[table] && Object.keys(v).length) {
                     const cols = Object.keys(v);
                     const [updated] = await db.query(`UPDATE "${table}" SET ${cols.map((c) => `"${c}" = :${c}`).join(", ")} WHERE id = :id RETURNING *`,
@@ -97,10 +98,10 @@ const RECIPES = {
          */
         async make(models, users, state, parent = null, needs = []) {
             // parent: {study: {closed: "set"}} for the scene variants (see lib/plan.js).
-            const study = await createStudy(models, {userId: users["study owner"].id, ...(parent?.study ? values(parent.study) : {})});
+            const study = await createStudy(models, {userId: users["study owner"].id, ...(parent?.study ? values(rawState("study", parent.study)) : {})});
             const step = await models.study_step.findOne({where: {studyId: study.id}, raw: true});
             const session = state
-                ? await createSession(models, {studyId: study.id, userId: users.student.id, ...values(state)})
+                ? await createSession(models, {studyId: study.id, userId: users.student.id, ...values(rawState("study_session", state))})
                 : null;
             const rows = {study: study.get({plain: true}), study_step: step, study_session: session?.get({plain: true}) ?? null};
             // Extra rows belong to the student (the owner of the explored row).

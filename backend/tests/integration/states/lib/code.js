@@ -193,6 +193,41 @@ function allowedValuesOf(table) {
     return out;
 }
 
+let constantsCache = null;
+/**
+ * Named constants of the model files: const docTypes = Object.freeze({DOC_TYPE_PDF: 0, ...}) gives
+ * "docTypes.DOC_TYPE_PDF" -> {value: 0, name: "DOC_TYPE_PDF"}. Used when a check compares a column with
+ * Document.docTypes.DOC_TYPE_PDF or this.models["document"].docTypes.DOC_TYPE_PDF.
+ */
+function constants() {
+    if (constantsCache) return constantsCache;
+    constantsCache = {};
+    for (const t of models()) {
+        const src = load(`db/models/${t}.js`);
+        if (!src) continue;
+        walk(src.ast, (n) => {
+            if (n.type !== "VariableDeclarator" || n.id.type !== "Identifier") return;
+            let obj = n.init;
+            if (obj?.type === "CallExpression" && /Object\.freeze$/.test(textOf(src, obj.callee))) obj = obj.arguments[0];
+            if (obj?.type !== "ObjectExpression") return;
+            for (const p of obj.properties) {
+                if (p.type === "ObjectProperty" && (p.value.type === "NumericLiteral" || p.value.type === "StringLiteral")) {
+                    constantsCache[`${n.id.name}.${keyName(p)}`] = {value: p.value.value, name: keyName(p)};
+                }
+            }
+        });
+    }
+    return constantsCache;
+}
+
+/** The value of a named model constant (X.docTypes.DOC_TYPE_PDF), as {value, name}, or undefined. */
+function constantOf(node) {
+    if (node?.type !== "MemberExpression" || node.computed) return undefined;
+    const obj = node.object.type === "MemberExpression" && !node.object.computed ? node.object.property.name
+        : node.object.type === "Identifier" ? node.object.name : null;
+    return obj ? constants()[`${obj}.${node.property.name}`] : undefined;
+}
+
 /** The source text of a handler method of a socket file ("" if not found). */
 function handlerText(socketName, handlerName) {
     const src = load(`webserver/sockets/${socketName}.js`);
@@ -380,7 +415,9 @@ function reach(socketName, handlerName, callbacks, start = null) {
 
         const check = (table, column, node, value) => { if (table && column) onCheck({table, column, where: where(node), ...(value !== undefined ? {value} : {})}); };
         // The text a check compares a column with: row.status === "done", case "done":, {where: {status: "done"}}.
-        const literal = (node) => (node?.type === "StringLiteral" ? node.value : undefined);
+        // The value a check compares with: a text, a number, or a named model constant ({value, name}).
+        const literal = (node) => (node?.type === "StringLiteral" || node?.type === "NumericLiteral" ? node.value
+            : constantOf(node));
         const calls = [];
         walk(fn.body, (n) => {
             if (n.type === "CallExpression") calls.push(n);
@@ -671,4 +708,4 @@ function inputValuesOf(socketName, handlerName) {
     return out;
 }
 
-module.exports = {allowedValuesOf, handlerText, inputValuesOf, metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};
+module.exports = {allowedValuesOf, constants, constantOf, handlerText, inputValuesOf, metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};

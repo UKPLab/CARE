@@ -23,6 +23,7 @@ describe("state explorer on example files", () => {
             deletedAt: "no check found",
             // A text column with declared values is a candidate, but nothing changes it after creation.
             mode: "no change after creation found (only set when the row is made)",
+            size: "no change after creation found (only set when the row is made)",
         });
     });
 
@@ -49,7 +50,7 @@ describe("state explorer on example files", () => {
         const generic = all.filter((e) => e.generic).map((e) => e.generic.create ? "make a row" : `${e.generic.column} ${e.generic.value}`);
         // The hook checks only state columns, so there is no extra "another value" run.
         expect(generic).toEqual(["on no", "on yes", "brokenAt empty", "brokenAt set", "boughtAt empty", "boughtAt set",
-            "color gold", "color (other value)", "deleted no", "deleted yes", "make a row"]);
+            "color gold", "color (other value)", "color empty", "deleted no", "deleted yes", "make a row"]);
     });
 
     test("reads inputs written as data.x, data[\"x\"] and {x} = data", () => {
@@ -106,8 +107,9 @@ describe("state explorer on example files", () => {
 
     test("the plan lists what it cannot run and what it leaves out", () => {
         const p = plan("lamp", ["lamp"]);
-        // no row yet + on, brokenAt, boughtAt, deleted (all checked) x mode (3 declared values) x color (gold, other)
-        expect(p.states).toHaveLength(1 + 2 ** 4 * 3 * 2);
+        // no row yet + on, brokenAt, boughtAt, deleted (all checked) x mode (3 declared values) x color (gold, other, empty)
+        // ... x size (BIG, other, empty)
+        expect(p.states).toHaveLength(1 + 2 ** 4 * 3 * 3 * 3);
         expect(p.runs.find((r) => r.event === "lampPaint").leftOut).toEqual(["brush.size", "color"]);
         expect(p.notRun).toEqual([]);
     });
@@ -271,12 +273,18 @@ describe("state explorer on example files", () => {
         expect(merge(d, {}, null, "Ita").errors).toEqual([expect.stringMatching(/first approval/)]);
     });
 
-    test("text columns: declared values, or the texts the code compares them with", () => {
+    test("text and number columns: declared values, or what the code compares them with", () => {
         const states = require("../integration/states/lib/states.js");
         const c = states.candidates("lamp");
         expect(c.find((x) => x.column === "mode")).toEqual(expect.objectContaining({type: "TEXT", values: ["off", "dim", "bright"]}));
         // Not declared, but compared with "gold" in the code: that text, and every other value.
-        expect(c.find((x) => x.column === "color")).toEqual(expect.objectContaining({type: "TEXT", values: ["gold", "(other value)"]}));
+        expect(c.find((x) => x.column === "color")).toEqual(expect.objectContaining({type: "TEXT", values: ["gold", "(other value)", "empty"]}));
+        // A named constant is shown by its name and written as its number.
+        expect(c.find((x) => x.column === "size")).toEqual(expect.objectContaining({type: "TEXT", values: ["BIG", "(other value)", "empty"]}));
+        expect(states.rawState("lamp", {size: "BIG"})).toEqual({size: 2});
+        expect(states.rawState("lamp", {size: "(other value)"})).toEqual({size: 3});
+        // What is written for each: the value itself, a value no check compares with, or nothing.
+        expect(states.rawState("lamp", {color: "(other value)", mode: "dim", on: "yes"})).toEqual({color: "state explorer other value", mode: "dim", on: "yes"});
     });
 
     test("server memory: shapes of the server's own fields, numbers and class objects left out", () => {

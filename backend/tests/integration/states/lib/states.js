@@ -48,7 +48,13 @@ function hookReach(table, kind) {
  * allowed values the model declares (ENUM or isIn). A declared list of values counts as a check: the model
  * itself says which states the column has. Their states are those values.
  */
+const candidatesCache = new Map();
 function candidates(table) {
+    if (!candidatesCache.has(table)) candidatesCache.set(table, candidatesOf(table));
+    return candidatesCache.get(table);
+}
+
+function candidatesOf(table) {
     const {checks} = scanAll();
     const hooks = ["create", "update", "destroy"].flatMap((k) => hookReach(table, k).checks);
     const readBy = {};
@@ -56,16 +62,30 @@ function candidates(table) {
     for (const c of [...checks, ...hooks]) {
         if (c.table !== table) continue;
         (readBy[c.column] = readBy[c.column] ?? []).push(c.where);
-        if (c.value !== undefined) (compared[c.column] = compared[c.column] ?? new Set()).add(c.value);
+        if (c.value !== undefined) {
+            // A named constant is shown by its name (DOC_TYPE_PDF), and written as its value (0).
+            const v = typeof c.value === "object" ? c.value : {value: c.value, name: String(c.value)};
+            (compared[c.column] = compared[c.column] ?? new Map()).set(v.name, v.value);
+        }
     }
-    // Declared values first; else the texts the code compares the column with, plus "(other value)".
-    const allowed = {...Object.fromEntries(Object.entries(compared).map(([col, v]) => [col, [...[...v].sort(), "(other value)"]])),
-        ...code.allowedValuesOf(table)};
+    // Ids are never states, even when the code compares them with a number.
+    for (const col of Object.keys(compared)) if (/(^id|Id)$/.test(col)) delete compared[col];
+    // Declared values first; else the texts, numbers or named constants the code compares the column with,
+    // plus "(other value)" and "empty" (no value).
+    const rawOf = {};
+    const allowed = {...Object.fromEntries(Object.entries(compared).map(([col, m]) => {
+        // A plain number that a named constant also has (0 and DOC_TYPE_PDF) is shown once, by its name.
+        for (const [name, v] of [...m]) if (name === String(v) && [...m].some(([n2, v2]) => n2 !== name && v2 === v)) m.delete(name);
+        const numbers = [...m.values()].every((v) => typeof v === "number");
+        // "(other value)" is written as a value none of the checks compares with.
+        rawOf[col] = {...Object.fromEntries(m), "(other value)": numbers ? Math.max(...m.values()) + 1 : "state explorer other value", empty: null};
+        return [col, [...[...m.keys()].sort(), "(other value)", "empty"]];
+    })), ...code.allowedValuesOf(table)};
     return Object.entries(code.columnsOf(table))
         .filter(([col, type]) => !FRAMEWORK.has(col) && (KINDS[type] || allowed[col]))
         .map(([col, type]) => (KINDS[type]
             ? {column: col, type, values: KINDS[type], checkedAt: uniq(readBy[col] ?? [])}
-            : {column: col, type: "TEXT", values: allowed[col],
+            : {column: col, type: "TEXT", values: allowed[col], ...(rawOf[col] && !code.allowedValuesOf(table)[col] ? {raw: rawOf[col]} : {}),
                 checkedAt: uniq([...(readBy[col] ?? []), ...(code.allowedValuesOf(table)[col] ? [`db/models/${table}.js (allowed values)`] : [])])}));
 }
 
@@ -159,4 +179,16 @@ function eventsOf(table, observed = []) {
     return list;
 }
 
-module.exports = {candidates, stateColumns, eventsOf, scanAll};
+/**
+ * The value to write for a state value of a column: a named constant's number (DOC_TYPE_PDF -> 0), the
+ * value for "(other value)", or the value itself (set, empty, yes, no and declared texts stay as they are).
+ */
+function rawValue(table, column, value) {
+    const c = candidates(table).find((x) => x.column === column);
+    return c?.raw && value in c.raw ? c.raw[value] : value;
+}
+
+/** A whole state with raw values, for writing rows: {type: "DOC_TYPE_PDF"} -> {type: 0}. */
+const rawState = (table, state) => (state ? Object.fromEntries(Object.entries(state).map(([c, v]) => [c, rawValue(table, c, v)])) : state);
+
+module.exports = {candidates, stateColumns, eventsOf, scanAll, rawValue, rawState};
