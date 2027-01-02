@@ -15,12 +15,12 @@ const writesOf = (event) => (states.eventsOf("lamp").find((e) => e.event === eve
 describe("state explorer on example files", () => {
     test("finds the state columns and gives every other column a reason", () => {
         const {states: found, dropped} = states.stateColumns("lamp");
-        expect(found.map((s) => s.column)).toEqual(["on", "brokenAt", "boughtAt", "deleted"]);
+        // color: a text column the code compares with "gold" (lampOff), changed by lampPaint.
+        expect(found.map((s) => s.column)).toEqual(["on", "brokenAt", "boughtAt", "color", "deleted"]);
         const reasons = Object.fromEntries(dropped.map((d) => [d.column, d.reason]));
         expect(reasons).toEqual({
             dusty: "no check found",
             deletedAt: "no check found",
-            color: "not looked at (type STRING)",
             // A text column with declared values is a candidate, but nothing changes it after creation.
             mode: "no change after creation found (only set when the row is made)",
         });
@@ -48,7 +48,8 @@ describe("state explorer on example files", () => {
             ["appDataUpdate", "lampAdd", "lampBreak", "lampList", "lampMood", "lampOff", "lampOn", "lampPaint", "lampRemove", "lampRepair", "lampSecret", "lampThrowAway"]);
         const generic = all.filter((e) => e.generic).map((e) => e.generic.create ? "make a row" : `${e.generic.column} ${e.generic.value}`);
         // The hook checks only state columns, so there is no extra "another value" run.
-        expect(generic).toEqual(["on no", "on yes", "brokenAt empty", "brokenAt set", "boughtAt empty", "boughtAt set", "deleted no", "deleted yes", "make a row"]);
+        expect(generic).toEqual(["on no", "on yes", "brokenAt empty", "brokenAt set", "boughtAt empty", "boughtAt set",
+            "color gold", "color (other value)", "deleted no", "deleted yes", "make a row"]);
     });
 
     test("reads inputs written as data.x, data[\"x\"] and {x} = data", () => {
@@ -105,8 +106,8 @@ describe("state explorer on example files", () => {
 
     test("the plan lists what it cannot run and what it leaves out", () => {
         const p = plan("lamp", ["lamp"]);
-        // no row yet + on, brokenAt, boughtAt, deleted (all checked) x mode (3 declared values)
-        expect(p.states).toHaveLength(1 + 2 ** 4 * 3);
+        // no row yet + on, brokenAt, boughtAt, deleted (all checked) x mode (3 declared values) x color (gold, other)
+        expect(p.states).toHaveLength(1 + 2 ** 4 * 3 * 2);
         expect(p.runs.find((r) => r.event === "lampPaint").leftOut).toEqual(["brush.size", "color"]);
         expect(p.notRun).toEqual([]);
     });
@@ -256,10 +257,12 @@ describe("state explorer on example files", () => {
         expect(approved.refusals.map((r) => r.hash).sort()).toEqual(["ra", "rb", "rb2"]);
     });
 
-    test("text columns with declared values are states, with those values", () => {
+    test("text columns: declared values, or the texts the code compares them with", () => {
         const states = require("../integration/states/lib/states.js");
         const c = states.candidates("lamp");
         expect(c.find((x) => x.column === "mode")).toEqual(expect.objectContaining({type: "TEXT", values: ["off", "dim", "bright"]}));
+        // Not declared, but compared with "gold" in the code: that text, and every other value.
+        expect(c.find((x) => x.column === "color")).toEqual(expect.objectContaining({type: "TEXT", values: ["gold", "(other value)"]}));
     });
 
     test("same input, same output, also after a fresh load", () => {

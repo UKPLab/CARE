@@ -14,6 +14,7 @@ class LampSocket {
     async turnOff({lampId}, options) {
         const lamp = await this.models["lamp"].getById(lampId);
         if (!lamp.on) throw new Error("already off");
+        if (lamp.color === "gold") throw new Error("too precious"); // a text compared in code: color is a state
         return this.models["lamp"].updateById(lampId, {on: false}, options);
     }
     async smash(data, options) {

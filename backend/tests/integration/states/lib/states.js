@@ -52,13 +52,21 @@ function candidates(table) {
     const {checks} = scanAll();
     const hooks = ["create", "update", "destroy"].flatMap((k) => hookReach(table, k).checks);
     const readBy = {};
-    for (const c of [...checks, ...hooks]) if (c.table === table) (readBy[c.column] = readBy[c.column] ?? []).push(c.where);
-    const allowed = code.allowedValuesOf(table);
+    const compared = {};
+    for (const c of [...checks, ...hooks]) {
+        if (c.table !== table) continue;
+        (readBy[c.column] = readBy[c.column] ?? []).push(c.where);
+        if (c.value !== undefined) (compared[c.column] = compared[c.column] ?? new Set()).add(c.value);
+    }
+    // Declared values first; else the texts the code compares the column with, plus "(other value)".
+    const allowed = {...Object.fromEntries(Object.entries(compared).map(([col, v]) => [col, [...[...v].sort(), "(other value)"]])),
+        ...code.allowedValuesOf(table)};
     return Object.entries(code.columnsOf(table))
         .filter(([col, type]) => !FRAMEWORK.has(col) && (KINDS[type] || allowed[col]))
         .map(([col, type]) => (KINDS[type]
             ? {column: col, type, values: KINDS[type], checkedAt: uniq(readBy[col] ?? [])}
-            : {column: col, type: "TEXT", values: allowed[col], checkedAt: uniq([...(readBy[col] ?? []), `db/models/${table}.js (allowed values)`])}));
+            : {column: col, type: "TEXT", values: allowed[col],
+                checkedAt: uniq([...(readBy[col] ?? []), ...(code.allowedValuesOf(table)[col] ? [`db/models/${table}.js (allowed values)`] : [])])}));
 }
 
 /**
@@ -84,7 +92,7 @@ function stateColumns(table, observed = []) {
                 : !a.length ? "no change after creation found (only set when the row is made)" : "no check found"});
     }
     for (const [col, type] of Object.entries(code.columnsOf(table))) {
-        if (!FRAMEWORK.has(col) && !KINDS[type] && !code.allowedValuesOf(table)[col]) dropped.push({column: col, type, changedAt: [], checkedAt: [], reason: `not looked at (type ${type})`});
+        if (!FRAMEWORK.has(col) && !KINDS[type] && !candidates(table).some((c) => c.column === col)) dropped.push({column: col, type, changedAt: [], checkedAt: [], reason: `not looked at (type ${type})`});
     }
     return {states, dropped};
 }

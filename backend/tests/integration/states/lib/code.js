@@ -366,7 +366,9 @@ function reach(socketName, handlerName, callbacks, start = null) {
         const where = (node) => `${s.file}:${node.loc.start.line}`;
         const write = (table, kind, method, columns, node) => onWrite({table, kind, method, columns, where: where(node)});
 
-        const check = (table, column, node) => { if (table && column) onCheck({table, column, where: where(node)}); };
+        const check = (table, column, node, value) => { if (table && column) onCheck({table, column, where: where(node), ...(value !== undefined ? {value} : {})}); };
+        // The text a check compares a column with: row.status === "done", case "done":, {where: {status: "done"}}.
+        const literal = (node) => (node?.type === "StringLiteral" ? node.value : undefined);
         const calls = [];
         walk(fn.body, (n) => {
             if (n.type === "CallExpression") calls.push(n);
@@ -391,6 +393,15 @@ function reach(socketName, handlerName, callbacks, start = null) {
             if (n.type === "SwitchStatement") tests.push(n.discriminant);
             if (n.type === "BinaryExpression" && /^(===|!==|==|!=|<|>|<=|>=)$/.test(n.operator)) tests.push(n);
             if (n.type === "LogicalExpression" || (n.type === "UnaryExpression" && n.operator === "!")) tests.push(n);
+            // row.col === "text" (either side): the check and the text it compares with.
+            if (n.type === "BinaryExpression" && /^(===|!==|==|!=)$/.test(n.operator)) {
+                for (const [a, b] of [[n.left, n.right], [n.right, n.left]]) {
+                    if (a.type === "MemberExpression" && !a.computed && literal(b) !== undefined && rowOfNode(a.object)) check(rowOfNode(a.object), a.property.name, n, literal(b));
+                }
+            }
+            if (n.type === "SwitchStatement" && n.discriminant.type === "MemberExpression" && !n.discriminant.computed && rowOfNode(n.discriminant.object)) {
+                for (const c of n.cases) if (literal(c.test) !== undefined) check(rowOfNode(n.discriminant.object), n.discriminant.property.name, c, literal(c.test));
+            }
             for (const t of tests) walk(t, (m) => {
                 if (m.type === "MemberExpression" && !m.computed && m.property.name) {
                     const baseNode = m.object.type === "MemberExpression" && !m.object.computed && /^_?previousDataValues$|^dataValues$/.test(m.object.property.name ?? "") ? m.object.object : m.object;
@@ -474,13 +485,13 @@ function reach(socketName, handlerName, callbacks, start = null) {
             if (!model) continue;
             // Where-filters and key lookups on reads of this table count as checks on those columns.
             if (READS.test(`${name}(`)) {
-                if (/^getAllByKey|^getByKey/.test(name) && call.arguments[0]?.type === "StringLiteral") check(table, call.arguments[0].value, call);
+                if (/^getAllByKey|^getByKey/.test(name) && call.arguments[0]?.type === "StringLiteral") check(table, call.arguments[0].value, call, literal(call.arguments[1]));
                 for (const a of call.arguments) {
                     const obj = a.type === "Identifier" && objVars[a.name] ? objVars[a.name] : a;
                     walk(obj, (m) => {
                         if (m.type === "ObjectProperty" && keyName(m) === "where") {
                             const w = m.value.type === "Identifier" && objVars[m.value.name] ? objVars[m.value.name] : m.value;
-                            if (w.type === "ObjectExpression") for (const p of w.properties) if (keyName(p) && !p.computed) check(table, keyName(p), call);
+                            if (w.type === "ObjectExpression") for (const p of w.properties) if (keyName(p) && !p.computed) check(table, keyName(p), call, literal(p.value));
                         }
                     });
                 }
