@@ -39,6 +39,8 @@ describe.each(tables)("states of %s", (table) => {
     let watched; // tables with createdAt and updatedAt, other than the explored one
     const seed = seeds[table];
     const p = plan(table, seed.tables);
+    // STATES_ONLY=<regex>: only the events whose label matches (for trying one event locally; CI runs all).
+    if (process.env.STATES_ONLY) p.runs = p.runs.filter((r) => new RegExp(process.env.STATES_ONLY).test(r.label));
     const people = Object.keys(seed.people);
     const stateOf = (row) => {
         const s = {};
@@ -136,11 +138,13 @@ describe.each(tables)("states of %s", (table) => {
                     if (run.payload.http) { clients[who] = await care.http(users[who]); await wait(SETTLE_MS); }
                     const before = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] : null;
                     const seq = await lastSeq();
+                    // Everything the server pushes to any of the people during this run.
+                    const recorders = isHttp ? {} : Object.fromEntries(people.map((x) => [x, clients[x].record()]));
                     let reply;
                     try {
                         if (run.payload.http) {
                             const res = await clients[who][run.payload.http.method.toLowerCase()](payload.path).query(payload.query).send(payload.body).timeout(REPLY_TIMEOUT_MS);
-                            reply = res.status < 400 ? {success: true} : {success: false, key: `HTTP ${res.status}${typeof res.body?.message === "string" ? ` ${res.body.message}` : ""}`};
+                            reply = res.status < 400 ? {success: true, data: res.body} : {success: false, key: `HTTP ${res.status}${typeof res.body?.message === "string" ? ` ${res.body.message}` : ""}`, data: res.body};
                             if (res.status >= 500) reply.key = "errors.server.unexpectedError";
                         } else {
                             reply = await clients[who].send(run.event, payload);
@@ -150,6 +154,7 @@ describe.each(tables)("states of %s", (table) => {
                         reply = {success: false, key: "(no reply in time)"};
                         await wait(REPLY_TIMEOUT_MS + 1000); // let the event finish before the next run
                     }
+                    const pushed = Object.fromEntries(Object.entries(recorders).map(([x, r]) => { r.stop(); return [x, r.events]; }));
                     const log = await changesSince(seq);
                     const mine = log.filter((c) => c.tbl === table);
                     const ids = (op) => [...new Set(mine.filter((c) => c.op === op).map((c) => c.row_id))].filter((id) => !explored || id !== String(explored.id));
@@ -168,6 +173,7 @@ describe.each(tables)("states of %s", (table) => {
                         rows: Object.fromEntries(Object.entries(scene.rows).filter(([, r]) => r).map(([t, r]) => [t, String(r.id)]))};
                     observations.push(observe({
                         run, who, stateOf, before, after, made, otherChanged, otherRemoved, tables: tablesTouched, reply, table, names,
+                        sceneRows: scene.rows, pushed,
                     }));
                 }
             }

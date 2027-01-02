@@ -29,6 +29,33 @@ function refName(column, value, names) {
 }
 const refsOf = (row, names) => Object.keys(row).filter((k) => /Id$/.test(k)).sort().map((k) => `${k}=${refName(k, row[k], names)}`).join(", ");
 
+/**
+ * Which scene rows and people a reply or a pushed message shows: an object whose id is a scene row's id
+ * and that carries at least two other columns of that row ("the study_session"), or a person's user row
+ * ("user of study owner"). Walks at most 6 levels and 200 objects. Same input, same output.
+ */
+function shownIn(data, names, sceneRows) {
+    const out = new Set();
+    let seen = 0;
+    const visit = (v, depth) => {
+        if (v === null || typeof v !== "object" || depth > 6 || seen > 200) return;
+        seen++;
+        if (Array.isArray(v)) { v.slice(0, 50).forEach((x) => visit(x, depth + 1)); return; }
+        if (v.id !== undefined) {
+            const id = String(v.id);
+            for (const [t, row] of Object.entries(sceneRows)) {
+                if (!row || String(row.id) !== id) continue;
+                const shared = Object.keys(v).filter((k) => k !== "id" && k in row).length;
+                if (shared >= 2) out.add(`the ${t}`);
+            }
+            if (names.users[id] && ("userName" in v || "email" in v || "firstName" in v)) out.add(`user of ${names.users[id]}`);
+        }
+        for (const x of Object.values(v)) visit(x, depth + 1);
+    };
+    visit(data, 0);
+    return [...out].sort();
+}
+
 const stateName = (state) => (state ? Object.entries(state).map(([k, v]) => `${k} ${v}`).join(", ") || "(no state columns)" : "no row yet");
 
 /**
@@ -45,7 +72,8 @@ const stateName = (state) => (state ? Object.entries(state).map(([k, v]) => `${k
  * @param {Object} o.reply          the server's reply (or {success: false, key: "(no reply in time)"})
  * @param {string} o.table          the explored table
  */
-function observe({run, who, stateOf, before, after, made, otherChanged, otherRemoved, tables, reply, table, names = {users: {}, rows: {}}}) {
+function observe({run, who, stateOf, before, after, made, otherChanged, otherRemoved, tables, reply, table, names = {users: {}, rows: {}},
+    sceneRows = {}, pushed = {}}) {
     const g = run.payload.generic;
     const changed = before && after ? Object.keys(after).filter((k) => !IGNORED.has(k) && !same(before[k], after[k])).sort() : [];
     const excused = (c) => run.predicted.includes(c) || WILDCARDS.some((x) => run.predicted.includes(x))
@@ -73,6 +101,12 @@ function observe({run, who, stateOf, before, after, made, otherChanged, otherRem
         madeRefs: !before && after ? refsOf(after, names) : "",
         // The event was about this row: a success without a change is still worth an arrow (reading).
         readsRow: Object.values(run.payload).some((p) => p && p.row === table),
+        // What the sender got back, and what every person was sent (pushed), as scene rows and people.
+        shows: shownIn(reply, names, sceneRows),
+        sent: Object.keys(pushed).sort().flatMap((person) => {
+            const rows = [...new Set(pushed[person].flatMap((m) => shownIn(m.data, names, sceneRows).map((x) => `${m.event}: ${x}`)))].sort();
+            return rows.length ? [`${person} gets ${rows.join(", ")}`] : [];
+        }),
         otherRows: [otherChanged ? "changed" : null, otherRemoved ? "removed" : null].filter(Boolean),
         otherTables: Object.keys(tables).sort().map((t) => `${t} ${[...new Set(tables[t])].sort().join("+")}`),
         leftOut,
@@ -81,4 +115,4 @@ function observe({run, who, stateOf, before, after, made, otherChanged, otherRem
     };
 }
 
-module.exports = {observe, same, stateName, refName};
+module.exports = {observe, same, stateName, refName, shownIn};

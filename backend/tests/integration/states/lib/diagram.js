@@ -41,10 +41,19 @@ function kindOf(o, columns) {
     if (o.otherRows.length) parts.push(`${o.otherRows.join(" and ")} other rows`);
     if (o.otherTables.length) parts.push(`touches ${o.otherTables.join(", ")}`);
     const did = from !== to || parts.length > 0 || Boolean(o.madeRefs);
+    // Reading: what the sender got back, and what others were sent. Who may see what is approved too.
+    const reads = [];
+    if (o.shows?.length) reads.push(`shows ${o.shows.join(", ")}`);
+    for (const x of o.sent ?? []) reads.push(`sends: ${x}`);
     if (o.late) return ["writes later than the reply", ...parts].join("; ");
-    if (o.reply === "success") return did ? ["done", ...parts].join("; ") : (o.readsRow ? "answers, no change" : null);
-    if (o.crash && !o.leftOut.length) return [o.noInputs ? "crash (the explorer found no inputs)" : "crash", ...parts].join("; ");
-    if (did) return ["REFUSED BUT CHANGED", ...parts].join("; ");
+    if (o.reply === "success") {
+        if (did) return ["done", ...parts, ...reads].join("; ");
+        if (reads.length) return ["answers", ...reads].join("; ");
+        return o.readsRow ? "answers, no change" : null;
+    }
+    if (o.crash && !o.leftOut.length) return [o.noInputs ? "crash (the explorer found no inputs)" : "crash", ...parts, ...reads].join("; ");
+    if (did) return ["REFUSED BUT CHANGED", ...parts, ...reads].join("; ");
+    if (reads.length) return ["REFUSED BUT SHOWED", ...reads].join("; ");
     return null;
 }
 

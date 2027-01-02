@@ -48,6 +48,10 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
    the explored row that changed nothing ("answers, no change": who may read it). The arrow says what happened (state,
    other columns, other rows, other tables) and who can do it. An arrow that happens the same way from
    every state is drawn once, from "(every state)".
+   Reads are arrows too: when the reply, or a message the server pushes to any of the four people,
+   carries a scene row or a person's user row, the arrow says so ("shows the study", "sends: admin gets
+   study_sessionRefresh: the study_session"). A refused run that still showed a row is "REFUSED BUT
+   SHOWED". So who may see what is approved like who may change what.
 
 ## What makes the run fail
 

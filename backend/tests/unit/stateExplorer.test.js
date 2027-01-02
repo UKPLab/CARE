@@ -197,6 +197,24 @@ describe("state explorer on example files", () => {
         }
     });
 
+    test("reads: replies and pushed messages show which scene rows and people they carry", () => {
+        const {shownIn, observe} = require("../integration/states/lib/observe.js");
+        const names = {users: {"7": "study owner"}, rows: {}};
+        const scene = {study: {id: 3, name: "s", closed: null}, study_session: {id: 9, start: null, end: null}};
+        expect(shownIn({data: [{id: 3, name: "s", closed: null}, {id: 7, userName: "t"}]}, names, scene))
+            .toEqual(["the study", "user of study owner"]);
+        // A bare id is no row shown; another row with the same id but no shared columns neither.
+        expect(shownIn({studyId: 3, x: {id: 9, foo: 1}}, names, scene)).toEqual([]);
+        const run = {event: "e", payload: {}, label: "e", predicted: [], leftOut: []};
+        const base = {run, who: "other student", stateOf: () => "a", before: [], after: [], made: [], otherChanged: false,
+            otherRemoved: false, tables: [], reply: {success: true}, table: "study", names, sceneRows: scene};
+        const o = observe({...base, pushed: {"admin": [{event: "studyRefresh", data: [{id: 3, name: "s", closed: null}]}]}});
+        expect(o.sent).toEqual(["admin gets studyRefresh: the study"]);
+        expect(diagram.kindOf({...o, from: "a", to: "a"}, [])).toMatch(/^answers; sends: admin gets studyRefresh: the study/);
+        const refused = observe({...base, reply: {success: false, key: "no", data: {id: 3, name: "s", closed: null}}});
+        expect(diagram.kindOf({...refused, from: "a", to: "a"}, [])).toBe("REFUSED BUT SHOWED; shows the study");
+    });
+
     test("same input, same output, also after a fresh load", () => {
         const once = JSON.stringify([states.stateColumns("lamp"), states.eventsOf("lamp"), plan("lamp", ["lamp"])]);
         jest.resetModules();
