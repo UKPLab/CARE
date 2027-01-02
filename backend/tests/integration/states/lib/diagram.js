@@ -92,7 +92,22 @@ function build(result) {
     let len = 8;
     while (new Set(list.map((a) => a.hash.slice(0, len))).size < list.length) len++;
     for (const a of list) a.id = a.hash.slice(0, len);
-    return {columns, arrows: list, explorerCrashes, keyed: Boolean(process.env.STATES_KEY)};
+    // Refusals: how each person is refused, per event and state. Not asked about (a refusal grants
+    // nothing), but saved with the approval: a change (a person no longer refused, another reason) fails CI.
+    const refusalMap = new Map();
+    for (const o of result.observations) {
+        if (o.reply === "success") continue;
+        const k = `${o.event} | ${o.who} | ${o.reply}`;
+        if (!refusalMap.has(k)) refusalMap.set(k, new Set());
+        refusalMap.get(k).add(project(o.from, columns));
+    }
+    const refusals = [...refusalMap].map(([k, froms]) => {
+        const all = fromsOf.get(k.split(" | ")[0]);
+        const where = froms.size === all.size ? "(every state)" : [...froms].sort().join(" / ");
+        const key = `${k} | ${where}`;
+        return {key, hash: hashOf(key)};
+    }).sort((a, b) => a.key.localeCompare(b.key));
+    return {columns, arrows: list, refusals, explorerCrashes, keyed: Boolean(process.env.STATES_KEY)};
 }
 
 /** Mermaid text of the diagram. */
@@ -129,6 +144,12 @@ function compare(d, approved) {
     for (const a of d.arrows) if (!known.has(a.hash)) problems.push(`new arrow, not approved yet: ${show(a)}`);
     const now = new Set(d.arrows.map((a) => a.hash));
     for (const a of approved.arrows) if (!now.has(a.hash) && a.answer === "allowed") problems.push(`approved arrow is gone: ${a.hash.slice(0, 12)}`);
+    if (approved.refusals) {
+        const knownRefusals = new Set(approved.refusals.map((r) => r.hash));
+        const nowRefusals = new Set((d.refusals ?? []).map((r) => r.hash));
+        for (const r of d.refusals ?? []) if (!knownRefusals.has(r.hash)) problems.push(`refusal changed (new): ${process.env.CI ? r.hash.slice(0, 12) : `${r.hash.slice(0, 12)} ${r.key}`}`);
+        for (const h of knownRefusals) if (!nowRefusals.has(h)) problems.push(`refusal changed (gone): ${h.slice(0, 12)}`);
+    }
     const open = approved.arrows.filter((a) => a.answer === "should not exist" && now.has(a.hash)).length;
     const fixed = approved.arrows.filter((a) => a.answer === "should not exist" && !now.has(a.hash)).length;
     const notSure = approved.arrows.filter((a) => a.answer === "not sure" && now.has(a.hash)).length;

@@ -165,9 +165,10 @@ describe.each(tables)("states of %s", (table) => {
         if (fs.existsSync(approvedFile)) {
             const c = diagram.compare(d, JSON.parse(fs.readFileSync(approvedFile, "utf8")));
             problems.push(...c.problems);
-            console.log(`${table}: ${d.arrows.length} arrows, ${c.open} open (should not exist), ${c.fixed} fixed, ${c.notSure} not sure.`);
+            // stdout, not console.log: jest --silent hides console.log.
+            process.stdout.write(`\n${table}: ${d.arrows.length} arrows, ${c.open} open (should not exist), ${c.fixed} fixed, ${c.notSure} not sure.\n`);
         } else {
-            console.log(`${table}: ${d.arrows.length} arrows, not approved yet (no approved/${table}.json).`);
+            process.stdout.write(`\n${table}: ${d.arrows.length} arrows, not approved yet (no approved/${table}.json).\n`);
         }
         expect([...new Set(problems)]).toEqual([]);
     }, 1500000); // 25 min, inside the 30 min of the CI job

@@ -51,7 +51,14 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
 - `approved/<table>.json` exists and the diagram differs: a new arrow, an approved arrow that is gone, a
   person who gained or lost an arrow, or changed state columns. Someone must answer the new arrows with
   `approve.js`. Arrows answered "should not exist" or "not sure" are open rows: counted, not failing.
+- `approved/<table>.json` exists and a refusal changed: a person is no longer refused, or refused for
+  another reason (for example "not allowed" became "not found" because a check was removed). Refusals are
+  saved without questions; after checking the report, save them again with
+  `approve.js ... --accept-refusals <event>`.
 - Until `approved/<table>.json` exists, only the first point fails (shadow mode).
+
+`approve.js` keeps earlier answers, saves arrows nobody answered yet as "not sure", and re-saves the
+refusals only of the events that were answered.
 
 ## Public repository
 

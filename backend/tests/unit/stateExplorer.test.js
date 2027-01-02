@@ -137,6 +137,44 @@ describe("state explorer on example files", () => {
         expect(diagram.hashOf("x", "secret")).not.toBe(diagram.hashOf("x", ""));
     });
 
+    test("approval: answers merge, earlier answers stay, refusals only for answered events", () => {
+        const {merge} = require("../integration/states/lib/approval.js");
+        const obs = (event, who, reply = "success", to = reply === "success" ? "on yes" : "on no") => ({event, who, from: "on no", to, reply, crash: false, changed: reply === "success" ? ["on"] : [],
+            newRows: [], otherRows: [], otherTables: [], leftOut: [], noInputs: false});
+        const build = (list) => ({...diagram.build({table: "lamp", stateColumns: [{column: "on"}], observations: list}), table: "lamp"});
+        const d = build([obs("lampOn", "owner"), obs("lampOff", "owner"), obs("lampOn", "stranger", "errors.denied"), obs("lampOff", "stranger", "errors.denied")]);
+        const onId = d.arrows.find((a) => a.event === "lampOn").id;
+        const first = merge(d, {[onId]: "allowed"}, null, "me");
+        expect(first.unanswered).toBe(1);
+        expect(first.approved.arrows.map((a) => a.answer).sort()).toEqual(["allowed", "not sure"]);
+        expect(first.approved.refusals).toHaveLength(2);
+        expect(merge(d, {nope: "allowed"}, null, "me").errors).toEqual(["not an arrow of the current results: nope"]);
+        // lampOff's refusal changes; approving only lampOn keeps the old lampOff refusal, so CI still fails.
+        const d2 = build([obs("lampOn", "owner"), obs("lampOff", "owner"), obs("lampOn", "stranger", "errors.denied"), obs("lampOff", "stranger", "errors.other")]);
+        const second = merge(d2, {[onId]: "allowed"}, first.approved, "me");
+        expect(second.approved.arrows.map((a) => a.answer).sort()).toEqual(["allowed", "not sure"]);
+        expect(diagram.compare(d2, second.approved).problems.filter((p) => p.startsWith("refusal changed"))).toHaveLength(2);
+        // Accepting lampOff's refusals clears it.
+        const third = merge(d2, {}, second.approved, "me", ["lampOff"]);
+        expect(diagram.compare(d2, third.approved).problems).toEqual([]);
+    });
+
+    test("in CI, problems show ids only, never the person or the state", () => {
+        const obs = (who) => ({event: "lampOn", who, from: "on no", to: "on yes", reply: "success", crash: false, changed: ["on"], newRows: [],
+            otherRows: [], otherTables: [], leftOut: [], noInputs: false});
+        const d1 = diagram.build({table: "lamp", stateColumns: [{column: "on"}], observations: [obs("owner")]});
+        const d2 = diagram.build({table: "lamp", stateColumns: [{column: "on"}], observations: [obs("stranger")]});
+        const approved = {keyed: d1.keyed, columns: d1.columns, arrows: d1.arrows.map((a) => ({hash: a.hash, answer: "allowed"})), refusals: []};
+        const before = process.env.CI;
+        process.env.CI = "true";
+        try {
+            const text = diagram.compare(d2, approved).problems.join("\n");
+            expect(text).not.toMatch(/stranger|owner|on no|on yes/);
+        } finally {
+            if (before === undefined) delete process.env.CI; else process.env.CI = before;
+        }
+    });
+
     test("same input, same output, also after a fresh load", () => {
         const once = JSON.stringify([states.stateColumns("lamp"), states.eventsOf("lamp"), plan("lamp", ["lamp"])]);
         jest.resetModules();

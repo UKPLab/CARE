@@ -3,7 +3,7 @@
 /**
  * Saves the developer's answers as the approved diagram (approved/<table>.json), which CI then checks.
  *
- *   STATES_KEY=... node tests/integration/states/approve.js study_session answers.json --by "Name"
+ *   STATES_KEY=... node tests/integration/states/approve.js study_session answers.json --by "Name" [--accept-refusals <event>]...
  *
  * answers.json: {"<arrow id>": "allowed" | "should not exist" | "not sure", ...} for the arrows the
  * developer answered (ids as in results/<table>.md), for example only those of one event. Answers already
@@ -33,29 +33,18 @@ if (d.keyed !== Boolean(process.env.STATES_KEY)) {
     process.exit(1);
 }
 const answers = JSON.parse(fs.readFileSync(answersFile, "utf8"));
-const ALLOWED = new Set(["allowed", "should not exist", "not sure"]);
-const byId = new Map(d.arrows.map((a) => [a.id, a]));
 const approvedFile = path.join(__dirname, "approved", `${table}.json`);
 const prior = fs.existsSync(approvedFile) ? JSON.parse(fs.readFileSync(approvedFile, "utf8")) : null;
-const priorAnswers = prior && prior.keyed === d.keyed ? new Map(prior.arrows.map((a) => [a.hash, a.answer])) : new Map();
-const wrong = Object.entries(answers).filter(([, v]) => !ALLOWED.has(v)).map(([k]) => k);
-const unknown = Object.keys(answers).filter((id) => !byId.has(id));
-if (wrong.length || unknown.length) {
-    if (wrong.length) console.error(`Answers must be: allowed, should not exist, not sure. Wrong: ${wrong.join(", ")}`);
-    if (unknown.length) console.error(`Not an arrow of the current results: ${unknown.join(", ")}`);
+// --accept-refusals <event>: save that event's refusals as they are now (after checking them in the report).
+const acceptRefusals = args.flatMap((a, i) => (a === "--accept-refusals" ? [args[i + 1]] : []));
+const {errors, approved, unanswered} = require("./lib/approval.js").merge({...d, table}, answers, prior, by, acceptRefusals);
+if (errors) {
+    errors.forEach((e) => console.error(e));
     process.exit(1);
 }
-const approved = {
-    table,
-    approvedBy: by,
-    keyed: d.keyed,
-    columns: d.columns,
-    arrows: d.arrows.map((a) => ({hash: a.hash, answer: answers[a.id] ?? priorAnswers.get(a.hash) ?? "not sure"})),
-};
-const unanswered = d.arrows.filter((a) => !answers[a.id] && !priorAnswers.has(a.hash)).length;
 fs.mkdirSync(path.join(__dirname, "approved"), {recursive: true});
 fs.writeFileSync(approvedFile, `${JSON.stringify(approved, null, 2)}\n`);
 const count = (x) => approved.arrows.filter((a) => a.answer === x).length;
-console.log(`Saved approved/${table}.json: ${approved.arrows.length} arrows (${count("allowed")} allowed, ${count("should not exist")} should not exist, ${count("not sure")} not sure).`);
+console.log(`Saved approved/${table}.json: ${approved.refusals.length} refusals as they are, ${approved.arrows.length} arrows (${count("allowed")} allowed, ${count("should not exist")} should not exist, ${count("not sure")} not sure).`);
 if (unanswered) console.log(`${unanswered} arrows had no answer yet and were saved as "not sure".`);
 if (!d.keyed) console.log("Made without STATES_KEY: do not commit this file.");
