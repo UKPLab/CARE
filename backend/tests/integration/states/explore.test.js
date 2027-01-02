@@ -82,7 +82,7 @@ describe.each(tables)("states of %s", (table) => {
             }
             for (const run of p.runs.filter((r) => r.label === label)) {
                 for (const who of people) {
-                    const scene = await seed.make(care.models, users, run.state, run.parent);
+                    const scene = await seed.make(care.models, users, run.state, run.parent, run.needs);
                     const rowOf = (t) => scene.rows[t];
                     const explored = scene.rows[table];
                     let payload = {};
@@ -96,6 +96,8 @@ describe.each(tables)("states of %s", (table) => {
                             let value;
                             if (how.row) value = rowOf(how.row)?.id;
                             if (how.rows) value = rowOf(how.rows) ? [rowOf(how.rows).id] : [];
+                            if (how.field) value = rowOf(how.field)?.[how.column];
+                            if (how.whole) value = rowOf(how.whole);
                             if (how.owner) value = how.owner === "list" ? [users[scene.owner[table]].id] : users[scene.owner[table]].id;
                             if ("value" in how) value = how.value;
                             const [head, tail] = input.split(".");
@@ -192,5 +194,5 @@ describe.each(tables)("states of %s", (table) => {
             process.stdout.write(`\n${table}: ${d.arrows.length} arrows, not approved yet (no approved/${table}.json).\n`);
         }
         expect([...new Set(problems)]).toEqual([]);
-    }, 1500000); // 25 min, inside the 30 min of the CI job
+    }, 2700000); // 45 min, inside the 60 min of the CI job
 });

@@ -32,6 +32,10 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
    "studyId=the study", "another row"), so a row given to the wrong person is a different arrow. Reads
    are plain SQL, around the model cache. The login-session table `Sessions` is not watched: the session
    store writes it at random moments.
+   **Scene rows**: documents, submissions, annotations, comments, tags, templates, recordings and more are
+   made for the runs whose inputs need them (`lib/filler.js`: from the database schema alone; a NOT NULL
+   column gets a simple value, a `<table>Id` column points at that table's scene row, and an empty
+   `<table>Id` of a scene row is linked to the new row, e.g. the study step to the new document).
    **Scene variants**: for every event whose code checks a state column of a parent row (study closed,
    study deleted), the runs are repeated with that parent in that state.
 4. **States** (rule decided 1 Jan 2027): a candidate becomes a state column only if something changes it
@@ -85,8 +89,9 @@ the maintainers think should not exist. Therefore:
 - Only tables with a recipe in `seeds.js` are explored (now: `study_session`).
 - Only socket events are sent. HTTP routes, background jobs, and checks in the frontend or in services
   are not read or run.
-- The scene is fixed per table: rows other than those in the recipe (documents, submissions, templates)
-  do not exist, so events that need them are not run (they are listed).
+- Scene rows made by the filler are plain: one row per table, simple values. Code that needs richer
+  data (a document with content, several steps) is reached less deeply. Events that still cannot be
+  filled are listed.
 - Inputs without a name rule are probed only with the values the code compares them with, and `true`.
   A value the code does not compare with (a number range, a text pattern) is not tried.
 - Values are abstract: a date is `empty` or `set`, so a rewrite of a set date shows as "rewrites start".
@@ -95,4 +100,4 @@ the maintainers think should not exist. Therefore:
 - Writes later than 25 ms after the reply are caught once per event: after its last run the explorer waits
   until the change log is quiet for 300 ms (at most 3 s) and makes them one arrow "writes later than the
   reply". Which person or state caused them is not known then. Jobs on a long timer (minutes) are not reached.
-- It takes about 9 minutes for `study_session` (about 11,000 runs).
+- It takes about 25 minutes for `study_session` (about 21,000 runs).

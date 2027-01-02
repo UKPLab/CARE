@@ -9,6 +9,7 @@
  * Input rules (no CARE rule, only names):
  *   <table>Id, <table>.id     -> id of that row in the scene (camelCase table name)
  *   <table>Ids                -> [id of that row]
+ *   <table>.<column>          -> that column of the row;  <table> alone -> the whole row
  *   userIds                   -> [id of the owner of the explored row]
  *   userId                    -> id of the owner of the explored row
  *   any other input           -> left out (listed), and probed with every value the code compares it with
@@ -49,8 +50,12 @@ function plan(table, sceneTables) {
         for (const input of inputs) {
             const [head, tail] = input.split(".");
             const byId = sceneTables.find((t) => head === `${camel(t)}Id` || (head === camel(t) && tail === "id"));
+            const byField = !byId && tail ? sceneTables.find((t) => head === camel(t)) : null; // assignment.studyId -> that row's studyId
+            const whole = !tail ? sceneTables.find((t) => head === camel(t)) : null; // recording -> the whole row
             const byIds = sceneTables.find((t) => head === `${camel(t)}Ids`);
             if (byId) payload[input] = {row: byId};
+            else if (byField) payload[input] = {field: byField, column: tail};
+            else if (whole) payload[input] = {whole};
             else if (byIds) payload[input] = {rows: byIds};
             else if (input === "userIds") payload[input] = {owner: "list"};
             else if (input === "userId") payload[input] = {owner: "one"};
@@ -123,7 +128,8 @@ function plan(table, sceneTables) {
             for (const state of stateList) {
                 // The generic writer can only update a row that exists: no "no row yet" run for it.
                 if (!state && e.generic && !e.generic.create && e.generic.table === table) continue;
-                runs.push({event: e.event, socket: e.socket, label: v.label, state, stateName: stateName(state), payload: v.payload, leftOut: v.leftOut, parent: v.parent ?? null, predicted: [...predicted].sort()});
+                runs.push({event: e.event, socket: e.socket, label: v.label, state, stateName: stateName(state), payload: v.payload, leftOut: v.leftOut, parent: v.parent ?? null,
+                    needs: [...new Set(Object.values(v.payload).flatMap((x) => [x.row, x.rows, x.field, x.whole]).filter(Boolean))].sort(), predicted: [...predicted].sort()});
             }
         }
     }
