@@ -297,6 +297,8 @@ describe.each(tables)("states of %s", (table) => {
             observations: observations.sort((a, b) => `${a.event}|${a.who}|${a.from}`.localeCompare(`${b.event}|${b.who}|${b.from}`)),
         };
         const d = diagram.build(result);
+        // A part of the run: approve.js then keeps the approved answers of every other event.
+        if (partial) d.partialEvents = [...new Set(p.runs.map((r) => baseEvent(r.label)))].sort();
         fs.mkdirSync(RESULTS, {recursive: true});
         fs.writeFileSync(path.join(RESULTS, `${table}.json`), `${JSON.stringify(result, null, 2)}\n`);
         fs.writeFileSync(path.join(RESULTS, `${table}.diagram.json`), `${JSON.stringify(d, null, 2)}\n`);

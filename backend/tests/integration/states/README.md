@@ -81,7 +81,8 @@ differently)". A read event whose answer changes by itself (clocks, timers) is d
 - Until `approved/<table>.json` exists, only the first point fails (shadow mode).
 
 `approve.js` keeps earlier answers, saves arrows nobody answered yet as "not sure", and re-saves the
-refusals only of the events that were answered.
+refusals only of the events that were answered. After a part of the run (`STATES_ONLY`, `SHARD`) it
+replaces only the arrows of the events that ran, and keeps the approved state columns.
 
 ## Public repository
 

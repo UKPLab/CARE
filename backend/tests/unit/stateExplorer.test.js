@@ -244,6 +244,18 @@ describe("state explorer on example files", () => {
         expect(diagram.compare(d, approved, new Set(["b"])).problems).toEqual([expect.stringMatching(/^new arrow/)]);
     });
 
+    test("approval after a part of the run keeps every other event's answers", () => {
+        const {merge} = require("../integration/states/lib/approval.js");
+        const prior = {table: "t", keyed: false, columns: ["x"], arrows: [{event: "a", hash: "ha", answer: "allowed"}, {event: "b", hash: "hb", answer: "should not exist"}],
+            refusals: [{event: "a", hash: "ra"}, {event: "b", hash: "rb"}]};
+        const d = {table: "t", keyed: false, columns: [], partialEvents: ["b"],
+            arrows: [{id: "n1", event: "b (with x = true)", hash: "hb2"}], refusals: [{key: "b (with x = true) | student | no", hash: "rb2"}]};
+        const {approved} = merge(d, {n1: "allowed"}, prior, "Ita");
+        expect(approved.columns).toEqual(["x"]);
+        expect(approved.arrows).toEqual([{event: "a", hash: "ha", answer: "allowed"}, {event: "b (with x = true)", hash: "hb2", answer: "allowed"}]);
+        expect(approved.refusals.map((r) => r.hash).sort()).toEqual(["ra", "rb", "rb2"]);
+    });
+
     test("text columns with declared values are states, with those values", () => {
         const states = require("../integration/states/lib/states.js");
         const c = states.candidates("lamp");
