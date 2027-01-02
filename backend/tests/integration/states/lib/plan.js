@@ -142,7 +142,8 @@ function plan(table, sceneTables) {
                 // The generic writer can only update a row that exists: no "no row yet" run for it.
                 if (!state && e.generic && !e.generic.create && e.generic.table === table) continue;
                 runs.push({event: e.event, socket: e.socket, label: v.label, state, stateName: stateName(state), payload: v.payload, leftOut: v.leftOut, parent: v.parent ?? null,
-                    needs: [...new Set(Object.values(v.payload).flatMap((x) => [x.row, x.rows, x.field, x.whole]).filter(Boolean))].sort(), predicted: [...predicted].sort()});
+                    needs: [...new Set(Object.values(v.payload).flatMap((x) => [x.row, x.rows, x.field, x.whole, x.table, x.valueFrom, ...(x.parents ?? []).map((q) => q.table)]).filter(Boolean))].sort(),
+                    predicted: [...predicted].sort()});
             }
         }
     }

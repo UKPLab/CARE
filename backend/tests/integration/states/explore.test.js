@@ -69,6 +69,15 @@ describe.each(tables)("states of %s", (table) => {
     });
     afterAll(() => care?.stop());
 
+    test("every run can be built (checked before anything is sent)", () => {
+        // Each table a run's inputs point at is in every scene, or made because the run needs it.
+        const broken = p.runs.filter((r) => r.needs.some((t) => !seed.base.includes(t) && !seed.tables.includes(t)));
+        expect(broken.map((r) => r.label)).toEqual([]);
+        const unreferenced = p.runs.filter((r) => Object.values(r.payload).some((x) => x && [x.row, x.rows, x.field, x.whole, x.table, x.valueFrom]
+            .filter(Boolean).some((t) => !seed.base.includes(t) && !r.needs.includes(t))));
+        expect([...new Set(unreferenced.map((r) => r.label))]).toEqual([]);
+    });
+
     test("explore every state, event and person", async () => {
         const observations = [];
         // Fresh people for every event, so that one event cannot change the people for the next one.

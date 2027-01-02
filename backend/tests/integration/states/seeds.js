@@ -31,6 +31,8 @@ module.exports = {
     study_session: {
         /** Tables that have a row in every scene. */
         tables: ["study", "study_step", "study_session", ...EXTRA],
+        /** Tables that have a row in every scene; the others are made only when a run needs them. */
+        base: ["study", "study_step", "study_session"],
         /** People in every scene, with their roles. The first one owns the explored row. */
         people: {"student": "student", "other student": "student", "study owner": "teacher", "admin": "admin"},
         /**
