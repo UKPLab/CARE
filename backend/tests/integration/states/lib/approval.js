@@ -34,7 +34,8 @@ function merge(d, answers, prior, by, acceptRefusals = []) {
         approvedBy: by,
         keyed: d.keyed,
         columns: d.columns,
-        arrows: d.arrows.map((a) => ({hash: a.hash, answer: answers[a.id] ?? priorAnswers.get(a.hash) ?? "not sure"})),
+        // The event is stored so that a part of the run (STATES_SHARD) can check only its own arrows.
+        arrows: d.arrows.map((a) => ({event: a.event, hash: a.hash, answer: answers[a.id] ?? priorAnswers.get(a.hash) ?? "not sure"})),
         refusals: refusals.sort((x, y) => `${x.event}${x.hash}`.localeCompare(`${y.event}${y.hash}`)),
     };
     const unanswered = d.arrows.filter((a) => !answers[a.id] && !priorAnswers.has(a.hash)).length;

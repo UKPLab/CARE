@@ -5,7 +5,9 @@ hand-drawn diagram. It shows what CARE does **today**, not what it should do. Th
 for each arrow whether it should exist, and CI then checks that the diagram stays as approved.
 
 ```
-make test-states                                   # runs it, writes results/<table>.{json,md,diagram.json}
+make test-states                                   # full run (about 30 min), writes results/<table>.{json,md,diagram.json}
+make test-states SHARD=2/4                         # part 2 of 4 only (CI runs the 4 parts in parallel)
+STATES_ONLY='^studySessionFinish' make test-states # only some events, to try one quickly
 node tests/integration/states/diagram.js study_session          # the report with the Mermaid diagram
 node tests/integration/states/diagram.js study_session --json   # the arrows, for agents
 node tests/integration/states/approve.js study_session answers.json --by "Name"   # save the answers
@@ -80,6 +82,9 @@ the maintainers think should not exist. Therefore:
   `approve.js` refuses to save without the key, except with `--local` for a file that is never committed.
 - CI logs print only ids, never the person or the state.
 - Recommended: a CODEOWNERS rule so that only maintainers can approve changes to `approved/`.
+
+A part (SHARD or STATES_ONLY) checks only the arrows and refusals of its own events. Whether the state
+columns changed is checked only by a full run: locally before a pull request, and every night.
 
 ## Setting up the approval check (maintainers, once)
 

@@ -183,4 +183,25 @@ function plan(table, sceneTables) {
     return {table, columns, states: stateList.map(stateName), runs, notRun};
 }
 
-module.exports = {plan, stateName};
+
+/** The event a run or an arrow belongs to: its label up to the first " [" (scene variant) or " (" (input). */
+const baseEvent = (label) => label.split(" [")[0].split(" (")[0];
+
+/**
+ * Splits the events into n shards of about the same number of runs, the same way every time: events
+ * sorted by name, then the biggest first into the shard with the fewest runs (ties: lowest shard).
+ * Returns the set of events of shard i (1-based).
+ */
+function shardEvents(runs, i, n) {
+    const count = new Map();
+    for (const r of runs) count.set(baseEvent(r.label), (count.get(baseEvent(r.label)) ?? 0) + 1);
+    const events = [...count.keys()].sort().sort((a, b) => count.get(b) - count.get(a));
+    const load = Array(n).fill(0), out = Array.from({length: n}, () => new Set());
+    for (const e of events) {
+        const k = load.indexOf(Math.min(...load));
+        load[k] += count.get(e); out[k].add(e);
+    }
+    return out[i - 1];
+}
+
+module.exports = {plan, stateName, baseEvent, shardEvents};

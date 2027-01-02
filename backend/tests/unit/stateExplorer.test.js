@@ -215,6 +215,28 @@ describe("state explorer on example files", () => {
         expect(diagram.kindOf({...refused, from: "a", to: "a"}, [])).toBe("REFUSED BUT SHOWED; shows the study");
     });
 
+    test("parts (STATES_SHARD): every event in exactly one part, parts of similar size, part checks only its events", () => {
+        const {shardEvents, baseEvent} = require("../integration/states/lib/plan.js");
+        const runs = [..."aaaaabbbccddeefg"].map((x, k) => ({label: k % 2 ? `${x} [study closed yes]` : `${x} (id=1)`}));
+        const parts = [1, 2, 3].map((i) => shardEvents(runs, i, 3));
+        const all = parts.flatMap((x) => [...x]).sort();
+        expect(all).toEqual(["a", "b", "c", "d", "e", "f", "g"]);
+        const sizes = parts.map((x) => runs.filter((r) => x.has(baseEvent(r.label))).length);
+        expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(2);
+        expect([1, 2, 3].map((i) => [...shardEvents(runs, i, 3)])).toEqual(parts.map((x) => [...x]));
+
+        const d = {keyed: false, columns: ["x"], arrows: [{event: "a", hash: "h1", key: "k1"}, {event: "b [study closed yes]", hash: "h2", key: "k2"}],
+            refusals: [{key: "a | student | no", hash: "r1"}]};
+        const approved = {keyed: false, columns: ["y"], arrows: [{event: "a", hash: "h1", answer: "allowed"}, {event: "c", hash: "h9", answer: "allowed"}],
+            refusals: [{event: "a", hash: "r1"}, {event: "c", hash: "r9"}]};
+        // Full run: b's arrow is new, c's arrow and refusal are gone, columns changed.
+        expect(diagram.compare(d, approved).problems).toHaveLength(4);
+        // Part with a only: nothing to complain about.
+        expect(diagram.compare(d, approved, new Set(["a"])).problems).toEqual([]);
+        // Part with b: only b's new arrow.
+        expect(diagram.compare(d, approved, new Set(["b"])).problems).toEqual([expect.stringMatching(/^new arrow/)]);
+    });
+
     test("same input, same output, also after a fresh load", () => {
         const once = JSON.stringify([states.stateColumns("lamp"), states.eventsOf("lamp"), plan("lamp", ["lamp"])]);
         jest.resetModules();

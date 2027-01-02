@@ -16,7 +16,7 @@ const path = require("node:path");
 const {QueryTypes} = require("sequelize");
 const {startCare} = require("../helpers/care.js");
 const seeds = require("./seeds.js");
-const {plan} = require("./lib/plan.js");
+const {plan, baseEvent, shardEvents} = require("./lib/plan.js");
 const states = require("./lib/states.js");
 const diagram = require("./lib/diagram.js");
 const {observe} = require("./lib/observe.js");
@@ -41,6 +41,12 @@ describe.each(tables)("states of %s", (table) => {
     const p = plan(table, seed.tables);
     // STATES_ONLY=<regex>: only the events whose label matches (for trying one event locally; CI runs all).
     if (process.env.STATES_ONLY) p.runs = p.runs.filter((r) => new RegExp(process.env.STATES_ONLY).test(r.label));
+    // STATES_SHARD=i/n: this is part i of n (CI runs the parts in parallel). A part checks only the arrows
+    // and refusals of its own events; whether the state columns changed is checked by the full run.
+    const shard = /^(\d+)\/(\d+)$/.exec(process.env.STATES_SHARD ?? "");
+    const shardSet = shard ? shardEvents(p.runs, Number(shard[1]), Number(shard[2])) : null;
+    if (shardSet) p.runs = p.runs.filter((r) => shardSet.has(baseEvent(r.label)));
+    const partial = Boolean(shardSet || process.env.STATES_ONLY);
     const people = Object.keys(seed.people);
     const stateOf = (row) => {
         const s = {};
@@ -231,7 +237,7 @@ describe.each(tables)("states of %s", (table) => {
             // A pull request from a fork gets no secrets: skip the approval check, the nightly run does it.
             process.stdout.write(`\n${table}: approval check skipped (STATES_KEY is not available here, e.g. a pull request from a fork).\n`);
         } else if (approvedData) {
-            const c = diagram.compare(d, approvedData);
+            const c = diagram.compare(d, approvedData, partial ? new Set(p.runs.map((r) => baseEvent(r.label))) : null);
             problems.push(...c.problems);
             // stdout, not console.log: jest --silent hides console.log.
             process.stdout.write(`\n${table}: ${d.arrows.length} arrows, ${c.open} open (should not exist), ${c.fixed} fixed, ${c.notSure} not sure.\n`);

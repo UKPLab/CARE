@@ -25,7 +25,7 @@ help:
 	@echo "make test-modules                    Run unit tests for specific modules"
 	@echo "make test-unit                       Run unit tests and frontend regression tests"
 	@echo "make test-integration                Run socket tests against a real server (resets test database)"
-	@echo "make test-states                     Draw the state diagrams by running every socket event (resets test database)"
+	@echo "make test-states                     Draw the state diagrams by running every socket event (resets test database; SHARD=1/4 for a part)"
 	@echo "make db             		 			Init (migrating) the database"
 	@echo "make init           		  			Init (migrating) the database and install npm packages in all utils/modules subdirectories"
 	@echo "make build           		  		Create a dockerized production build including frontend, backend, nlp, services"
@@ -91,8 +91,9 @@ test-integration: backend/node_modules/.uptodate $(UTILS_MODULES_UPTODATE)
 
 .PHONY: test-states
 # State explorer: every socket event on every state of a table, against a real server. See backend/tests/integration/states/README.md.
+# SHARD=i/n runs only part i of n (CI runs 4 parts in parallel); without it, the full run.
 test-states: backend/node_modules/.uptodate $(UTILS_MODULES_UPTODATE)
-	cd backend && npm run pretest && npm run test:states
+	cd backend && npm run pretest && STATES_SHARD=$(SHARD) npm run test:states
 
 .PHONY: lint
 lint: frontend/node_modules/.uptodate backend/node_modules/.uptodate $(UTILS_MODULES_UPTODATE)

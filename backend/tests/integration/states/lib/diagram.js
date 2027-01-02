@@ -139,8 +139,21 @@ function mermaid(d) {
  * approved arrow that is gone, changed state columns. Arrows answered "should not exist" or "not sure"
  * that still happen are open rows (like test.todo): counted, not failing.
  */
-function compare(d, approved) {
+const baseEventOf = (label) => label.split(" [")[0].split(" (")[0];
+
+/**
+ * Compares the current diagram with the approved one. With `events` (a part of the run, see STATES_SHARD),
+ * only arrows and refusals of those events are compared, and the state columns are not (the full run does).
+ */
+function compare(d, approved, events = null) {
     const problems = [];
+    if (events) {
+        const mine = (x) => x.event === undefined || events.has(baseEventOf(x.event));
+        approved = {...approved, columns: d.columns, arrows: approved.arrows.filter((a) => a.event === undefined ? false : mine(a)),
+            refusals: approved.refusals?.filter(mine)};
+        d = {...d, arrows: d.arrows.filter((a) => events.has(baseEventOf(a.event))),
+            refusals: (d.refusals ?? []).filter((r) => events.has(baseEventOf(r.key.split(" | ")[0])))};
+    }
     if (approved.keyed !== d.keyed) {
         problems.push(approved.keyed ? "the approval was made with STATES_KEY, but it is not set here (it is a CI secret)" : "the approval was made without STATES_KEY: approve again with the key");
         return {problems, open: 0, fixed: 0, notSure: 0};

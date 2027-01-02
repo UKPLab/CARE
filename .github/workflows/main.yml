@@ -57,7 +57,7 @@ jobs:
   integration_tests:
     name: Integration tests
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 10
     permissions:
       contents: read
     services:
@@ -88,13 +88,44 @@ jobs:
         with:
           name: integration-test-reports
           path: backend/coverage/integration/
-      # Draws the state diagrams by running every socket event, and fails if a diagram changed without
-      # approval. Its results are not uploaded: they show who may do what, and the repository is public.
+
+  state_explorer:
+    # Draws the state diagrams by running every socket event, and fails if a diagram changed without
+    # approval. Four parts in parallel (about 10 minutes each); the nightly run and `make test-states`
+    # run everything at once. Results are not uploaded: they show who may do what, and the repository is public.
+    name: State explorer (part ${{ matrix.shard }} of 4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    services:
+      # Same image and settings as in docker-compose.yml
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pin npm version
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
       - name: Run state explorer
-        if: always()
         env:
           STATES_KEY: ${{ secrets.STATES_KEY }}
-        run: make test-states
+        run: make test-states SHARD=${{ matrix.shard }}/4
 
   build:
     runs-on: ubuntu-latest
