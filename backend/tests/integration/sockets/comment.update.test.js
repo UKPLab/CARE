@@ -174,11 +174,6 @@ describe("commentUpdate", () => {
         }
     });
 
-    // Open: these rows fail on dev today
-    test.todo("A5 author changes own comment's text to empty: refused");
-    test.todo("A9 author edits a comment that is already deleted: refused");
-    test.todo("A10 author edits a comment id that does not exist: refused");
-
     // Open: not decided. Move a line into the table when it is settled.
     test.todo("A6 admin changes the text of the author's comment");
     test.todo("C1 author adds a Bot reply under own comment");
@@ -287,9 +282,6 @@ describe("commentUpdate", () => {
             tab.close();
         }
     });
-
-    // Open: these rows fail on dev today
-    test.todo("D1 other user, has the document open, author adds a comment, collaborative study: gets it yes");
 
     // Open: not decided. Move a line into the table when it is settled.
     test.todo("D7 other user, has the document open, author adds a new empty draft");

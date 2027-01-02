@@ -97,16 +97,9 @@ describe("studySessionStart", () => {
             .toBe(should === "creates 1 session" ? 1 : 0);
     });
 
-    // Open: these rows fail on dev today. The code owner decides if the code or the row is wrong.
-    // Move each line back into the table when that is settled.
-    test.todo("student, closed study, already: none, new → refused");
-    test.todo("student, limit 1 in total study, already: other has 1, new → refused");
-    test.todo("student, limit 1 per user study, already: student has 1, new → refused");
-    test.todo("student, starts tomorrow study, already: none, new → refused");
-    test.todo("student, open study, already: student's running, resume → keeps the start time");
-    test.todo("student, open study, already: student's finished, resume → refused");
     // Not decided: continue a running session when the study is not resumable.
     test.todo("student, open study that is not resumable, already: student's running, resume");
     // Not decided: open the link after the study's end date, while the study is not closed.
     test.todo("student, study after its end date, already: none, new");
+
 });

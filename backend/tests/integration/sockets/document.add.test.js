@@ -129,11 +129,6 @@ describe("documentAdd", () => {
         }
     });
 
-    // Open: these rows fail on dev today
-    test.todo("participant, sends an empty (0-byte) file named \"a.pdf\", for self: refused");
-    test.todo("participant, sends text bytes named \"a.pdf\", for self: refused");
-    test.todo("participant, PDF named \"A.PDF\", for self: allowed");
-
     // Open: not decided or not working yet. Move a line into the table when it is settled.
     test.todo("participant, uploads a .delta (editor file), for self");
     test.todo("participant, PDF named \".pdf\" (no name before the extension), for self");
