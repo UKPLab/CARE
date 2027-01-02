@@ -34,6 +34,8 @@ const refsOf = (row, names) => Object.keys(row).filter((k) => /Id$/.test(k)).sor
  * and that carries at least two other columns of that row ("the study_session"), or a person's user row
  * ("user of study owner"). Walks at most 6 levels and 200 objects. Same input, same output.
  */
+const GENERIC = new Set(["createdAt", "updatedAt", "deletedAt", "deleted"]);
+
 function shownIn(data, names, sceneRows) {
     const out = new Set();
     let seen = 0;
@@ -45,8 +47,11 @@ function shownIn(data, names, sceneRows) {
             const id = String(v.id);
             for (const [t, row] of Object.entries(sceneRows)) {
                 if (!row || String(row.id) !== id) continue;
-                const shared = Object.keys(v).filter((k) => k !== "id" && k in row).length;
-                if (shared >= 2) out.add(`the ${t}`);
+                // Same id is not enough (ids repeat across tables): every shared column must hold the same
+                // value, and at least two of them must be the table's own (not createdAt, updatedAt, deleted).
+                const shared = Object.keys(v).filter((k) => k !== "id" && k in row);
+                const own = shared.filter((k) => !GENERIC.has(k));
+                if (own.length >= 2 && shared.every((k) => same(v[k], row[k]))) out.add(`the ${t}`);
             }
             if (names.users[id] && ("userName" in v || "email" in v || "firstName" in v)) out.add(`user of ${names.users[id]}`);
         }

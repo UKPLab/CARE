@@ -205,6 +205,10 @@ describe("state explorer on example files", () => {
             .toEqual(["the study", "user of study owner"]);
         // A bare id is no row shown; another row with the same id but no shared columns neither.
         expect(shownIn({studyId: 3, x: {id: 9, foo: 1}}, names, scene)).toEqual([]);
+        // A row of another table with the same id and the same column names but other values is not shown.
+        expect(shownIn({tag: {id: 3, name: "other", closed: null}}, names, scene)).toEqual([]);
+        expect(shownIn({tag: {id: 3, createdAt: 1, updatedAt: 1, name: "s"}}, names,
+            {study: {id: 3, createdAt: 1, updatedAt: 1, name: "s", closed: null}})).toEqual([]);
         const run = {event: "e", payload: {}, label: "e", predicted: [], leftOut: []};
         const base = {run, who: "other student", stateOf: () => "a", before: [], after: [], made: [], otherChanged: false,
             otherRemoved: false, tables: [], reply: {success: true}, table: "study", names, sceneRows: scene};
