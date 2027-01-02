@@ -193,6 +193,18 @@ function allowedValuesOf(table) {
     return out;
 }
 
+/** The source text of a handler method of a socket file ("" if not found). */
+function handlerText(socketName, handlerName) {
+    const src = load(`webserver/sockets/${socketName}.js`);
+    let out = "";
+    if (!src) return out;
+    walk(src.ast, (n) => {
+        if (out) return false;
+        if ((n.type === "ClassMethod" || n.type === "ObjectMethod") && keyName(n) === handlerName) { out = src.text.slice(n.start, n.end); return false; }
+    });
+    return out;
+}
+
 /** Parent tables of a model from its static autoTable.parentTables: [{table, by}]. */
 function parentsOf(table) {
     const src = load(`db/models/${table}.js`);
@@ -659,4 +671,4 @@ function inputValuesOf(socketName, handlerName) {
     return out;
 }
 
-module.exports = {allowedValuesOf, inputValuesOf, metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};
+module.exports = {allowedValuesOf, handlerText, inputValuesOf, metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};

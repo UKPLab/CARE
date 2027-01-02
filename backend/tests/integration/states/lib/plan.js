@@ -47,7 +47,16 @@ function plan(table, sceneTables) {
     const allTables = code.models();
     const tableNamed = (head) => allTables.find((t) => head === `${camel(t)}Id` || head === `${camel(t)}Ids` || head === camel(t));
 
-    const fill = (inputs) => {
+    // A bare "id" input is the explored row only when the handler uses data.id for this table: passes it to
+    // the table's model, or uses it as <table>Id (getAllByKey("recordingId", data.id), {recordingId: data.id}).
+    const idIsRow = (socket, handler) => {
+        const text = socket && handler ? code.handlerText(socket, handler) : "";
+        const id = `${camel(table)}Id`;
+        return new RegExp(`models\\[["']${table}["']\\]\\.\\w+\\(\\s*data\\??\\.id\\b`).test(text)
+            || new RegExp(`["']${id}["']\\s*,\\s*data\\??\\.id\\b`).test(text)
+            || new RegExp(`\\b${id}\\s*:\\s*data\\??\\.id\\b`).test(text);
+    };
+    const fill = (inputs, socket = null, handler = null) => {
         const payload = {};
         const missing = [];
         const leftOut = [];
@@ -61,7 +70,7 @@ function plan(table, sceneTables) {
             else if (byField) payload[input] = {field: byField, column: tail};
             else if (whole) payload[input] = {whole};
             else if (byIds) payload[input] = {rows: byIds};
-            else if (input === "id") payload[input] = {row: table}; // a bare id: the explored row
+            else if (input === "id" && idIsRow(socket, handler)) payload[input] = {row: table};
             else if (/^(\w*S|s)ocketIds$/.test(head) && !tail) payload[input] = {socket: "list"}; // the owner's open socket
             else if (/^(\w*S|s)ocketId$/.test(head) && !tail) payload[input] = {socket: "one"};
             else if (input === "userIds") payload[input] = {owner: "list"};
@@ -107,7 +116,7 @@ function plan(table, sceneTables) {
             const fe = e.event === "appDataUpdate" ? {inputs: [], values: {}} : (frontendInputs()[e.event] ?? {inputs: [], values: {}});
             const inputs = [...new Set([...code.inputsOf(e.socket, e.handler), ...fe.inputs])].sort();
             const kept = inputs.filter((i) => !inputs.some((q) => q !== i && q.startsWith(`${i}.`)));
-            ({payload, missing, leftOut} = fill(kept));
+            ({payload, missing, leftOut} = fill(kept, e.socket, e.handler));
             // No inputs found at all: the handler may read them in a way the explorer does not understand.
             if (!kept.length) leftOut = ["(no inputs found)"];
             e.frontendValues = fe.values;
