@@ -18,9 +18,14 @@ function expr(code) {
     const or = split(t, "||");
     if (or.length > 1) return or.map(expr).join(", or ");
     const and = split(t, "&&");
-    if (and.length > 1) return and.map(expr).join(", and ");
+    // An "or" inside an "and" keeps its brackets, so that the meaning stays the same.
+    if (and.length > 1) return and.map((x) => (split(bare(x), "||").length > 1 ? `(${expr(x)})` : expr(x))).join(", and ");
     if (t.includes("=>")) return t; // a callback: the rules do not read it
-    if (t.startsWith("!") && !t.startsWith("!=")) return `not ${expr(t.slice(1))}`;
+    if (t.startsWith("!") && !t.startsWith("!=")) {
+        const inner = t.slice(1).trim();
+        const group = split(bare(inner), "||").length > 1 || split(bare(inner), "&&").length > 1;
+        return group ? `not (${expr(inner)})` : `not ${expr(inner)}`;
+    }
     const isArray = t.match(/^Array\.isArray\((.+)\)$/);
     if (isArray) return `${term(isArray[1])} is a list`;
     const type = t.match(/^typeof (.+?) (===|!==) ["'](\w+)["']$/);
@@ -32,6 +37,8 @@ function expr(code) {
         const say = {"===": "is", "==": "is", "!==": "is not", "!=": "is not", ">=": "is at least", "<=": "is at most", ">": "is more than", "<": "is less than"}[op];
         return `${term(a)} ${say} ${term(b)}`;
     }
+    const re = t.match(/^(\/.+\/\w*)\.test\((.+)\)$/);
+    if (re && balanced(re[2])) return `${term(re[2])} matches the pattern ${re[1]}`;
     const inc = t.match(/^(.+)\.includes\((.+)\)$/);
     if (inc) return `${term(inc[1])} contains ${term(inc[2])}`;
     const exists = t.match(/^fs\.existsSync\((.+)\)$/);
@@ -46,11 +53,24 @@ function term(code) {
     if (/^-?\d+(\.\d+)?$/.test(t)) return t;
     if (t === "true" || t === "false") return t === "true" ? "yes" : "no";
     if (t === "this.userId") return "the sender";
+    t = t.replace(/\bthis\.userId\b/g, "senderId"); // keep "the sender" apart from a row's userId
     if (/^(Date\.now\(\)|new Date\(\))$/.test(t)) return "now";
     const date = t.match(/^new Date\((.+)\)$/);
     if (date) return term(date[1]);
     t = t.replace(/\bdata\[['"](\w+)['"]\]/g, "data.$1");
     t = t.replace(/\bthis\.models\[['"](\w+)['"]\]\./g, (_, m) => `${m}.`).replace(/\bthis\./g, "");
+    // Type conversions read as their value; Number.isInteger as a whole number.
+    const conv = t.match(/^(Number|String|Boolean|parseInt|parseFloat)\((.+)\)$/);
+    if (conv && balanced(conv[2])) return term(conv[2]);
+    const int = t.match(/^Number\.isInteger\((.+)\)$/);
+    if (int && balanced(int[1])) return `${term(int[1])} is a whole number`;
+    // Any other simple call: its name and its arguments in words, "check document access (document's id)".
+    const call = t.match(/^([A-Za-z_][\w.]*)\((.*)\)$/);
+    if (call && balanced(call[2]) && !call[2].includes("=>")) {
+        const args = split(call[2], ",").map((a) => term(a));
+        const name = call[1].split(".").filter((x) => x !== "this").map(words).join(" ");
+        return args.length ? `${name} (${args.join(", ")})` : name;
+    }
     const len = t.match(/^(.+)\.length$/);
     if (len) return `the number of ${term(len[1])}`;
     const dataField = t.match(/^data\.([\w.]+)$/);
@@ -58,6 +78,13 @@ function term(code) {
     if (/^[a-z]\.\w/.test(t)) return `an item's ${term(t.slice(2))}`; // a one-letter loop variable
     if (/^[\w.]+$/.test(t)) return t.split(".").filter((x) => x !== "dataValues").map(words).join("'s ").replace(/'s _previous data values's /, " before the change, ");
     return t; // code the rules do not cover stays as it is
+}
+
+/** The expression without its outer brackets. */
+function bare(code) {
+    let t = code.trim();
+    while (/^\((.*)\)$/.test(t) && balanced(t.slice(1, -1))) t = t.slice(1, -1).trim();
+    return t;
 }
 
 /** Splits on a top-level operator (not inside brackets or strings). */
@@ -85,13 +112,13 @@ function part(situation) {
     if ((m = s.match(/^input data\.([\w.]+): (.+)$/))) return `${words(m[1].split(".")[0])} in the message: ${part(m[2])}`;
     if ((m = s.match(/^input ([\w.]+): (.+)$/))) return `${words(m[1])} in the message: ${part(m[2])}`;
     if ((m = s.match(/^not: ([\w.]+|data\[['"]\w+['"]\])$/))) return `${term(m[1])} is missing`;
-    if ((m = s.match(/^not: (.+)$/))) return `not (${part(m[1])})`;
+    if ((m = s.match(/^not: (.+)$/))) return `not (${expr(m[1])})`;
     if ((m = s.match(/^data\.([\w.]+) is (missing|given)$/))) return `the message ${m[2] === "missing" ? "has no" : "has"} ${words(m[1].split(".").join(" "))}`;
     if ((m = s.match(/^(.+), through (.+)$/))) return `${part(m[1])} (through ${expr(m[2])})`;
     if ((m = s.match(/^number of (\w+) rows: (.+)$/))) return `the number of ${words(m[1])} rows: ${expr(m[2])}`;
     if ((m = s.match(/^(\w+)\.(\w+) compared with now: (.+)$/))) return `the ${words(m[1])}'s ${words(m[2])} compared with now: ${expr(m[3])}`;
     if ((m = s.match(/^the file is missing: (.+)$/))) return `the file is missing (${expr(m[1])})`;
-    if ((m = s.match(/^a user for whom (.+) fails$/))) return `a user for whom the check ${expr(m[1])} fails`;
+    if ((m = s.match(/^a user for whom (.+) (fails|passes)$/))) return `a user for whom the check ${expr(m[1])} ${m[2]}`;
     if ((m = s.match(/^another user: (.+)$/))) return `another user (${expr(m[1])})`;
     if ((m = s.match(/^(\w+)\.(\w+) is (set|empty|true|false)$/))) return `the ${words(m[1])}'s ${words(m[2])} is ${m[3] === "true" ? "yes" : m[3] === "false" ? "no" : m[3]}`;
     // Already in words (from a recognizer): keep it.
@@ -107,6 +134,6 @@ function sentence(row) {
 }
 
 /** True if the sentence still holds code the rules did not translate. */
-const hasCode = (text) => /===|!==|&&|\|\||\[['"]|\bthis\.|=>|\w\(\)/.test(text);
+const hasCode = (text) => /===|!==|&&|\|\||\[['"]|\bthis\.|=>|\w\(|\{\s*\}/.test(text);
 
 module.exports = {sentence, part, expr, hasCode};
