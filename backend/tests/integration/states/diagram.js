@@ -21,9 +21,10 @@ if (flag === "--json") {
         about: "Each arrow is something CARE does today, found by running it. For each arrow ask the developer: "
             + "Allowed, Should not exist, or Not sure. Do not say which is right. Show results/" + table + ".md first.",
         columns: d.columns,
-        arrows: d.arrows.map((a) => ({id: a.hash.slice(0, 6), from: a.from, to: a.to, event: a.event, what: a.kind, who: a.who})),
-        crashes: d.crashes.length,
-        refusedButChanged: d.refusedButChanged.length,
+        // The same ids as in results/<table>.md: approve.js takes them.
+        arrows: d.arrows.map((a) => ({id: a.id, from: a.from, to: a.to, event: a.event, what: a.kind, who: a.who})),
+        explorerCrashes: d.explorerCrashes.length,
+        refusedButChanged: d.arrows.filter((a) => a.kind.startsWith("REFUSED BUT")).length,
     }, null, 2));
 } else {
     console.log(fs.readFileSync(path.join(__dirname, "results", `${table}.md`), "utf8"));

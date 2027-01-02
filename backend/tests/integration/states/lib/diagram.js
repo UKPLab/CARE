@@ -11,19 +11,17 @@
  * are plain SHA-256, which anyone can recompute from the public code: fine for local use, never for
  * committed files or public logs. Same input, same output.
  */
-const crypto = require("node:crypto");
 
 /** Keep only the final state columns in a state name such as "start set, end empty, deleted no". */
 function project(name, columns) {
     if (name === "no row yet" || name === "row removed" || name === "(every state)") return name;
-    const parts = Object.fromEntries(name.split(", ").map((p) => { const i = p.lastIndexOf(" "); return [p.slice(0, i), p.slice(i + 1)]; }));
+    // "<column> <value>" parts; a value may contain spaces ("status (other value)"), a column name cannot.
+    const parts = Object.fromEntries(name.split(", ").map((p) => { const i = p.indexOf(" "); return [p.slice(0, i), p.slice(i + 1)]; }));
     return columns.map((c) => `${c} ${parts[c]}`).join(", ") || "(no state columns)";
 }
 
 const keyOf = (a) => `${a.from} | ${a.to} | ${a.event} | ${a.kind} | ${a.who.join(" + ")}`;
-const hashOf = (text, key = process.env.STATES_KEY) => (key
-    ? crypto.createHmac("sha256", key).update(text).digest("hex")
-    : crypto.createHash("sha256").update(text).digest("hex"));
+const {hashOf} = require("./hash.js");
 
 /** What one observation did, as the arrow's kind, or null when it did nothing worth an arrow. */
 function kindOf(o, columns) {
