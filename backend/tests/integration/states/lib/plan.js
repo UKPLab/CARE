@@ -13,12 +13,14 @@
  *   userIds                   -> [id of the owner of the explored row]
  *   userId                    -> id of the owner of the explored row
  *   any other input           -> left out (listed), and probed with every value the code compares it with
- *                                (data.mode === "reopen"), and with true;
+ *                                (data.mode === "reopen"), every value the frontend sends with it, and true;
+ * Inputs are those the handler reads and those the frontend sends with the event (lib/frontend.js).
  *                                if it names a table the scene has no row of, the event is not run
  * Generic writer: {table, data: {id, <column>: <value>}}; to make a row: {table, data: {<parent key>: <parent id>}}.
  */
 const code = require("./code.js");
 const states = require("./states.js");
+const {frontendInputs} = require("./frontend.js");
 
 const camel = (table) => table.replace(/_(\w)/g, (_, c) => c.toUpperCase());
 const snake = (name) => name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
@@ -95,9 +97,15 @@ function plan(table, sceneTables) {
             }
             if (gn.create) payload = {generic: {...gn, parents: code.parentsOf(table).filter((p) => sceneTables.includes(p.table))}};
         } else {
-            ({payload, missing, leftOut} = fill(code.inputsOf(e.socket, e.handler)));
+            // Inputs: those the handler reads, plus those the frontend sends with this event (the generic
+            // writer has its own runs below).
+            const fe = e.event === "appDataUpdate" ? {inputs: [], values: {}} : (frontendInputs()[e.event] ?? {inputs: [], values: {}});
+            const inputs = [...new Set([...code.inputsOf(e.socket, e.handler), ...fe.inputs])].sort();
+            const kept = inputs.filter((i) => !inputs.some((q) => q !== i && q.startsWith(`${i}.`)));
+            ({payload, missing, leftOut} = fill(kept));
             // No inputs found at all: the handler may read them in a way the explorer does not understand.
-            if (!code.inputsOf(e.socket, e.handler).length) leftOut = ["(no inputs found)"];
+            if (!kept.length) leftOut = ["(no inputs found)"];
+            e.frontendValues = fe.values;
             if (missing.length) { notRun.push({event: label, reason: `needs ${missing.join(", ")}, the scene has none`}); continue; }
         }
         const predicted = new Set();
@@ -112,7 +120,10 @@ function plan(table, sceneTables) {
         const variants = [{label, payload, leftOut}];
         const compared = e.generic ? {} : code.inputValuesOf(e.socket, e.handler);
         for (const input of leftOut.filter((x) => x !== "(no inputs found)")) {
-            const values = [...(compared[input] ?? []).filter((v) => v !== true), true];
+            // Values the code compares the input with, values the frontend sends, and true.
+            const values = [...new Set([...(compared[input] ?? []), ...(e.frontendValues?.[input] ?? [])])].filter((v) => v !== true)
+                .sort((a, b) => String(a).localeCompare(String(b)));
+            values.push(true);
             for (const value of values) {
                 variants.push({label: `${label} (with ${input} = ${JSON.stringify(value)})`, payload: {...payload, [input]: {value}}, leftOut: leftOut.filter((x) => x !== input)});
             }

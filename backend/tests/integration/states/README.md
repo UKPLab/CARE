@@ -23,7 +23,9 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
    for every event). The generic writer `appDataUpdate` is also sent once per state column and value, once
    per column the table's hooks check (such as `studyStepId`), once to make a row, and once per state
    column and value of every table whose hooks write this table. Inputs are filled by fixed name rules
-   (see `lib/plan.js`); every input without a rule is probed with each value the code compares it with
+   (see `lib/plan.js`). Inputs are those the handler reads and those the frontend sends with the event
+   (`lib/frontend.js` reads every `$socket.emit("event", {...})` in `frontend/src`). Every input without
+   a rule is probed with the values the frontend sends with it and with each value the code compares it with
    (`data.mode === "reopen"`, `switch`, `[...].includes(...)`, also written as `data?.x`) and with `true`.
 3. **What is recorded** (`lib/observe.js`): the row before and after (every column, JSON too), new rows,
    other rows changed or removed, and every other table with rows made, changed or removed. Changes are
@@ -92,12 +94,12 @@ the maintainers think should not exist. Therefore:
 - Scene rows made by the filler are plain: one row per table, simple values. Code that needs richer
   data (a document with content, several steps) is reached less deeply. Events that still cannot be
   filled are listed.
-- Inputs without a name rule are probed only with the values the code compares them with, and `true`.
-  A value the code does not compare with (a number range, a text pattern) is not tried.
+- Inputs without a name rule are probed only with the values the code compares them with, the values
+  the frontend sends, and `true`. Values the frontend computes at runtime are not known.
 - Values are abstract: a date is `empty` or `set`, so a rewrite of a set date shows as "rewrites start".
 - Seeds write rows without hooks, so the rows can be in states the interface would not make.
 - Global data changed by one event (settings) can affect later events; such events show "touches setting".
 - Writes later than 25 ms after the reply are caught once per event: after its last run the explorer waits
   until the change log is quiet for 300 ms (at most 3 s) and makes them one arrow "writes later than the
   reply". Which person or state caused them is not known then. Jobs on a long timer (minutes) are not reached.
-- It takes about 25 minutes for `study_session` (about 21,000 runs).
+- It takes about 25-30 minutes for `study_session` (about 25,000 runs).

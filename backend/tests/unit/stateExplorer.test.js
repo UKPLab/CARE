@@ -3,6 +3,7 @@
 const path = require("node:path");
 
 process.env.STATES_ROOT = path.join(__dirname, "fixtures/states");
+process.env.STATES_FRONTEND = path.join(__dirname, "fixtures/states/frontend");
 const states = require("../integration/states/lib/states.js");
 const code = require("../integration/states/lib/code.js");
 const {plan} = require("../integration/states/lib/plan.js");
@@ -60,7 +61,9 @@ describe("state explorer on example files", () => {
         expect(code.inputsOf("lamp", "mood")).toEqual(["color", "lampId", "level", "mode"]);
         const p = plan("lamp", ["lamp"]);
         const labels = [...new Set(p.runs.filter((r) => r.event === "lampPaint").map((r) => r.label))];
-        expect(labels).toEqual(["lampPaint", "lampPaint (with color = true)"]);
+        // color: the value the frontend sends, then true. brush.size: an input only the frontend sends.
+        expect(labels).toEqual(["lampPaint", "lampPaint (with brush.size = 2)", "lampPaint (with brush.size = true)",
+            'lampPaint (with color = "green")', "lampPaint (with color = true)"]);
     });
 
     test("reads optional chaining (data?.x) and probes its compared value", () => {
@@ -80,10 +83,15 @@ describe("state explorer on example files", () => {
         expect(refName("studyId", null, names)).toBe("empty");
     });
 
+    test("reads what the frontend sends with each event", () => {
+        const {frontendInputs} = require("../integration/states/lib/frontend.js");
+        expect(frontendInputs()).toEqual({lampPaint: {inputs: ["brush.size", "color", "lampId"], values: {"brush.size": [2], "color": ["green"]}, places: 1}});
+    });
+
     test("the plan lists what it cannot run and what it leaves out", () => {
         const p = plan("lamp", ["lamp"]);
         expect(p.states).toHaveLength(1 + 2 ** 4); // no row yet + on, brokenAt, boughtAt, deleted (all checked)
-        expect(p.runs.find((r) => r.event === "lampPaint").leftOut).toEqual(["color"]);
+        expect(p.runs.find((r) => r.event === "lampPaint").leftOut).toEqual(["brush.size", "color"]);
         expect(p.notRun).toEqual([]);
     });
 
