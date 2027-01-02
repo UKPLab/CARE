@@ -21,6 +21,8 @@ describe("state explorer on example files", () => {
             dusty: "no check found",
             deletedAt: "no check found",
             color: "not looked at (type STRING)",
+            // A text column with declared values is a candidate, but nothing changes it after creation.
+            mode: "no change after creation found (only set when the row is made)",
         });
     });
 
@@ -103,7 +105,8 @@ describe("state explorer on example files", () => {
 
     test("the plan lists what it cannot run and what it leaves out", () => {
         const p = plan("lamp", ["lamp"]);
-        expect(p.states).toHaveLength(1 + 2 ** 4); // no row yet + on, brokenAt, boughtAt, deleted (all checked)
+        // no row yet + on, brokenAt, boughtAt, deleted (all checked) x mode (3 declared values)
+        expect(p.states).toHaveLength(1 + 2 ** 4 * 3);
         expect(p.runs.find((r) => r.event === "lampPaint").leftOut).toEqual(["brush.size", "color"]);
         expect(p.notRun).toEqual([]);
     });
@@ -239,6 +242,12 @@ describe("state explorer on example files", () => {
         expect(diagram.compare(d, approved, new Set(["a"])).problems).toEqual([]);
         // Part with b: only b's new arrow.
         expect(diagram.compare(d, approved, new Set(["b"])).problems).toEqual([expect.stringMatching(/^new arrow/)]);
+    });
+
+    test("text columns with declared values are states, with those values", () => {
+        const states = require("../integration/states/lib/states.js");
+        const c = states.candidates("lamp");
+        expect(c.find((x) => x.column === "mode")).toEqual(expect.objectContaining({type: "TEXT", values: ["off", "dim", "bright"]}));
     });
 
     test("same input, same output, also after a fresh load", () => {

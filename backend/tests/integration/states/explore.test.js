@@ -50,7 +50,11 @@ describe.each(tables)("states of %s", (table) => {
     const people = Object.keys(seed.people);
     const stateOf = (row) => {
         const s = {};
-        for (const c of p.columns) s[c.column] = c.type === "BOOLEAN" ? (row[c.column] ? "yes" : "no") : (row[c.column] == null ? "empty" : "set");
+        for (const c of p.columns) {
+            s[c.column] = c.type === "BOOLEAN" ? (row[c.column] ? "yes" : "no")
+                : c.type === "TEXT" ? (c.values.includes(row[c.column]) ? row[c.column] : row[c.column] == null ? "empty" : "(other value)")
+                    : (row[c.column] == null ? "empty" : "set");
+        }
         return s;
     };
     // Reads go around the model cache: plain SQL.

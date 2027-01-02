@@ -4,6 +4,9 @@
 // but never checked), deletedAt (changed with deleted, never checked).
 const MetaModel = require("../MetaModel.js");
 
+// A text column with declared values (a candidate state with the values off, dim, bright).
+const MODES = ["off", "dim", "bright"];
+
 function markDusty(lamp) {
     lamp.dusty = true;
 }
@@ -20,6 +23,7 @@ module.exports = (sequelize, DataTypes) => {
         boughtAt: DataTypes.DATE,
         dusty: DataTypes.BOOLEAN,
         color: DataTypes.STRING,
+        mode: {type: DataTypes.STRING, validate: {isIn: [MODES]}},
         deleted: DataTypes.BOOLEAN,
         deletedAt: DataTypes.DATE,
         updatedAt: DataTypes.DATE,

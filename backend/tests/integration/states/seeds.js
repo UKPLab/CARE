@@ -15,13 +15,14 @@ const EXTRA = ["document", "submission", "annotation", "comment", "tag_set", "ta
 const HOUR = 60 * 60 * 1000;
 const ago = (hours) => new Date(Date.now() - hours * HOUR);
 
-/** Column values for one state, e.g. {start: "set", end: "empty", deleted: "no"}. */
+/** Column values for one state, e.g. {start: "set", end: "empty", deleted: "no", status: "finished"}. */
 function values(state) {
     const v = {};
     for (const [column, value] of Object.entries(state)) {
         if (value === "set") v[column] = column === "end" ? ago(1) : ago(2);
-        if (value === "empty") v[column] = null;
-        if (value === "yes" || value === "no") v[column] = value === "yes";
+        else if (value === "empty") v[column] = null;
+        else if (value === "yes" || value === "no") v[column] = value === "yes";
+        else v[column] = value; // a text state: the value itself
         if (column === "deleted" && value === "yes") v.deletedAt = ago(1);
     }
     return v;

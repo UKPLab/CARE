@@ -2,7 +2,8 @@
 /**
  * Works out the states of one table from the code, and lists every event to try on it.
  *
- * Rule for a state column (decided by Ita, 1 Jan 2027): a date or yes/no column is a state only if
+ * Rule for a state column (decided by Ita, 1 Jan 2027; text columns added 2 Jan 2027): a date or yes/no
+ * column, or a text column whose allowed values the model declares, is a state only if
  *   a) something changes it after the row was made (seen in the code, or seen when the server ran), and
  *   b) some check reads it (an if, ?:, while, switch, comparison, && / || / !, or a where-filter).
  * Writes by the generic writer (appDataUpdate) do not count for a): it can write almost every column.
@@ -42,15 +43,22 @@ function hookReach(table, kind) {
     return {writes, checks};
 }
 
-/** Date and yes/no columns that some check reads: the columns that can become states. */
+/**
+ * Columns that can become states: date and yes/no columns that some check reads, and text columns whose
+ * allowed values the model declares (ENUM or isIn). A declared list of values counts as a check: the model
+ * itself says which states the column has. Their states are those values.
+ */
 function candidates(table) {
     const {checks} = scanAll();
     const hooks = ["create", "update", "destroy"].flatMap((k) => hookReach(table, k).checks);
     const readBy = {};
     for (const c of [...checks, ...hooks]) if (c.table === table) (readBy[c.column] = readBy[c.column] ?? []).push(c.where);
+    const allowed = code.allowedValuesOf(table);
     return Object.entries(code.columnsOf(table))
-        .filter(([col, type]) => !FRAMEWORK.has(col) && KINDS[type])
-        .map(([col, type]) => ({column: col, type, values: KINDS[type], checkedAt: uniq(readBy[col] ?? [])}));
+        .filter(([col, type]) => !FRAMEWORK.has(col) && (KINDS[type] || allowed[col]))
+        .map(([col, type]) => (KINDS[type]
+            ? {column: col, type, values: KINDS[type], checkedAt: uniq(readBy[col] ?? [])}
+            : {column: col, type: "TEXT", values: allowed[col], checkedAt: uniq([...(readBy[col] ?? []), `db/models/${table}.js (allowed values)`])}));
 }
 
 /**
@@ -76,7 +84,7 @@ function stateColumns(table, observed = []) {
                 : !a.length ? "no change after creation found (only set when the row is made)" : "no check found"});
     }
     for (const [col, type] of Object.entries(code.columnsOf(table))) {
-        if (!FRAMEWORK.has(col) && !KINDS[type]) dropped.push({column: col, type, changedAt: [], checkedAt: [], reason: `not looked at (type ${type})`});
+        if (!FRAMEWORK.has(col) && !KINDS[type] && !code.allowedValuesOf(table)[col]) dropped.push({column: col, type, changedAt: [], checkedAt: [], reason: `not looked at (type ${type})`});
     }
     return {states, dropped};
 }

@@ -155,6 +155,44 @@ function columnsOf(table) {
     return cols;
 }
 
+/**
+ * Allowed values of text columns, as the model declares them: DataTypes.ENUM("a", "b") or
+ * validate: {isIn: [["a", "b"]]} (also through a const array in the same file). {status: ["recording", ...]}.
+ */
+function allowedValuesOf(table) {
+    const src = load(`db/models/${table}.js`);
+    const out = {};
+    if (!src) return out;
+    const consts = {};
+    const strings = (node) => (node?.type === "ArrayExpression" && node.elements.every((e) => e?.type === "StringLiteral")
+        ? node.elements.map((e) => e.value) : null);
+    walk(src.ast, (n) => {
+        if (n.type === "VariableDeclarator" && n.id.type === "Identifier" && strings(n.init)) consts[n.id.name] = strings(n.init);
+    });
+    const listOf = (node) => strings(node) ?? (node?.type === "Identifier" ? consts[node.name] ?? null : null);
+    walk(src.ast, (n) => {
+        if (n.type === "CallExpression" && n.callee.type === "MemberExpression" && n.callee.property.name === "init"
+            && n.arguments[0]?.type === "ObjectExpression") {
+            for (const p of n.arguments[0].properties) {
+                if (p.type !== "ObjectProperty") continue;
+                const col = keyName(p);
+                walk(p.value, (m) => {
+                    // DataTypes.ENUM("a", "b")
+                    if (m.type === "CallExpression" && m.callee.type === "MemberExpression" && m.callee.property.name === "ENUM"
+                        && m.arguments.length && m.arguments.every((a) => a.type === "StringLiteral")) out[col] = m.arguments.map((a) => a.value);
+                    // isIn: [LIST] or isIn: [["a", "b"]]
+                    if (m.type === "ObjectProperty" && keyName(m) === "isIn" && m.value.type === "ArrayExpression") {
+                        const list = listOf(m.value.elements[0]);
+                        if (list) out[col] = list;
+                    }
+                });
+            }
+            return false;
+        }
+    });
+    return out;
+}
+
 /** Parent tables of a model from its static autoTable.parentTables: [{table, by}]. */
 function parentsOf(table) {
     const src = load(`db/models/${table}.js`);
@@ -610,4 +648,4 @@ function inputValuesOf(socketName, handlerName) {
     return out;
 }
 
-module.exports = {inputValuesOf, metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};
+module.exports = {allowedValuesOf, inputValuesOf, metaModel, reach, reachHooks, events, inputsOf, columnsOf, parentsOf, models, socketNames, load, MAX_DEPTH};
