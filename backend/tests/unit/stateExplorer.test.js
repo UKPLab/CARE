@@ -88,6 +88,19 @@ describe("state explorer on example files", () => {
         expect(frontendInputs()).toEqual({lampPaint: {inputs: ["brush.size", "color", "lampId"], values: {"brush.size": [2], "color": ["green"]}, places: 1}});
     });
 
+    test("reads the HTTP routes, their inputs and compared values", () => {
+        const {routes} = require("../integration/states/lib/routes.js");
+        expect(routes().map((r) => ({method: r.method, path: r.path, inputs: r.inputs, values: r.values}))).toEqual([
+            {method: "POST", path: "/lamp/:lampId/switch", inputs: {body: ["force"], query: ["mode"], params: ["lampId"]}, values: {"query.mode": ["night"]}},
+            {method: "GET", path: "/lamp/list", inputs: {body: [], query: [], params: []}, values: {}},
+        ]);
+        const runs = plan("lamp", ["lamp"]).runs.filter((r) => r.payload.http);
+        expect([...new Set(runs.map((r) => r.label))]).toEqual(["HTTP POST /lamp/:lampId/switch", "HTTP POST /lamp/:lampId/switch (with body.force = true)",
+            'HTTP POST /lamp/:lampId/switch (with query.mode = "night")', "HTTP POST /lamp/:lampId/switch (with query.mode = true)", "HTTP GET /lamp/list"]);
+        // :lampId is filled by the name rule, like an event input.
+        expect(runs[0].payload.http.params).toEqual({lampId: {row: "lamp"}});
+    });
+
     test("the plan lists what it cannot run and what it leaves out", () => {
         const p = plan("lamp", ["lamp"]);
         expect(p.states).toHaveLength(1 + 2 ** 4); // no row yet + on, brokenAt, boughtAt, deleted (all checked)

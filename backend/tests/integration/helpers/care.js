@@ -83,6 +83,20 @@ async function startCare() {
             };
         },
 
+        /**
+         * Log a user in for HTTP requests, like the browser does (the state explorer sends routes with it).
+         *
+         * @returns {Promise<Object>} a supertest agent that keeps the login cookie
+         */
+        async http(user) {
+            const agent = request.agent(url);
+            const login = await agent.post("/auth/login").send({username: user.userName, password: PASSWORD});
+            if (login.status !== 200) {
+                throw new Error(`Login failed (${login.status}): ${JSON.stringify(login.body)}`);
+            }
+            return agent;
+        },
+
         async stop() {
             sockets.forEach((socket) => socket.disconnect());
             await server.stop();

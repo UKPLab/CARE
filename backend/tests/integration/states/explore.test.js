@@ -76,9 +76,10 @@ describe.each(tables)("states of %s", (table) => {
         for (const label of labels) {
             const users = {};
             const clients = {};
+            const isHttp = label.startsWith("HTTP ");
             for (const who of people) {
                 users[who] = await care.createUser(seed.people[who] || undefined);
-                clients[who] = await care.connect(users[who]);
+                clients[who] = isHttp ? await care.http(users[who]) : await care.connect(users[who]);
             }
             for (const run of p.runs.filter((r) => r.label === label)) {
                 for (const who of people) {
@@ -87,7 +88,23 @@ describe.each(tables)("states of %s", (table) => {
                     const explored = scene.rows[table];
                     let payload = {};
                     const g = run.payload.generic;
-                    if (g && g.create) {
+                    const valueFor = (how) => {
+                        if (how.row) return rowOf(how.row)?.id;
+                        if (how.rows) return rowOf(how.rows) ? [rowOf(how.rows).id] : [];
+                        if (how.field) return rowOf(how.field)?.[how.column];
+                        if (how.whole) return rowOf(how.whole);
+                        if (how.owner) return how.owner === "list" ? [users[scene.owner[table]].id] : users[scene.owner[table]].id;
+                        if ("value" in how) return how.value;
+                        return undefined;
+                    };
+                    if (run.payload.http) {
+                        const h = run.payload.http;
+                        payload = {
+                            path: h.path.replace(/:(\w+)/g, (_, k) => encodeURIComponent(String(valueFor(h.params[k])))),
+                            body: Object.fromEntries(Object.entries(h.body).map(([k, how]) => [k, valueFor(how)])),
+                            query: Object.fromEntries(Object.entries(h.query).map(([k, how]) => [k, valueFor(how)])),
+                        };
+                    } else if (g && g.create) {
                         payload = {table, data: Object.fromEntries(g.parents.map((par) => [par.by, rowOf(par.table).id]))};
                     } else if (g) {
                         payload = {table: g.table, data: {id: rowOf(g.table).id, [g.column]: g.valueFrom ? rowOf(g.valueFrom).id : valueOf(g.value)}};
@@ -105,11 +122,20 @@ describe.each(tables)("states of %s", (table) => {
                             else payload[head] = value;
                         }
                     }
+                    // A fresh login per HTTP run (a route such as /auth/logout ends the login it is sent with),
+                    // made before the change log is read, so that the login's own writes are not counted.
+                    if (run.payload.http) { clients[who] = await care.http(users[who]); await wait(SETTLE_MS); }
                     const before = explored ? (await rowsWhere("id = :id", {id: explored.id}))[0] : null;
                     const seq = await lastSeq();
                     let reply;
                     try {
-                        reply = await clients[who].send(run.event, payload);
+                        if (run.payload.http) {
+                            const res = await clients[who][run.payload.http.method.toLowerCase()](payload.path).query(payload.query).send(payload.body).timeout(REPLY_TIMEOUT_MS);
+                            reply = res.status < 400 ? {success: true} : {success: false, key: `HTTP ${res.status}${typeof res.body?.message === "string" ? ` ${res.body.message}` : ""}`};
+                            if (res.status >= 500) reply.key = "errors.server.unexpectedError";
+                        } else {
+                            reply = await clients[who].send(run.event, payload);
+                        }
                         await wait(SETTLE_MS);
                     } catch (e) {
                         reply = {success: false, key: "(no reply in time)"};
@@ -155,7 +181,7 @@ describe.each(tables)("states of %s", (table) => {
                     changedRefs: [], madeRefs: "", readsRow: false, leftOut: [], noInputs: false, unpredicted: [], late: true,
                 });
             }
-            Object.values(clients).forEach((c) => c.close());
+            if (!isHttp) Object.values(clients).forEach((c) => c.close());
         }
         // Rule a): columns the server was seen changing count too, except through the generic writer.
         const observed = [...new Set(observations.filter((o) => !o.event.startsWith("appDataUpdate (") && o.reply === "success").flatMap((o) => o.changed))];

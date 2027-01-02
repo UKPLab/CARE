@@ -15,12 +15,14 @@
  *   any other input           -> left out (listed), and probed with every value the code compares it with
  *                                (data.mode === "reopen"), every value the frontend sends with it, and true;
  * Inputs are those the handler reads and those the frontend sends with the event (lib/frontend.js).
+ * HTTP routes (lib/routes.js) are planned like events, after them, with {http: {method, path, params, body, query}}.
  *                                if it names a table the scene has no row of, the event is not run
  * Generic writer: {table, data: {id, <column>: <value>}}; to make a row: {table, data: {<parent key>: <parent id>}}.
  */
 const code = require("./code.js");
 const states = require("./states.js");
 const {frontendInputs} = require("./frontend.js");
+const {routes} = require("./routes.js");
 
 const camel = (table) => table.replace(/_(\w)/g, (_, c) => c.toUpperCase());
 const snake = (name) => name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
@@ -141,6 +143,39 @@ function plan(table, sceneTables) {
                 if (!state && e.generic && !e.generic.create && e.generic.table === table) continue;
                 runs.push({event: e.event, socket: e.socket, label: v.label, state, stateName: stateName(state), payload: v.payload, leftOut: v.leftOut, parent: v.parent ?? null,
                     needs: [...new Set(Object.values(v.payload).flatMap((x) => [x.row, x.rows, x.field, x.whole]).filter(Boolean))].sort(), predicted: [...predicted].sort()});
+            }
+        }
+    }
+    // HTTP routes, sent like events (after all socket events). Body and query inputs use the same name
+    // rules; path parameters and inputs without a rule get the values the code compares them with, or "x".
+    for (const r of routes()) {
+        const label = `HTTP ${r.method} ${r.path}`;
+        const all = [...r.inputs.body.map((i) => ["body", i]), ...r.inputs.query.map((i) => ["query", i])];
+        const {payload, missing, leftOut} = fill(all.map(([, i]) => i));
+        if (missing.length) { notRun.push({event: label, reason: `needs ${missing.join(", ")}, the scene has none`}); continue; }
+        const where = Object.fromEntries(all.map(([part, input]) => [input, part])); // input -> "body" or "query"
+        // Path parameters: the name rules first (:lampId -> the lamp's id), else a compared value, else "x".
+        const params = Object.fromEntries(r.inputs.params.map((x) => {
+            const filled = fill([x]).payload[x];
+            return [x, filled ?? {value: (r.values[`params.${x}`] ?? ["x"])[0]}];
+        }));
+        const http = {method: r.method, path: r.path, params, body: {}, query: {}};
+        for (const [input, how] of Object.entries(payload)) http[where[input] ?? "body"][input] = how;
+        // Inputs without a rule: probed with the values the code compares them with, and true.
+        const variants = [{label, http, leftOut}];
+        for (const input of leftOut) {
+            const part = where[input];
+            const values = [...(r.values[`${part}.${input}`] ?? []).filter((v) => v !== true), true];
+            for (const value of values) {
+                variants.push({label: `${label} (with ${part}.${input} = ${JSON.stringify(value)})`,
+                    http: {...http, [part]: {...http[part], [input]: {value}}}, leftOut: leftOut.filter((x) => x !== input)});
+            }
+        }
+        for (const v of variants) {
+            for (const state of stateList) {
+                runs.push({event: v.label, socket: null, label: v.label, state, stateName: stateName(state), payload: {http: v.http}, leftOut: v.leftOut, parent: null,
+                    needs: [...new Set(Object.values({...v.http.body, ...v.http.query, ...v.http.params}).flatMap((x) => [x.row, x.rows, x.field, x.whole]).filter(Boolean))].sort(),
+                    predicted: []});
             }
         }
     }

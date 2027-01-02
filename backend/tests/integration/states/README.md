@@ -18,7 +18,7 @@ node tests/integration/states/approve.js study_session answers.json --by "Name" 
    `getAllByKey("deleted", ...)`), found in every socket event, the methods it reaches, model methods,
    MetaModel methods, model hooks, and helpers imported with `require`.
 2. **Runs** (`lib/plan.js`, `explore.test.js`): for every candidate state and for "no row yet": **every
-   socket event**, not only the ones the code reading links to the table, as every person in the scene
+   socket event** and **every HTTP route** (read from `webserver/routes`), not only the ones the code reading links to the table, as every person in the scene
    (`seeds.js`: the row's owner, another student, the study owner as a teacher, an admin; fresh people
    for every event). The generic writer `appDataUpdate` is also sent once per state column and value, once
    per column the table's hooks check (such as `studyStepId`), once to make a row, and once per state
@@ -89,8 +89,9 @@ the maintainers think should not exist. Therefore:
 ## Limits
 
 - Only tables with a recipe in `seeds.js` are explored (now: `study_session`).
-- Only socket events are sent. HTTP routes, background jobs, and checks in the frontend or in services
-  are not read or run.
+- HTTP routes (`lib/routes.js`) are sent with a fresh login per run, with no code-reading prediction:
+  any change they make to the explored table fails as "not predicted", changes elsewhere are arrows.
+  Background jobs on a long timer, and checks in the frontend or in services, are not read or run.
 - Scene rows made by the filler are plain: one row per table, simple values. Code that needs richer
   data (a document with content, several steps) is reached less deeply. Events that still cannot be
   filled are listed.
