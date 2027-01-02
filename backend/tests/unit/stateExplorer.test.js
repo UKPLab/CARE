@@ -233,28 +233,42 @@ describe("state explorer on example files", () => {
         expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(2);
         expect([1, 2, 3].map((i) => [...shardEvents(runs, i, 3)])).toEqual(parts.map((x) => [...x]));
 
-        const d = {keyed: false, columns: ["x"], arrows: [{event: "a", hash: "h1", key: "k1"}, {event: "b [study closed yes]", hash: "h2", key: "k2"}],
-            refusals: [{key: "a | student | no", hash: "r1"}]};
-        const approved = {keyed: false, columns: ["y"], arrows: [{event: "a", hash: "h1", answer: "allowed"}, {event: "c", hash: "h9", answer: "allowed"}],
-            refusals: [{event: "a", hash: "r1"}, {event: "c", hash: "r9"}]};
+        const {eventKeysOf} = require("../integration/states/lib/events.js");
+        const d = {keyed: false, columns: ["x"], arrows: [{event: "a", hash: "h1", key: "k1"}, {event: "b [study closed yes]", hash: "h2", key: "k2"},
+            {event: "c [after a]", hash: "h3", key: "k3"}],
+        refusals: [{key: "a | student | no", hash: "r1"}]};
+        const approved = {keyed: false, columns: ["y"], arrows: [{events: eventKeysOf("a"), hash: "h1", answer: "allowed"},
+            {events: eventKeysOf("c"), hash: "h9", answer: "allowed"}, {events: eventKeysOf("c [after a]"), hash: "h3", answer: "allowed"}],
+        refusals: [{events: eventKeysOf("a"), hash: "r1"}, {events: eventKeysOf("c"), hash: "r9"}]};
         // Full run: b's arrow is new, c's arrow and refusal are gone, columns changed.
         expect(diagram.compare(d, approved).problems).toHaveLength(4);
         // Part with a only: nothing to complain about.
         expect(diagram.compare(d, approved, new Set(["a"])).problems).toEqual([]);
         // Part with b: only b's new arrow.
         expect(diagram.compare(d, approved, new Set(["b"])).problems).toEqual([expect.stringMatching(/^new arrow/)]);
+        // Part with c but without a: the pair "c [after a]" did not run there, so it is not expected.
+        const partC = {...d, arrows: [], refusals: []};
+        expect(diagram.compare(partC, approved, new Set(["c"])).problems).toEqual([expect.stringMatching(/gone/), expect.stringMatching(/refusal changed \(gone\)/)]);
     });
 
-    test("approval after a part of the run keeps every other event's answers", () => {
+    test("approval after a part of the run keeps every other event's answers; no event names in the file", () => {
         const {merge} = require("../integration/states/lib/approval.js");
-        const prior = {table: "t", keyed: false, columns: ["x"], arrows: [{event: "a", hash: "ha", answer: "allowed"}, {event: "b", hash: "hb", answer: "should not exist"}],
-            refusals: [{event: "a", hash: "ra"}, {event: "b", hash: "rb"}]};
+        const {eventKeysOf, labelKey} = require("../integration/states/lib/events.js");
+        const prior = {table: "t", keyed: false, columns: ["x"],
+            arrows: [{events: eventKeysOf("a"), hash: "ha", answer: "allowed"}, {events: eventKeysOf("b"), hash: "hb", answer: "should not exist"},
+                {events: eventKeysOf("b [after a]"), hash: "hba", answer: "allowed"}],
+            refusals: [{label: labelKey("a"), events: eventKeysOf("a"), hash: "ra"}, {label: labelKey("b"), events: eventKeysOf("b"), hash: "rb"}]};
+        // A part that ran only b: b's arrows are replaced, a's and the pair "b [after a]" (a did not run) stay.
         const d = {table: "t", keyed: false, columns: [], partialEvents: ["b"],
             arrows: [{id: "n1", event: "b (with x = true)", hash: "hb2"}], refusals: [{key: "b (with x = true) | student | no", hash: "rb2"}]};
         const {approved} = merge(d, {n1: "allowed"}, prior, "Ita");
         expect(approved.columns).toEqual(["x"]);
-        expect(approved.arrows).toEqual([{event: "a", hash: "ha", answer: "allowed"}, {event: "b (with x = true)", hash: "hb2", answer: "allowed"}]);
+        expect(approved.arrows.map((x) => `${x.hash} ${x.answer}`)).toEqual(["ha allowed", "hb2 allowed", "hba allowed"]);
         expect(approved.refusals.map((r) => r.hash).sort()).toEqual(["ra", "rb", "rb2"]);
+        // The file holds keys, never event names.
+        expect(JSON.stringify(approved)).not.toMatch(/"(a|b|b \(with x = true\))"/);
+        // The first approval of a table needs a full run.
+        expect(merge(d, {}, null, "Ita").errors).toEqual([expect.stringMatching(/first approval/)]);
     });
 
     test("text columns: declared values, or the texts the code compares them with", () => {

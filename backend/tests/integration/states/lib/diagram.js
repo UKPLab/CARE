@@ -138,7 +138,7 @@ function mermaid(d) {
  * approved arrow that is gone, changed state columns. Arrows answered "should not exist" or "not sure"
  * that still happen are open rows (like test.todo): counted, not failing.
  */
-const baseEventOf = (label) => label.split(" [")[0].split(" (")[0];
+const events_ = require("./events.js");
 
 /**
  * Compares the current diagram with the approved one. With `events` (a part of the run, see STATES_SHARD),
@@ -147,11 +147,13 @@ const baseEventOf = (label) => label.split(" [")[0].split(" (")[0];
 function compare(d, approved, events = null) {
     const problems = [];
     if (events) {
-        const mine = (x) => x.event === undefined || events.has(baseEventOf(x.event));
-        approved = {...approved, columns: d.columns, arrows: approved.arrows.filter((a) => a.event === undefined ? false : mine(a)),
-            refusals: approved.refusals?.filter(mine)};
-        d = {...d, arrows: d.arrows.filter((a) => events.has(baseEventOf(a.event))),
-            refusals: (d.refusals ?? []).filter((r) => events.has(baseEventOf(r.key.split(" | ")[0])))};
+        // Only arrows and refusals whose events all ran here: a pair "X [after Y]" needs both X and Y.
+        const ranKeys = new Set([...events].map(events_.eventKey));
+        approved = {...approved, columns: d.columns,
+            arrows: approved.arrows.filter((a) => events_.ranAllKeys(a.events, ranKeys)),
+            refusals: approved.refusals?.filter((r) => events_.ranAllKeys(r.events, ranKeys))};
+        d = {...d, arrows: d.arrows.filter((a) => events_.ranAll(a.event, events)),
+            refusals: (d.refusals ?? []).filter((r) => events_.ranAll(r.key.split(" | ")[0], events))};
     }
     if (approved.keyed !== d.keyed) {
         problems.push(approved.keyed ? "the approval was made with STATES_KEY, but it is not set here (it is a CI secret)" : "the approval was made without STATES_KEY: approve again with the key");
