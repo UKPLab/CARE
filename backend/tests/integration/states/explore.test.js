@@ -28,7 +28,9 @@ const REPLY_TIMEOUT_MS = 5000; // the same as in helpers/care.js
 const SETTLE_MS = 25; // writes that run after the reply (setImmediate, afterCommit) land in the same run
 const QUIET_MS = 300; // after all runs of an event: the change log must be quiet this long ...
 const MAX_LATE_MS = 3000; // ... waiting at most this long, for writes that come later
-const tables = (process.env.STATES_TABLES ? process.env.STATES_TABLES.split(",") : Object.keys(seeds)).sort();
+// CI and the nightly run explore the tables listed in seeds.js. Any other table can be explored locally,
+// with a recipe made from the schema: STATES_TABLES=recording make test-states.
+const tables = (process.env.STATES_TABLES ? process.env.STATES_TABLES.split(",") : seeds.listed()).sort();
 
 const valueOf = (v) => (v === "set" ? new Date() : v === "empty" ? null : v === "yes" ? true : v === "no" ? false : v);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,10 +39,13 @@ describe.each(tables)("states of %s", (table) => {
     let care;
     let db;
     let watched; // tables with createdAt and updatedAt, other than the explored one
-    const seed = seeds[table];
+    const seed = seeds.recipe(table);
     const p = plan(table, seed.tables);
     // STATES_ONLY=<regex>: only the events whose label matches (for trying one event locally; CI runs all).
-    if (process.env.STATES_ONLY) p.runs = p.runs.filter((r) => new RegExp(process.env.STATES_ONLY).test(r.label));
+    if (process.env.STATES_ONLY) {
+        p.runs = p.runs.filter((r) => new RegExp(process.env.STATES_ONLY).test(r.label));
+        p.notRun = p.notRun.filter((r) => new RegExp(process.env.STATES_ONLY).test(r.event));
+    }
     // STATES_SHARD=i/n: this is part i of n (CI runs the parts in parallel). A part checks only the arrows
     // and refusals of its own events; whether the state columns changed is checked by the full run.
     const shard = /^(\d+)\/(\d+)$/.exec(process.env.STATES_SHARD ?? "");

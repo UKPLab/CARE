@@ -2,10 +2,11 @@
 /**
  * How to put a row of a table into a given state, for the state explorer.
  * One small recipe per table. A recipe only makes rows; it decides nothing about what should happen.
- * Tables without a recipe are not explored (the explorer says so).
+ * A table without its own recipe gets one made from the database schema (fromSchema below).
  */
 const {createStudy, createSession} = require("../helpers/studies.js");
 const {fill} = require("./lib/filler.js");
+const code = require("./lib/code.js");
 
 // Rows of other tables in every scene, made from the database schema (lib/filler.js), so that events
 // whose inputs need them (documentId, submissionId, ...) are run too.
@@ -28,14 +29,58 @@ function values(state) {
     return v;
 }
 
-module.exports = {
+const PEOPLE = {"student": "student", "other student": "student", "study owner": "teacher", "admin": "admin"};
+
+/**
+ * A recipe made from the database schema alone, for a table without its own recipe. The row and its
+ * parents are made by the filler (lib/filler.js); the student owns the row (its userId), and the other
+ * people are the same four as everywhere. The state is written onto the row with plain SQL, like the seeds.
+ * Good enough to explore a table; a table with rules about its parents (like study_session) gets its own recipe.
+ */
+function fromSchema(table) {
+    const parents = code.parentsOf(table).map((p) => p.table).filter((t) => t !== table);
+    // The study tables too, so that events about studies and sessions can be run in this table's scene.
+    const extra = ["study", "study_step", "study_session", ...EXTRA].filter((t) => t !== table && !parents.includes(t));
+    return {
+        fromSchema: true,
+        tables: [table, ...parents, ...extra],
+        base: [table, ...parents],
+        people: PEOPLE,
+        async make(models, users, state, parent = null, needs = []) {
+            const db = models[table].sequelize;
+            const rows = {};
+            const ownerId = users.student.id;
+            // Parents first, then the row (only when the state says there is one), then what the run needs.
+            let made = await fill(db, parents, {rows, ownerId});
+            if (state) {
+                const mine = await fill(db, [table], {rows, ownerId});
+                made = {made: [...made.made, ...mine.made], failed: [...made.failed, ...mine.failed]};
+                const v = values(state);
+                if (rows[table] && Object.keys(v).length) {
+                    const cols = Object.keys(v);
+                    const [updated] = await db.query(`UPDATE "${table}" SET ${cols.map((c) => `"${c}" = :${c}`).join(", ")} WHERE id = :id RETURNING *`,
+                        {replacements: {...v, id: rows[table].id}});
+                    rows[table] = updated[0];
+                }
+            }
+            const more = await fill(db, extra.filter((t) => needs.includes(t)), {rows, ownerId});
+            const failed = [...made.failed, ...more.failed];
+            if (failed.length) throw new Error(`scene rows could not be made: ${JSON.stringify(failed)}`);
+            if (!state) rows[table] = null;
+            return {rows, owner: Object.fromEntries([table, ...parents, ...extra].map((t) => [t, "student"]))};
+        },
+    };
+}
+
+/** Tables with their own recipe. CI and the nightly run explore these. */
+const RECIPES = {
     study_session: {
         /** Tables that have a row in every scene. */
         tables: ["study", "study_step", "study_session", ...EXTRA],
         /** Tables that have a row in every scene; the others are made only when a run needs them. */
         base: ["study", "study_step", "study_session"],
         /** People in every scene, with their roles. The first one owns the explored row. */
-        people: {"student": "student", "other student": "student", "study owner": "teacher", "admin": "admin"},
+        people: PEOPLE,
         /**
          * @param {Object} models database models
          * @param {Object} users the people, by name
@@ -61,4 +106,12 @@ module.exports = {
             };
         },
     },
+};
+
+module.exports = {
+    /** The tables that CI and the nightly run explore. */
+    listed: () => Object.keys(RECIPES),
+    /** The recipe of a table: its own, or one made from the schema. */
+    recipe: (table) => RECIPES[table] ?? fromSchema(table),
+    values,
 };
